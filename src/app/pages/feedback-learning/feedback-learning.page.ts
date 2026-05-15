@@ -3,8 +3,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { ActivatedRoute } from '@angular/router';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { FeedbackCyclePoint, PipelineJourneyService } from '../../services/pipeline-journey.service';
-import { IntegrationDataService } from '../../services/integration-data.service';
+import { FeedbackCyclePoint, IntegrationDataService } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
 
 Chart.register(...registerables);
@@ -18,7 +17,6 @@ Chart.register(...registerables);
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
@@ -39,8 +37,7 @@ export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
       this.partSelectionService.setSelectedPart(this.selectedPart);
     }
 
-    const fromApi = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
-    this.cycleData = fromApi.length > 0 ? fromApi : this.pipelineService.getFeedbackCycle();
+    this.cycleData = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
     this.renderChart();
   }
 

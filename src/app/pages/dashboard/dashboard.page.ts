@@ -86,7 +86,7 @@ export class DashboardPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const signals: ReadonlyArray<PartShortageSignal> = await this.integrationService.getShortageSignals();
     this.predictions = this.shortageService.evaluateSignals(signals);
-    this.recentFeedback = this.shortageService.getFeedback();
+    this.recentFeedback = await this.integrationService.getRecentFeedback();
 
     this.severityCount.critical = this.predictions.filter((item) => item.severity === 'critical').length;
     this.severityCount.high = this.predictions.filter((item) => item.severity === 'high').length;
@@ -113,11 +113,9 @@ export class DashboardPage implements OnInit {
     };
 
     const submittedToApi: boolean = await this.integrationService.submitSpmFeedback(feedback);
-    if (!submittedToApi) {
-      this.shortageService.storeFeedback(feedback);
+    if (submittedToApi) {
+      this.recentFeedback = await this.integrationService.getRecentFeedback(this.selectedPart);
     }
-
-    this.recentFeedback = this.shortageService.getFeedback();
     this.comments = '';
   }
 

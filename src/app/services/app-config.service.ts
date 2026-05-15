@@ -29,9 +29,23 @@ export interface RuntimeConfig {
       readonly dataAgentPrompts: string;
       readonly lakehouseQuery: string;
     };
-    readonly fallbackAssets: {
-      readonly shortageSignals: string;
-      readonly dataAgentPrompts: string;
+    readonly topics?: {
+      readonly dataflowSteps?: string;
+      readonly mlProblems?: string;
+      readonly ingestionVolume?: string;
+      readonly ingestionQuality?: string;
+      readonly featureImportance?: string;
+      readonly coefficientMatrix?: string;
+      readonly trainingMetrics?: string;
+      readonly predictionsInsights?: string;
+      readonly agentStages?: string;
+      readonly feedbackLearning?: string;
+      readonly powerBiAssets?: string;
+      readonly recentFeedback?: string;
+    };
+    readonly fallbackAssets?: {
+      readonly shortageSignals?: string;
+      readonly dataAgentPrompts?: string;
     };
   };
   readonly aiAgent: {

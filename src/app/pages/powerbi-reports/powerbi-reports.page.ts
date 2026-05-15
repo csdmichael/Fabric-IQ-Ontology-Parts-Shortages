@@ -4,9 +4,8 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { AppConfigService } from '../../services/app-config.service';
-import { IntegrationDataService } from '../../services/integration-data.service';
+import { IntegrationDataService, PowerBiAsset } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
-import { PipelineJourneyService, PowerBiAsset } from '../../services/pipeline-journey.service';
 
 @Component({
   selector: 'app-powerbi-reports-page',
@@ -17,7 +16,6 @@ import { PipelineJourneyService, PowerBiAsset } from '../../services/pipeline-jo
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PowerBiReportsPage implements OnInit {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly configService: AppConfigService = inject(AppConfigService);
@@ -35,8 +33,7 @@ export class PowerBiReportsPage implements OnInit {
       this.partSelectionService.setSelectedPart(this.selectedPart);
     }
 
-    const fromApi = await this.integrationService.getPowerBiAssets(this.selectedPart ?? undefined);
-    this.assets = fromApi.length > 0 ? fromApi : this.pipelineService.getPowerBiAssets();
+    this.assets = await this.integrationService.getPowerBiAssets(this.selectedPart ?? undefined);
   }
 
   protected trustedEmbedUrl(url: string): SafeResourceUrl {

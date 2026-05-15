@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { AgentStage, PipelineJourneyService } from '../../services/pipeline-journey.service';
+import { AgentStage, IntegrationDataService } from '../../services/integration-data.service';
 
 Chart.register(...registerables);
 
@@ -14,20 +14,35 @@ Chart.register(...registerables);
   styleUrl: './agent-orchestration.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AgentOrchestrationPage implements AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+export class AgentOrchestrationPage implements OnInit, AfterViewInit, OnDestroy {
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
   @ViewChild('latencyChart')
   private latencyChartCanvas?: ElementRef<HTMLCanvasElement>;
 
   private latencyChart: Chart | null = null;
 
-  protected readonly stages: ReadonlyArray<AgentStage> = this.pipelineService.getAgentStages();
+  protected stages: ReadonlyArray<AgentStage> = [];
+
+  async ngOnInit(): Promise<void> {
+    this.stages = await this.integrationService.getAgentStages();
+    this.renderChart();
+  }
 
   ngAfterViewInit(): void {
+    this.renderChart();
+  }
+
+  private renderChart(): void {
     if (!this.latencyChartCanvas) {
       return;
     }
+
+    if (!this.stages.length) {
+      return;
+    }
+
+    this.latencyChart?.destroy();
 
     this.latencyChart = new Chart(this.latencyChartCanvas.nativeElement, {
       type: 'line',

@@ -1,4 +1,4 @@
-name: Build and Deploy UI
+name: 05 - Dataflow Deploy UI
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
       - angular.json
       - package.json
       - package-lock.json
-      - .github/workflows/deploy-ui.yml
+      - .github/workflows/05-dataflow-deploy-ui.yml
 
 permissions:
   contents: read
@@ -37,8 +37,7 @@ jobs:
       - name: Sync Fabric config into UI config
         env:
           FABRIC_API_ENDPOINT: ${{ secrets.FABRIC_API_ENDPOINT }}
-        run: |
-          python scripts/sync_fabric_ui_config.py
+        run: python scripts/sync_fabric_ui_config.py
 
       - name: Install dependencies
         run: npm ci

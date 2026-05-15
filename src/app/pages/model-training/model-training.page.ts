@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonBadge, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { PipelineJourneyService, TrainingMetric } from '../../services/pipeline-journey.service';
+import { IntegrationDataService, TrainingMetric } from '../../services/integration-data.service';
 
 Chart.register(...registerables);
 
@@ -14,20 +14,35 @@ Chart.register(...registerables);
   styleUrl: './model-training.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ModelTrainingPage implements AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+export class ModelTrainingPage implements OnInit, AfterViewInit, OnDestroy {
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
   @ViewChild('trainingChart')
   private trainingChartCanvas?: ElementRef<HTMLCanvasElement>;
 
   private trainingChart: Chart | null = null;
 
-  protected readonly metrics: ReadonlyArray<TrainingMetric> = this.pipelineService.getTrainingMetrics();
+  protected metrics: ReadonlyArray<TrainingMetric> = [];
+
+  async ngOnInit(): Promise<void> {
+    this.metrics = await this.integrationService.getTrainingMetrics();
+    this.renderChart();
+  }
 
   ngAfterViewInit(): void {
+    this.renderChart();
+  }
+
+  private renderChart(): void {
     if (!this.trainingChartCanvas) {
       return;
     }
+
+    if (!this.metrics.length) {
+      return;
+    }
+
+    this.trainingChart?.destroy();
 
     this.trainingChart = new Chart(this.trainingChartCanvas.nativeElement, {
       type: 'bar',

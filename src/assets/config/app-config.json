@@ -30,6 +30,20 @@
       "dataAgentPrompts": "https://api.contoso-agent.net/fabric-shortages/data-agents/prompts",
       "lakehouseQuery": "https://api.contoso-agent.net/fabric-shortages/lakehouse/query"
     },
+    "topics": {
+      "dataflowSteps": "dataflowSteps",
+      "mlProblems": "mlProblems",
+      "ingestionVolume": "ingestionVolume",
+      "ingestionQuality": "ingestionQuality",
+      "featureImportance": "featureImportance",
+      "coefficientMatrix": "coefficientMatrix",
+      "trainingMetrics": "trainingMetrics",
+      "predictionsInsights": "predictionsInsights",
+      "agentStages": "agentStages",
+      "feedbackLearning": "feedbackLearning",
+      "powerBiAssets": "powerBiAssets",
+      "recentFeedback": "recentFeedback"
+    },
     "fallbackAssets": {
       "shortageSignals": "assets/data/sample-shortages.json",
       "dataAgentPrompts": "assets/data/fabric-agent-prompts.json"

@@ -1,0 +1,83 @@
+name: 06 - Dataflow Smoke Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      ui_url:
+        description: Optional deployed UI URL to validate
+        required: false
+        type: string
+        default: ''
+      api_url:
+        description: Optional deployed API URL to validate
+        required: false
+        type: string
+        default: ''
+      health_path:
+        description: API health path appended to api_url
+        required: false
+        type: string
+        default: /health
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate configuration payloads
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          app_cfg = Path('src/assets/config/app-config.json')
+          runtime_cfg = Path('fabric/config/runtime.config.json')
+          deploy_cfg = Path('fabric/config/deployment.target.json')
+
+          for path in [app_cfg, runtime_cfg, deploy_cfg]:
+            if not path.exists():
+              raise SystemExit(f'Missing required config file: {path}')
+
+          app_data = json.loads(app_cfg.read_text(encoding='utf-8'))
+          integrations = app_data.get('integrations', {})
+          endpoints = integrations.get('endpoints', {})
+          topics = integrations.get('topics', {})
+
+          required_endpoints = ['shortageSignals', 'shortageFeedback', 'dataAgentPrompts', 'lakehouseQuery']
+          missing_endpoints = [key for key in required_endpoints if not endpoints.get(key)]
+          if missing_endpoints:
+            raise SystemExit(f'Missing integration endpoints: {missing_endpoints}')
+
+          required_topics = [
+            'dataflowSteps', 'mlProblems', 'ingestionVolume', 'ingestionQuality',
+            'featureImportance', 'coefficientMatrix', 'trainingMetrics',
+            'predictionsInsights', 'agentStages', 'feedbackLearning',
+            'powerBiAssets', 'recentFeedback'
+          ]
+          missing_topics = [key for key in required_topics if not topics.get(key)]
+          if missing_topics:
+            raise SystemExit(f'Missing integration topics: {missing_topics}')
+
+          print('Configuration validation passed.')
+          PY
+
+      - name: Smoke test deployed UI
+        if: ${{ inputs.ui_url != '' }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 20 "${{ inputs.ui_url }}" > /dev/null
+
+      - name: Smoke test deployed API health endpoint
+        if: ${{ inputs.api_url != '' }}
+        run: |
+          URL="${{ inputs.api_url }}${{ inputs.health_path }}"
+          curl --fail --silent --show-error --location --max-time 20 "$URL" > /dev/null

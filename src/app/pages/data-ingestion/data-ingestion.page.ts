@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { PipelineJourneyService } from '../../services/pipeline-journey.service';
+import { DataflowStep, IngestionQualityPoint, IngestionVolumePoint, IntegrationDataService } from '../../services/integration-data.service';
 
 Chart.register(...registerables);
 
@@ -14,8 +14,8 @@ Chart.register(...registerables);
   styleUrl: './data-ingestion.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class DataIngestionPage implements AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+export class DataIngestionPage implements OnInit, AfterViewInit, OnDestroy {
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
   @ViewChild('volumeChart')
   private volumeChartCanvas?: ElementRef<HTMLCanvasElement>;
@@ -26,20 +26,37 @@ export class DataIngestionPage implements AfterViewInit, OnDestroy {
   private volumeChart: Chart | null = null;
   private qualityChart: Chart | null = null;
 
-  protected readonly ingestionNotes: ReadonlyArray<string> = this.pipelineService
-    .getDataflowSteps()
-    .find((step) => step.id === 'ingest')?.details ?? [];
+  protected ingestionNotes: ReadonlyArray<string> = [];
+  private volumeData: ReadonlyArray<IngestionVolumePoint> = [];
+  private qualityData: ReadonlyArray<IngestionQualityPoint> = [];
+
+  async ngOnInit(): Promise<void> {
+    this.volumeData = await this.integrationService.getIngestionVolume();
+    this.qualityData = await this.integrationService.getIngestionQuality();
+    const steps: ReadonlyArray<DataflowStep> = await this.integrationService.getDataflowSteps();
+    this.ingestionNotes = steps.find((step) => step.id === 'ingest')?.details ?? [];
+    this.renderCharts();
+  }
 
   ngAfterViewInit(): void {
+    this.renderCharts();
+  }
+
+  private renderCharts(): void {
+    if (this.volumeData.length === 0 || this.qualityData.length === 0) {
+      return;
+    }
+
     if (this.volumeChartCanvas) {
+      this.volumeChart?.destroy();
       this.volumeChart = new Chart(this.volumeChartCanvas.nativeElement, {
         type: 'line',
         data: {
-          labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          labels: this.volumeData.map((point) => point.label),
           datasets: [
             {
               label: 'Rows Ingested (K)',
-              data: [98, 112, 125, 109, 134, 118, 127],
+              data: this.volumeData.map((point) => point.value),
               borderColor: '#0b7a75',
               backgroundColor: 'rgba(11, 122, 117, 0.2)',
               fill: true,
@@ -55,14 +72,15 @@ export class DataIngestionPage implements AfterViewInit, OnDestroy {
     }
 
     if (this.qualityChartCanvas) {
+      this.qualityChart?.destroy();
       this.qualityChart = new Chart(this.qualityChartCanvas.nativeElement, {
         type: 'bar',
         data: {
-          labels: ['ERP', 'Supplier ASN', 'Quality Holds', 'Logistics Events'],
+          labels: this.qualityData.map((point) => point.source),
           datasets: [
             {
               label: 'Freshness SLA Met %',
-              data: [99, 96, 94, 97],
+              data: this.qualityData.map((point) => point.sla),
               borderWidth: 1,
               backgroundColor: ['#0d7c78', '#217f6b', '#d46f2f', '#49778f']
             }

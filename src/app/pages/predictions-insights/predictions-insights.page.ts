@@ -3,8 +3,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { Router } from '@angular/router';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { InsightPrediction, PipelineJourneyService } from '../../services/pipeline-journey.service';
-import { IntegrationDataService } from '../../services/integration-data.service';
+import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
 import { ShortageInsightsService } from '../../services/shortage-insights.service';
 
@@ -19,7 +18,6 @@ Chart.register(...registerables);
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly shortageInsightsService: ShortageInsightsService = inject(ShortageInsightsService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
@@ -49,8 +47,6 @@ export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy
           recommendation: item.recommendedPaths[0] ?? item.recommendedActions[0] ?? 'Review by planner',
           impactDays: Math.max(1, Math.round(item.shortageProbability * 14))
         }));
-      } else {
-        this.predictions = this.pipelineService.getPredictionsInsights();
       }
     }
 

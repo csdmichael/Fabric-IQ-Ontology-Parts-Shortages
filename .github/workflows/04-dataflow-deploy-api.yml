@@ -1,4 +1,4 @@
-name: Build and Deploy API
+name: 04 - Dataflow Deploy API
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - main
     paths:
       - api/**
-      - .github/workflows/deploy-api.yml
+      - .github/workflows/04-dataflow-deploy-api.yml
 
 permissions:
   contents: read
@@ -24,37 +24,44 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install API dependencies
+      - name: Validate API folder exists
+        id: api-check
+        shell: bash
         run: |
-          if [ -f api/requirements.txt ]; then
-            python -m pip install --upgrade pip
-            pip install -r api/requirements.txt
+          if [ -d api ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No api/requirements.txt found. Skipping dependency install."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No api directory found. Skipping API deploy workflow steps."
+          fi
+
+      - name: Install API dependencies
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f api/requirements.txt ]; then
+            pip install -r api/requirements.txt
           fi
 
       - name: Validate API package
-        run: |
-          if [ -d api ]; then
-            python -m compileall api
-          else
-            echo "No api directory found; nothing to validate."
-            exit 1
-          fi
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
+        run: python -m compileall api
 
       - name: Archive API artifact
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
         run: |
           mkdir -p api-dist
           tar -acf api-dist/api-package.zip api
 
       - name: Upload API artifact
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: fabric-iq-api-dist
           path: api-dist/api-package.zip
 
       - name: Deploy API to Azure Web App
-        if: ${{ secrets.AZURE_API_WEBAPP_NAME != '' && secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE != '' }}
+        if: ${{ steps.api-check.outputs.exists == 'true' && secrets.AZURE_API_WEBAPP_NAME != '' && secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE != '' }}
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ secrets.AZURE_API_WEBAPP_NAME }}

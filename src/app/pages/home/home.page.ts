@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import {
   IonAccordion,
   IonAccordionGroup,
@@ -14,7 +14,7 @@ import {
   IonItem,
   IonLabel
 } from '@ionic/angular/standalone';
-import { DataflowStep, MlProblemSummary, PipelineJourneyService } from '../../services/pipeline-journey.service';
+import { DataflowStep, IntegrationDataService, MlProblemSummary } from '../../services/integration-data.service';
 
 @Component({
   selector: 'app-home-page',
@@ -38,9 +38,14 @@ import { DataflowStep, MlProblemSummary, PipelineJourneyService } from '../../se
   styleUrl: './home.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class HomePage {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+export class HomePage implements OnInit {
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
-  protected readonly dataflowSteps: ReadonlyArray<DataflowStep> = this.pipelineService.getDataflowSteps();
-  protected readonly mlProblems: ReadonlyArray<MlProblemSummary> = this.pipelineService.getMlProblems();
+  protected dataflowSteps: ReadonlyArray<DataflowStep> = [];
+  protected mlProblems: ReadonlyArray<MlProblemSummary> = [];
+
+  async ngOnInit(): Promise<void> {
+    this.dataflowSteps = await this.integrationService.getDataflowSteps();
+    this.mlProblems = await this.integrationService.getMlProblems();
+  }
 }

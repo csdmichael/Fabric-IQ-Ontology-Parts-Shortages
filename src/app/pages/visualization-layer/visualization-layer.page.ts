@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
-import { PipelineJourneyService } from '../../services/pipeline-journey.service';
+import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
 
 Chart.register(...registerables);
 
@@ -14,34 +14,49 @@ Chart.register(...registerables);
   styleUrl: './visualization-layer.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class VisualizationLayerPage implements AfterViewInit, OnDestroy {
-  private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+export class VisualizationLayerPage implements OnInit, AfterViewInit, OnDestroy {
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
   @ViewChild('portfolioChart')
   private portfolioChartCanvas?: ElementRef<HTMLCanvasElement>;
 
   private portfolioChart: Chart | null = null;
 
+  private predictions: ReadonlyArray<InsightPrediction> = [];
+
+  async ngOnInit(): Promise<void> {
+    this.predictions = await this.integrationService.getPredictionsInsights();
+    this.renderChart();
+  }
+
   ngAfterViewInit(): void {
+    this.renderChart();
+  }
+
+  private renderChart(): void {
     if (!this.portfolioChartCanvas) {
       return;
     }
 
-    const data = this.pipelineService.getPredictionsInsights();
+    if (!this.predictions.length) {
+      return;
+    }
+
+    this.portfolioChart?.destroy();
     this.portfolioChart = new Chart(this.portfolioChartCanvas.nativeElement, {
       type: 'radar',
       data: {
-        labels: data.map((item) => item.partNumber),
+        labels: this.predictions.map((item) => item.partNumber),
         datasets: [
           {
             label: 'Risk Profile',
-            data: data.map((item) => item.risk),
+            data: this.predictions.map((item) => item.risk),
             borderColor: '#167a6f',
             backgroundColor: 'rgba(22, 122, 111, 0.2)'
           },
           {
             label: 'Forecast Profile',
-            data: data.map((item) => item.forecastRate),
+            data: this.predictions.map((item) => item.forecastRate),
             borderColor: '#d56f3f',
             backgroundColor: 'rgba(213, 111, 63, 0.22)'
           }

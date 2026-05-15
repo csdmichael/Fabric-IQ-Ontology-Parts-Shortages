@@ -3,11 +3,80 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AppConfigService } from './app-config.service';
 import { PartShortageSignal, SpmFeedback } from './shortage-insights.service';
-import { FeedbackCyclePoint, InsightPrediction, PowerBiAsset } from './pipeline-journey.service';
 
 export interface PromptCategory {
   readonly category: string;
   readonly prompts: ReadonlyArray<string>;
+}
+
+export interface DataflowStep {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly details: ReadonlyArray<string>;
+}
+
+export interface MlProblemSummary {
+  readonly title: string;
+  readonly objective: string;
+  readonly algorithm: string;
+  readonly outputs: ReadonlyArray<string>;
+}
+
+export interface FeatureImportance {
+  readonly feature: string;
+  readonly score: number;
+}
+
+export interface CoefficientPoint {
+  readonly xFeature: string;
+  readonly yFeature: string;
+  readonly coefficient: number;
+}
+
+export interface TrainingMetric {
+  readonly model: string;
+  readonly metric: string;
+  readonly value: number;
+  readonly target?: number;
+}
+
+export interface AgentStage {
+  readonly stage: string;
+  readonly tool: string;
+  readonly purpose: string;
+  readonly latencyMs: number;
+}
+
+export interface FeedbackCyclePoint {
+  readonly week: string;
+  readonly precision: number;
+  readonly recall: number;
+  readonly approvedRate: number;
+}
+
+export interface InsightPrediction {
+  readonly partNumber: string;
+  readonly risk: number;
+  readonly forecastRate: number;
+  readonly recommendation: string;
+  readonly impactDays: number;
+}
+
+export interface PowerBiAsset {
+  readonly title: string;
+  readonly description: string;
+  readonly embedUrl: string;
+}
+
+export interface IngestionVolumePoint {
+  readonly label: string;
+  readonly value: number;
+}
+
+export interface IngestionQualityPoint {
+  readonly source: string;
+  readonly sla: number;
 }
 
 @Injectable({
@@ -19,24 +88,18 @@ export class IntegrationDataService {
 
   async getShortageSignals(): Promise<ReadonlyArray<PartShortageSignal>> {
     const config = this.configService.runtimeConfig;
-
-    if (config.integrations.useApi) {
-      try {
-        const apiResult = await firstValueFrom(
-          this.http.get<ReadonlyArray<PartShortageSignal>>(config.integrations.endpoints.shortageSignals)
-        );
-        if (apiResult && apiResult.length > 0) {
-          return apiResult;
-        }
-      } catch {
-        // Fallback to asset data when API is unavailable.
-      }
+    if (!config.integrations.useApi) {
+      return [];
     }
 
-    const fallbackResult = await firstValueFrom(
-      this.http.get<ReadonlyArray<PartShortageSignal>>(config.integrations.fallbackAssets.shortageSignals)
-    );
-    return fallbackResult ?? [];
+    try {
+      const apiResult = await firstValueFrom(
+        this.http.get<ReadonlyArray<PartShortageSignal>>(config.integrations.endpoints.shortageSignals)
+      );
+      return apiResult ?? [];
+    } catch {
+      return [];
+    }
   }
 
   async submitSpmFeedback(feedback: SpmFeedback): Promise<boolean> {
@@ -59,38 +122,79 @@ export class IntegrationDataService {
   async getDataAgentPrompts(): Promise<ReadonlyArray<PromptCategory>> {
     const config = this.configService.runtimeConfig;
 
-    if (config.integrations.useApi) {
-      try {
-        const apiResult = await firstValueFrom(
-          this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.endpoints.dataAgentPrompts)
-        );
-        if (apiResult && apiResult.length > 0) {
-          return apiResult;
-        }
-      } catch {
-        // Fallback to local prompt catalog when API is unavailable.
-      }
+    if (!config.integrations.useApi) {
+      return [];
     }
 
-    const fallbackResult = await firstValueFrom(
-      this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.fallbackAssets.dataAgentPrompts)
-    );
-    return fallbackResult ?? [];
+    try {
+      const apiResult = await firstValueFrom(
+        this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.endpoints.dataAgentPrompts)
+      );
+      return apiResult ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  async getDataflowSteps(): Promise<ReadonlyArray<DataflowStep>> {
+    return this.queryLakehouseTopic<DataflowStep>('dataflowSteps');
+  }
+
+  async getMlProblems(): Promise<ReadonlyArray<MlProblemSummary>> {
+    return this.queryLakehouseTopic<MlProblemSummary>('mlProblems');
+  }
+
+  async getIngestionVolume(): Promise<ReadonlyArray<IngestionVolumePoint>> {
+    return this.queryLakehouseTopic<IngestionVolumePoint>('ingestionVolume');
+  }
+
+  async getIngestionQuality(): Promise<ReadonlyArray<IngestionQualityPoint>> {
+    return this.queryLakehouseTopic<IngestionQualityPoint>('ingestionQuality');
+  }
+
+  async getFeatureImportance(): Promise<ReadonlyArray<FeatureImportance>> {
+    return this.queryLakehouseTopic<FeatureImportance>('featureImportance');
+  }
+
+  async getCoefficientMatrix(): Promise<ReadonlyArray<CoefficientPoint>> {
+    return this.queryLakehouseTopic<CoefficientPoint>('coefficientMatrix');
+  }
+
+  async getTrainingMetrics(): Promise<ReadonlyArray<TrainingMetric>> {
+    return this.queryLakehouseTopic<TrainingMetric>('trainingMetrics');
+  }
+
+  async getAgentStages(): Promise<ReadonlyArray<AgentStage>> {
+    return this.queryLakehouseTopic<AgentStage>('agentStages');
+  }
+
+  async getRecentFeedback(partNumber?: string): Promise<ReadonlyArray<SpmFeedback>> {
+    return this.queryLakehouseTopic<SpmFeedback>('recentFeedback', partNumber);
   }
 
   async getPredictionsInsights(): Promise<ReadonlyArray<InsightPrediction>> {
-    return this.queryLakehouse<InsightPrediction>('predictionsInsights');
+    return this.queryLakehouseTopic<InsightPrediction>('predictionsInsights');
   }
 
   async getFeedbackLearning(partNumber?: string): Promise<ReadonlyArray<FeedbackCyclePoint>> {
-    return this.queryLakehouse<FeedbackCyclePoint>('feedbackLearning', partNumber);
+    return this.queryLakehouseTopic<FeedbackCyclePoint>('feedbackLearning', partNumber);
   }
 
   async getPowerBiAssets(partNumber?: string): Promise<ReadonlyArray<PowerBiAsset>> {
-    return this.queryLakehouse<PowerBiAsset>('powerBiAssets', partNumber);
+    return this.queryLakehouseTopic<PowerBiAsset>('powerBiAssets', partNumber);
   }
 
-  private async queryLakehouse<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
+  private resolveTopic(topicKey: string): string {
+    const config = this.configService.runtimeConfig;
+    return config.integrations.topics?.[topicKey as keyof NonNullable<typeof config.integrations.topics>] ?? topicKey;
+  }
+
+  private async queryLakehouseTopic<T>(topicKey: string, partNumber?: string): Promise<ReadonlyArray<T>> {
+    const topic = this.resolveTopic(topicKey);
+    return this.queryLakehouseByTopic<T>(topic, partNumber);
+  }
+
+  private async queryLakehouseByTopic<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
     const config = this.configService.runtimeConfig;
 
     if (!config.integrations.useApi) {

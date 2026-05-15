@@ -1,0 +1,82 @@
+name: 02 - Dataflow Model Train
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_dir:
+        description: Directory containing OneLake extract CSVs
+        required: false
+        type: string
+        default: fabric/output/onelake_extract
+      output_dir:
+        description: Directory to write model artifacts
+        required: false
+        type: string
+        default: fabric/output/model_artifacts
+  push:
+    branches:
+      - main
+    paths:
+      - fabric/notebooks/**
+      - requirements.txt
+      - .github/workflows/02-dataflow-model-train.yml
+
+permissions:
+  contents: read
+
+jobs:
+  train-models:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+
+      - name: Resolve data paths
+        id: paths
+        shell: bash
+        run: |
+          INPUT_DIR="${{ inputs.input_dir || 'fabric/output/onelake_extract' }}"
+          OUTPUT_DIR="${{ inputs.output_dir || 'fabric/output/model_artifacts' }}"
+          echo "input_dir=$INPUT_DIR" >> "$GITHUB_OUTPUT"
+          echo "output_dir=$OUTPUT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Train models when OneLake extract is available
+        shell: bash
+        run: |
+          INPUT_DIR="${{ steps.paths.outputs.input_dir }}"
+          OUTPUT_DIR="${{ steps.paths.outputs.output_dir }}"
+          if [ -f "$INPUT_DIR/ecc.zspm_shortages.csv" ] && [ -f "$INPUT_DIR/ecc.zspm_shortages_feedback.csv" ]; then
+            python fabric/notebooks/train_shortage_model.py --input-dir "$INPUT_DIR" --output-dir "$OUTPUT_DIR" --target-accuracy 0.95 --min-feedback-rows 500
+          else
+            echo "OneLake extract not found in $INPUT_DIR. Skipping training run."
+          fi
+
+      - name: Check model artifact directory
+        id: artifact-check
+        shell: bash
+        run: |
+          OUTPUT_DIR="${{ steps.paths.outputs.output_dir }}"
+          if [ -d "$OUTPUT_DIR" ] && [ -n "$(find "$OUTPUT_DIR" -type f -print -quit)" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload model artifacts when present
+        if: ${{ steps.artifact-check.outputs.exists == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabric-iq-model-artifacts
+          path: ${{ steps.paths.outputs.output_dir }}/

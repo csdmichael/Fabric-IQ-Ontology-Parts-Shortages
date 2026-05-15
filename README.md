@@ -12,13 +12,13 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 5. [Technology Stack](#technology-stack)
 6. [Machine Learning Problem Definition](#machine-learning-problem-definition)
 7. [Model Architecture and Algorithms](#model-architecture-and-algorithms)
-8. [Notebook Implementations](#notebook-implementations)
-9. [Model Training and Evaluation](#model-training-and-evaluation)
-10. [Data Model Coverage](#data-model-coverage)
-11. [Execution Runbook](#execution-runbook)
-12. [Repository Structure](#repository-structure)
-13. [Configuration](#configuration)
-14. [Deployment](#deployment)
+8. [Implementation Assets](#implementation-assets)
+9. [Data Model Coverage](#data-model-coverage)
+10. [Execution Runbook](#execution-runbook)
+11. [Configuration](#configuration)
+12. [Deployment](#deployment)
+13. [CI/CD Workflows](#cicd-workflows)
+14. [Repository Structure](#repository-structure)
 15. [Operational Best Practices](#operational-best-practices)
 16. [License and Attribution](#license-and-attribution)
 
@@ -112,7 +112,7 @@ Goal:
 - Outcome model: predicts success probability for action-context pair
 - Ranking: top-k recommendations scored by composite of policy and success probabilities
 
-## Notebook Implementations
+## Implementation Assets
 Primary implementation is split across three dedicated notebooks, one per ML problem:
 
 - Forecasting notebook:
@@ -127,6 +127,29 @@ Primary implementation is split across three dedicated notebooks, one per ML pro
   - [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb)
   - trains policy and outcome models and generates ranked recommendations
   - outputs: `fabric/output/model_artifacts/recommender/recommender_policy.joblib`, `fabric/output/model_artifacts/recommender/recommender_outcome.joblib`, `fabric/output/model_artifacts/recommender/recommendation_samples.csv`, `fabric/output/model_artifacts/recommender/recommender_metrics.json`
+
+Optional orchestration script:
+- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
+
+### Training Artifacts
+- `fabric/output/model_artifacts/forecast_t_plus_1.joblib`
+- `fabric/output/model_artifacts/forecast_metrics.json`
+- `fabric/output/model_artifacts/risk/risk_binary.joblib`
+- `fabric/output/model_artifacts/risk/risk_severity.joblib`
+- `fabric/output/model_artifacts/risk/risk_metrics.json`
+- `fabric/output/model_artifacts/recommender/recommender_policy.joblib`
+- `fabric/output/model_artifacts/recommender/recommender_outcome.joblib`
+- `fabric/output/model_artifacts/recommender/recommendation_samples.csv`
+- `fabric/output/model_artifacts/recommender/recommender_metrics.json`
+- `fabric/output/model_artifacts/training_metrics.json` (script-based run)
+
+Evaluation guidance:
+- compare precision and recall between runs
+- trace model changes against data manifest versions
+- include SPM feedback outcomes in retraining cycles
+
+POC-only dataset generation note:
+- for demo environments without enterprise OneLake data, use [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py) to create synthetic inputs into an alternate training folder
 
 ## Data Model Coverage
 Domain coverage includes all planned operational objects plus feedback pathways:
@@ -161,71 +184,57 @@ type fabric/output/model_artifacts/training_metrics.json
 - Register model artifacts for scoring workflows.
 - Publish prediction and recommendation outputs to Fabric serving layers.
 
-## Model Training and Evaluation
-Primary training assets:
-- [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb)
-- [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb)
-- [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb)
-
-Optional one-command orchestration script:
-- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
-
-### Multi-Model Components
-- Forecasting model:
-  - objective: predict next-day shortage rate at plant level (`t+1`)
-  - algorithm: `GradientBoostingRegressor`
-  - metrics: MAE, RMSE, R2
-- Risk models:
-  - binary risk classifier (`is_shortage`)
-  - severity classifier (`severity`)
-  - algorithm: `RandomForestClassifier`
-  - metrics: accuracy, F1, class-level report
-- Action recommender models:
-  - policy model (historical action prediction)
-  - outcome model (success probability for action-context pair)
-  - ranking output: top-k recommended actions using composite score
-
-### Training Artifacts
-- `fabric/output/model_artifacts/forecast_t_plus_1.joblib`
-- `fabric/output/model_artifacts/forecast_metrics.json`
-- `fabric/output/model_artifacts/risk/risk_binary.joblib`
-- `fabric/output/model_artifacts/risk/risk_severity.joblib`
-- `fabric/output/model_artifacts/risk/risk_metrics.json`
-- `fabric/output/model_artifacts/recommender/recommender_policy.joblib`
-- `fabric/output/model_artifacts/recommender/recommender_outcome.joblib`
-- `fabric/output/model_artifacts/recommender/recommendation_samples.csv`
-- `fabric/output/model_artifacts/recommender/recommender_metrics.json`
-- `fabric/output/model_artifacts/training_metrics.json` (script-based run)
-
-Evaluation guidance:
-- compare precision and recall between runs
-- trace model changes against data manifest versions
-- include SPM feedback outcomes in retraining cycles
-
-POC-only dataset generation note:
-- for demo environments without enterprise OneLake data, use [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py) to create synthetic inputs into an alternate training folder
-
-## Repository Structure
-```text
-docs/
-  Prompts.txt
-  architecture/
-fabric/
-  config/
-  deploy/
-  notebooks/
-  ontology/
-  output/
-  sql/
-scripts/
-src/
-```
-
 ## Configuration
 Primary config files:
 - [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
 - [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
 - [src/assets/config/app-config.json](src/assets/config/app-config.json)
+
+### [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
+Purpose:
+- runtime settings for Fabric workspace targeting and AI pipeline execution context
+
+Key sections:
+- `workspace`: workspace ID, lakehouse, warehouse, and environment name
+- `integrations`: runtime API/provider toggles used by pipeline services
+- `aiAgent`: model endpoint and confidence targets
+
+Customer updates:
+- set customer Fabric workspace identifiers
+- set environment-specific service endpoints
+- align model confidence and operational thresholds
+
+### [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
+Purpose:
+- deployment-time targets for tenant-specific resource binding and deployment scripts
+
+Key sections:
+- Fabric workspace and item targets used during deployment
+- Power BI target URL and related deployment bindings
+
+Customer updates:
+- replace with customer tenant and workspace deployment values
+- keep this file environment-specific (dev, test, prod variants)
+
+### [src/assets/config/app-config.json](src/assets/config/app-config.json)
+Purpose:
+- UI runtime contract used by Angular pages and integration services
+
+Key sections:
+- `azure`, `network`, `fabric`: tenant and environment metadata displayed/used in UI
+- `integrations.endpoints`: API endpoints for shortage signals, feedback, prompts, and lakehouse query
+- `integrations.topics`: topic mapping for all data-driven pages (dataflow, features, training, predictions, agent orchestration, feedback, Power BI)
+- `powerBi`: filter table/column used for drill-through filtering from Predictions to Power BI
+
+Customer updates:
+- map endpoint URLs to customer API gateway/services
+- map topics to customer OneLake query contracts
+- map Power BI table/column names to customer semantic model
+
+### Configuration Design Rules
+- all tenant-specific IDs, endpoints, and bindings must stay in config files
+- workflow and deployment logic should read configuration, not hardcode customer values
+- when onboarding a new customer, copy config per environment and update only values, not code
 
 Current runtime highlights:
 - workspace: `2b2c447d-86e1-4982-a5b6-09d2e0f3482d`
@@ -250,6 +259,54 @@ powershell -ExecutionPolicy Bypass -File fabric/deploy/deploy-fabric-components.
 Create/update:
 ```powershell
 powershell -ExecutionPolicy Bypass -File fabric/deploy/deploy-fabric-components.ps1
+```
+
+## CI/CD Workflows
+Workflows are numbered by end-to-end dataflow stage to simplify customer onboarding and operations.
+
+1. 01 - Dataflow Validate
+- file: [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml)
+- purpose: validates UI build, Python module compilation, and workflow YAML quality checks
+
+2. 02 - Dataflow Model Train
+- file: [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml)
+- purpose: executes model training when OneLake extract CSVs are present and publishes artifacts
+
+3. 03 - Dataflow Deploy Fabric
+- file: [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml)
+- purpose: deploys Fabric components with optional what-if mode
+
+4. 04 - Dataflow Deploy API
+- file: [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml)
+- purpose: validates, packages, and deploys API when `api/` exists
+
+5. 05 - Dataflow Deploy UI
+- file: [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml)
+- purpose: syncs config, builds UI, publishes artifact, and deploys web app
+
+6. 06 - Dataflow Smoke Test
+- file: [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml)
+- purpose: validates required config contract and optionally probes deployed UI/API endpoints
+
+Customer integration model:
+- update [src/assets/config/app-config.json](src/assets/config/app-config.json) and [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
+- load customer data to OneLake and expose configured API topics
+- run workflows in numeric order for deterministic release progression
+
+## Repository Structure
+```text
+docs/
+  Prompts.txt
+  architecture/
+fabric/
+  config/
+  deploy/
+  notebooks/
+  ontology/
+  output/
+  sql/
+scripts/
+src/
 ```
 
 ## Operational Best Practices
