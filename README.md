@@ -1,9 +1,13 @@
 # Fabric IQ Ontology | Part Shortages Intelligence
 
+![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
+
+Core flow: Source systems -> deterministic object generation -> validation evidence -> Fabric ingestion -> Warehouse -> multi-model training -> predictive and prescriptive outputs.
+
 ## Table of Contents
 1. [Overview](#overview)
 2. [Objectives](#objectives)
-3. [Architecture](#architecture)
+3. [Architecture Diagram](#architecture-diagram)
 4. [Re-Architected Data Pipeline](#re-architected-data-pipeline)
 5. [Data Model Coverage](#data-model-coverage)
 6. [Data Quality and Accuracy Controls](#data-quality-and-accuracy-controls)
@@ -35,7 +39,7 @@ This repository has been fully aligned to a single authoritative synthetic data 
 - Use Fabric-native ingestion for reliability at scale.
 - Keep runtime and environment values in config files.
 
-## Architecture
+## Architecture Diagram
 ### Core Architecture Documents
 - [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md)
 - [docs/architecture/data-model.md](docs/architecture/data-model.md)
@@ -54,6 +58,9 @@ This repository has been fully aligned to a single authoritative synthetic data 
 ## Re-Architected Data Pipeline
 ### Authoritative Generator
 - [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py)
+
+### Authoritative Multi-Model Trainer
+- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
 
 ### Pipeline Stages
 1. Generate full object set to CSV files.
@@ -137,14 +144,43 @@ Use Fabric Copy Job or Fabric Data Pipeline from the staged files.
 ### 4. Post-Load Validation Queries
 Verify key tables and relationship paths in Warehouse before downstream consumption.
 
+### 5. Train Full Multi-Model Pipeline
+```bash
+python fabric/notebooks/train_shortage_model.py --input-dir fabric/output/objects --output-dir fabric/output/model_artifacts --target-accuracy 0.95 --min-feedback-rows 500
+```
+
 ## Model Training and Evaluation
 Training script:
 - [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
 
-Run training against generated data:
+Train all models against generated object set:
 ```bash
-python fabric/notebooks/train_shortage_model.py --input-file fabric/output/objects/ecc.zspm_shortages.csv --target-accuracy 0.95
+python fabric/notebooks/train_shortage_model.py --input-dir fabric/output/objects --output-dir fabric/output/model_artifacts --target-accuracy 0.95 --min-feedback-rows 500
 ```
+
+### Multi-Model Components
+- Forecasting model:
+  - objective: predict next-day shortage rate at plant level (`t+1`)
+  - algorithm: `GradientBoostingRegressor`
+  - metrics: MAE, RMSE, R2
+- Risk models:
+  - binary risk classifier (`is_shortage`)
+  - severity classifier (`severity`)
+  - algorithm: `RandomForestClassifier`
+  - metrics: accuracy, F1, class-level report
+- Action recommender models:
+  - policy model (historical action prediction)
+  - outcome model (success probability for action-context pair)
+  - ranking output: top-k recommended actions using composite score
+
+### Training Artifacts
+- `fabric/output/model_artifacts/risk_binary.joblib`
+- `fabric/output/model_artifacts/risk_severity.joblib`
+- `fabric/output/model_artifacts/forecast_t_plus_1.joblib`
+- `fabric/output/model_artifacts/recommender_policy.joblib`
+- `fabric/output/model_artifacts/recommender_outcome.joblib`
+- `fabric/output/model_artifacts/recommendation_samples.csv`
+- `fabric/output/model_artifacts/training_metrics.json`
 
 Evaluation guidance:
 - compare precision and recall between runs
