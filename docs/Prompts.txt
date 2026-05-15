@@ -1,29 +1,19 @@
-FABRIC IQ PART SHORTAGES CATALOG
+FABRIC IQ REGENERATION PROMPT PACK
 Version: 2026-05-15
 
-1) USE CASE SUMMARY
-- Predict when parts will run in shortages.
-- Categorize shortage severity and required action.
-- Keep Supplier Business Manager (SPM) in the approval loop.
-- Recommend recovery paths for missing parts.
-- Implement feedback loop to improve model outcomes.
-- Generate 2 years (730 days) of data for training.
-- Target model accuracy: 95%.
-- Use Microsoft Fabric as system of data and analytics.
-- Implement Fabric ontology for business context.
+PURPOSE
+- This file is the canonical prompt catalog for coding assistants to regenerate the full Fabric IQ application.
+- Run prompts in numeric sequence for deterministic reconstruction.
+- Keep implementation config-driven and customer-portable.
 
-2) IMPLEMENTATION RULES
-- Keep all endpoints and runtime values in config files only.
-- Reuse existing resources in resource group ai-myaacoub where applicable.
-- Use existing private endpoints and private VNets for data plane services.
-- Keep UI internet-accessible.
-- Maintain one README with architecture, diagrams, structure, technologies, data model, and best practices.
-- Keep README table of contents accurate after each update.
-- Keep architecture artifacts under docs/ and reference them from README.
-- Include license attribution for Michael Yaacoub at Microsoft.
-- Keep this prompts catalog organized and updated.
+GLOBAL CONSTRAINTS
+- No hardcoded tenant/customer values in source code.
+- Endpoints, topic maps, and environment values must be in config files only.
+- Use Microsoft Fabric OneLake + Warehouse as system of record.
+- Keep UI, model, workflow, and deployment layers integrated end-to-end.
+- Keep README as single source of architecture and operations documentation.
 
-3) SOURCE TABLES FOR DATA GENERATION
+SOURCE TABLES (ONE LAKE/FABRIC DOMAIN)
 - ecc.afko
 - ecc.afpo
 - ecc.aufk
@@ -69,23 +59,73 @@ Version: 2026-05-15
 - eng.zt_iplm_problem_report
 - eng.zt_iplm_part_pr
 
-4) UI REQUIREMENTS
-- Build with Ionic + Angular + TypeScript.
-- Support responsive web, tablet, and mobile layouts.
-- Include Fabric Data Agent prompts page with one-click copy and execute behavior.
-- Include exactly 30 categorized sample prompts.
-- Include Agent Packaging page with zip and Teams Dev Portal import guidance.
-- Add Microsoft logo in header and footer identity.
-- Add identity for Michael Yaacoub with LinkedIn and GitHub links.
-- Left navigation sections:
-  - Source Data
-  - Reports & Dashboards
-  - AI Agents
-- Include branded sidebar header: Fabric IQ with subtitle.
-- Keep hamburger menu visible in app header for mobile navigation.
+REGENERATION PROMPTS (RUN IN ORDER)
 
-5) CURATED FABRIC AGENT PROMPTS (30)
-Source Data:
+PROMPT 01 - SOLUTION FOUNDATION
+"Create a Microsoft Fabric shortages intelligence solution with ontology-driven architecture, predictive and prescriptive AI, and human approval loop. Ensure solution supports forecasting, classification, recommendation, and continuous learning from feedback."
+
+PROMPT 02 - PROJECT STRUCTURE
+"Scaffold and organize folders for docs, fabric config/deploy/notebooks/ontology/sql/output, src Angular UI, scripts, and GitHub workflows. Keep structure production-ready and customer-portable."
+
+PROMPT 03 - ONTOLOGY LAYER
+"Implement Fabric ontology in Turtle format for parts, suppliers, plants, shortages, recommendations, and feedback entities. Include semantic relationships needed for traceability and AI explainability."
+
+PROMPT 04 - SEMANTIC MODEL LAYER
+"Implement Fabric semantic model artifacts that map curated shortage facts and dimensions, define key measures/KPIs, and support Power BI and agent retrieval scenarios."
+
+PROMPT 05 - DATAFLOW CONTRACTS
+"Implement end-to-end dataflow contracts for ingestion, feature engineering, model training, predictions, agent orchestration, visualization, and feedback loop topics. Ensure contracts are config-driven."
+
+PROMPT 06 - TRAINING NOTEBOOKS
+"Create three ML notebooks: forecasting, risk classification, and action recommender. Persist artifacts and metrics in output folders."
+
+PROMPT 07 - ORCHESTRATION SCRIPT
+"Implement script-based orchestration to train all models in sequence from OneLake extract input and publish unified metrics artifact."
+
+PROMPT 08 - UI SHELL
+"Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure that matches full architecture dataflow."
+
+PROMPT 09 - HOME PAGE
+"Implement home page with architecture image at top, use case summary, dataflow explanation, ML problem definition, algorithms used, and interactive expand/collapse sections."
+
+PROMPT 10 - DATA DRIVEN PAGES
+"Implement pages for ingestion, feature engineering, model training, predictions, agent orchestration, visualization, feedback learning, and Power BI. Use charting and render only API/topic-driven data."
+
+PROMPT 11 - POWER BI INTEGRATION
+"Implement Power BI reports page with embed URLs loaded from API/config and part-level drill-through filtering from predictions."
+
+PROMPT 12 - AGENT LAYER IN UI
+"Add AI Agents category in left menu and create dedicated agent prompt workspace page with editable prompt textbox, copy action, execute action against chat assistant endpoint, and prompt history panel."
+
+PROMPT 13 - 50 SAMPLE AGENT PROMPTS
+"Populate agent prompt workspace with 50 prompts across Source Data, Reports and Dashboards, Prediction and Prescriptive, and Feedback and Learning. Support click-to-load, copy, edit, and execute."
+
+PROMPT 14 - FOUNDRY AGENT INTEGRATION
+"Integrate Azure Foundry agent layer using project endpoint https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default and managed identity authentication pattern through backend/API layer."
+
+PROMPT 15 - MANAGED IDENTITY AND RBAC
+"Implement managed identity and RBAC deployment configuration for Foundry and Fabric access, including role assignment steps and least-privilege defaults."
+
+PROMPT 16 - WORKFLOW AUTOMATION
+"Implement numbered GitHub workflows by dataflow stage: validate, model-train, deploy-fabric, deploy-api, deploy-ui, smoke-test. Ensure optional components fail gracefully when absent."
+
+PROMPT 17 - CONFIG-ONLY ONBOARDING
+"Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
+
+PROMPT 18 - README DOCUMENTATION
+"Generate a complete README with clickable TOC, architecture diagram at top, diagram gallery, dataflow sequence, model/ontology/semantic layer, UI pages, agent layer, workflows, config guide, RBAC, and deployment runbook."
+
+PROMPT 19 - DIAGRAM VISIBILITY
+"Display and reference all architecture diagrams from docs/architecture in README in logical dataflow order."
+
+PROMPT 20 - VERIFICATION LOOP
+"Run build/test/validation loop: compile Python modules, build Angular app, lint/parse workflow YAML, and validate config contracts. Fix issues and rerun until clean."
+
+PROMPT 21 - HANDOFF PACKAGE
+"Produce customer handoff checklist: config values to set, required secrets, required RBAC roles, data topic contract list, workflow execution order, and smoke-test steps."
+
+AGENT PROMPT DATASET (50)
+Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
 2. Correlate ecc.mard and ecc.marc to detect low stock materials with high demand.
 3. List suppliers in mdm.supplier with rising lead time over the last 8 weeks.
@@ -96,27 +136,56 @@ Source Data:
 8. Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.
 9. List material valuation anomalies from ecc.mbew for shortage-critical items.
 10. Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing.
+11. Show demand/onhand variance by material and plant for the last 30 days.
+12. Identify parts where lead time increased while onhand dropped week over week.
 
-Reports & Dashboards:
-11. Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.
-12. Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.
-13. Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.
-14. Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.
-15. Rank top 25 parts likely to cause production slips in next 14 days.
-16. Create variance dashboard comparing forecast and actual usage by material family.
-17. Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.
-18. Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.
-19. Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.
-20. Provide executive summary of shortage paths and expected impact by site.
+Category: Reports and Dashboards
+13. Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.
+14. Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.
+15. Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.
+16. Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.
+17. Rank top 25 parts likely to cause production slips in next 14 days.
+18. Create variance dashboard comparing forecast and actual usage by material family.
+19. Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.
+20. Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.
+21. Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.
+22. Provide executive summary of shortage paths and expected impact by site.
+23. Build supplier-plant reliability matrix with delay and quality penalty signals.
+24. Show weekly trend of critical shortages and approved mitigation paths.
 
-AI Agents:
-21. Predict shortage probability for each material over next 30 days and classify severity.
-22. Recommend best remediation path for each critical shortage with confidence score.
-23. Simulate impact if Supplier Business Manager approves alternate sourcing path A.
-24. Draft agent-to-SPM approval package for parts above 0.8 shortage probability.
-25. Summarize why model predicted critical shortage for MAT-PMP-6015.
-26. Ingest new SPM feedback and retrain shortage scoring weights.
-27. Detect feedback drift where accepted recommendations underperform outcomes.
-28. Generate top 10 intervention opportunities to prevent line-down events this week.
-29. Compare model precision and recall before and after latest feedback cycle.
-30. Prepare Teams-ready daily digest for AI shortage agent actions and approvals.
+Category: Prediction and Prescriptive AI
+25. Predict shortage probability for each material over next 30 days and classify severity.
+26. Recommend best remediation path for each critical shortage with confidence score.
+27. Simulate impact if Supplier Business Manager approves alternate sourcing path A.
+28. Draft agent-to-SPM approval package for parts above 0.8 shortage probability.
+29. Summarize why model predicted critical shortage for MAT-PMP-6015.
+30. Generate top 10 intervention opportunities to prevent line-down events this week.
+31. Compare forecasted shortage rate versus realized shortage rate by plant.
+32. Rank which features most influenced current risk score for selected material.
+33. Recommend top 3 actions with expected success probability and time-to-impact.
+34. Show confidence degradation for predictions older than 7 days.
+35. Identify where recommendation policy and outcome model disagree most.
+36. Generate scenario analysis for expedited freight versus alternate supplier path.
+37. Detect high-risk parts with no approved mitigation path in last 14 days.
+
+Category: Feedback and Continuous Learning
+38. Ingest new SPM feedback and retrain shortage scoring weights.
+39. Detect feedback drift where accepted recommendations underperform outcomes.
+40. Compare model precision and recall before and after latest feedback cycle.
+41. Prepare Teams-ready daily digest for AI shortage agent actions and approvals.
+42. Show approval rate by approver and path type over the last 8 weeks.
+43. Detect recurring rejected recommendations and summarize root causes.
+44. List feedback entries with delayed outcome closure beyond SLA.
+45. Compare approved path outcomes by plant and supplier segment.
+46. Identify model retraining windows with statistically significant improvement.
+47. Show false-positive and false-negative shortage predictions by severity class.
+48. Recommend threshold adjustments to improve recall for critical class.
+49. Generate weekly model governance summary with drift and bias checks.
+50. Produce audit-ready trace for one shortage case from prediction to approval to outcome.
+
+PROMPT QUALITY CHECKLIST
+- Prompt has explicit scope (feature/module/workflow)
+- Prompt references config-driven behavior
+- Prompt references expected artifacts/pages/files
+- Prompt includes validation expectation (build/test/lint/smoke)
+- Prompt avoids hardcoded tenant/resource secrets
