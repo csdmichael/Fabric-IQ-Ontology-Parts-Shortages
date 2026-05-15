@@ -1,0 +1,55 @@
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/display.css';
+@import '@ionic/angular/css/padding.css';
+@import '@ionic/angular/css/float-elements.css';
+@import '@ionic/angular/css/text-alignment.css';
+@import '@ionic/angular/css/text-transformation.css';
+@import '@ionic/angular/css/flex-utils.css';
+
+:root {
+  --ion-color-primary: #006a6b;
+  --ion-color-primary-rgb: 0, 106, 107;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #005d5e;
+  --ion-color-primary-tint: #1a797a;
+
+  --ion-color-secondary: #dd5f35;
+  --ion-color-secondary-rgb: 221, 95, 53;
+  --ion-color-secondary-contrast: #ffffff;
+
+  --ion-font-family: 'Archivo', 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ion-font-family);
+  color: #1b2f2b;
+}
+
+code,
+pre {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+
+.card-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.glass-card {
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 18px 40px -30px rgba(16, 40, 36, 0.52);
+  padding: 1rem;
+}

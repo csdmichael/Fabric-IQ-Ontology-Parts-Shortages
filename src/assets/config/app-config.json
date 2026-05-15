@@ -1,0 +1,43 @@
+{
+  "environment": "dev",
+  "azure": {
+    "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
+    "resourceGroup": "ai-myaacoub",
+    "location": "eastus"
+  },
+  "network": {
+    "privateVnetName": "vnet-fabric-data-plane",
+    "privateDnsZone": "privatelink.fabric.microsoft.com",
+    "privateEndpointResourceIds": [
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-lakehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse"
+    ],
+    "uiPublicBaseUrl": "https://fabriciq-shortages.azurewebsites.net"
+  },
+  "fabric": {
+    "workspaceId": "38362838-0531-4215-89af-a8a79221b545",
+    "lakehouseName": "lh_part_shortages",
+    "warehouseName": "wh_part_shortages",
+    "semanticModelName": "sm_part_shortages",
+    "ontologyModelPath": "fabric/ontology/fabric_iq_ontology.ttl"
+  },
+  "integrations": {
+    "provider": "fabric",
+    "useApi": true,
+    "endpoints": {
+      "shortageSignals": "https://api.contoso-agent.net/fabric-shortages/shortages/signals",
+      "shortageFeedback": "https://api.contoso-agent.net/fabric-shortages/shortages/feedback",
+      "dataAgentPrompts": "https://api.contoso-agent.net/fabric-shortages/data-agents/prompts",
+      "lakehouseQuery": "https://api.contoso-agent.net/fabric-shortages/lakehouse/query"
+    },
+    "fallbackAssets": {
+      "shortageSignals": "assets/data/sample-shortages.json",
+      "dataAgentPrompts": "assets/data/fabric-agent-prompts.json"
+    }
+  },
+  "aiAgent": {
+    "endpoint": "https://api.contoso-agent.net/fabric-shortages",
+    "modelDeployment": "gpt-4.1-shortages",
+    "confidenceTarget": 0.95
+  }
+}

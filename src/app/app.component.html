@@ -1,0 +1,59 @@
+<ion-app>
+  <ion-menu contentId="main-content" menuId="main-menu" side="start">
+    <ion-header class="menu-header">
+      <div class="brand-wrap">
+        <div class="ms-mark" aria-hidden="true">
+          <span class="sq red"></span>
+          <span class="sq green"></span>
+          <span class="sq blue"></span>
+          <span class="sq yellow"></span>
+        </div>
+        <div>
+          <h1>Operations IQ</h1>
+          <p>Data Platform + Agentic Intelligence</p>
+        </div>
+      </div>
+    </ion-header>
+
+    <ion-content>
+      @for (section of navSections; track section.title) {
+        <div class="menu-section">
+          <h2>{{ section.title }}</h2>
+          <ion-list lines="none">
+            @for (item of section.items; track item.label) {
+              <ion-item [routerLink]="item.path" routerLinkActive="active-item">
+                <ion-icon [name]="item.icon" slot="start"></ion-icon>
+                <ion-label>{{ item.label }}</ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        </div>
+      }
+    </ion-content>
+
+    <ion-footer class="menu-footer">
+      <div class="identity">
+        <p>Built by Michael Yaacoub at Microsoft</p>
+        <div class="links">
+          <a href="https://www.linkedin.com/in/michaelyaacoub" target="_blank" rel="noopener noreferrer">
+            <ion-icon name="logo-linkedin"></ion-icon>
+            LinkedIn
+          </a>
+          <a href="https://github.com/myaacoub" target="_blank" rel="noopener noreferrer">
+            <ion-icon name="logo-github"></ion-icon>
+            GitHub
+          </a>
+        </div>
+      </div>
+    </ion-footer>
+  </ion-menu>
+
+  <ion-header class="top-header">
+    <ion-toolbar>
+      <ion-menu-button slot="start" menu="main-menu"></ion-menu-button>
+      <ion-title>Operations Shortage Intelligence</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <ion-router-outlet id="main-content"></ion-router-outlet>
+</ion-app>

@@ -1,0 +1,122 @@
+FABRIC IQ PART SHORTAGES CATALOG
+Version: 2026-05-15
+
+1) USE CASE SUMMARY
+- Predict when parts will run in shortages.
+- Categorize shortage severity and required action.
+- Keep Supplier Business Manager (SPM) in the approval loop.
+- Recommend recovery paths for missing parts.
+- Implement feedback loop to improve model outcomes.
+- Generate 2 years (730 days) of data for training.
+- Target model accuracy: 95%.
+- Use Microsoft Fabric as system of data and analytics.
+- Implement Fabric ontology for business context.
+
+2) IMPLEMENTATION RULES
+- Keep all endpoints and runtime values in config files only.
+- Reuse existing resources in resource group ai-myaacoub where applicable.
+- Use existing private endpoints and private VNets for data plane services.
+- Keep UI internet-accessible.
+- Maintain one README with architecture, diagrams, structure, technologies, data model, and best practices.
+- Keep README table of contents accurate after each update.
+- Keep architecture artifacts under docs/ and reference them from README.
+- Include license attribution for Michael Yaacoub at Microsoft.
+- Keep this prompts catalog organized and updated.
+
+3) SOURCE TABLES FOR DATA GENERATION
+- ecc.afko
+- ecc.afpo
+- ecc.aufk
+- ecc.jest
+- ecc.eord
+- ecc.zmcmo_lifnr
+- ecc.zspo_location
+- ecc.t001w
+- ecc.zmmfg_plant
+- ecc.zopen_order_com
+- ecc.zmmrr_peg
+- ecc.vbuk
+- ecc.vekp
+- ecc.ztms_hu
+- mdm.supplier
+- mdm.material
+- mdm.functional_location
+- cdm.rpt_mast_snap
+- cdm.rpt_ww_inventory_onhand_snapshot
+- scm.rpt_purchase_orders
+- eng.rpt_matbom_flat
+- quality.rpt_nci_legacy
+- quality.rpt_nce_legacy
+- plan.vw_sobom_explosion
+- ecc.mard
+- ecc.mdtb
+- ecc.mdkp
+- ecc.marc
+- ecc.zpp_lpr_mch_head
+- ecc.zpp_lpr_mch_item
+- ecc.zpp_lpr_mch_detl
+- ecc.zpp_lpr_pom
+- ecc.zpp_lpr_product
+- ecc.zspm_shortages
+- ecc.ekko
+- ecc.zopen_order_po
+- ecc.zsupp_code_mstr
+- ecc.mbew
+- ecc.resb
+- ecc.vbap
+- ecc.zmmforecast
+- ecc.b502
+- eng.zt_iplm_problem_report
+- eng.zt_iplm_part_pr
+
+4) UI REQUIREMENTS
+- Build with Ionic + Angular + TypeScript.
+- Support responsive web, tablet, and mobile layouts.
+- Include Fabric Data Agent prompts page with one-click copy and execute behavior.
+- Include exactly 30 categorized sample prompts.
+- Include Agent Packaging page with zip and Teams Dev Portal import guidance.
+- Add Microsoft logo in header and footer identity.
+- Add identity for Michael Yaacoub with LinkedIn and GitHub links.
+- Left navigation sections:
+  - Source Data
+  - Reports & Dashboards
+  - AI Agents
+- Include branded sidebar header: Fabric IQ with subtitle.
+- Keep hamburger menu visible in app header for mobile navigation.
+
+5) CURATED FABRIC AGENT PROMPTS (30)
+Source Data:
+1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
+2. Correlate ecc.mard and ecc.marc to detect low stock materials with high demand.
+3. List suppliers in mdm.supplier with rising lead time over the last 8 weeks.
+4. Join ecc.resb with ecc.afpo to identify component constraints by production order.
+5. Compare ecc.zopen_order_po against ecc.ekko to flag delayed purchase orders.
+6. Find pegged requirements from ecc.zmmrr_peg likely to fail this month.
+7. Summarize open order commitments in ecc.zopen_order_com by plant and week.
+8. Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.
+9. List material valuation anomalies from ecc.mbew for shortage-critical items.
+10. Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing.
+
+Reports & Dashboards:
+11. Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.
+12. Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.
+13. Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.
+14. Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.
+15. Rank top 25 parts likely to cause production slips in next 14 days.
+16. Create variance dashboard comparing forecast and actual usage by material family.
+17. Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.
+18. Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.
+19. Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.
+20. Provide executive summary of shortage paths and expected impact by site.
+
+AI Agents:
+21. Predict shortage probability for each material over next 30 days and classify severity.
+22. Recommend best remediation path for each critical shortage with confidence score.
+23. Simulate impact if Supplier Business Manager approves alternate sourcing path A.
+24. Draft agent-to-SPM approval package for parts above 0.8 shortage probability.
+25. Summarize why model predicted critical shortage for MAT-PMP-6015.
+26. Ingest new SPM feedback and retrain shortage scoring weights.
+27. Detect feedback drift where accepted recommendations underperform outcomes.
+28. Generate top 10 intervention opportunities to prevent line-down events this week.
+29. Compare model precision and recall before and after latest feedback cycle.
+30. Prepare Teams-ready daily digest for AI shortage agent actions and approvals.

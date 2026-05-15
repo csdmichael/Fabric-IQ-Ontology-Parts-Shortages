@@ -1,0 +1,54 @@
+.dashboard-content {
+  --background: transparent;
+}
+
+.hero {
+  margin-top: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.78rem;
+    color: #045052;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.35rem 0 0.45rem;
+    line-height: 1.15;
+    font-size: clamp(1.5rem, 2.4vw, 2.2rem);
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.55;
+    color: #2a4742;
+  }
+}
+
+.metric {
+  h3 {
+    margin: 0;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #41605a;
+  }
+
+  p {
+    margin: 0.2rem 0 0;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #0f3f3c;
+  }
+}
+
+ion-card {
+  --background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 16px 30px -30px rgba(16, 40, 36, 0.72);
+}
+
+ion-item {
+  --background: transparent;
+}

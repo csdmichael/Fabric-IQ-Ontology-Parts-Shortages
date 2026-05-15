@@ -1,0 +1,85 @@
+{
+  "workspace": {
+    "fabricWorkspaceId": "38362838-0531-4215-89af-a8a79221b545",
+    "lakehouse": "lh_part_shortages",
+    "warehouse": "wh_part_shortages",
+    "environment": "dev"
+  },
+  "azure": {
+    "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
+    "resourceGroup": "ai-myaacoub",
+    "location": "eastus"
+  },
+  "network": {
+    "privateVnet": "vnet-fabric-data-plane",
+    "privateEndpointStrategy": "reuse-existing",
+    "allowPublicUi": true
+  },
+  "training": {
+    "lookbackDays": 730,
+    "targetMetric": "accuracy",
+    "targetValue": 0.95,
+    "labelColumn": "is_shortage",
+    "persistToWeek1LabelWindow": 7
+  },
+  "agent": {
+    "name": "SupplierBusinessManagerAgent",
+    "feedbackTable": "ecc.zspm_shortages_feedback",
+    "maxDailyRecommendations": 300,
+    "humanApprovalRequired": true
+  },
+  "agents": {
+    "orchestrator": {
+      "enabled": true,
+      "dispatchMode": "best-clearing-path"
+    },
+    "supplierIntelligence": {
+      "enabled": true,
+      "staleSupplierUpdateHours": 24
+    },
+    "inventoryRebalancing": {
+      "enabled": true,
+      "crossSiteOptimization": true
+    },
+    "substitutionBom": {
+      "enabled": true,
+      "allowEngineeringFastTrack": true
+    },
+    "demandSignal": {
+      "enabled": true,
+      "autoResolvePppcChanges": true
+    },
+    "escalationDecision": {
+      "enabled": true,
+      "briefTemplate": "decision-brief-v1"
+    }
+  },
+  "resolutionRanking": {
+    "clearingEvents": {
+      "supplier": 5,
+      "internal": 7,
+      "demand": 1
+    },
+    "scoreWeights": {
+      "probabilityOfSuccess": 0.5,
+      "timeToResolve": 0.3,
+      "cost": 0.2
+    }
+  },
+  "integrations": {
+    "sourceSystems": [
+      "SAP",
+      "Kinaxis",
+      "MAST",
+      "SupplierPortal",
+      "PLM",
+      "QMS",
+      "WMS"
+    ],
+    "phase1Required": [
+      "SAP",
+      "Kinaxis",
+      "MAST"
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "category": "Source Data",
+    "prompts": [
+      "Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.",
+      "Correlate ecc.mard and ecc.marc to detect low stock materials with high demand.",
+      "List suppliers in mdm.supplier with rising lead time over the last 8 weeks.",
+      "Join ecc.resb with ecc.afpo to identify component constraints by production order.",
+      "Compare ecc.zopen_order_po against ecc.ekko to flag delayed purchase orders.",
+      "Find pegged requirements from ecc.zmmrr_peg likely to fail this month.",
+      "Summarize open order commitments in ecc.zopen_order_com by plant and week.",
+      "Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.",
+      "List material valuation anomalies from ecc.mbew for shortage-critical items.",
+      "Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing."
+    ]
+  },
+  {
+    "category": "Reports & Dashboards",
+    "prompts": [
+      "Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.",
+      "Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.",
+      "Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.",
+      "Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.",
+      "Rank top 25 parts likely to cause production slips in next 14 days.",
+      "Create variance dashboard comparing forecast and actual usage by material family.",
+      "Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.",
+      "Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.",
+      "Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.",
+      "Provide executive summary of shortage paths and expected impact by site."
+    ]
+  },
+  {
+    "category": "AI Agents",
+    "prompts": [
+      "Predict shortage probability for each material over next 30 days and classify severity.",
+      "Recommend best remediation path for each critical shortage with confidence score.",
+      "Simulate impact if Supplier Business Manager approves alternate sourcing path A.",
+      "Draft agent-to-SPM approval package for parts above 0.8 shortage probability.",
+      "Summarize why model predicted critical shortage for MAT-PMP-6015.",
+      "Ingest new SPM feedback and retrain shortage scoring weights.",
+      "Detect feedback drift where accepted recommendations underperform outcomes.",
+      "Generate top 10 intervention opportunities to prevent line-down events this week.",
+      "Compare model precision and recall before and after latest feedback cycle.",
+      "Prepare Teams-ready daily digest for AI shortage agent actions and approvals."
+    ]
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "partNumber": "MAT-AXL-4421",
+    "plant": "US01",
+    "supplier": "NOVA MICRO SUPPLY",
+    "onHandQty": 112,
+    "demandQty": 340,
+    "leadTimeDays": 38,
+    "qualityRiskScore": 42,
+    "logisticsRiskScore": 58
+  },
+  {
+    "partNumber": "MAT-VLV-1098",
+    "plant": "SG02",
+    "supplier": "PACIFIC PROCESS TECH",
+    "onHandQty": 64,
+    "demandQty": 190,
+    "leadTimeDays": 46,
+    "qualityRiskScore": 55,
+    "logisticsRiskScore": 41
+  },
+  {
+    "partNumber": "MAT-CBL-7702",
+    "plant": "IE03",
+    "supplier": "CIRRUS CABLE SYSTEMS",
+    "onHandQty": 510,
+    "demandQty": 670,
+    "leadTimeDays": 18,
+    "qualityRiskScore": 16,
+    "logisticsRiskScore": 23
+  },
+  {
+    "partNumber": "MAT-PMP-6015",
+    "plant": "US01",
+    "supplier": "ATLAS FLOW DYNAMICS",
+    "onHandQty": 83,
+    "demandQty": 430,
+    "leadTimeDays": 41,
+    "qualityRiskScore": 70,
+    "logisticsRiskScore": 64
+  },
+  {
+    "partNumber": "MAT-SNS-9910",
+    "plant": "MY04",
+    "supplier": "VECTOR NANO COMPONENTS",
+    "onHandQty": 230,
+    "demandQty": 240,
+    "leadTimeDays": 14,
+    "qualityRiskScore": 9,
+    "logisticsRiskScore": 12
+  }
+]

@@ -1,0 +1,64 @@
+import { Injectable } from '@angular/core';
+
+export interface RuntimeConfig {
+  readonly environment: string;
+  readonly azure: {
+    readonly subscriptionId: string;
+    readonly resourceGroup: string;
+    readonly location: string;
+  };
+  readonly network: {
+    readonly privateVnetName: string;
+    readonly privateDnsZone: string;
+    readonly privateEndpointResourceIds: ReadonlyArray<string>;
+    readonly uiPublicBaseUrl: string;
+  };
+  readonly fabric: {
+    readonly workspaceId: string;
+    readonly lakehouseName: string;
+    readonly warehouseName: string;
+    readonly semanticModelName: string;
+    readonly ontologyModelPath: string;
+  };
+  readonly integrations: {
+    readonly provider: string;
+    readonly useApi: boolean;
+    readonly endpoints: {
+      readonly shortageSignals: string;
+      readonly shortageFeedback: string;
+      readonly dataAgentPrompts: string;
+      readonly lakehouseQuery: string;
+    };
+    readonly fallbackAssets: {
+      readonly shortageSignals: string;
+      readonly dataAgentPrompts: string;
+    };
+  };
+  readonly aiAgent: {
+    readonly endpoint: string;
+    readonly modelDeployment: string;
+    readonly confidenceTarget: number;
+  };
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AppConfigService {
+  private config: RuntimeConfig | undefined;
+
+  async load(): Promise<void> {
+    const response: Response = await fetch('assets/config/app-config.json');
+    if (!response.ok) {
+      throw new Error(`Failed to load runtime configuration. Status: ${response.status}`);
+    }
+    this.config = (await response.json()) as RuntimeConfig;
+  }
+
+  get runtimeConfig(): RuntimeConfig {
+    if (!this.config) {
+      throw new Error('Runtime configuration was requested before initialization completed.');
+    }
+    return this.config;
+  }
+}

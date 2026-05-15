@@ -1,0 +1,46 @@
+name: Deploy Fabric Components
+
+on:
+  workflow_dispatch:
+    inputs:
+      what_if:
+        description: Run in what-if mode only
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - fabric/**
+      - .github/workflows/deploy-fabric.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-fabric:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy Fabric components (what-if)
+        if: ${{ inputs.what_if == true }}
+        shell: pwsh
+        run: |
+          ./fabric/deploy/deploy-fabric-components.ps1 -WhatIf
+
+      - name: Deploy Fabric components
+        if: ${{ inputs.what_if != true }}
+        shell: pwsh
+        run: |
+          ./fabric/deploy/deploy-fabric-components.ps1

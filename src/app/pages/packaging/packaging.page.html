@@ -1,0 +1,49 @@
+<ion-content class="packaging-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12" sizeLg="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Agent Packaging Workflow</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ol>
+              @for (step of packageSteps; track step) {
+                <li>{{ step }}</li>
+              }
+            </ol>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeLg="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Required Package Contents</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-list>
+              @for (file of packageFiles; track file) {
+                <ion-item>
+                  <ion-label>{{ file }}</ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card">
+          <h2>Teams Dev Portal Import Guidance</h2>
+          <p>
+            Use the imported zip package in Teams Developer Portal to validate app identity,
+            permissions, and tenant distribution settings. Keep all URLs and API endpoints in
+            environment configuration files only.
+          </p>
+        </section>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

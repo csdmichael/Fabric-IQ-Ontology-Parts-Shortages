@@ -1,0 +1,28 @@
+@prefix fiq: <https://fabriciq.example.org/ontology#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+fiq:Material a fiq:Entity .
+fiq:Supplier a fiq:Entity .
+fiq:Plant a fiq:Entity .
+fiq:ProductionOrder a fiq:Entity .
+fiq:ShortageEvent a fiq:Entity .
+fiq:RecommendationPath a fiq:Entity .
+fiq:FeedbackEvent a fiq:Entity .
+
+fiq:belongsToPlant a fiq:Relationship .
+fiq:providedBySupplier a fiq:Relationship .
+fiq:drivesShortageRisk a fiq:Relationship .
+fiq:hasRecommendationPath a fiq:Relationship .
+fiq:approvedBySPM a fiq:Relationship .
+
+fiq:shortageProbability a fiq:Metric ;
+  fiq:dataType xsd:decimal .
+
+fiq:severityBand a fiq:Metric ;
+  fiq:dataType xsd:string .
+
+fiq:confidenceScore a fiq:Metric ;
+  fiq:dataType xsd:decimal .
+
+fiq:feedbackOutcome a fiq:Metric ;
+  fiq:dataType xsd:string .

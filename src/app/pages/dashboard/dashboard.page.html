@@ -1,0 +1,119 @@
+<ion-content class="dashboard-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12" sizeLg="8">
+        <section class="hero glass-card">
+          <p class="eyebrow">Predictive Fabric Intelligence</p>
+          <h1>Part shortage prediction with ontology context and SPM approvals</h1>
+          <p>
+            This cockpit estimates shortage risk, categorizes severity, and proposes recovery paths.
+            Supplier Business Manager decisions feed the learning loop to move model performance toward
+            {{ targetAccuracy }} confidence.
+          </p>
+          <ion-badge color="secondary">Data Provider: {{ dataProvider }}</ion-badge>
+        </section>
+      </ion-col>
+      <ion-col size="12" sizeLg="4">
+        <section class="summary card-grid">
+          <article class="glass-card metric">
+            <h3>Critical</h3>
+            <p>{{ severityCount.critical }}</p>
+          </article>
+          <article class="glass-card metric">
+            <h3>High</h3>
+            <p>{{ severityCount.high }}</p>
+          </article>
+          <article class="glass-card metric">
+            <h3>Medium</h3>
+            <p>{{ severityCount.medium }}</p>
+          </article>
+          <article class="glass-card metric">
+            <h3>Low</h3>
+            <p>{{ severityCount.low }}</p>
+          </article>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Shortage Predictions</ion-card-title>
+            <ion-card-subtitle>Severity, action plan, and recovery paths</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-list>
+              @for (prediction of predictions; track prediction.partNumber) {
+                <ion-item lines="full">
+                  <ion-label>
+                    <h2>{{ prediction.partNumber }}</h2>
+                    <p>Probability: {{ prediction.shortageProbability }}</p>
+                    <p><strong>Actions:</strong> {{ prediction.recommendedActions.join(' | ') }}</p>
+                    <p><strong>Paths:</strong> {{ prediction.recommendedPaths.join(' | ') }}</p>
+                  </ion-label>
+                  <ion-badge [color]="getBadgeColor(prediction.severity)">{{ prediction.severity }}</ion-badge>
+                </ion-item>
+              }
+            </ion-list>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>SPM Feedback Loop</ion-card-title>
+            <ion-card-subtitle>Human approval before execution</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-item>
+              <ion-label position="stacked">Part Number</ion-label>
+              <ion-select [(ngModel)]="selectedPart" interface="popover">
+                @for (prediction of predictions; track prediction.partNumber) {
+                  <ion-select-option [value]="prediction.partNumber">{{ prediction.partNumber }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Approved Path</ion-label>
+              <ion-select [(ngModel)]="selectedPath" interface="popover">
+                @for (path of getCurrentPaths(); track path) {
+                  <ion-select-option [value]="path">{{ path }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Approver</ion-label>
+              <ion-input [(ngModel)]="approvedBy"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Feedback Notes</ion-label>
+              <ion-textarea [(ngModel)]="comments" autoGrow="true"></ion-textarea>
+            </ion-item>
+            <ion-button expand="block" color="primary" (click)="saveFeedback()">Submit Feedback</ion-button>
+          </ion-card-content>
+        </ion-card>
+
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Recent Approved Paths</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-list>
+              @for (entry of recentFeedback.slice(0, 4); track entry.approvedAtUtc) {
+                <ion-item>
+                  <ion-label>
+                    <h3>{{ entry.partNumber }}</h3>
+                    <p>{{ entry.approvedPath }}</p>
+                    <p>{{ entry.approvedBy }} | {{ entry.approvedAtUtc | date : 'short' }}</p>
+                  </ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

@@ -1,0 +1,62 @@
+name: Build and Deploy API
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - api/**
+      - .github/workflows/deploy-api.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install API dependencies
+        run: |
+          if [ -f api/requirements.txt ]; then
+            python -m pip install --upgrade pip
+            pip install -r api/requirements.txt
+          else
+            echo "No api/requirements.txt found. Skipping dependency install."
+          fi
+
+      - name: Validate API package
+        run: |
+          if [ -d api ]; then
+            python -m compileall api
+          else
+            echo "No api directory found; nothing to validate."
+            exit 1
+          fi
+
+      - name: Archive API artifact
+        run: |
+          mkdir -p api-dist
+          tar -acf api-dist/api-package.zip api
+
+      - name: Upload API artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabric-iq-api-dist
+          path: api-dist/api-package.zip
+
+      - name: Deploy API to Azure Web App
+        if: ${{ secrets.AZURE_API_WEBAPP_NAME != '' && secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE != '' }}
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_API_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE }}
+          package: api-dist/api-package.zip

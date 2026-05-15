@@ -1,0 +1,7 @@
+{
+  "name": "fabric-iq-ontology-parts-shortages",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular"
+}
