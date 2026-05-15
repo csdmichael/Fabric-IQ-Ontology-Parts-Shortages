@@ -15,7 +15,7 @@
     "uiPublicBaseUrl": "https://fabriciq-shortages.azurewebsites.net"
   },
   "fabric": {
-    "workspaceId": "38362838-0531-4215-89af-a8a79221b545",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
     "lakehouseName": "lh_part_shortages",
     "warehouseName": "wh_part_shortages",
     "semanticModelName": "sm_part_shortages",
