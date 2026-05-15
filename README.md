@@ -4,184 +4,152 @@
 1. [Overview](#overview)
 2. [Objectives](#objectives)
 3. [Architecture](#architecture)
-4. [Agent Architecture](#agent-architecture)
-5. [Phased MVP](#phased-mvp)
-6. [ERD Diagram](#erd-diagram)
-7. [Repository Structure](#repository-structure)
-8. [UI Features](#ui-features)
-9. [Data Model and Tables](#data-model-and-tables)
-10. [Feedback Loop](#feedback-loop)
+4. [Re-Architected Data Pipeline](#re-architected-data-pipeline)
+5. [Data Model Coverage](#data-model-coverage)
+6. [Data Quality and Accuracy Controls](#data-quality-and-accuracy-controls)
+7. [Warehouse Load Strategy](#warehouse-load-strategy)
+8. [Execution Runbook](#execution-runbook)
+9. [Model Training and Evaluation](#model-training-and-evaluation)
+10. [Repository Structure](#repository-structure)
 11. [Configuration](#configuration)
-12. [API Integration](#api-integration)
-13. [Fabric Deployment](#fabric-deployment)
-14. [Getting Started](#getting-started)
-15. [Best Practices](#best-practices)
-16. [License and Attribution](#license-and-attribution)
+12. [Deployment](#deployment)
+13. [Operational Best Practices](#operational-best-practices)
+14. [License and Attribution](#license-and-attribution)
 
 ## Overview
-This project implements an ontology-driven part shortages solution on Microsoft Fabric with an Ionic + Angular UI. It predicts shortages, classifies severity, recommends remediation paths, and captures Supplier Business Manager approval feedback for retraining.
+Fabric IQ delivers an ontology-driven shortages intelligence platform on Microsoft Fabric. The implementation is designed for enterprise-grade reliability where data accuracy and traceability are critical.
+
+The platform supports:
+- shortage probability scoring across a 2-year horizon
+- severity classification and recommended path selection
+- Supplier Business Manager feedback capture for learning loops
+- deterministic object generation with auditable evidence
+
+This repository has been fully aligned to a single authoritative synthetic data generation architecture. Legacy generation approaches have been removed.
 
 ## Objectives
-- Predict when parts will run into shortage conditions.
-- Categorize shortage severity and prescribed actions.
-- Keep Supplier Business Manager in the human approval loop.
-- Recommend paths to recover missing parts.
-- Generate and train with 2 years (730 days) of shortage data.
-- Target model performance at 95% accuracy.
-- Use Fabric ontology context for business-aware recommendations.
-- Reuse existing resources in resource group `ai-myaacoub` where possible.
-- Keep data-plane private and UI internet-accessible.
+- Predict shortages with high-confidence signals over 730 days.
+- Classify shortages into business-severity tiers.
+- Preserve a human approval loop through SPM feedback.
+- Maintain reproducible and verifiable dataset creation.
+- Use Fabric-native ingestion for reliability at scale.
+- Keep runtime and environment values in config files.
 
 ## Architecture
-Architecture artifacts are maintained under `docs/architecture/`.
+### Core Architecture Documents
+- [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md)
+- [docs/architecture/data-model.md](docs/architecture/data-model.md)
+- [docs/architecture/erd-diagram.md](docs/architecture/erd-diagram.md)
+- [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md)
+- [docs/architecture/feedback-loop.md](docs/architecture/feedback-loop.md)
+- [docs/architecture/ui-information-architecture.md](docs/architecture/ui-information-architecture.md)
+- [docs/architecture/best-practices.md](docs/architecture/best-practices.md)
 
-- Solution architecture: `docs/architecture/solution-architecture.md`
-- Data model: `docs/architecture/data-model.md`
-- ERD diagram: `docs/architecture/erd-diagram.md`
-- Ontology design: `docs/architecture/fabric-ontology.md`
-- Feedback loop: `docs/architecture/feedback-loop.md`
-- UI information architecture: `docs/architecture/ui-information-architecture.md`
-- Best practices: `docs/architecture/best-practices.md`
+### Design Principles
+- Deterministic by default: generation controlled by seed.
+- Validation-gated: generation artifacts must pass quality checks before load.
+- Manifest-first observability: every file is signed and summarized.
+- Ingestion reliability: use Copy Job / Pipeline, not SQL editor bulk synthesis.
 
-## Agent Architecture
-- Orchestrator Agent dispatches shortage cases to specialist agents based on predicted best clearing path.
-- Supplier Intelligence Agent detects stale updates and commitment risk.
-- Inventory Rebalancing Agent proposes cross-site and buffer-based clearing options.
-- Substitution and BOM Agent finds approved alternates and engineering fast-track candidates.
-- Demand Signal Agent auto-closes cases driven by push/pull/place/cancel demand changes.
-- Escalation and Decision Agent generates decision briefs for unresolved cases.
+## Re-Architected Data Pipeline
+### Authoritative Generator
+- [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py)
 
-Resolution ranking evaluates 13 clearing event classes (5 supplier, 7 internal, 1 demand) with weighted scoring across probability of success, time to resolve, and cost.
+### Pipeline Stages
+1. Generate full object set to CSV files.
+2. Validate row volume, threshold logic, and key coverage.
+3. Publish quality report and manifest with file hashes.
+4. Load through Fabric ingestion path.
+5. Perform post-load parity validation in Warehouse.
 
-## Phased MVP
-- Phase 1: SAP, Kinaxis, MAST ontology integration and persistence/severity model deployment.
-- Phase 2: Supplier Intelligence and Demand Signal automation.
-- Phase 3: Inventory Rebalancing and Substitution and BOM integration.
-- Phase 4: End-to-end orchestrated routing with escalation briefs.
+### Generation Characteristics
+- deterministic output via `--seed`
+- configurable window via `--days`
+- shortage volume rule: $rows = days \times 24$
+- ontology-aware relationships across fact and dimension objects
 
-## ERD Diagram
-```mermaid
-erDiagram
-  MDM_SUPPLIER {
-    string supplier_id PK
-    string supplier_name
-    string risk_tier
-    int lead_time_days
-  }
+## Data Model Coverage
+Generated coverage includes all planned source objects plus feedback:
+- 44 planned source objects across `ecc`, `mdm`, `cdm`, `scm`, `eng`, `quality`, and `plan`
+- 1 feedback object: `ecc.zspm_shortages_feedback`
+- total generated objects: 45
 
-  MDM_MATERIAL {
-    string material_id PK
-    string material_desc
-    string commodity
-    string abc_class
-  }
+Output folder:
+- `fabric/output/objects`
 
-  ECC_T001W {
-    string plant PK
-    string plant_name
-    string region
-  }
+Primary artifacts:
+- object CSV files (one per object)
+- `object_generation_manifest.json`
+- `data_quality_report.json`
 
-  ECC_MARC {
-    string material_id FK
-    string plant FK
-    string mrp_type
-    string lot_size
-    float safety_stock
-  }
+## Data Quality and Accuracy Controls
+### Required Validation Gates
+- table completeness against planned object inventory
+- shortage row count parity ($days \times 24$)
+- severity consistency with `shortage_probability`
+- key coverage checks for core relationship paths
 
-  ECC_MARD {
-    string material_id FK
-    string plant FK
-    string storage_location
-    float unrestricted_stock
-    float blocked_stock
-  }
+### Referential Coverage Checks
+- shortages keys against dimensions (`material`, `supplier`, `plant`)
+- feedback keys against shortages
+- purchase-order lineage checks across PO objects
 
-  SCM_RPT_PURCHASE_ORDERS {
-    string po_number PK
-    string line_id PK
-    string material_id FK
-    string supplier_id FK
-    date due_date
-    float qty
-    string status
-  }
+### Evidence Produced Per Run
+- UTC generation timestamp
+- per-object row and column summaries
+- SHA-256 digest for each generated file
+- validation status with errors and warnings
 
-  ECC_ZOPEN_ORDER_PO {
-    string po_number FK
-    string line_id FK
-    string material_id FK
-    float open_qty
-    date due_date
-  }
+Release recommendation:
+- do not load into Warehouse when `validation.status != passed`
 
-  ENG_RPT_MATBOM_FLAT {
-    string assembly_material FK
-    string component_material FK
-    float component_qty
-    date effective_from
-    date effective_to
-  }
+## Warehouse Load Strategy
+### Why This Strategy
+SQL editor-based large synthetic generation can fail for advanced constructs in this environment. For high-assurance accuracy, file-based deterministic generation with Fabric-native ingestion is the stable approach.
 
-  PLAN_VW_SOBOM_EXPLOSION {
-    string demand_id PK
-    string parent_material FK
-    string component_material FK
-    float required_qty
-    date due_date
-  }
+### Recommended Load Path
+1. Generate and validate CSV object set locally.
+2. Stage files to Fabric-accessible storage.
+3. Load with Fabric Copy Job or Data Pipeline.
+4. Execute post-load row parity checks.
+5. Archive manifest and quality report with release evidence.
 
-  ECC_ZMMFORECAST {
-    string forecast_month PK
-    string material_id FK
-    float forecast_qty
-    string version
-  }
+### Post-Load Control Targets
+- table row counts must match `object_generation_manifest.json`
+- for 730-day runs, `ecc.zspm_shortages` must be 17520 rows
+- relationship spot checks should pass for shortage/feedback/PO chains
 
-  ECC_ZSPM_SHORTAGES {
-    string shortage_id PK
-    date event_date
-    string material_id FK
-    string supplier_id FK
-    string plant FK
-    float shortage_probability
-    string severity
-    string recommended_path
-    boolean is_shortage
-  }
-
-  ECC_ZSPM_SHORTAGES_FEEDBACK {
-    string feedback_id PK
-    string shortage_id FK
-    string approved_path
-    string approved_by
-    string comments
-    datetime approved_at
-    string outcome_status
-  }
-
-  MDM_SUPPLIER ||--o{ SCM_RPT_PURCHASE_ORDERS : fulfills
-  MDM_SUPPLIER ||--o{ ECC_ZSPM_SHORTAGES : contributes_to
-
-  MDM_MATERIAL ||--o{ ECC_MARC : planned_in
-  MDM_MATERIAL ||--o{ ECC_MARD : stocked_in
-  MDM_MATERIAL ||--o{ SCM_RPT_PURCHASE_ORDERS : procured_as
-  MDM_MATERIAL ||--o{ ECC_ZOPEN_ORDER_PO : open_order_for
-  MDM_MATERIAL ||--o{ ECC_ZMMFORECAST : forecast_for
-  MDM_MATERIAL ||--o{ ECC_ZSPM_SHORTAGES : shortage_for
-
-  ECC_T001W ||--o{ ECC_MARC : planning_scope
-  ECC_T001W ||--o{ ECC_MARD : inventory_scope
-  ECC_T001W ||--o{ ECC_ZSPM_SHORTAGES : shortage_site
-
-  SCM_RPT_PURCHASE_ORDERS ||--o{ ECC_ZOPEN_ORDER_PO : remains_open_as
-
-  MDM_MATERIAL ||--o{ ENG_RPT_MATBOM_FLAT : parent_or_component
-  ENG_RPT_MATBOM_FLAT ||--o{ PLAN_VW_SOBOM_EXPLOSION : drives_requirements
-
-  ECC_ZSPM_SHORTAGES ||--o{ ECC_ZSPM_SHORTAGES_FEEDBACK : reviewed_by_spm
+## Execution Runbook
+### 1. Generate Data Objects
+```bash
+python fabric/notebooks/generate_data_objects.py --days 730 --seed 42 --output-dir fabric/output/objects
 ```
+
+### 2. Inspect Validation Artifacts
+```bash
+type fabric/output/objects/data_quality_report.json
+type fabric/output/objects/object_generation_manifest.json
+```
+
+### 3. Load into Fabric Warehouse
+Use Fabric Copy Job or Fabric Data Pipeline from the staged files.
+
+### 4. Post-Load Validation Queries
+Verify key tables and relationship paths in Warehouse before downstream consumption.
+
+## Model Training and Evaluation
+Training script:
+- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
+
+Run training against generated data:
+```bash
+python fabric/notebooks/train_shortage_model.py --input-file fabric/output/objects/ecc.zspm_shortages.csv --target-accuracy 0.95
+```
+
+Evaluation guidance:
+- compare precision and recall between runs
+- trace model changes against data manifest versions
+- include SPM feedback outcomes in retraining cycles
 
 ## Repository Structure
 ```text
@@ -190,185 +158,53 @@ docs/
   architecture/
 fabric/
   config/
+  deploy/
   notebooks/
   ontology/
+  output/
   sql/
+scripts/
 src/
-  app/
-  assets/
 ```
-
-## UI Features
-- Ionic + Angular + TypeScript responsive layouts for web, tablet, and mobile.
-- Branded sidebar with three navigation sections:
-  - Source Data
-  - Reports & Dashboards
-  - AI Agents
-- Dashboard with shortage severity metrics, recommendations, and SPM feedback capture.
-- Fabric Data Agent prompts page with 30 categorized sample prompts.
-- Prompt one-click copy and execute staging behavior.
-- Agent packaging page with zip and Teams Dev Portal import guidance.
-- Microsoft logo mark in header and footer identity with LinkedIn/GitHub links for Michael Yaacoub.
-
-## Data Model and Tables
-All required source tables are represented in:
-- `fabric/sql/create_lakehouse_tables.sql`
-
-Synthetic 2-year data generation:
-- `fabric/notebooks/generate_shortages_data.py`
-
-Model training script:
-- `fabric/notebooks/train_shortage_model.py`
-
-## Feedback Loop
-1. The model predicts shortage probability and severity.
-2. The orchestrator requests ranked options from specialist agents.
-3. Supplier Business Manager approves a path with comments.
-4. Escalation briefs are created for unresolved shortages.
-5. Feedback is stored in `ecc.zspm_shortages_feedback`.
-6. Retraining pipeline consumes feedback outcomes.
 
 ## Configuration
-No runtime endpoint values are hardcoded in app logic.
+Primary config files:
+- [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
+- [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
+- [src/assets/config/app-config.json](src/assets/config/app-config.json)
 
-Primary runtime configuration files:
-- `src/assets/config/app-config.json`
-- `fabric/config/runtime.config.json`
+Current runtime highlights:
+- workspace: `2b2c447d-86e1-4982-a5b6-09d2e0f3482d`
+- warehouse: `wh_part_shortages`
+- lakehouse: `lh_part_shortages`
+- environment: `dev`
+- target metric: `accuracy` at `0.95`
 
-## API Integration
-The UI is integration-first and reads data through configurable APIs, with local asset fallback for offline/demo usage.
+Configuration policy:
+- keep IDs, endpoints, and thresholds in config only
+- avoid hardcoded credentials and data-plane secrets in source code
 
-Primary endpoint configuration is in `src/assets/config/app-config.json` under `integrations.endpoints`.
+## Deployment
+Deployment helper script:
+- [fabric/deploy/deploy-fabric-components.ps1](fabric/deploy/deploy-fabric-components.ps1)
 
-### Endpoints
-- `GET /shortages/signals`
-  - Purpose: Returns shortage signal rows used for severity scoring.
-  - UI usage: Dashboard data load.
-- `POST /shortages/feedback`
-  - Purpose: Persists Supplier Business Manager approval feedback.
-  - UI usage: Dashboard feedback submission.
-- `GET /data-agents/prompts`
-  - Purpose: Returns categorized Data Agent prompts.
-  - UI usage: Prompts page load.
-- `POST /lakehouse/query`
-  - Purpose: Executes controlled Lakehouse query workloads from approved templates.
-  - UI usage: Optional ad hoc/query workflows.
-
-### Example Request and Response Shapes
-
-`GET /shortages/signals` response:
-```json
-[
-  {
-    "partNumber": "MAT-AXL-4421",
-    "plant": "US01",
-    "supplier": "NOVA MICRO SUPPLY",
-    "onHandQty": 112,
-    "demandQty": 340,
-    "leadTimeDays": 38,
-    "qualityRiskScore": 42,
-    "logisticsRiskScore": 58
-  }
-]
-```
-
-`POST /shortages/feedback` request:
-```json
-{
-  "partNumber": "MAT-AXL-4421",
-  "approvedPath": "Path A: Expedite from qualified alternate supplier.",
-  "comments": "Escalated with supplier for premium freight.",
-  "approvedBy": "Supplier Business Manager",
-  "approvedAtUtc": "2026-05-15T12:00:00Z"
-}
-```
-
-`GET /data-agents/prompts` response:
-```json
-[
-  {
-    "category": "Source Data",
-    "prompts": [
-      "Show latest shortage-prone materials for plant US01."
-    ]
-  }
-]
-```
-
-`POST /lakehouse/query` request:
-```json
-{
-  "workspaceId": "38362838-0531-4215-89af-a8a79221b545",
-  "lakehouse": "lh_part_shortages",
-  "queryTemplate": "shortages_by_severity",
-  "parameters": {
-    "plant": "US01",
-    "days": 14
-  }
-}
-```
-
-### Fallback Behavior
-- If API calls fail or return empty payloads, the UI falls back to local files:
-  - `assets/data/sample-shortages.json`
-  - `assets/data/fabric-agent-prompts.json`
-
-### Security Notes
-- Keep endpoint URLs and runtime values in config only.
-- Use Entra-based access tokens between UI and backend APIs.
-- Do not expose direct Lakehouse credentials in browser code.
-
-## Fabric Deployment
-- Target workspace URL: configured in `fabric/config/deployment.target.json`
-- Workspace ID: `38362838-0531-4215-89af-a8a79221b545`
-- Tenant ID: `b158173c-91f6-4f99-b5e9-aa9bcb463863`
-- Subscription ID: `86b37969-9445-49cf-b03f-d8866235171c`
-
-Deploy bootstrap (safe preview):
+Safe preview:
 ```powershell
 powershell -ExecutionPolicy Bypass -File fabric/deploy/deploy-fabric-components.ps1 -WhatIf
 ```
 
-Deploy create-or-update:
+Create/update:
 ```powershell
 powershell -ExecutionPolicy Bypass -File fabric/deploy/deploy-fabric-components.ps1
 ```
 
-The script validates workspace access, creates Lakehouse and Warehouse items if missing, and packages repo Fabric artifacts for promotion.
-
-## Getting Started
-### 1. Install dependencies
-```bash
-npm install
-```
-
-### 2. Run UI locally
-```bash
-npm start
-```
-
-### 3. Build UI
-```bash
-npm run build
-```
-
-### 4. Generate synthetic training dataset
-```bash
-python fabric/notebooks/generate_shortages_data.py --days 730 --output-dir fabric/output
-```
-
-### 5. Train shortage model candidate
-```bash
-python fabric/notebooks/train_shortage_model.py --input-file fabric/output/ecc.zspm_shortages.csv --target-accuracy 0.95
-```
-
-## Best Practices
-- Keep all endpoints, IDs, and threshold values in configuration files only.
-- Reuse approved shared resources in `ai-myaacoub`.
-- Keep private endpoints and private VNet for Fabric data services.
-- Keep internet access limited to UI/public edge only.
-- Version ontology and prompt catalog with each release.
+## Operational Best Practices
+- run generation with explicit seed and output folder on every release candidate
+- treat manifest + quality report as mandatory release artifacts
+- use pipeline-based ingestion over editor-side mass insert patterns
+- align object inventory with [docs/Prompts.txt](docs/Prompts.txt) and [fabric/sql/create_lakehouse_tables.sql](fabric/sql/create_lakehouse_tables.sql)
+- maintain dependency version pinning for reproducibility
 
 ## License and Attribution
-- License: MIT (`LICENSE`)
+- License: MIT ([LICENSE](LICENSE))
 - Attribution: Michael Yaacoub at Microsoft
