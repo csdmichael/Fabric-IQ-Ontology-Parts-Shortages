@@ -1,0 +1,34 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Power BI Layer</p>
+          <h1>Reports and Dashboards</h1>
+          <p>Embedded report endpoints provide executive dashboards and operational drilldowns for the full shortage workflow.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      @for (asset of assets; track asset.title) {
+        <ion-col size="12" sizeXl="6">
+          <ion-card>
+            <ion-card-header>
+              <ion-card-title>{{ asset.title }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p>{{ asset.description }}</p>
+              <ion-button expand="block" [href]="asset.embedUrl" target="_blank" rel="noopener noreferrer">
+                Open in Power BI
+              </ion-button>
+              <div class="embed-wrap">
+                <iframe [src]="trustedEmbedUrl(asset.embedUrl)" title="Power BI Report"></iframe>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      }
+    </ion-row>
+  </ion-grid>
+</ion-content>

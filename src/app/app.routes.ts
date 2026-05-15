@@ -3,8 +3,53 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    redirectTo: 'dashboard',
+    redirectTo: 'home',
     pathMatch: 'full'
+  },
+  {
+    path: 'home',
+    loadComponent: () =>
+      import('./pages/home/home.page').then((module) => module.HomePage)
+  },
+  {
+    path: 'data-ingestion',
+    loadComponent: () =>
+      import('./pages/data-ingestion/data-ingestion.page').then((module) => module.DataIngestionPage)
+  },
+  {
+    path: 'feature-engineering',
+    loadComponent: () =>
+      import('./pages/feature-engineering/feature-engineering.page').then((module) => module.FeatureEngineeringPage)
+  },
+  {
+    path: 'model-training',
+    loadComponent: () =>
+      import('./pages/model-training/model-training.page').then((module) => module.ModelTrainingPage)
+  },
+  {
+    path: 'predictions-insights',
+    loadComponent: () =>
+      import('./pages/predictions-insights/predictions-insights.page').then((module) => module.PredictionsInsightsPage)
+  },
+  {
+    path: 'agent-orchestration',
+    loadComponent: () =>
+      import('./pages/agent-orchestration/agent-orchestration.page').then((module) => module.AgentOrchestrationPage)
+  },
+  {
+    path: 'visualization-layer',
+    loadComponent: () =>
+      import('./pages/visualization-layer/visualization-layer.page').then((module) => module.VisualizationLayerPage)
+  },
+  {
+    path: 'feedback-learning',
+    loadComponent: () =>
+      import('./pages/feedback-learning/feedback-learning.page').then((module) => module.FeedbackLearningPage)
+  },
+  {
+    path: 'powerbi-reports',
+    loadComponent: () =>
+      import('./pages/powerbi-reports/powerbi-reports.page').then((module) => module.PowerBiReportsPage)
   },
   {
     path: 'dashboard',

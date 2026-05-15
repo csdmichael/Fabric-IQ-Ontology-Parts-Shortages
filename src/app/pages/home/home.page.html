@@ -1,0 +1,107 @@
+<ion-content class="home-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="hero glass-card">
+          <p class="eyebrow">Fabric IQ End-to-End Architecture</p>
+          <h1>Part Shortages Intelligence: Dataflow, ML, Agent Orchestration, and BI Visualization</h1>
+          <p>
+            This solution unifies ingestion, feature engineering, forecasting, classification, recommendation,
+            AI agent orchestration, and Power BI visualization with a closed-loop learning system.
+          </p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Architecture Diagram</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <img src="assets/images/Architecture.png" alt="Fabric IQ Architecture Diagram" class="architecture-image" />
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="6">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Use Case</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <p>
+              Manufacturing planners and Supplier Business Managers use Fabric IQ to anticipate shortages,
+              prioritize risk, and approve mitigation actions with explainable AI insights.
+            </p>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="6">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Solution Dataflow</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-accordion-group expand="inset" value="ingest">
+              @for (step of dataflowSteps; track step.id) {
+                <ion-accordion [value]="step.id">
+                  <ion-item slot="header">
+                    <ion-label>
+                      <h3>{{ step.title }}</h3>
+                      <p>{{ step.summary }}</p>
+                    </ion-label>
+                  </ion-item>
+                  <div class="step-details" slot="content">
+                    <ul>
+                      @for (detail of step.details; track detail) {
+                        <li>{{ detail }}</li>
+                      }
+                    </ul>
+                  </div>
+                </ion-accordion>
+              }
+            </ion-accordion-group>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Machine Learning Problems and Algorithms</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-accordion-group expand="inset">
+              @for (problem of mlProblems; track problem.title) {
+                <ion-accordion [value]="problem.title">
+                  <ion-item slot="header">
+                    <ion-label>
+                      <h3>{{ problem.title }}</h3>
+                      <p>{{ problem.algorithm }}</p>
+                    </ion-label>
+                  </ion-item>
+                  <div class="step-details" slot="content">
+                    <p>{{ problem.objective }}</p>
+                    <h4>Outputs</h4>
+                    <ul>
+                      @for (output of problem.outputs; track output) {
+                        <li>{{ output }}</li>
+                      }
+                    </ul>
+                  </div>
+                </ion-accordion>
+              }
+            </ion-accordion-group>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

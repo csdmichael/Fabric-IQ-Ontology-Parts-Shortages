@@ -1,0 +1,39 @@
+.stage-content {
+  --background: transparent;
+}
+
+.header-card {
+  margin-top: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: #0d5a5d;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.3rem 0;
+    font-size: clamp(1.4rem, 2.3vw, 2.1rem);
+  }
+
+  p {
+    margin: 0;
+    color: #2f4f49;
+  }
+}
+
+.embed-wrap {
+  margin-top: 0.8rem;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(25, 54, 51, 0.1);
+
+  iframe {
+    width: 100%;
+    min-height: 320px;
+    border: 0;
+  }
+}

@@ -1,0 +1,48 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 3</p>
+          <h1>Model Training</h1>
+          <p>Notebook-based training tracks for forecasting, classification, and recommendation are evaluated against quality gates.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Training Metrics vs Targets</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap">
+              <canvas #trainingChart></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Quality Gate Status</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @for (metric of metrics; track metric.model + metric.metric) {
+              <div class="metric-row">
+                <div>
+                  <h3>{{ metric.model }}</h3>
+                  <p>{{ metric.metric }}: {{ metric.value | number : '1.2-2' }}</p>
+                </div>
+                <ion-badge [color]="isMeetingTarget(metric) ? 'success' : 'warning'">
+                  {{ isMeetingTarget(metric) ? 'Pass' : 'Review' }}
+                </ion-badge>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

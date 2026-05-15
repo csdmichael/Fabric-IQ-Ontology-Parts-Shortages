@@ -1,0 +1,44 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 5</p>
+          <h1>AI Agent Orchestration</h1>
+          <p>Agent tools orchestrate retrieval, guardrails, ranking, and explainability before recommendation delivery.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Agent Toolchain Performance</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap">
+              <canvas #latencyChart></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Orchestration Stages</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @for (stage of stages; track stage.stage) {
+              <div class="stage-row">
+                <h3>{{ stage.stage }}</h3>
+                <p><strong>Tool:</strong> {{ stage.tool }}</p>
+                <p>{{ stage.purpose }}</p>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

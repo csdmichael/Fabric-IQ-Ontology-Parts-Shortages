@@ -1,0 +1,48 @@
+.stage-content {
+  --background: transparent;
+}
+
+.header-card {
+  margin-top: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: #0d5a5d;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.3rem 0;
+    font-size: clamp(1.4rem, 2.3vw, 2.1rem);
+  }
+
+  p {
+    margin: 0;
+    color: #2f4f49;
+  }
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 320px;
+}
+
+.stage-row {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(23, 53, 49, 0.08);
+
+  h3 {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  p {
+    margin: 0.2rem 0;
+    color: #35544f;
+    font-size: 0.82rem;
+  }
+}

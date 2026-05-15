@@ -1,0 +1,42 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 7</p>
+          <h1>Feedback Loop and Continuous Learning</h1>
+          <p>SPM decisions and outcomes continuously improve model precision, recall, and operational acceptance.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Learning Performance Over Time</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap">
+              <canvas #learningChart></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Closed-Loop Improvements</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ul>
+              <li>Rejected paths are re-labeled for policy retraining.</li>
+              <li>Outcome delays are tracked as reinforcement signals.</li>
+              <li>Promotion gates require sustained quality over multiple weeks.</li>
+            </ul>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

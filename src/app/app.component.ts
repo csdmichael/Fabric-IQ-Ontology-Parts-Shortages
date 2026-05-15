@@ -17,13 +17,22 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
+  analyticsSharp,
   analyticsOutline,
   archiveOutline,
+  barChartOutline,
+  bulbOutline,
   cubeOutline,
+  gitNetworkOutline,
+  gridOutline,
+  homeOutline,
+  infiniteOutline,
   flaskOutline,
   layersOutline,
+  pieChartOutline,
   logoGithub,
   logoLinkedin,
+  mapOutline,
   peopleOutline,
   serverOutline,
   sparklesOutline
@@ -68,39 +77,54 @@ interface NavItem {
 export class AppComponent {
   protected readonly navSections: ReadonlyArray<NavSection> = [
     {
-      title: 'Source Data',
+      title: 'Solution Overview',
       items: [
-        { label: 'Plant & Inventory Signals', path: '/dashboard', icon: 'server-outline' },
-        { label: 'Ontology Context', path: '/dashboard', icon: 'layers-outline' }
+        { label: 'Home & Architecture', path: '/home', icon: 'home-outline' }
       ]
     },
     {
-      title: 'Reports & Dashboards',
+      title: 'End-to-End Pipeline',
       items: [
-        { label: 'Shortages Cockpit', path: '/dashboard', icon: 'analytics-outline' },
-        { label: 'Scenario Intelligence', path: '/dashboard', icon: 'cube-outline' }
+        { label: 'Data Ingestion', path: '/data-ingestion', icon: 'server-outline' },
+        { label: 'Feature Engineering', path: '/feature-engineering', icon: 'bar-chart-outline' },
+        { label: 'Model Training', path: '/model-training', icon: 'flask-outline' },
+        { label: 'Predictions & Insights', path: '/predictions-insights', icon: 'bulb-outline' },
+        { label: 'Agent Orchestration', path: '/agent-orchestration', icon: 'git-network-outline' },
+        { label: 'Visualization Layer', path: '/visualization-layer', icon: 'grid-outline' },
+        { label: 'Feedback & Learning', path: '/feedback-learning', icon: 'infinite-outline' }
       ]
     },
     {
-      title: 'AI Agents',
+      title: 'Power BI and Agent Tools',
       items: [
+        { label: 'Power BI Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
+        { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' },
         { label: 'Data Agent Prompts', path: '/prompts', icon: 'sparkles-outline' },
         { label: 'Agent Packaging', path: '/packaging', icon: 'archive-outline' },
-        { label: 'SPM Feedback Loop', path: '/dashboard', icon: 'people-outline' }
+        { label: 'Legacy Shortage Cockpit', path: '/dashboard', icon: 'map-outline' }
       ]
     }
   ];
 
   constructor() {
     addIcons({
+      'analytics-sharp': analyticsSharp,
       'analytics-outline': analyticsOutline,
       'archive-outline': archiveOutline,
+      'bar-chart-outline': barChartOutline,
+      'bulb-outline': bulbOutline,
       'cube-outline': cubeOutline,
       'flask-outline': flaskOutline,
+      'git-network-outline': gitNetworkOutline,
+      'grid-outline': gridOutline,
+      'home-outline': homeOutline,
+      'infinite-outline': infiniteOutline,
       'layers-outline': layersOutline,
       'logo-github': logoGithub,
       'logo-linkedin': logoLinkedin,
+      'map-outline': mapOutline,
       'people-outline': peopleOutline,
+      'pie-chart-outline': pieChartOutline,
       'server-outline': serverOutline,
       'sparkles-outline': sparklesOutline
     });

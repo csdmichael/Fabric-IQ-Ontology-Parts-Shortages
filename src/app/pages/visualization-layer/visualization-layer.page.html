@@ -1,0 +1,42 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 6</p>
+          <h1>Visualization Layer</h1>
+          <p>Interactive charts provide portfolio risk posture and forecast behavior for executive and operations users.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Portfolio Risk and Forecast Radar</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap">
+              <canvas #portfolioChart></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Visualization Objectives</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ul>
+              <li>Highlight priority parts with highest operational risk.</li>
+              <li>Correlate model outputs with expected business impact.</li>
+              <li>Provide drilldown entry points to Power BI reports.</li>
+            </ul>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

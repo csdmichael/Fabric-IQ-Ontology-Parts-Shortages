@@ -1,0 +1,44 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 4</p>
+          <h1>Predictions and Insights</h1>
+          <p>Operational outputs blend risk, forecast trajectory, recommendation path, and expected impact window.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Risk vs Forecast by Part</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap">
+              <canvas #predictionChart></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Top Insights</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @for (item of predictions; track item.partNumber) {
+              <div class="insight-row">
+                <h3>{{ item.partNumber }}</h3>
+                <p><strong>Recommendation:</strong> {{ item.recommendation }}</p>
+                <p><strong>Impact Window:</strong> {{ item.impactDays }} days</p>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>
