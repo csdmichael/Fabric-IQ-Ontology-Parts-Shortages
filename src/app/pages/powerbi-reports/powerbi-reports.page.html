@@ -6,6 +6,9 @@
           <p class="eyebrow">Power BI Layer</p>
           <h1>Reports and Dashboards</h1>
           <p>Embedded report endpoints provide executive dashboards and operational drilldowns for the full shortage workflow.</p>
+          @if (selectedPart) {
+            <p class="filter-note">Active Part Filter: {{ selectedPart }}</p>
+          }
         </section>
       </ion-col>
     </ion-row>
@@ -19,7 +22,7 @@
             </ion-card-header>
             <ion-card-content>
               <p>{{ asset.description }}</p>
-              <ion-button expand="block" [href]="asset.embedUrl" target="_blank" rel="noopener noreferrer">
+              <ion-button expand="block" [href]="openReportUrl(asset.embedUrl)" target="_blank" rel="noopener noreferrer">
                 Open in Power BI
               </ion-button>
               <div class="embed-wrap">

@@ -1,7 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ActivatedRoute } from '@angular/router';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
+import { AppConfigService } from '../../services/app-config.service';
+import { IntegrationDataService } from '../../services/integration-data.service';
+import { PartSelectionService } from '../../services/part-selection.service';
 import { PipelineJourneyService, PowerBiAsset } from '../../services/pipeline-journey.service';
 
 @Component({
@@ -12,13 +16,47 @@ import { PipelineJourneyService, PowerBiAsset } from '../../services/pipeline-jo
   styleUrl: './powerbi-reports.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PowerBiReportsPage {
+export class PowerBiReportsPage implements OnInit {
   private readonly pipelineService: PipelineJourneyService = inject(PipelineJourneyService);
+  private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
+  private readonly configService: AppConfigService = inject(AppConfigService);
+  private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly sanitizer: DomSanitizer = inject(DomSanitizer);
 
-  protected readonly assets: ReadonlyArray<PowerBiAsset> = this.pipelineService.getPowerBiAssets();
+  protected assets: ReadonlyArray<PowerBiAsset> = [];
+  protected selectedPart: string | null = null;
+
+  async ngOnInit(): Promise<void> {
+    const partFromRoute: string | null = this.route.snapshot.queryParamMap.get('part');
+    this.selectedPart = partFromRoute || this.partSelectionService.selectedPart;
+
+    if (this.selectedPart) {
+      this.partSelectionService.setSelectedPart(this.selectedPart);
+    }
+
+    const fromApi = await this.integrationService.getPowerBiAssets(this.selectedPart ?? undefined);
+    this.assets = fromApi.length > 0 ? fromApi : this.pipelineService.getPowerBiAssets();
+  }
 
   protected trustedEmbedUrl(url: string): SafeResourceUrl {
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    return this.sanitizer.bypassSecurityTrustResourceUrl(this.getFilteredUrl(url));
+  }
+
+  protected openReportUrl(url: string): string {
+    return this.getFilteredUrl(url);
+  }
+
+  private getFilteredUrl(url: string): string {
+    const filterTable = this.configService.runtimeConfig.powerBi?.filterTable ?? 'shortages';
+    const filterColumn = this.configService.runtimeConfig.powerBi?.filterColumn ?? 'partNumber';
+
+    if (!this.selectedPart) {
+      return url;
+    }
+
+    const filterExpression = `${filterTable}/${filterColumn} eq '${this.selectedPart.replace(/'/g, "''")}'`;
+    const separator = url.includes('?') ? '&' : '?';
+    return `${url}${separator}filter=${encodeURIComponent(filterExpression)}`;
   }
 }

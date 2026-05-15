@@ -39,5 +39,9 @@
     "endpoint": "https://api.contoso-agent.net/fabric-shortages",
     "modelDeployment": "gpt-4.1-shortages",
     "confidenceTarget": 0.95
+  },
+  "powerBi": {
+    "filterTable": "shortages",
+    "filterColumn": "partNumber"
   }
 }

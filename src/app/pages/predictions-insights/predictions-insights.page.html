@@ -30,10 +30,19 @@
           </ion-card-header>
           <ion-card-content>
             @for (item of predictions; track item.partNumber) {
-              <div class="insight-row">
+              <div class="insight-row" [class.selected]="selectedPart === item.partNumber" (click)="selectPart(item.partNumber)">
                 <h3>{{ item.partNumber }}</h3>
+                <p><strong>Risk:</strong> {{ item.risk | number : '1.2-2' }} | <strong>Forecast:</strong> {{ item.forecastRate | number : '1.2-2' }}</p>
                 <p><strong>Recommendation:</strong> {{ item.recommendation }}</p>
                 <p><strong>Impact Window:</strong> {{ item.impactDays }} days</p>
+                <div class="actions">
+                  <ion-button size="small" fill="outline" (click)="openFeedback(item.partNumber); $event.stopPropagation()">
+                    Drill to Feedback
+                  </ion-button>
+                  <ion-button size="small" (click)="openPowerBi(item.partNumber); $event.stopPropagation()">
+                    Drill to Power BI
+                  </ion-button>
+                </div>
               </div>
             }
           </ion-card-content>

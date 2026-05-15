@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AppConfigService } from './app-config.service';
 import { PartShortageSignal, SpmFeedback } from './shortage-insights.service';
+import { FeedbackCyclePoint, InsightPrediction, PowerBiAsset } from './pipeline-journey.service';
 
 export interface PromptCategory {
   readonly category: string;
@@ -75,5 +76,40 @@ export class IntegrationDataService {
       this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.fallbackAssets.dataAgentPrompts)
     );
     return fallbackResult ?? [];
+  }
+
+  async getPredictionsInsights(): Promise<ReadonlyArray<InsightPrediction>> {
+    return this.queryLakehouse<InsightPrediction>('predictionsInsights');
+  }
+
+  async getFeedbackLearning(partNumber?: string): Promise<ReadonlyArray<FeedbackCyclePoint>> {
+    return this.queryLakehouse<FeedbackCyclePoint>('feedbackLearning', partNumber);
+  }
+
+  async getPowerBiAssets(partNumber?: string): Promise<ReadonlyArray<PowerBiAsset>> {
+    return this.queryLakehouse<PowerBiAsset>('powerBiAssets', partNumber);
+  }
+
+  private async queryLakehouse<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
+    const config = this.configService.runtimeConfig;
+
+    if (!config.integrations.useApi) {
+      return [];
+    }
+
+    try {
+      const params: URLSearchParams = new URLSearchParams({ topic });
+      if (partNumber) {
+        params.set('partNumber', partNumber);
+      }
+
+      const apiResult = await firstValueFrom(
+        this.http.get<ReadonlyArray<T>>(`${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`)
+      );
+
+      return apiResult ?? [];
+    } catch {
+      return [];
+    }
   }
 }

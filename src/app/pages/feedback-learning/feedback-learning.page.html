@@ -6,6 +6,9 @@
           <p class="eyebrow">Stage 7</p>
           <h1>Feedback Loop and Continuous Learning</h1>
           <p>SPM decisions and outcomes continuously improve model precision, recall, and operational acceptance.</p>
+          @if (selectedPart) {
+            <p class="filter-note">Active Part Filter: {{ selectedPart }}</p>
+          }
         </section>
       </ion-col>
     </ion-row>

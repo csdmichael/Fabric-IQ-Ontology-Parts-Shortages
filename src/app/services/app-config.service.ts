@@ -39,6 +39,10 @@ export interface RuntimeConfig {
     readonly modelDeployment: string;
     readonly confidenceTarget: number;
   };
+  readonly powerBi?: {
+    readonly filterTable?: string;
+    readonly filterColumn?: string;
+  };
 }
 
 @Injectable({
