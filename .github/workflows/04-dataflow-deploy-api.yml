@@ -60,8 +60,23 @@ jobs:
           name: fabric-iq-api-dist
           path: api-dist/api-package.zip
 
+      - name: Resolve API deployment readiness
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
+        id: deploy-ready
+        shell: bash
+        env:
+          AZURE_API_WEBAPP_NAME: ${{ secrets.AZURE_API_WEBAPP_NAME }}
+          AZURE_API_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          if [ -n "$AZURE_API_WEBAPP_NAME" ] && [ -n "$AZURE_API_WEBAPP_PUBLISH_PROFILE" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Missing API deployment secrets. Skipping deploy step."
+          fi
+
       - name: Deploy API to Azure Web App
-        if: ${{ steps.api-check.outputs.exists == 'true' && secrets.AZURE_API_WEBAPP_NAME != '' && secrets.AZURE_API_WEBAPP_PUBLISH_PROFILE != '' }}
+        if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ secrets.AZURE_API_WEBAPP_NAME }}
