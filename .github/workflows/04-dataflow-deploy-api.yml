@@ -57,7 +57,7 @@ jobs:
         run: |
           mkdir -p api-dist
           cd api
-          tar -acf ../api-dist/api-package.zip .
+          zip -r ../api-dist/api-package.zip .
 
       - name: Upload API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
@@ -116,7 +116,7 @@ jobs:
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
             --type zip \
-            --async true; then
+            --clean true; then
             exit 0
           fi
 
@@ -128,4 +128,4 @@ jobs:
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
             --type zip \
-            --async true
+            --clean true
