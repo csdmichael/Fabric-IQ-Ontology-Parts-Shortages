@@ -23,8 +23,9 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 16. [Observability, Reliability, and DR](#observability-reliability-and-dr)
 17. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
 18. [Execution Runbook](#execution-runbook)
-19. [Repository Structure](#repository-structure)
-20. [License and Attribution](#license-and-attribution)
+19. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+20. [Repository Structure](#repository-structure)
+21. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -67,6 +68,31 @@ The POC materials add several delivery-oriented goals and constraints that compl
   - Phase 4: full orchestrator + escalation/decision handoff summaries.
 - Train on long-horizon history windows (for example, up to 730 days) to capture seasonality and lead-time effects.
 - Keep all runtime values in config and reuse existing Azure resources where possible to lower onboarding and operating cost.
+
+## Requirements Traceability Matrix
+The table below maps key business and technical requirements to concrete implementation artifacts and verification status.
+
+Status legend:
+- Implemented: requirement has executable/code-backed implementation in the repository.
+- Partial: requirement is represented in config/docs/workflows but has remaining runtime implementation gaps.
+
+| Req ID | Requirement / Goal | Implementation Evidence | Status | Notes / Gaps |
+|---|---|---|---|---|
+| R1 | Predict part shortages before line impact | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb) | Implemented | Forecast + risk training pipelines are present and wired in model-train workflow. |
+| R2 | Classify severity and prescribe action | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) | Implemented | Severity classifier and recommendation policy/outcome models are implemented. |
+| R3 | Keep SPM in human approval loop | [docs/architecture/feedback-loop.md](docs/architecture/feedback-loop.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json), [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py) | Partial | Feedback schema and training feedback usage exist; API endpoint for live approval capture is not implemented in [api/main.py](api/main.py). |
+| R4 | Use ontology context for business-aware AI recommendations | [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl), [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json) | Implemented | Ontology + semantic model artifacts are versioned and referenced by architecture/runtime config. |
+| R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
+| R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py) | Implemented | Weight definitions and recommendation score computation are present. |
+| R7 | Private endpoint + private DNS for Foundry and data plane | [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/assets/config/app-config.json](src/assets/config/app-config.json) | Implemented | Workflow validates private endpoint and DNS resources before deployment promotion. |
+| R8 | Managed identity-based Foundry invocation | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [api/main.py](api/main.py) | Partial | Deployment prerequisites and auth mode are present; runtime API call is currently a stub and not yet connected to Foundry inference. |
+| R9 | UI remains public while data plane stays private | [src/assets/config/app-config.json](src/assets/config/app-config.json), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts) | Implemented | Public UI URL and private endpoint requirements are explicitly configured. |
+| R10 | Config-driven onboarding (no hardcoded tenant/runtime values) | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/assets/config/app-config.json](src/assets/config/app-config.json), [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) | Implemented | Runtime and environment values are externalized in config profiles and sync script. |
+| R11 | 730-day lookback synthetic/object generation fallback | [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py), [fabric/config/runtime.config.json](fabric/config/runtime.config.json) | Implemented | Generator defaults to 730 days with data-quality and manifest outputs. |
+| R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | End-to-end pipelines, tunable CV/grid search, cache, and job parallelism are implemented. |
+| R13 | CI/CD staged numbered workflows with validation and smoke checks | [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml), [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml), [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Implemented | End-to-end sequence exists and is documented in deployment section. |
+| R14 | Integrate SAP, Kinaxis, MAST in phase 1 | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md) | Partial | Sources are declared in config/docs; concrete ingestion connector implementation is not fully represented in this repository. |
+| R15 | Prompt lab and Foundry agent UX (load/edit/copy/execute/history) | [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts), [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json), [api/main.py](api/main.py) | Partial | UI and prompt catalog exist; execute route is available but currently returns stub text rather than live Foundry response. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
