@@ -95,9 +95,21 @@ jobs:
         if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}
         shell: bash
         run: |
+          set -euo pipefail
+
           APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
           RG_NAME="ai-myaacoub"
           PACKAGE_PATH="api-dist/api-package.zip"
+
+          CREDS_JSON="$(az webapp deployment list-publishing-credentials --name "$APP_NAME" --resource-group "$RG_NAME")"
+          KUDU_USER="$(echo "$CREDS_JSON" | jq -r '.publishingUserName')"
+          KUDU_PASS="$(echo "$CREDS_JSON" | jq -r '.publishingPassword')"
+          KUDU_BASE="https://${APP_NAME}.scm.azurewebsites.net/api/vfs/site/wwwroot"
+
+          # Remove stale vendored folders that can shadow Oryx-installed Linux wheels.
+          for d in pydantic pydantic_core fastapi uvicorn starlette anyio typing_extensions annotated_types click h11 sniffio; do
+            curl -fsS -u "$KUDU_USER:$KUDU_PASS" -X DELETE "${KUDU_BASE}/${d}/" || true
+          done
 
           az webapp config set \
             --name "$APP_NAME" \
