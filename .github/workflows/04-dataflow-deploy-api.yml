@@ -13,6 +13,10 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: fabriciq-api-deploy
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy-api:
     runs-on: ubuntu-latest
