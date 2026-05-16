@@ -331,14 +331,14 @@ Current service endpoints (from runtime config):
 
 | Service | URL |
 |---|---|
-| UI Base URL | https://foundry-privatevnet-ui.azurewebsites.net |
-| API Base URL | https://foundry-privatevnet-api.azurewebsites.net |
-| API Chat Assistant | https://foundry-privatevnet-api.azurewebsites.net/agents/chat |
-| API Prompts | https://foundry-privatevnet-api.azurewebsites.net/data-agents/prompts |
-| API Lakehouse Query | https://foundry-privatevnet-api.azurewebsites.net/lakehouse/query |
+| UI Base URL | https://fabriciq-shortages-ui-b3.azurewebsites.net |
+| API Base URL | https://fabriciq-shortages-api-b3.azurewebsites.net |
+| API Chat Assistant | https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat |
+| API Prompts | https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts |
+| API Lakehouse Query | https://fabriciq-shortages-api-b3.azurewebsites.net/lakehouse/query |
 | Foundry Project | https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default |
-| Swagger UI | https://foundry-privatevnet-api.azurewebsites.net/docs |
-| OpenAPI JSON | https://foundry-privatevnet-api.azurewebsites.net/openapi.json |
+| Swagger UI | https://fabriciq-shortages-api-b3.azurewebsites.net/docs |
+| OpenAPI JSON | https://fabriciq-shortages-api-b3.azurewebsites.net/openapi.json |
 
 Swagger/OpenAPI configuration:
 - Swagger UI: `/docs`
@@ -348,8 +348,8 @@ Swagger/OpenAPI configuration:
 - API setup notes: [api/README.md](api/README.md)
 
 Example URLs in deployed environment:
-- Swagger UI: `https://foundry-privatevnet-api.azurewebsites.net/docs`
-- OpenAPI JSON: `https://foundry-privatevnet-api.azurewebsites.net/openapi.json`
+- Swagger UI: `https://fabriciq-shortages-api-b3.azurewebsites.net/docs`
+- OpenAPI JSON: `https://fabriciq-shortages-api-b3.azurewebsites.net/openapi.json`
 
 ## Data Contracts and Topic Model
 The UI and orchestration pages are topic-driven through API contracts.

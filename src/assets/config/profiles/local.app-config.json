@@ -17,7 +17,7 @@
       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
     ],
-    "uiPublicBaseUrl": "https://foundry-privatevnet-ui.azurewebsites.net"
+    "uiPublicBaseUrl": "http://localhost:4200"
   },
   "fabric": {
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
@@ -30,11 +30,11 @@
     "provider": "fabric",
     "useApi": true,
     "endpoints": {
-      "shortageSignals": "https://foundry-privatevnet-api.azurewebsites.net/shortages/signals",
-      "shortageFeedback": "https://foundry-privatevnet-api.azurewebsites.net/shortages/feedback",
-      "dataAgentPrompts": "https://foundry-privatevnet-api.azurewebsites.net/data-agents/prompts",
-      "chatAssistant": "https://foundry-privatevnet-api.azurewebsites.net/agents/chat",
-      "lakehouseQuery": "https://foundry-privatevnet-api.azurewebsites.net/lakehouse/query"
+      "shortageSignals": "http://localhost:8080/shortages/signals",
+      "shortageFeedback": "http://localhost:8080/shortages/feedback",
+      "dataAgentPrompts": "http://localhost:8080/data-agents/prompts",
+      "chatAssistant": "http://localhost:8080/agents/chat",
+      "lakehouseQuery": "http://localhost:8080/lakehouse/query"
     },
     "topics": {
       "dataflowSteps": "dataflowSteps",
@@ -56,7 +56,7 @@
     }
   },
   "aiAgent": {
-    "endpoint": "https://foundry-privatevnet-api.azurewebsites.net",
+    "endpoint": "http://localhost:8080",
     "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
     "modelDeployment": "gpt-4.1-shortages",
     "confidenceTarget": 0.95,
