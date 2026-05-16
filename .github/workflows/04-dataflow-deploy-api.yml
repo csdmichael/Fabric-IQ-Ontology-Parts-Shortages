@@ -45,12 +45,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           if [ -f api/requirements.txt ]; then
-            pip install -r api/requirements.txt
+            pip install --target api -r api/requirements.txt
           fi
 
       - name: Validate API package
         if: ${{ steps.api-check.outputs.exists == 'true' }}
-        run: python -m compileall api
+        run: python -m compileall api/main.py
 
       - name: Archive API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
@@ -107,7 +107,7 @@ jobs:
           az webapp config appsettings set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
-            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800
+            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=false WEBSITES_CONTAINER_START_TIME_LIMIT=1800
 
           az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
 
