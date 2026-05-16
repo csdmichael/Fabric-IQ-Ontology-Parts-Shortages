@@ -8,7 +8,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "sync:fabric-ui-config": "python scripts/sync_fabric_ui_config.py"
+    "sync:fabric-ui-config": "python scripts/sync_fabric_ui_config.py",
+    "bootstrap:azure-deploy": "pwsh -File scripts/bootstrap_github_secrets_and_rbac.ps1"
   },
   "dependencies": {
     "@angular/animations": "^18.2.0",

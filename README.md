@@ -14,16 +14,17 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 7. [Semantic Model and Ontology](#semantic-model-and-ontology)
 8. [AI Agents Layer (Foundry)](#ai-agents-layer-foundry)
 9. [Data Contracts and Topic Model](#data-contracts-and-topic-model)
-10. [UI Pages and Navigation](#ui-pages-and-navigation)
-11. [Configuration Files](#configuration-files)
-12. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
-13. [Deployment and Workflows](#deployment-and-workflows)
-14. [Managed Identity and RBAC](#managed-identity-and-rbac)
-15. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-16. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-17. [Execution Runbook](#execution-runbook)
-18. [Repository Structure](#repository-structure)
-19. [License and Attribution](#license-and-attribution)
+10. [Service URLs and Swagger](#service-urls-and-swagger)
+11. [UI Pages and Navigation](#ui-pages-and-navigation)
+12. [Configuration Files](#configuration-files)
+13. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
+14. [Deployment and Workflows](#deployment-and-workflows)
+15. [Managed Identity and RBAC](#managed-identity-and-rbac)
+16. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+17. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+18. [Execution Runbook](#execution-runbook)
+19. [Repository Structure](#repository-structure)
+20. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -252,21 +253,44 @@ Quality gates:
 ## Machine Learning Problems and Algorithms
 1. Forecasting
 - Target: next-horizon shortage persistence/rate
-- Algorithm: GradientBoostingRegressor
+- Algorithm: weighted ensemble of GradientBoostingRegressor + RandomForestRegressor
 - Metrics: MAE, RMSE, R2
 
 2. Risk Classification
 - Targets: shortage risk and severity class
-- Algorithm: RandomForestClassifier (binary + multiclass)
+- Algorithm: RandomForestClassifier (binary + multiclass) with grid-search tuning
 - Metrics: accuracy, F1, class report
 
 3. Recommendation (Prescriptive)
-- Models: policy + outcome model
+- Models: policy + calibrated outcome model
 - Ranking score:
 
 $$
 score = 0.5 \times P(success) + 0.3 \times TimeFitness + 0.2 \times CostFitness
 $$
+
+### Applied ML Best Practices for Accuracy + Interpretability
+Forecasting (t+1 shortage rate):
+- Time-aware cross-validation using TimeSeriesSplit.
+- Two-model ensemble (GBR + RandomForestRegressor) weighted by inverse validation MAE.
+- Grid-search tuning for tree depth, estimators, and learning dynamics.
+- Holdout evaluation on latest time window to avoid leakage and overfitting.
+
+Risk classification (binary shortage + severity):
+- Stratified holdout split to preserve class distributions.
+- Grid-search tuning for both binary and severity classifiers.
+- Class-weight balancing to reduce minority-class underfitting.
+- Brier score monitoring for probability quality (binary classifier).
+- Top feature-importance reporting for model explainability.
+
+Recommendation models (policy + outcome success):
+- Grid-search tuning for policy and outcome random-forest models.
+- CalibratedClassifierCV (sigmoid) for more reliable outcome probabilities.
+- Composite ranking score combining policy likelihood and calibrated success likelihood.
+- Feature-importance export and strict holdout validation for governance.
+
+Implementation artifact:
+- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
 
 ## Semantic Model and Ontology
 - Ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)
@@ -301,6 +325,31 @@ Private endpoint policy for Foundry:
 - Foundry traffic is routed through private endpoint and private DNS resolution.
 - Public network access to Foundry is disabled in runtime posture.
 - Deployment checks validate Foundry private endpoint and DNS resource presence before promotion.
+
+## Service URLs and Swagger
+Current service endpoints (from runtime config):
+
+| Service | URL |
+|---|---|
+| UI Base URL | https://foundry-privatevnet-ui.azurewebsites.net |
+| API Base URL | https://foundry-privatevnet-api.azurewebsites.net |
+| API Chat Assistant | https://foundry-privatevnet-api.azurewebsites.net/agents/chat |
+| API Prompts | https://foundry-privatevnet-api.azurewebsites.net/data-agents/prompts |
+| API Lakehouse Query | https://foundry-privatevnet-api.azurewebsites.net/lakehouse/query |
+| Foundry Project | https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default |
+| Swagger UI | https://foundry-privatevnet-api.azurewebsites.net/docs |
+| OpenAPI JSON | https://foundry-privatevnet-api.azurewebsites.net/openapi.json |
+
+Swagger/OpenAPI configuration:
+- Swagger UI: `/docs`
+- ReDoc: `/redoc`
+- OpenAPI spec: `/openapi.json`
+- FastAPI implementation: [api/main.py](api/main.py)
+- API setup notes: [api/README.md](api/README.md)
+
+Example URLs in deployed environment:
+- Swagger UI: `https://foundry-privatevnet-api.azurewebsites.net/docs`
+- OpenAPI JSON: `https://foundry-privatevnet-api.azurewebsites.net/openapi.json`
 
 ## Data Contracts and Topic Model
 The UI and orchestration pages are topic-driven through API contracts.
@@ -350,6 +399,12 @@ Main UI routes:
 - UI runtime contract
 - includes endpoint maps, topic maps, chat assistant endpoint, and Foundry metadata used by agent pages
 
+3. [src/assets/config/profiles/local.app-config.json](src/assets/config/profiles/local.app-config.json)
+4. [src/assets/config/profiles/dev.app-config.json](src/assets/config/profiles/dev.app-config.json)
+5. [src/assets/config/profiles/prod.app-config.json](src/assets/config/profiles/prod.app-config.json)
+- environment profiles with base URL wiring for local and deployed API/UI targets
+- synchronized through [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py)
+
 3. [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
 - deployment-time environment mapping
 
@@ -377,6 +432,29 @@ Recommended governance controls:
 - Separate shadow validation from production promotion for critical updates.
 - Require sign-off for threshold or policy weight changes.
 
+### MLOps Architecture for this Use Case
+```mermaid
+flowchart LR
+  SRC[OneLake and Warehouse Data] --> FEAT[Feature Engineering]
+  FEAT --> TRAIN[Training Pipelines]
+  TRAIN --> VAL[Validation and Threshold Gates]
+  VAL --> REG[Model and Metrics Artifacts]
+  REG --> DEPLOY[Promotion and Deployment Workflows]
+  DEPLOY --> SCORE[Batch and API Scoring]
+  SCORE --> AGENT[Foundry Agent Orchestration]
+  AGENT --> SPM[SPM Approval and Outcomes]
+  SPM --> FB[Feedback Dataset]
+  FB --> DRIFT[Drift and Quality Monitoring]
+  DRIFT --> RETRAIN[Scheduled and Event Retraining]
+  RETRAIN --> TRAIN
+```
+
+MLOps application details:
+- Continuous evaluation uses both model metrics and operational KPIs.
+- Feedback-approved outcomes are treated as high-trust retraining signals.
+- Retraining cadence can be schedule-based and event-triggered by drift.
+- Promotion is blocked when target thresholds are not met.
+
 ## Deployment and Workflows
 Numbered workflows align to dataflow sequence:
 1. [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml)
@@ -386,6 +464,9 @@ Numbered workflows align to dataflow sequence:
 5. [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml)
 6. [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml)
 7. [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml)
+
+Bootstrap for GitHub secrets, RBAC, and network posture:
+- [scripts/bootstrap_github_secrets_and_rbac.ps1](scripts/bootstrap_github_secrets_and_rbac.ps1)
 
 Workflow 07 responsibilities:
 - validate Foundry project + private endpoint + private DNS resources

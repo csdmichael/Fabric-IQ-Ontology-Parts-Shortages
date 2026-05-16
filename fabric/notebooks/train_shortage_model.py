@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -8,14 +8,35 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report, f1_score, mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import (
+    accuracy_score,
+    brier_score_loss,
+    classification_report,
+    f1_score,
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 SUCCESS_OUTCOMES = {'resolved', 'improved', 'success', 'closed'}
+
+
+class WeightedForecastEnsemble:
+    def __init__(self, models: dict[str, Pipeline], weights: dict[str, float]) -> None:
+        self.models = models
+        self.weights = weights
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        prediction = np.zeros(len(X), dtype=float)
+        for model_name, model in self.models.items():
+            prediction += self.weights.get(model_name, 0.0) * model.predict(X)
+        return np.clip(prediction, 0.0, 1.0)
 
 
 def _resolve_data_path(input_dir: Path, override: Path | None, file_name: str) -> Path:
@@ -33,7 +54,7 @@ def _validate_columns(df: pd.DataFrame, required_columns: list[str], label: str)
 def _build_preprocessor(categorical_features: list[str], numeric_features: list[str]) -> ColumnTransformer:
     return ColumnTransformer(
         transformers=[
-            ('categorical', OneHotEncoder(handle_unknown='ignore'), categorical_features),
+            ('categorical', OneHotEncoder(handle_unknown='ignore', sparse_output=False), categorical_features),
             ('numeric', 'passthrough', numeric_features),
         ]
     )
@@ -55,6 +76,55 @@ def _to_serializable(value: Any) -> Any:
     if isinstance(value, (np.floating, np.integer)):
         return value.item()
     return value
+
+
+def _extract_feature_importance(
+    pipeline: Pipeline,
+    estimator_step: str,
+    top_n: int = 12,
+) -> list[dict[str, Any]]:
+    preprocess = pipeline.named_steps.get('preprocess')
+    estimator = pipeline.named_steps.get(estimator_step)
+    if preprocess is None or estimator is None:
+        return []
+
+    feature_importances = getattr(estimator, 'feature_importances_', None)
+    if feature_importances is None:
+        return []
+
+    feature_names = preprocess.get_feature_names_out()
+    pairs = sorted(
+        zip(feature_names, feature_importances, strict=False),
+        key=lambda item: float(item[1]),
+        reverse=True,
+    )[:top_n]
+
+    return [
+        {'feature': str(name), 'importance': float(score)}
+        for name, score in pairs
+    ]
+
+
+def _rf_search(
+    pipeline: Pipeline,
+    scoring: str,
+    cv_splits: int = 3,
+) -> GridSearchCV:
+    param_grid = {
+        'classifier__n_estimators': [180, 260, 340],
+        'classifier__max_depth': [None, 14, 22],
+        'classifier__min_samples_leaf': [1, 2, 4],
+        'classifier__max_features': ['sqrt', 0.6],
+    }
+
+    return GridSearchCV(
+        estimator=pipeline,
+        param_grid=param_grid,
+        scoring=scoring,
+        cv=cv_splits,
+        n_jobs=-1,
+        refit=True,
+    )
 
 
 def _prepare_risk_data(shortages: pd.DataFrame) -> pd.DataFrame:
@@ -91,33 +161,39 @@ def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[
         X, y_binary, test_size=0.2, random_state=42, stratify=y_binary
     )
 
-    binary_pipeline = Pipeline(
+    binary_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
-            ('classifier', RandomForestClassifier(n_estimators=240, random_state=42, class_weight='balanced_subsample')),
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
         ]
     )
+    binary_search = _rf_search(binary_base, scoring='f1')
+    binary_search.fit(X_train_b, y_train_b)
+    binary_best = binary_search.best_estimator_
 
-    binary_pipeline.fit(X_train_b, y_train_b)
-    y_pred_b = binary_pipeline.predict(X_test_b)
+    y_proba_b = binary_best.predict_proba(X_test_b)[:, 1]
+    y_pred_b = (y_proba_b >= 0.5).astype(int)
 
     binary_accuracy = accuracy_score(y_test_b, y_pred_b)
     binary_f1 = f1_score(y_test_b, y_pred_b, average='binary')
+    binary_brier = brier_score_loss(y_test_b, y_proba_b)
 
     y_severity = risk_df['severity'].astype(str)
     X_train_s, X_test_s, y_train_s, y_test_s = train_test_split(
         X, y_severity, test_size=0.2, random_state=42, stratify=y_severity
     )
 
-    severity_pipeline = Pipeline(
+    severity_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
-            ('classifier', RandomForestClassifier(n_estimators=260, random_state=42, class_weight='balanced_subsample')),
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
         ]
     )
+    severity_search = _rf_search(severity_base, scoring='f1_weighted')
+    severity_search.fit(X_train_s, y_train_s)
+    severity_best = severity_search.best_estimator_
 
-    severity_pipeline.fit(X_train_s, y_train_s)
-    y_pred_s = severity_pipeline.predict(X_test_s)
+    y_pred_s = severity_best.predict(X_test_s)
 
     severity_accuracy = accuracy_score(y_test_s, y_pred_s)
     severity_f1 = f1_score(y_test_s, y_pred_s, average='weighted')
@@ -127,22 +203,36 @@ def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[
             'targetAccuracy': float(target_accuracy),
             'accuracy': float(binary_accuracy),
             'f1': float(binary_f1),
+            'brierScore': float(binary_brier),
             'classificationReport': classification_report(y_test_b, y_pred_b, output_dict=True),
             'status': 'passed' if binary_accuracy >= target_accuracy else 'below_target',
+            'bestParams': _to_serializable(binary_search.best_params_),
+            'bestCvScoreF1': float(binary_search.best_score_),
             'rowsTrain': int(len(X_train_b)),
             'rowsTest': int(len(X_test_b)),
+            'topFeatureImportance': _extract_feature_importance(binary_best, 'classifier'),
         },
         'severity': {
             'accuracy': float(severity_accuracy),
             'f1Weighted': float(severity_f1),
             'classificationReport': classification_report(y_test_s, y_pred_s, output_dict=True),
+            'bestParams': _to_serializable(severity_search.best_params_),
+            'bestCvScoreF1Weighted': float(severity_search.best_score_),
             'rowsTrain': int(len(X_train_s)),
             'rowsTest': int(len(X_test_s)),
+            'topFeatureImportance': _extract_feature_importance(severity_best, 'classifier'),
         },
         'features': feature_columns,
+        'bestPracticesApplied': [
+            'grid_search_hyperparameter_tuning',
+            'class_weight_balancing',
+            'holdout_validation',
+            'probability_calibration_check_via_brier_score',
+            'top_feature_importance_reporting',
+        ],
     }
 
-    return metrics, {'binary': binary_pipeline, 'severity': severity_pipeline}
+    return metrics, {'binary': binary_best, 'severity': severity_best}
 
 
 def _build_forecast_dataset(shortages: pd.DataFrame) -> pd.DataFrame:
@@ -175,11 +265,23 @@ def _build_forecast_dataset(shortages: pd.DataFrame) -> pd.DataFrame:
     daily['day_of_week'] = daily['event_date'].dt.dayofweek
     daily['week_of_year'] = daily['event_date'].dt.isocalendar().week.astype(int)
 
-    model_df = daily.dropna(subset=['lag_1_rate', 'lag_7_rate', 'rolling_7_rate', 'rolling_14_rate', 'target_shortage_rate_t_plus_1']).copy()
+    model_df = daily.dropna(
+        subset=['lag_1_rate', 'lag_7_rate', 'rolling_7_rate', 'rolling_14_rate', 'target_shortage_rate_t_plus_1']
+    ).copy()
     return model_df
 
 
-def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], Pipeline]:
+def _safe_timeseries_cv(n_rows: int) -> TimeSeriesSplit:
+    if n_rows <= 20:
+        return TimeSeriesSplit(n_splits=2)
+    if n_rows <= 60:
+        return TimeSeriesSplit(n_splits=3)
+    if n_rows <= 120:
+        return TimeSeriesSplit(n_splits=4)
+    return TimeSeriesSplit(n_splits=5)
+
+
+def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], WeightedForecastEnsemble]:
     forecast_df = _build_forecast_dataset(shortages)
     if forecast_df.empty:
         raise ValueError('Forecasting dataset is empty. Increase generated data window before training forecast model.')
@@ -214,15 +316,73 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], Pi
     X_test = test_df[feature_columns]
     y_test = test_df[target_column]
 
-    forecast_pipeline = Pipeline(
+    cv = _safe_timeseries_cv(len(X_train))
+
+    gb_pipeline = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
             ('regressor', GradientBoostingRegressor(random_state=42)),
         ]
     )
+    gb_search = GridSearchCV(
+        estimator=gb_pipeline,
+        param_grid={
+            'regressor__n_estimators': [160, 240],
+            'regressor__learning_rate': [0.03, 0.06, 0.1],
+            'regressor__max_depth': [2, 3],
+            'regressor__subsample': [0.8, 1.0],
+        },
+        scoring='neg_mean_absolute_error',
+        cv=cv,
+        n_jobs=-1,
+        refit=True,
+    )
+    gb_search.fit(X_train, y_train)
+    gb_best = gb_search.best_estimator_
 
-    forecast_pipeline.fit(X_train, y_train)
-    predictions = np.clip(forecast_pipeline.predict(X_test), 0.0, 1.0)
+    rf_pipeline = Pipeline(
+        steps=[
+            ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
+            ('regressor', RandomForestRegressor(random_state=42)),
+        ]
+    )
+    rf_search = GridSearchCV(
+        estimator=rf_pipeline,
+        param_grid={
+            'regressor__n_estimators': [240, 360],
+            'regressor__max_depth': [None, 12, 20],
+            'regressor__min_samples_leaf': [1, 2, 4],
+            'regressor__max_features': ['sqrt', 0.6],
+        },
+        scoring='neg_mean_absolute_error',
+        cv=cv,
+        n_jobs=-1,
+        refit=True,
+    )
+    rf_search.fit(X_train, y_train)
+    rf_best = rf_search.best_estimator_
+
+    gb_cv_mae = abs(_safe_float(gb_search.best_score_))
+    rf_cv_mae = abs(_safe_float(rf_search.best_score_))
+
+    gb_weight_score = 1.0 / max(gb_cv_mae, 1e-6)
+    rf_weight_score = 1.0 / max(rf_cv_mae, 1e-6)
+    weight_total = gb_weight_score + rf_weight_score
+
+    weights = {
+        'gradient_boosting': gb_weight_score / weight_total,
+        'random_forest': rf_weight_score / weight_total,
+    }
+
+    ensemble = WeightedForecastEnsemble(
+        models={
+            'gradient_boosting': gb_best,
+            'random_forest': rf_best,
+        },
+        weights=weights,
+    )
+
+    predictions = ensemble.predict(X_test)
 
     mae = mean_absolute_error(y_test, predictions)
     rmse = float(np.sqrt(mean_squared_error(y_test, predictions)))
@@ -235,8 +395,25 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], Pi
         'rowsTrain': int(len(X_train)),
         'rowsTest': int(len(X_test)),
         'features': feature_columns,
+        'ensembleWeights': _to_serializable(weights),
+        'gradientBoosting': {
+            'bestParams': _to_serializable(gb_search.best_params_),
+            'bestCvMAE': float(gb_cv_mae),
+            'topFeatureImportance': _extract_feature_importance(gb_best, 'regressor'),
+        },
+        'randomForest': {
+            'bestParams': _to_serializable(rf_search.best_params_),
+            'bestCvMAE': float(rf_cv_mae),
+            'topFeatureImportance': _extract_feature_importance(rf_best, 'regressor'),
+        },
+        'bestPracticesApplied': [
+            'time_series_cross_validation',
+            'ensemble_weighting_using_cv_error',
+            'grid_search_hyperparameter_tuning',
+            'holdout_validation_on_latest_window',
+        ],
     }
-    return metrics, forecast_pipeline
+    return metrics, ensemble
 
 
 def _outcome_to_success(series: pd.Series) -> pd.Series:
@@ -247,7 +424,7 @@ def _outcome_to_success(series: pd.Series) -> pd.Series:
 def build_recommendation_scores(
     context_df: pd.DataFrame,
     policy_model: Pipeline,
-    outcome_model: Pipeline,
+    outcome_model: CalibratedClassifierCV,
     action_labels: list[str],
     top_k: int = 3,
 ) -> pd.DataFrame:
@@ -294,7 +471,11 @@ def build_recommendation_scores(
     return pd.DataFrame(recommendations)
 
 
-def train_recommendation_models(shortages: pd.DataFrame, feedback: pd.DataFrame, min_feedback_rows: int) -> tuple[dict[str, Any], dict[str, Pipeline], pd.DataFrame]:
+def train_recommendation_models(
+    shortages: pd.DataFrame,
+    feedback: pd.DataFrame,
+    min_feedback_rows: int,
+) -> tuple[dict[str, Any], dict[str, Any], pd.DataFrame]:
     _validate_columns(feedback, ['shortage_id', 'approved_path', 'outcome_status'], 'feedback dataset')
 
     merged = feedback.merge(shortages, on='shortage_id', how='inner', suffixes=('_feedback', ''))
@@ -334,15 +515,17 @@ def train_recommendation_models(shortages: pd.DataFrame, feedback: pd.DataFrame,
         X_policy, y_policy, test_size=0.2, random_state=42, stratify=y_policy
     )
 
-    policy_model = Pipeline(
+    policy_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(context_categorical, context_numeric)),
-            ('classifier', RandomForestClassifier(n_estimators=220, random_state=42, class_weight='balanced_subsample')),
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
         ]
     )
-    policy_model.fit(X_train_p, y_train_p)
-    policy_predictions = policy_model.predict(X_test_p)
+    policy_search = _rf_search(policy_base, scoring='f1_weighted')
+    policy_search.fit(X_train_p, y_train_p)
+    policy_best = policy_search.best_estimator_
 
+    policy_predictions = policy_best.predict(X_test_p)
     policy_accuracy = accuracy_score(y_test_p, policy_predictions)
     policy_f1 = f1_score(y_test_p, policy_predictions, average='weighted')
 
@@ -357,23 +540,31 @@ def train_recommendation_models(shortages: pd.DataFrame, feedback: pd.DataFrame,
         X_outcome, y_outcome, test_size=0.2, random_state=42, stratify=y_outcome
     )
 
-    outcome_model = Pipeline(
+    outcome_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(outcome_categorical, outcome_numeric)),
-            ('classifier', RandomForestClassifier(n_estimators=240, random_state=42, class_weight='balanced_subsample')),
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
         ]
     )
-    outcome_model.fit(X_train_o, y_train_o)
-    outcome_predictions = outcome_model.predict(X_test_o)
+    outcome_search = _rf_search(outcome_base, scoring='f1')
+    outcome_search.fit(X_train_o, y_train_o)
+    outcome_best = outcome_search.best_estimator_
+
+    calibrated_outcome = CalibratedClassifierCV(estimator=outcome_best, cv=3, method='sigmoid')
+    calibrated_outcome.fit(X_train_o, y_train_o)
+
+    outcome_predictions = calibrated_outcome.predict(X_test_o)
+    outcome_proba = calibrated_outcome.predict_proba(X_test_o)[:, 1]
 
     outcome_accuracy = accuracy_score(y_test_o, outcome_predictions)
     outcome_f1 = f1_score(y_test_o, outcome_predictions, average='binary')
+    outcome_brier = brier_score_loss(y_test_o, outcome_proba)
 
     action_labels = sorted(merged['approved_path'].astype(str).unique().tolist())
     recommendations = build_recommendation_scores(
         context_df=X_test_p.reset_index(drop=True),
-        policy_model=policy_model,
-        outcome_model=outcome_model,
+        policy_model=policy_best,
+        outcome_model=calibrated_outcome,
         action_labels=action_labels,
     )
 
@@ -382,28 +573,47 @@ def train_recommendation_models(shortages: pd.DataFrame, feedback: pd.DataFrame,
             'accuracy': float(policy_accuracy),
             'f1Weighted': float(policy_f1),
             'classificationReport': classification_report(y_test_p, policy_predictions, output_dict=True),
+            'bestParams': _to_serializable(policy_search.best_params_),
+            'bestCvScoreF1Weighted': float(policy_search.best_score_),
             'rowsTrain': int(len(X_train_p)),
             'rowsTest': int(len(X_test_p)),
+            'topFeatureImportance': _extract_feature_importance(policy_best, 'classifier'),
         },
         'outcomeModel': {
             'accuracy': float(outcome_accuracy),
             'f1': float(outcome_f1),
+            'brierScore': float(outcome_brier),
             'classificationReport': classification_report(y_test_o, outcome_predictions, output_dict=True),
+            'bestParams': _to_serializable(outcome_search.best_params_),
+            'bestCvScoreF1': float(outcome_search.best_score_),
             'rowsTrain': int(len(X_train_o)),
             'rowsTest': int(len(X_test_o)),
+            'topFeatureImportance': _extract_feature_importance(outcome_best, 'classifier'),
         },
         'actions': action_labels,
         'rowsJoinedFeedback': int(available_rows),
         'requestedMinFeedbackRows': int(min_feedback_rows),
         'effectiveMinFeedbackRows': int(effective_min_feedback_rows),
         'minFeedbackFloor': int(minimum_floor),
+        'bestPracticesApplied': [
+            'grid_search_hyperparameter_tuning',
+            'probability_calibration_sigmoid',
+            'class_weight_balancing',
+            'held_out_evaluation',
+            'top_feature_importance_reporting',
+        ],
     }
 
-    models = {'policy': policy_model, 'outcome': outcome_model}
+    models: dict[str, Any] = {'policy': policy_best, 'outcome': calibrated_outcome}
     return metrics, models, recommendations
 
 
-def save_artifacts(output_dir: Path, metrics: dict[str, Any], model_registry: dict[str, Pipeline], recommendation_samples: pd.DataFrame | None = None) -> None:
+def save_artifacts(
+    output_dir: Path,
+    metrics: dict[str, Any],
+    model_registry: dict[str, Any],
+    recommendation_samples: pd.DataFrame | None = None,
+) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for model_name, model in model_registry.items():
@@ -420,42 +630,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description='Train full multi-model pipeline for shortages: forecasting + risk classification + action recommendation.'
     )
-    parser.add_argument(
-        '--input-dir',
-        type=Path,
-        default=Path('fabric/output/objects'),
-        help='Directory containing generated object CSV files.',
-    )
-    parser.add_argument(
-        '--shortages-file',
-        type=Path,
-        default=None,
-        help='Optional explicit path to shortages CSV. Overrides --input-dir default file lookup.',
-    )
-    parser.add_argument(
-        '--feedback-file',
-        type=Path,
-        default=None,
-        help='Optional explicit path to feedback CSV. Overrides --input-dir default file lookup.',
-    )
-    parser.add_argument(
-        '--output-dir',
-        type=Path,
-        default=Path('fabric/output/model_artifacts'),
-        help='Output directory for trained model artifacts and metrics.',
-    )
-    parser.add_argument(
-        '--target-accuracy',
-        type=float,
-        default=0.95,
-        help='Desired binary risk classifier accuracy threshold.',
-    )
-    parser.add_argument(
-        '--min-feedback-rows',
-        type=int,
-        default=500,
-        help='Minimum joined feedback rows required to train recommendation models.',
-    )
+    parser.add_argument('--input-dir', type=Path, default=Path('fabric/output/objects'))
+    parser.add_argument('--shortages-file', type=Path, default=None)
+    parser.add_argument('--feedback-file', type=Path, default=None)
+    parser.add_argument('--output-dir', type=Path, default=Path('fabric/output/model_artifacts'))
+    parser.add_argument('--target-accuracy', type=float, default=0.95)
+    parser.add_argument('--min-feedback-rows', type=int, default=500)
     return parser.parse_args()
 
 
@@ -465,41 +645,37 @@ def main() -> None:
     feedback_path = _resolve_data_path(args.input_dir, args.feedback_file, 'ecc.zspm_shortages_feedback.csv')
 
     shortages = pd.read_csv(shortages_path)
-    required_shortage_columns = [
-        'shortage_id',
-        'event_date',
-        'material_id',
-        'supplier_id',
-        'plant',
-        'demand_qty',
-        'onhand_qty',
-        'lead_time_days',
-        'quality_risk_score',
-        'logistics_risk_score',
-        'shortage_probability',
-        'severity',
-        'is_shortage',
-    ]
-    _validate_columns(shortages, required_shortage_columns, 'shortages dataset')
+    _validate_columns(
+        shortages,
+        [
+            'shortage_id',
+            'event_date',
+            'material_id',
+            'supplier_id',
+            'plant',
+            'demand_qty',
+            'onhand_qty',
+            'lead_time_days',
+            'quality_risk_score',
+            'logistics_risk_score',
+            'shortage_probability',
+            'severity',
+            'is_shortage',
+        ],
+        'shortages dataset',
+    )
 
     feedback = pd.read_csv(feedback_path)
 
     risk_metrics, risk_models = train_risk_models(shortages=shortages, target_accuracy=args.target_accuracy)
-    print(f"[Risk] Binary Accuracy: {risk_metrics['binary']['accuracy']:.4f}")
-    print(f"[Risk] Severity Accuracy: {risk_metrics['severity']['accuracy']:.4f}")
-
     forecast_metrics, forecast_model = train_forecasting_model(shortages=shortages)
-    print(f"[Forecast] MAE: {forecast_metrics['mae']:.4f} | RMSE: {forecast_metrics['rmse']:.4f} | R2: {forecast_metrics['r2']:.4f}")
-
     recommender_metrics, recommender_models, recommendation_samples = train_recommendation_models(
         shortages=shortages,
         feedback=feedback,
         min_feedback_rows=args.min_feedback_rows,
     )
-    print(f"[Recommend] Policy Accuracy: {recommender_metrics['policyModel']['accuracy']:.4f}")
-    print(f"[Recommend] Outcome Accuracy: {recommender_metrics['outcomeModel']['accuracy']:.4f}")
 
-    all_models: dict[str, Pipeline] = {
+    all_models: dict[str, Any] = {
         'risk_binary': risk_models['binary'],
         'risk_severity': risk_models['severity'],
         'forecast_t_plus_1': forecast_model,
@@ -527,12 +703,6 @@ def main() -> None:
         model_registry=all_models,
         recommendation_samples=recommendation_samples.head(150),
     )
-
-    print(f'Artifacts written to: {args.output_dir.resolve()}')
-    if risk_metrics['binary']['status'] != 'passed':
-        print('Risk model target threshold not met. Continue feature and model tuning before promotion.')
-    else:
-        print('Multi-model pipeline training completed with target binary risk accuracy met.')
 
 
 if __name__ == '__main__':

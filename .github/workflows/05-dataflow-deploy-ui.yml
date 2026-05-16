@@ -37,6 +37,7 @@ jobs:
       - name: Sync Fabric config into UI config
         env:
           FABRIC_API_ENDPOINT: ${{ secrets.FABRIC_API_ENDPOINT }}
+          FABRIC_UI_BASE_URL: ${{ secrets.FABRIC_UI_BASE_URL }}
         run: python scripts/sync_fabric_ui_config.py
 
       - name: Install dependencies

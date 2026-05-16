@@ -11,6 +11,7 @@ Core deployment and validation:
 - `AZURE_API_WEBAPP_NAME` (API deployment)
 - `AZURE_API_WEBAPP_PUBLISH_PROFILE` (API deployment)
 - `FABRIC_API_ENDPOINT` (optional, used during UI config sync)
+- `FABRIC_UI_BASE_URL` (optional, used during UI config sync)
 
 Foundry private-endpoint deployment stage:
 - `AZURE_FOUNDRY_PROJECT_RESOURCE_ID`
@@ -44,3 +45,18 @@ Foundry private-endpoint deployment stage:
 - Publishes Foundry deployment manifest artifact.
 
 All workflows use `paths` filters to avoid unnecessary execution for unrelated changes.
+
+## Bootstrap Secrets and RBAC
+
+Use the bootstrap script to create/update all required repository secrets and enforce core Azure RBAC and networking posture:
+
+```powershell
+pwsh -File scripts/bootstrap_github_secrets_and_rbac.ps1
+```
+
+What this script configures:
+- GitHub OIDC federated credential for the deployment identity.
+- RBAC role assignments for deployment and Foundry runtime access.
+- API App Service VNet integration and private endpoint wiring.
+- API private/public access posture (API private, UI public internet).
+- Required GitHub repository secrets for workflows 03, 04, 05, and 07.

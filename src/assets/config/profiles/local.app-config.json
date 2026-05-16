@@ -1,0 +1,71 @@
+{
+  "environment": "local",
+  "azure": {
+    "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
+    "resourceGroup": "ai-myaacoub",
+    "location": "eastus"
+  },
+  "network": {
+    "privateVnetName": "vnet-fabric-data-plane",
+    "privateDnsZone": "privatelink.fabric.microsoft.com",
+    "privateDnsZones": [
+      "privatelink.fabric.microsoft.com",
+      "privatelink.services.ai.azure.com"
+    ],
+    "privateEndpointResourceIds": [
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-lakehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
+    ],
+    "uiPublicBaseUrl": "https://foundry-privatevnet-ui.azurewebsites.net"
+  },
+  "fabric": {
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "lakehouseName": "lh_part_shortages",
+    "warehouseName": "wh_part_shortages",
+    "semanticModelName": "sm_part_shortages",
+    "ontologyModelPath": "fabric/ontology/fabric_iq_ontology.ttl"
+  },
+  "integrations": {
+    "provider": "fabric",
+    "useApi": true,
+    "endpoints": {
+      "shortageSignals": "https://foundry-privatevnet-api.azurewebsites.net/shortages/signals",
+      "shortageFeedback": "https://foundry-privatevnet-api.azurewebsites.net/shortages/feedback",
+      "dataAgentPrompts": "https://foundry-privatevnet-api.azurewebsites.net/data-agents/prompts",
+      "chatAssistant": "https://foundry-privatevnet-api.azurewebsites.net/agents/chat",
+      "lakehouseQuery": "https://foundry-privatevnet-api.azurewebsites.net/lakehouse/query"
+    },
+    "topics": {
+      "dataflowSteps": "dataflowSteps",
+      "mlProblems": "mlProblems",
+      "ingestionVolume": "ingestionVolume",
+      "ingestionQuality": "ingestionQuality",
+      "featureImportance": "featureImportance",
+      "coefficientMatrix": "coefficientMatrix",
+      "trainingMetrics": "trainingMetrics",
+      "predictionsInsights": "predictionsInsights",
+      "agentStages": "agentStages",
+      "feedbackLearning": "feedbackLearning",
+      "powerBiAssets": "powerBiAssets",
+      "recentFeedback": "recentFeedback"
+    },
+    "fallbackAssets": {
+      "shortageSignals": "assets/data/sample-shortages.json",
+      "dataAgentPrompts": "assets/data/fabric-agent-prompts.json"
+    }
+  },
+  "aiAgent": {
+    "endpoint": "https://foundry-privatevnet-api.azurewebsites.net",
+    "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+    "modelDeployment": "gpt-4.1-shortages",
+    "confidenceTarget": 0.95,
+    "authMode": "managed-identity",
+    "privateEndpointRequired": true,
+    "publicNetworkAccessEnabled": false
+  },
+  "powerBi": {
+    "filterTable": "shortages",
+    "filterColumn": "partNumber"
+  }
+}

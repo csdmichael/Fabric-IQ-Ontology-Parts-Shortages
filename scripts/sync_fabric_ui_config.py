@@ -6,6 +6,7 @@ from pathlib import Path
 
 RUNTIME_CONFIG_PATH = Path("fabric/config/runtime.config.json")
 UI_CONFIG_PATH = Path("src/assets/config/app-config.json")
+UI_PROFILE_DIR = Path("src/assets/config/profiles")
 
 
 def read_json(path: Path) -> dict:
@@ -22,19 +23,27 @@ def ensure_object(payload: dict, key: str, label: str) -> dict:
     return value
 
 
-def main() -> None:
-    runtime = read_json(RUNTIME_CONFIG_PATH)
-    ui = read_json(UI_CONFIG_PATH)
+def _trim_trailing_slash(value: str) -> str:
+    return value[:-1] if value.endswith("/") else value
 
-    runtime_workspace = ensure_object(runtime, "workspace", "runtime")
-    runtime_azure = ensure_object(runtime, "azure", "runtime")
-    runtime_network = ensure_object(runtime, "network", "runtime")
-    runtime_training = ensure_object(runtime, "training", "runtime")
 
-    ui_azure = ensure_object(ui, "azure", "ui")
-    ui_fabric = ensure_object(ui, "fabric", "ui")
-    ui_network = ensure_object(ui, "network", "ui")
-    ui_ai_agent = ensure_object(ui, "aiAgent", "ui")
+def apply_runtime_to_ui_payload(
+    ui_payload: dict,
+    runtime_payload: dict,
+    fabric_api_endpoint: str,
+    ui_public_base_url: str,
+) -> dict:
+    runtime_workspace = ensure_object(runtime_payload, "workspace", "runtime")
+    runtime_azure = ensure_object(runtime_payload, "azure", "runtime")
+    runtime_network = ensure_object(runtime_payload, "network", "runtime")
+    runtime_training = ensure_object(runtime_payload, "training", "runtime")
+
+    ui_azure = ensure_object(ui_payload, "azure", "ui")
+    ui_fabric = ensure_object(ui_payload, "fabric", "ui")
+    ui_network = ensure_object(ui_payload, "network", "ui")
+    ui_ai_agent = ensure_object(ui_payload, "aiAgent", "ui")
+    integrations = ensure_object(ui_payload, "integrations", "ui")
+    endpoints = ensure_object(integrations, "endpoints", "ui.integrations")
 
     ui_azure["subscriptionId"] = runtime_azure.get("subscriptionId", ui_azure.get("subscriptionId"))
     ui_azure["resourceGroup"] = runtime_azure.get("resourceGroup", ui_azure.get("resourceGroup"))
@@ -50,19 +59,63 @@ def main() -> None:
     if isinstance(private_vnet_name, str) and private_vnet_name:
         ui_network["privateVnetName"] = private_vnet_name
 
-    fabric_api_endpoint = os.getenv("FABRIC_API_ENDPOINT", "").strip()
-    if fabric_api_endpoint:
-        ui_ai_agent["endpoint"] = fabric_api_endpoint
+    if ui_public_base_url:
+        ui_network["uiPublicBaseUrl"] = ui_public_base_url
 
-    with UI_CONFIG_PATH.open("w", encoding="utf-8") as handle:
-        json.dump(ui, handle, indent=2)
+    if fabric_api_endpoint:
+        api_base = _trim_trailing_slash(fabric_api_endpoint)
+        ui_ai_agent["endpoint"] = api_base
+        endpoints["shortageSignals"] = f"{api_base}/shortages/signals"
+        endpoints["shortageFeedback"] = f"{api_base}/shortages/feedback"
+        endpoints["dataAgentPrompts"] = f"{api_base}/data-agents/prompts"
+        endpoints["chatAssistant"] = f"{api_base}/agents/chat"
+        endpoints["lakehouseQuery"] = f"{api_base}/lakehouse/query"
+
+    return ui_payload
+
+
+def write_json(path: Path, payload: dict) -> None:
+    with path.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2)
         handle.write("\n")
+
+
+def main() -> None:
+    runtime = read_json(RUNTIME_CONFIG_PATH)
+    ui = read_json(UI_CONFIG_PATH)
+    fabric_api_endpoint = os.getenv("FABRIC_API_ENDPOINT", "").strip()
+    ui_public_base_url = os.getenv("FABRIC_UI_BASE_URL", "").strip()
+
+    synced_ui = apply_runtime_to_ui_payload(
+        ui_payload=ui,
+        runtime_payload=runtime,
+        fabric_api_endpoint=fabric_api_endpoint,
+        ui_public_base_url=ui_public_base_url,
+    )
+    write_json(UI_CONFIG_PATH, synced_ui)
+
+    profile_updates = 0
+    if UI_PROFILE_DIR.exists():
+        for profile_path in sorted(UI_PROFILE_DIR.glob("*.json")):
+            profile_payload = read_json(profile_path)
+            synced_profile = apply_runtime_to_ui_payload(
+                ui_payload=profile_payload,
+                runtime_payload=runtime,
+                fabric_api_endpoint=fabric_api_endpoint,
+                ui_public_base_url=ui_public_base_url,
+            )
+            write_json(profile_path, synced_profile)
+            profile_updates += 1
 
     print("Synchronized UI config from Fabric runtime config.")
     print(f"Runtime config: {RUNTIME_CONFIG_PATH}")
     print(f"UI config: {UI_CONFIG_PATH}")
+    if profile_updates:
+        print(f"Updated UI profile files: {profile_updates}")
     if fabric_api_endpoint:
         print("Applied FABRIC_API_ENDPOINT from environment.")
+    if ui_public_base_url:
+        print("Applied FABRIC_UI_BASE_URL from environment.")
 
 
 if __name__ == "__main__":

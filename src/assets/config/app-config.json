@@ -17,7 +17,7 @@
       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
     ],
-    "uiPublicBaseUrl": "https://fabriciq-shortages.azurewebsites.net"
+    "uiPublicBaseUrl": "https://foundry-privatevnet-ui.azurewebsites.net"
   },
   "fabric": {
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
@@ -30,11 +30,11 @@
     "provider": "fabric",
     "useApi": true,
     "endpoints": {
-      "shortageSignals": "https://api.contoso-agent.net/fabric-shortages/shortages/signals",
-      "shortageFeedback": "https://api.contoso-agent.net/fabric-shortages/shortages/feedback",
-      "dataAgentPrompts": "https://api.contoso-agent.net/fabric-shortages/data-agents/prompts",
-      "chatAssistant": "https://api.contoso-agent.net/fabric-shortages/agents/chat",
-      "lakehouseQuery": "https://api.contoso-agent.net/fabric-shortages/lakehouse/query"
+      "shortageSignals": "https://foundry-privatevnet-api.azurewebsites.net/shortages/signals",
+      "shortageFeedback": "https://foundry-privatevnet-api.azurewebsites.net/shortages/feedback",
+      "dataAgentPrompts": "https://foundry-privatevnet-api.azurewebsites.net/data-agents/prompts",
+      "chatAssistant": "https://foundry-privatevnet-api.azurewebsites.net/agents/chat",
+      "lakehouseQuery": "https://foundry-privatevnet-api.azurewebsites.net/lakehouse/query"
     },
     "topics": {
       "dataflowSteps": "dataflowSteps",
@@ -56,7 +56,7 @@
     }
   },
   "aiAgent": {
-    "endpoint": "https://api.contoso-agent.net/fabric-shortages",
+    "endpoint": "https://foundry-privatevnet-api.azurewebsites.net",
     "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
     "modelDeployment": "gpt-4.1-shortages",
     "confidenceTarget": 0.95,
