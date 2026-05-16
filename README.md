@@ -49,6 +49,25 @@ Decision model:
 - Prescriptive: ranked actions by expected success, timing, and cost fitness.
 - Human-in-loop: SPM approval required for operational path execution.
 
+### Additional Business Case and Goals (from POC materials)
+The POC materials add several delivery-oriented goals and constraints that complement the summary above:
+
+- Shift shortage handling from reactive escalation to proactive prevention by predicting which week-8 shortages persist into week-1 planning windows.
+- Prioritize high-persistence shortages first to reduce line-down probability and late-stage expediting cost.
+- Evaluate remediation using a finite action set (13 clearing event classes): 5 supplier actions, 7 internal actions, and 1 demand-shaping action.
+- Standardize decisioning with explicit recovery paths:
+  - Path A: expedite alternate supplier.
+  - Path B: reallocate inventory across plants.
+  - Path C: re-sequence production with controlled demand shaping.
+  - Path D: monitor baseline replenishment.
+- Use a phased MVP rollout to reduce implementation risk:
+  - Phase 1: SAP, Kinaxis, MAST integration + persistence/severity model.
+  - Phase 2: Supplier Intelligence + Demand Signal agents.
+  - Phase 3: Inventory Rebalancing + Substitution/BOM agents.
+  - Phase 4: full orchestrator + escalation/decision handoff summaries.
+- Train on long-horizon history windows (for example, up to 730 days) to capture seasonality and lead-time effects.
+- Keep all runtime values in config and reuse existing Azure resources where possible to lower onboarding and operating cost.
+
 ## Architecture and Diagram Gallery
 Architecture source files:
 - [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md)
@@ -251,46 +270,150 @@ Quality gates:
 - Deployment-stage checks for identity and private networking prerequisites.
 
 ## Machine Learning Problems and Algorithms
-1. Forecasting
-- Target: next-horizon shortage persistence/rate
-- Algorithm: weighted ensemble of GradientBoostingRegressor + RandomForestRegressor
-- Metrics: MAE, RMSE, R2
 
-2. Risk Classification
-- Targets: shortage risk and severity class
-- Algorithm: RandomForestClassifier (binary + multiclass) with grid-search tuning
-- Metrics: accuracy, F1, class report
+Implementation artifact:
+- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
 
-3. Recommendation (Prescriptive)
-- Models: policy + calibrated outcome model
-- Ranking score:
+### Problem 1: Forecasting next-horizon shortage rate
+Goal:
+- Predict $\hat{y}_{t+1}$, the next-period shortage rate, from plant-level lag, rolling, and operational features.
 
+Chosen approach:
+- Weighted ensemble of `GradientBoostingRegressor` + `RandomForestRegressor`.
+
+Why this was chosen:
+- Tree ensembles capture non-linear effects and interactions common in supply-chain signals.
+- The two models have different bias-variance behavior; weighting by validation error improves robustness over a single model.
+
+Core formulas:
+- Single-model error metrics:
+$$
+MAE = \frac{1}{n}\sum_{i=1}^{n}|y_i - \hat{y}_i|,\qquad
+RMSE = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}
+$$
+- Ensemble weighting used in code:
+$$
+w_m = \frac{1/MAE_m}{\sum_j 1/MAE_j},\qquad
+\hat{y}_{ens}(x)=\sum_m w_m\hat{y}_m(x)
+$$
+
+How ensembling is implemented:
+- Each regressor is tuned independently with `GridSearchCV` over time-aware CV folds (`TimeSeriesSplit`).
+- Best CV MAE for each model is converted to inverse-error weight.
+- `WeightedForecastEnsemble.predict()` computes weighted predictions and clips to $[0,1]$ for rate safety.
+
+Algorithm comparison (forecasting):
+
+| Algorithm family | Use case fit | Pros | Cons | Selection note |
+|---|---|---|---|---|
+| **Chosen:** Weighted ensemble (`GradientBoostingRegressor` + `RandomForestRegressor`) | Tabular, multi-driver shortage forecasting with non-linear effects | High flexibility, robust blending of bias/variance profiles, strong with mixed engineered features | Lower native temporal interpretability than pure statistical models | Best fit for plant/material/supplier feature-rich forecasting |
+| `ARMA` | Stationary short-memory series | Simple and interpretable baseline | No direct seasonality; assumes stationarity | Good baseline, usually too limited for this use case |
+| `ARIMA` | Trend + autocorrelation after differencing | Mature diagnostics, strong classical benchmark | Needs order tuning $(p,d,q)$, mostly univariate | Useful benchmark for univariate plant-level slices |
+| `SARIMA` | Strong recurring seasonality | Explicit seasonal modeling via $(P,D,Q,s)$ | Sensitive to regime changes, expensive parameter search | Better when stable seasonality dominates drivers |
+| `SARIMAX` | Seasonal series with exogenous regressors | Adds external drivers to ARIMA family | Still less scalable for large heterogeneous panel data | Candidate for segmented low-cardinality deployments |
+| Decomposition (`classical`/`STL` + residual model) | Need trend/seasonality interpretability | Clear decomposition for planner explainability | Decomposition alone is not a full forecast model | Best used as preprocessing or diagnostics layer |
+| `Prophet` | Business calendar effects, missing-data tolerance | Quick setup, interpretable trend/seasonality components | Can underperform in highly non-linear multivariate settings | Fast benchmark model for business-facing reporting |
+| `Holt-Winters` / exponential smoothing | Smooth seasonal demand patterns | Fast, stable, interpretable smoothing behavior | Weak with rich external features and abrupt shifts | Good low-complexity baseline |
+| `XGBoost`/`LightGBM`/`CatBoost` | Large tabular datasets with complex interactions | Often top-tier tabular accuracy | Extra dependencies and tuning/governance complexity | Strong alternative if dependency policy allows |
+| `ElasticNet`/linear models | Mostly linear relationships, strong explainability need | Transparent and fast | Underfits non-linear operational dynamics | Use as audit baseline rather than primary model |
+
+### Problem 2: Risk classification (binary shortage + severity)
+Goal:
+- Binary: predict shortage occurrence.
+- Multiclass: predict severity tier.
+
+Chosen approach:
+- Two `RandomForestClassifier` models (binary and severity), each tuned with grid search.
+
+Why this was chosen:
+- Handles mixed feature types well after preprocessing.
+- Stable under noisy operational features and class imbalance with class weighting.
+- Good explainability through feature importance without heavy model assumptions.
+
+Core formulas:
+- Binary probability decision:
+$$
+\hat{y}=\mathbb{1}[P(y=1\mid x)\ge 0.5]
+$$
+- F1 score:
+$$
+F1 = \frac{2\cdot Precision \cdot Recall}{Precision + Recall}
+$$
+- Brier score for probability quality:
+$$
+BS = \frac{1}{n}\sum_{i=1}^{n}(p_i - y_i)^2
+$$
+
+Algorithm comparison (risk classification):
+
+| Algorithm family | Use case fit | Pros | Cons | Selection note |
+|---|---|---|---|---|
+| **Chosen:** Dual `RandomForestClassifier` (binary + severity) | Mixed-type tabular risk prediction with imbalance | Strong non-linear modeling, stable training, good feature importance, class-weight support | Larger models, can be slower than linear models | Balanced accuracy/interpretability for current data shape |
+| `LogisticRegression` / multinomial logistic | Linear-ish decision boundaries | Fast, transparent coefficients | Needs extensive feature engineering for non-linear effects | Recommended baseline for governance comparison |
+| `XGBoost`/`LightGBM`/`CatBoost` classifiers | Complex tabular interactions and large data | High accuracy potential, good handling of non-linearities | Added dependencies and broader hyperparameter surface | Strong upgrade path when maximizing predictive lift |
+| `SVM` | High-dimensional feature spaces | Effective margins for some datasets | Expensive at scale, weaker probability calibration by default | Better for smaller curated feature sets |
+| `ExtraTreesClassifier` | Noisy tabular features | Fast ensemble training, variance reduction | Less stable probability outputs than calibrated models | Useful robustness benchmark |
+| `Naive Bayes` | Sparse/independent feature assumptions | Very fast, simple baseline | Independence assumption often unrealistic | Baseline only for quick checks |
+| `MLPClassifier` | Non-linear relationships with dense numeric embeddings | Captures complex patterns | Harder to tune/interpret, calibration needed | Consider if richer feature engineering is added |
+
+### Problem 3: Prescriptive recommendation ranking
+Goal:
+- Recommend top actions with a risk-adjusted success score.
+
+Chosen approach:
+- Two-model decomposition:
+  - Policy model: $P(action\mid context)$ using random forest classifier.
+  - Outcome model: calibrated $P(success\mid context, action)$ using `CalibratedClassifierCV` (sigmoid).
+
+Why this was chosen:
+- Separates action propensity from realized effectiveness.
+- Produces probabilities that are easier to govern and explain in approval workflows.
+
+Core formulas:
+- Composite action score used in code:
+$$
+Score(action, x)=P(action\mid x)\cdot P(success\mid x, action)
+$$
+- Architectural decision score (business weighting):
 $$
 score = 0.5 \times P(success) + 0.3 \times TimeFitness + 0.2 \times CostFitness
 $$
 
-### Applied ML Best Practices for Accuracy + Interpretability
-Forecasting (t+1 shortage rate):
-- Time-aware cross-validation using TimeSeriesSplit.
-- Two-model ensemble (GBR + RandomForestRegressor) weighted by inverse validation MAE.
-- Grid-search tuning for tree depth, estimators, and learning dynamics.
-- Holdout evaluation on latest time window to avoid leakage and overfitting.
+Algorithm comparison (prescriptive recommendation):
 
-Risk classification (binary shortage + severity):
-- Stratified holdout split to preserve class distributions.
-- Grid-search tuning for both binary and severity classifiers.
-- Class-weight balancing to reduce minority-class underfitting.
-- Brier score monitoring for probability quality (binary classifier).
-- Top feature-importance reporting for model explainability.
+| Algorithm family | Use case fit | Pros | Cons | Selection note |
+|---|---|---|---|---|
+| **Chosen:** Two-model decomposition (policy propensity + calibrated outcome success) | Action recommendation with explainable probability components | Separates action likelihood from effectiveness, supports calibration/governance | Two-model maintenance and calibration overhead | Best fit for human-in-loop approval and auditability |
+| Contextual bandits / reinforcement learning | Continuous online policy optimization | Improves long-run policy via exploration/exploitation | Exploration risk, safety controls, higher governance burden | Better for mature closed-loop environments |
+| Causal uplift / treatment-effect models | Estimate incremental impact of an action | Closer to causal action effect | Strong assumptions and counterfactual data requirements | High-value when intervention-effect estimation is critical |
+| Learning-to-rank (LambdaMART, pairwise ranking) | Directly optimize ranking quality | Good top-k ranking performance | Needs high-quality relevance labels and ranking pipelines | Strong option once ranking labels mature |
+| Discrete choice models (multinomial logit/nested logit) | Utility-based action selection | Interpretable coefficients and substitution behavior | Simpler functional assumptions can underfit | Useful explainable baseline for policy model |
+| Constrained optimization (OR layer over ML scores) | Recommendation must satisfy business constraints | Enforces capacity/cost/SLA constraints explicitly | Requires robust constraint modeling and solver ops | Ideal as a post-ranking decision layer |
 
-Recommendation models (policy + outcome success):
-- Grid-search tuning for policy and outcome random-forest models.
-- CalibratedClassifierCV (sigmoid) for more reliable outcome probabilities.
-- Composite ranking score combining policy likelihood and calibrated success likelihood.
-- Feature-importance export and strict holdout validation for governance.
+### Scalability and ML engineering best practices in source code
+Current implementation includes the following scalable patterns:
 
-Implementation artifact:
-- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
+- End-to-end sklearn `Pipeline` usage for all models to prevent train/serve skew.
+- `ColumnTransformer` preprocessing with:
+  - median imputation for numeric features,
+  - most-frequent imputation for categorical features,
+  - rare-category bucketing (`OneHotEncoder` with `handle_unknown='infrequent_if_exist'`, `min_frequency`, `max_categories`).
+- Parallelized training controls:
+  - configurable `--search-jobs` for `GridSearchCV`,
+  - configurable `--rf-jobs` for random-forest training.
+- Reusable preprocessing cache via `Pipeline(memory=...)` and CLI flags:
+  - `--cache-dir` to persist cached transformations,
+  - `--disable-cache` when cache is not desired.
+- Time-aware validation in forecasting (`TimeSeriesSplit`) to reduce leakage risk.
+- Stratified holdout validation in classification/recommendation tasks.
+- Probability calibration (`CalibratedClassifierCV`) for recommendation outcome reliability.
+- Feature-importance export for governance and explainability.
+
+Useful training parameters:
+- `--cv-splits` controls cross-validation fold count.
+- `--search-jobs` controls hyperparameter search parallelism.
+- `--rf-jobs` controls forest-level parallelism.
+- `--cache-dir` and `--disable-cache` control pipeline preprocessing cache behavior.
 
 ## Semantic Model and Ontology
 - Ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)

@@ -11,6 +11,7 @@ import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
+from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
     accuracy_score,
     brier_score_loss,
@@ -54,8 +55,29 @@ def _validate_columns(df: pd.DataFrame, required_columns: list[str], label: str)
 def _build_preprocessor(categorical_features: list[str], numeric_features: list[str]) -> ColumnTransformer:
     return ColumnTransformer(
         transformers=[
-            ('categorical', OneHotEncoder(handle_unknown='ignore', sparse_output=False), categorical_features),
-            ('numeric', 'passthrough', numeric_features),
+            (
+                'categorical',
+                Pipeline(
+                    steps=[
+                        ('imputer', SimpleImputer(strategy='most_frequent')),
+                        (
+                            'encoder',
+                            OneHotEncoder(
+                                handle_unknown='infrequent_if_exist',
+                                min_frequency=0.01,
+                                max_categories=60,
+                                sparse_output=False,
+                            ),
+                        ),
+                    ]
+                ),
+                categorical_features,
+            ),
+            (
+                'numeric',
+                Pipeline(steps=[('imputer', SimpleImputer(strategy='median'))]),
+                numeric_features,
+            ),
         ]
     )
 
@@ -109,6 +131,7 @@ def _rf_search(
     pipeline: Pipeline,
     scoring: str,
     cv_splits: int = 3,
+    search_jobs: int = -1,
 ) -> GridSearchCV:
     param_grid = {
         'classifier__n_estimators': [180, 260, 340],
@@ -122,7 +145,7 @@ def _rf_search(
         param_grid=param_grid,
         scoring=scoring,
         cv=cv_splits,
-        n_jobs=-1,
+        n_jobs=search_jobs,
         refit=True,
     )
 
@@ -137,7 +160,14 @@ def _prepare_risk_data(shortages: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[dict[str, Any], dict[str, Pipeline]]:
+def train_risk_models(
+    shortages: pd.DataFrame,
+    target_accuracy: float,
+    search_jobs: int,
+    rf_jobs: int,
+    cache_memory: joblib.Memory | None,
+    cv_splits: int,
+) -> tuple[dict[str, Any], dict[str, Pipeline]]:
     risk_df = _prepare_risk_data(shortages)
 
     categorical_features = ['material_id', 'supplier_id', 'plant']
@@ -164,10 +194,11 @@ def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[
     binary_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
-            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
-        ]
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample', n_jobs=rf_jobs)),
+        ],
+        memory=cache_memory,
     )
-    binary_search = _rf_search(binary_base, scoring='f1')
+    binary_search = _rf_search(binary_base, scoring='f1', cv_splits=cv_splits, search_jobs=search_jobs)
     binary_search.fit(X_train_b, y_train_b)
     binary_best = binary_search.best_estimator_
 
@@ -186,10 +217,11 @@ def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[
     severity_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
-            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
-        ]
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample', n_jobs=rf_jobs)),
+        ],
+        memory=cache_memory,
     )
-    severity_search = _rf_search(severity_base, scoring='f1_weighted')
+    severity_search = _rf_search(severity_base, scoring='f1_weighted', cv_splits=cv_splits, search_jobs=search_jobs)
     severity_search.fit(X_train_s, y_train_s)
     severity_best = severity_search.best_estimator_
 
@@ -229,6 +261,9 @@ def train_risk_models(shortages: pd.DataFrame, target_accuracy: float) -> tuple[
             'holdout_validation',
             'probability_calibration_check_via_brier_score',
             'top_feature_importance_reporting',
+            'pipeline_caching_for_reused_preprocessing',
+            'rare_category_bucketing',
+            'missing_value_imputation',
         ],
     }
 
@@ -281,7 +316,12 @@ def _safe_timeseries_cv(n_rows: int) -> TimeSeriesSplit:
     return TimeSeriesSplit(n_splits=5)
 
 
-def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], WeightedForecastEnsemble]:
+def train_forecasting_model(
+    shortages: pd.DataFrame,
+    search_jobs: int,
+    rf_jobs: int,
+    cache_memory: joblib.Memory | None,
+) -> tuple[dict[str, Any], WeightedForecastEnsemble]:
     forecast_df = _build_forecast_dataset(shortages)
     if forecast_df.empty:
         raise ValueError('Forecasting dataset is empty. Increase generated data window before training forecast model.')
@@ -322,7 +362,8 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], We
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
             ('regressor', GradientBoostingRegressor(random_state=42)),
-        ]
+        ],
+        memory=cache_memory,
     )
     gb_search = GridSearchCV(
         estimator=gb_pipeline,
@@ -334,7 +375,7 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], We
         },
         scoring='neg_mean_absolute_error',
         cv=cv,
-        n_jobs=-1,
+        n_jobs=search_jobs,
         refit=True,
     )
     gb_search.fit(X_train, y_train)
@@ -343,8 +384,9 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], We
     rf_pipeline = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(categorical_features, numeric_features)),
-            ('regressor', RandomForestRegressor(random_state=42)),
-        ]
+            ('regressor', RandomForestRegressor(random_state=42, n_jobs=rf_jobs)),
+        ],
+        memory=cache_memory,
     )
     rf_search = GridSearchCV(
         estimator=rf_pipeline,
@@ -356,7 +398,7 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], We
         },
         scoring='neg_mean_absolute_error',
         cv=cv,
-        n_jobs=-1,
+        n_jobs=search_jobs,
         refit=True,
     )
     rf_search.fit(X_train, y_train)
@@ -411,6 +453,9 @@ def train_forecasting_model(shortages: pd.DataFrame) -> tuple[dict[str, Any], We
             'ensemble_weighting_using_cv_error',
             'grid_search_hyperparameter_tuning',
             'holdout_validation_on_latest_window',
+            'pipeline_caching_for_reused_preprocessing',
+            'rare_category_bucketing',
+            'missing_value_imputation',
         ],
     }
     return metrics, ensemble
@@ -475,6 +520,10 @@ def train_recommendation_models(
     shortages: pd.DataFrame,
     feedback: pd.DataFrame,
     min_feedback_rows: int,
+    search_jobs: int,
+    rf_jobs: int,
+    cache_memory: joblib.Memory | None,
+    cv_splits: int,
 ) -> tuple[dict[str, Any], dict[str, Any], pd.DataFrame]:
     _validate_columns(feedback, ['shortage_id', 'approved_path', 'outcome_status'], 'feedback dataset')
 
@@ -518,10 +567,11 @@ def train_recommendation_models(
     policy_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(context_categorical, context_numeric)),
-            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
-        ]
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample', n_jobs=rf_jobs)),
+        ],
+        memory=cache_memory,
     )
-    policy_search = _rf_search(policy_base, scoring='f1_weighted')
+    policy_search = _rf_search(policy_base, scoring='f1_weighted', cv_splits=cv_splits, search_jobs=search_jobs)
     policy_search.fit(X_train_p, y_train_p)
     policy_best = policy_search.best_estimator_
 
@@ -543,10 +593,11 @@ def train_recommendation_models(
     outcome_base = Pipeline(
         steps=[
             ('preprocess', _build_preprocessor(outcome_categorical, outcome_numeric)),
-            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample')),
-        ]
+            ('classifier', RandomForestClassifier(random_state=42, class_weight='balanced_subsample', n_jobs=rf_jobs)),
+        ],
+        memory=cache_memory,
     )
-    outcome_search = _rf_search(outcome_base, scoring='f1')
+    outcome_search = _rf_search(outcome_base, scoring='f1', cv_splits=cv_splits, search_jobs=search_jobs)
     outcome_search.fit(X_train_o, y_train_o)
     outcome_best = outcome_search.best_estimator_
 
@@ -601,6 +652,9 @@ def train_recommendation_models(
             'class_weight_balancing',
             'held_out_evaluation',
             'top_feature_importance_reporting',
+            'pipeline_caching_for_reused_preprocessing',
+            'rare_category_bucketing',
+            'missing_value_imputation',
         ],
     }
 
@@ -636,6 +690,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--output-dir', type=Path, default=Path('fabric/output/model_artifacts'))
     parser.add_argument('--target-accuracy', type=float, default=0.95)
     parser.add_argument('--min-feedback-rows', type=int, default=500)
+    parser.add_argument('--cv-splits', type=int, default=3)
+    parser.add_argument('--search-jobs', type=int, default=-1)
+    parser.add_argument('--rf-jobs', type=int, default=-1)
+    parser.add_argument('--cache-dir', type=Path, default=Path('fabric/output/.ml_cache'))
+    parser.add_argument('--disable-cache', action='store_true')
     return parser.parse_args()
 
 
@@ -667,12 +726,33 @@ def main() -> None:
 
     feedback = pd.read_csv(feedback_path)
 
-    risk_metrics, risk_models = train_risk_models(shortages=shortages, target_accuracy=args.target_accuracy)
-    forecast_metrics, forecast_model = train_forecasting_model(shortages=shortages)
+    cache_memory: joblib.Memory | None = None
+    if not args.disable_cache:
+        args.cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_memory = joblib.Memory(location=str(args.cache_dir), verbose=0)
+
+    risk_metrics, risk_models = train_risk_models(
+        shortages=shortages,
+        target_accuracy=args.target_accuracy,
+        search_jobs=args.search_jobs,
+        rf_jobs=args.rf_jobs,
+        cache_memory=cache_memory,
+        cv_splits=args.cv_splits,
+    )
+    forecast_metrics, forecast_model = train_forecasting_model(
+        shortages=shortages,
+        search_jobs=args.search_jobs,
+        rf_jobs=args.rf_jobs,
+        cache_memory=cache_memory,
+    )
     recommender_metrics, recommender_models, recommendation_samples = train_recommendation_models(
         shortages=shortages,
         feedback=feedback,
         min_feedback_rows=args.min_feedback_rows,
+        search_jobs=args.search_jobs,
+        rf_jobs=args.rf_jobs,
+        cache_memory=cache_memory,
+        cv_splits=args.cv_splits,
     )
 
     all_models: dict[str, Any] = {
@@ -690,6 +770,11 @@ def main() -> None:
             'outputDir': str(args.output_dir),
             'targetAccuracy': float(args.target_accuracy),
             'minFeedbackRows': int(args.min_feedback_rows),
+            'cvSplits': int(args.cv_splits),
+            'searchJobs': int(args.search_jobs),
+            'rfJobs': int(args.rf_jobs),
+            'cacheEnabled': bool(not args.disable_cache),
+            'cacheDir': str(args.cache_dir),
             'modelsTrained': list(all_models.keys()),
         },
         'risk': risk_metrics,
