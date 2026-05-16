@@ -1,0 +1,94 @@
+name: 07 - Dataflow Deploy Foundry Agents
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Validate networking and RBAC only
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - fabric/config/**
+      - src/assets/config/app-config.json
+      - .github/workflows/07-dataflow-deploy-foundry-agents.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-foundry-agent-layer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate Foundry private endpoint and managed identity inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            AZURE_FOUNDRY_PROJECT_RESOURCE_ID
+            AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID
+            AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID
+            AZURE_FOUNDRY_UAMI_PRINCIPAL_ID
+          )
+          for key in "${required[@]}"; do
+            if [ -z "${!key:-}" ]; then
+              echo "Missing required variable: $key"
+              exit 1
+            fi
+          done
+        env:
+          AZURE_FOUNDRY_PROJECT_RESOURCE_ID: ${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}
+          AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID: ${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}
+          AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID: ${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}
+          AZURE_FOUNDRY_UAMI_PRINCIPAL_ID: ${{ secrets.AZURE_FOUNDRY_UAMI_PRINCIPAL_ID }}
+
+      - name: Verify Foundry and private networking resources
+        shell: bash
+        run: |
+          az resource show --ids "${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}" --query id --output tsv
+          az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" --query id --output tsv
+          az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" --query id --output tsv
+
+      - name: Ensure managed identity has Foundry runtime role
+        if: ${{ inputs.validate_only != true }}
+        shell: bash
+        run: |
+          az role assignment create \
+            --assignee-object-id "${{ secrets.AZURE_FOUNDRY_UAMI_PRINCIPAL_ID }}" \
+            --assignee-principal-type ServicePrincipal \
+            --role "Cognitive Services OpenAI User" \
+            --scope "${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}" || true
+
+      - name: Publish Foundry deployment manifest
+        shell: bash
+        run: |
+          mkdir -p out
+          cat > out/foundry-agent-deployment.json << 'JSON'
+          {
+            "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+            "authentication": "managed-identity",
+            "privateEndpointRequired": true,
+            "publicNetworkAccessEnabled": false,
+            "workflow": "07-dataflow-deploy-foundry-agents"
+          }
+          JSON
+
+      - name: Upload Foundry deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabric-iq-foundry-deployment
+          path: out/foundry-agent-deployment.json

@@ -79,6 +79,22 @@ export interface IngestionQualityPoint {
   readonly sla: number;
 }
 
+export interface ChatAssistantResponse {
+  readonly response: string;
+  readonly sessionId?: string;
+  readonly traceId?: string;
+  readonly timestamp?: string;
+}
+
+export interface ChatAssistantExecution {
+  readonly prompt: string;
+  readonly response: string;
+  readonly sessionId?: string;
+  readonly traceId?: string;
+  readonly timestamp: string;
+  readonly source: 'api' | 'fallback';
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -122,17 +138,75 @@ export class IntegrationDataService {
   async getDataAgentPrompts(): Promise<ReadonlyArray<PromptCategory>> {
     const config = this.configService.runtimeConfig;
 
-    if (!config.integrations.useApi) {
+    if (config.integrations.useApi) {
+      try {
+        const apiResult = await firstValueFrom(
+          this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.endpoints.dataAgentPrompts)
+        );
+        if (apiResult?.length) {
+          return apiResult;
+        }
+      } catch {
+        // Fallback to local prompt catalog below.
+      }
+    }
+
+    const fallbackPath = config.integrations.fallbackAssets?.dataAgentPrompts;
+    if (!fallbackPath) {
       return [];
     }
 
     try {
-      const apiResult = await firstValueFrom(
-        this.http.get<ReadonlyArray<PromptCategory>>(config.integrations.endpoints.dataAgentPrompts)
+      const fallbackResult = await firstValueFrom(
+        this.http.get<ReadonlyArray<PromptCategory>>(fallbackPath)
       );
-      return apiResult ?? [];
+      return fallbackResult ?? [];
     } catch {
       return [];
+    }
+  }
+
+  async executeChatAssistantPrompt(prompt: string, sessionId?: string): Promise<ChatAssistantExecution> {
+    const config = this.configService.runtimeConfig;
+    const timestamp = new Date().toISOString();
+
+    if (!config.integrations.useApi) {
+      return {
+        prompt,
+        response: 'API mode is disabled. Enable integrations.useApi and configure integrations.endpoints.chatAssistant.',
+        timestamp,
+        source: 'fallback'
+      };
+    }
+
+    try {
+      const apiResult = await firstValueFrom(
+        this.http.post<ChatAssistantResponse>(config.integrations.endpoints.chatAssistant, {
+          prompt,
+          sessionId,
+          provider: 'foundry',
+          modelDeployment: config.aiAgent.modelDeployment,
+          projectEndpoint: config.aiAgent.foundryProjectEndpoint,
+          authMode: config.aiAgent.authMode
+        })
+      );
+
+      return {
+        prompt,
+        response: apiResult?.response ?? 'No response returned by assistant endpoint.',
+        sessionId: apiResult?.sessionId ?? sessionId,
+        traceId: apiResult?.traceId,
+        timestamp: apiResult?.timestamp ?? timestamp,
+        source: 'api'
+      };
+    } catch {
+      return {
+        prompt,
+        response: 'Chat assistant endpoint is unavailable. Verify API route, managed identity, and Foundry private endpoint connectivity.',
+        sessionId,
+        timestamp,
+        source: 'fallback'
+      };
     }
   }
 

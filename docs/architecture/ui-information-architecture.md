@@ -16,9 +16,13 @@
   - Predicted shortages list
   - SPM feedback capture
   - Recent approved paths
+- Foundry Agent Layer
+  - Private endpoint and managed identity posture
+  - Required RBAC matrix
 - Fabric Agent Prompts
-  - 30 categorized prompts
-  - Copy and execute interactions
+  - 50 categorized prompts
+  - Click-to-load, edit, copy, execute in chat assistant
+  - Execution history with session reuse
 - Agent Packaging
   - Packaging steps
   - Teams Dev Portal import guidance

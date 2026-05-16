@@ -8,9 +8,14 @@
   "network": {
     "privateVnetName": "vnet-fabric-data-plane",
     "privateDnsZone": "privatelink.fabric.microsoft.com",
+    "privateDnsZones": [
+      "privatelink.fabric.microsoft.com",
+      "privatelink.services.ai.azure.com"
+    ],
     "privateEndpointResourceIds": [
       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-lakehouse",
-      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse"
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
     ],
     "uiPublicBaseUrl": "https://fabriciq-shortages.azurewebsites.net"
   },
@@ -28,6 +33,7 @@
       "shortageSignals": "https://api.contoso-agent.net/fabric-shortages/shortages/signals",
       "shortageFeedback": "https://api.contoso-agent.net/fabric-shortages/shortages/feedback",
       "dataAgentPrompts": "https://api.contoso-agent.net/fabric-shortages/data-agents/prompts",
+      "chatAssistant": "https://api.contoso-agent.net/fabric-shortages/agents/chat",
       "lakehouseQuery": "https://api.contoso-agent.net/fabric-shortages/lakehouse/query"
     },
     "topics": {
@@ -51,8 +57,12 @@
   },
   "aiAgent": {
     "endpoint": "https://api.contoso-agent.net/fabric-shortages",
+    "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
     "modelDeployment": "gpt-4.1-shortages",
-    "confidenceTarget": 0.95
+    "confidenceTarget": 0.95,
+    "authMode": "managed-identity",
+    "privateEndpointRequired": true,
+    "publicNetworkAccessEnabled": false
   },
   "powerBi": {
     "filterTable": "shortages",

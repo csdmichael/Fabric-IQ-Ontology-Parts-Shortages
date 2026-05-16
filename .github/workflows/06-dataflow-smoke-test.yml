@@ -53,7 +53,7 @@ jobs:
           endpoints = integrations.get('endpoints', {})
           topics = integrations.get('topics', {})
 
-          required_endpoints = ['shortageSignals', 'shortageFeedback', 'dataAgentPrompts', 'lakehouseQuery']
+          required_endpoints = ['shortageSignals', 'shortageFeedback', 'dataAgentPrompts', 'chatAssistant', 'lakehouseQuery']
           missing_endpoints = [key for key in required_endpoints if not endpoints.get(key)]
           if missing_endpoints:
             raise SystemExit(f'Missing integration endpoints: {missing_endpoints}')

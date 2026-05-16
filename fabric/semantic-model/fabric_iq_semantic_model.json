@@ -1,0 +1,172 @@
+{
+  "name": "sm_part_shortages",
+  "version": "1.0.0",
+  "description": "Fabric IQ semantic model for shortage prediction, recommendation, and feedback analytics.",
+  "tables": [
+    {
+      "name": "fact_shortage_events",
+      "source": "ecc.zspm_shortages",
+      "grain": "shortage_id",
+      "columns": [
+        "shortage_id",
+        "event_date",
+        "material_id",
+        "supplier_id",
+        "plant",
+        "shortage_probability",
+        "severity",
+        "recommended_path",
+        "is_shortage"
+      ]
+    },
+    {
+      "name": "fact_shortage_feedback",
+      "source": "ecc.zspm_shortages_feedback",
+      "grain": "feedback_id",
+      "columns": [
+        "feedback_id",
+        "shortage_id",
+        "approved_path",
+        "approved_by",
+        "approved_at",
+        "outcome_status",
+        "comments"
+      ]
+    },
+    {
+      "name": "dim_material",
+      "source": "mdm.material",
+      "grain": "material_id",
+      "columns": [
+        "material_id",
+        "material_desc",
+        "commodity",
+        "abc_class"
+      ]
+    },
+    {
+      "name": "dim_supplier",
+      "source": "mdm.supplier",
+      "grain": "supplier_id",
+      "columns": [
+        "supplier_id",
+        "supplier_name",
+        "risk_tier",
+        "lead_time_days"
+      ]
+    },
+    {
+      "name": "dim_plant",
+      "source": "ecc.t001w",
+      "grain": "plant",
+      "columns": [
+        "plant",
+        "plant_name",
+        "region"
+      ]
+    },
+    {
+      "name": "dim_date",
+      "source": "derived.calendar",
+      "grain": "date",
+      "columns": [
+        "date",
+        "year",
+        "quarter",
+        "month",
+        "week"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "from": "fact_shortage_events.material_id",
+      "to": "dim_material.material_id",
+      "cardinality": "many-to-one"
+    },
+    {
+      "from": "fact_shortage_events.supplier_id",
+      "to": "dim_supplier.supplier_id",
+      "cardinality": "many-to-one"
+    },
+    {
+      "from": "fact_shortage_events.plant",
+      "to": "dim_plant.plant",
+      "cardinality": "many-to-one"
+    },
+    {
+      "from": "fact_shortage_events.event_date",
+      "to": "dim_date.date",
+      "cardinality": "many-to-one"
+    },
+    {
+      "from": "fact_shortage_feedback.shortage_id",
+      "to": "fact_shortage_events.shortage_id",
+      "cardinality": "many-to-one"
+    }
+  ],
+  "measures": [
+    {
+      "name": "Total Shortages",
+      "expression": "COUNTROWS(fact_shortage_events)",
+      "formatString": "#,0"
+    },
+    {
+      "name": "Critical Shortages",
+      "expression": "CALCULATE([Total Shortages], fact_shortage_events[severity] = \"Critical\")",
+      "formatString": "#,0"
+    },
+    {
+      "name": "Shortage Probability Avg",
+      "expression": "AVERAGE(fact_shortage_events[shortage_probability])",
+      "formatString": "0.00%"
+    },
+    {
+      "name": "SPM Approval Rate",
+      "expression": "DIVIDE(CALCULATE(COUNTROWS(fact_shortage_feedback), NOT ISBLANK(fact_shortage_feedback[approved_path])), [Total Shortages])",
+      "formatString": "0.00%"
+    },
+    {
+      "name": "Recommendation Success Rate",
+      "expression": "DIVIDE(CALCULATE(COUNTROWS(fact_shortage_feedback), fact_shortage_feedback[outcome_status] = \"successful\"), COUNTROWS(fact_shortage_feedback))",
+      "formatString": "0.00%"
+    },
+    {
+      "name": "Open Critical Exposure",
+      "expression": "CALCULATE([Critical Shortages], fact_shortage_feedback[outcome_status] <> \"closed\")",
+      "formatString": "#,0"
+    }
+  ],
+  "perspectives": [
+    {
+      "name": "Operations",
+      "tables": [
+        "fact_shortage_events",
+        "dim_material",
+        "dim_supplier",
+        "dim_plant",
+        "dim_date"
+      ]
+    },
+    {
+      "name": "SPM Feedback",
+      "tables": [
+        "fact_shortage_events",
+        "fact_shortage_feedback",
+        "dim_material",
+        "dim_supplier",
+        "dim_date"
+      ]
+    },
+    {
+      "name": "Agent Retrieval",
+      "tables": [
+        "fact_shortage_events",
+        "fact_shortage_feedback",
+        "dim_material",
+        "dim_supplier",
+        "dim_plant"
+      ]
+    }
+  ]
+}

@@ -11,6 +11,8 @@ The ontology adds business meaning to disconnected operational tables so the AI 
 - ShortageEvent
 - RecommendationPath
 - FeedbackEvent
+- AgentExecution
+- SemanticMeasure
 
 ## Key Relationships
 - `belongsToPlant`
@@ -18,12 +20,19 @@ The ontology adds business meaning to disconnected operational tables so the AI 
 - `drivesShortageRisk`
 - `hasRecommendationPath`
 - `approvedBySPM`
+- `relatesToShortage`
+- `generatedByAgent`
+- `usesSemanticModel`
 
 ## Key Metrics
 - `shortageProbability`
 - `severityBand`
 - `confidenceScore`
 - `feedbackOutcome`
+- `agentTraceId`
+- `foundryProjectEndpoint`
+- `privateEndpointRequired`
+- `managedIdentityAuth`
 
 ## Ontology Artifact
 - File: `fabric/ontology/fabric_iq_ontology.ttl`

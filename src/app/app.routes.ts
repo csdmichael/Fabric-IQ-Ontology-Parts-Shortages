@@ -37,6 +37,11 @@ export const routes: Routes = [
       import('./pages/agent-orchestration/agent-orchestration.page').then((module) => module.AgentOrchestrationPage)
   },
   {
+    path: 'ai-agents',
+    loadComponent: () =>
+      import('./pages/ai-agents/ai-agents.page').then((module) => module.AiAgentsPage)
+  },
+  {
     path: 'visualization-layer',
     loadComponent: () =>
       import('./pages/visualization-layer/visualization-layer.page').then((module) => module.VisualizationLayerPage)

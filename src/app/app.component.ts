@@ -35,6 +35,7 @@ import {
   mapOutline,
   peopleOutline,
   serverOutline,
+  shieldCheckmarkOutline,
   sparklesOutline
 } from 'ionicons/icons';
 
@@ -95,13 +96,19 @@ export class AppComponent {
       ]
     },
     {
-      title: 'Power BI and Agent Tools',
+      title: 'Reports and Dashboards',
       items: [
         { label: 'Power BI Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
         { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' },
-        { label: 'Data Agent Prompts', path: '/prompts', icon: 'sparkles-outline' },
-        { label: 'Agent Packaging', path: '/packaging', icon: 'archive-outline' },
         { label: 'Legacy Shortage Cockpit', path: '/dashboard', icon: 'map-outline' }
+      ]
+    },
+    {
+      title: 'AI Agents',
+      items: [
+        { label: 'Foundry Agent Layer', path: '/ai-agents', icon: 'shield-checkmark-outline' },
+        { label: 'Agent Prompt Lab (50)', path: '/prompts', icon: 'sparkles-outline' },
+        { label: 'Agent Packaging', path: '/packaging', icon: 'archive-outline' }
       ]
     }
   ];
@@ -126,6 +133,7 @@ export class AppComponent {
       'people-outline': peopleOutline,
       'pie-chart-outline': pieChartOutline,
       'server-outline': serverOutline,
+      'shield-checkmark-outline': shieldCheckmarkOutline,
       'sparkles-outline': sparklesOutline
     });
   }

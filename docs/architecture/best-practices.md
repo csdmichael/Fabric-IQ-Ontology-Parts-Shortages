@@ -6,7 +6,9 @@
 
 ## Security and Networking
 - Use private endpoints and private VNet for data plane services.
+- Use private endpoints and private DNS zone mapping for Azure AI Foundry project access.
 - Keep UI public with authentication and least-privilege API access.
+- Use managed identity for Foundry invocation from API/agent runtime.
 - Reuse vetted resources in resource group `ai-myaacoub` where applicable.
 
 ## Data Engineering

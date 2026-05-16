@@ -13,7 +13,19 @@
   "network": {
     "privateVnet": "vnet-fabric-data-plane",
     "privateEndpointStrategy": "reuse-existing",
+    "privateDnsZones": [
+      "privatelink.fabric.microsoft.com",
+      "privatelink.services.ai.azure.com"
+    ],
     "allowPublicUi": true
+  },
+  "foundry": {
+    "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+    "modelDeployment": "gpt-4.1-shortages",
+    "authentication": "managed-identity",
+    "privateEndpointRequired": true,
+    "publicNetworkAccessEnabled": false,
+    "privateEndpointResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
   },
   "training": {
     "lookbackDays": 730,

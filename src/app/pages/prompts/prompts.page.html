@@ -3,20 +3,44 @@
     <ion-row>
       <ion-col size="12" sizeLg="8">
         <section class="glass-card intro">
-          <h1>Data Agent Prompt Studio</h1>
+          <h1>Agent Prompt Lab</h1>
           <p>
-            Categorized prompts are loaded from the active provider integration when available,
-            with local fallback for offline operation. Use copy for one-click usage or execute to
-            stage the prompt in the workspace area.
+            This workspace is integrated with the Foundry-backed chat assistant flow. Select one of 50 curated
+            prompts, edit as needed, then execute against the assistant endpoint.
           </p>
           <ion-badge color="primary">Provider: {{ providerLabel }}</ion-badge>
+          <ion-badge color="tertiary">Prompts: {{ totalPromptCount }}</ion-badge>
+          <ion-badge color="success">Foundry: {{ foundryProjectEndpoint }}</ion-badge>
         </section>
       </ion-col>
       <ion-col size="12" sizeLg="4">
         <section class="glass-card workspace">
           <h2>Prompt Workspace</h2>
-          <ion-textarea [value]="selectedPrompt" autoGrow="true"></ion-textarea>
+          <ion-item lines="none" class="session-item">
+            <ion-label position="stacked">Session Id (optional)</ion-label>
+            <ion-input [(ngModel)]="sessionId" placeholder="Reuse assistant thread/session"></ion-input>
+          </ion-item>
+          <ion-textarea [(ngModel)]="selectedPrompt" autoGrow="true"></ion-textarea>
+          <div class="actions">
+            <ion-button size="small" fill="outline" (click)="copySelectedPrompt()">Copy Prompt</ion-button>
+            <ion-button size="small" color="primary" [disabled]="executing" (click)="executeSelectedPrompt()">
+              {{ executing ? 'Executing...' : 'Execute in Chat Assistant' }}
+            </ion-button>
+          </div>
         </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Latest Assistant Response</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <p class="response-text">{{ lastResponse || 'Execute a prompt to see the assistant response.' }}</p>
+          </ion-card-content>
+        </ion-card>
       </ion-col>
     </ion-row>
 
@@ -34,8 +58,7 @@
                   <article class="prompt-item">
                     <p>{{ prompt }}</p>
                     <div class="actions">
-                      <ion-button size="small" fill="outline" (click)="copyPrompt(prompt)">Copy</ion-button>
-                      <ion-button size="small" color="primary" (click)="executePrompt(prompt)">Execute</ion-button>
+                      <ion-button size="small" fill="outline" (click)="loadPrompt(prompt)">Load</ion-button>
                     </div>
                   </article>
                 }
@@ -43,6 +66,32 @@
             </ion-card-content>
           </ion-card>
         }
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Execution History</ion-card-title>
+            <ion-card-subtitle>Last 20 executions</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-list>
+              @for (item of executionHistory; track item.timestamp + item.prompt) {
+                <ion-item>
+                  <ion-label>
+                    <h3>{{ item.timestamp | date: 'medium' }} - {{ item.source.toUpperCase() }}</h3>
+                    <p><strong>Prompt:</strong> {{ item.prompt }}</p>
+                    <p><strong>Response:</strong> {{ item.response }}</p>
+                    <p><strong>Trace:</strong> {{ item.traceId || 'n/a' }}</p>
+                  </ion-label>
+                  <ion-chip slot="end" color="primary">{{ item.sessionId || 'new-session' }}</ion-chip>
+                </ion-item>
+              }
+            </ion-list>
+          </ion-card-content>
+        </ion-card>
       </ion-col>
     </ion-row>
   </ion-grid>

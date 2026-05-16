@@ -11,11 +11,13 @@
       "Summarize open order commitments in ecc.zopen_order_com by plant and week.",
       "Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.",
       "List material valuation anomalies from ecc.mbew for shortage-critical items.",
-      "Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing."
+      "Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing.",
+      "Show demand/onhand variance by material and plant for the last 30 days.",
+      "Identify parts where lead time increased while onhand dropped week over week."
     ]
   },
   {
-    "category": "Reports & Dashboards",
+    "category": "Reports and Dashboards",
     "prompts": [
       "Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.",
       "Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.",
@@ -26,22 +28,45 @@
       "Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.",
       "Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.",
       "Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.",
-      "Provide executive summary of shortage paths and expected impact by site."
+      "Provide executive summary of shortage paths and expected impact by site.",
+      "Build supplier-plant reliability matrix with delay and quality penalty signals.",
+      "Show weekly trend of critical shortages and approved mitigation paths."
     ]
   },
   {
-    "category": "AI Agents",
+    "category": "Prediction and Prescriptive AI",
     "prompts": [
       "Predict shortage probability for each material over next 30 days and classify severity.",
       "Recommend best remediation path for each critical shortage with confidence score.",
       "Simulate impact if Supplier Business Manager approves alternate sourcing path A.",
       "Draft agent-to-SPM approval package for parts above 0.8 shortage probability.",
       "Summarize why model predicted critical shortage for MAT-PMP-6015.",
+      "Generate top 10 intervention opportunities to prevent line-down events this week.",
+      "Compare forecasted shortage rate versus realized shortage rate by plant.",
+      "Rank which features most influenced current risk score for selected material.",
+      "Recommend top 3 actions with expected success probability and time-to-impact.",
+      "Show confidence degradation for predictions older than 7 days.",
+      "Identify where recommendation policy and outcome model disagree most.",
+      "Generate scenario analysis for expedited freight versus alternate supplier path.",
+      "Detect high-risk parts with no approved mitigation path in last 14 days."
+    ]
+  },
+  {
+    "category": "Feedback and Continuous Learning",
+    "prompts": [
       "Ingest new SPM feedback and retrain shortage scoring weights.",
       "Detect feedback drift where accepted recommendations underperform outcomes.",
-      "Generate top 10 intervention opportunities to prevent line-down events this week.",
       "Compare model precision and recall before and after latest feedback cycle.",
-      "Prepare Teams-ready daily digest for AI shortage agent actions and approvals."
+      "Prepare Teams-ready daily digest for AI shortage agent actions and approvals.",
+      "Show approval rate by approver and path type over the last 8 weeks.",
+      "Detect recurring rejected recommendations and summarize root causes.",
+      "List feedback entries with delayed outcome closure beyond SLA.",
+      "Compare approved path outcomes by plant and supplier segment.",
+      "Identify model retraining windows with statistically significant improvement.",
+      "Show false-positive and false-negative shortage predictions by severity class.",
+      "Recommend threshold adjustments to improve recall for critical class.",
+      "Generate weekly model governance summary with drift and bias checks.",
+      "Produce audit-ready trace for one shortage case from prediction to approval to outcome."
     ]
   }
 ]

@@ -7,6 +7,11 @@
   margin-top: 1rem;
 }
 
+.workspace {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .intro h1 {
   margin: 0 0 0.5rem;
   font-size: clamp(1.45rem, 2.2vw, 2rem);
@@ -17,9 +22,26 @@
   line-height: 1.55;
 }
 
+.intro ion-badge {
+  margin-right: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.session-item {
+  --background: transparent;
+  --inner-padding-end: 0;
+  --padding-start: 0;
+}
+
 ion-card {
   margin-top: 0.9rem;
   --background: rgba(255, 255, 255, 0.8);
+}
+
+.response-text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
 }
 
 .prompt-grid {
@@ -44,4 +66,15 @@ ion-card {
 .actions {
   display: flex;
   gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+ion-list {
+  background: transparent;
+}
+
+ion-item {
+  --background: rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  margin-bottom: 0.5rem;
 }

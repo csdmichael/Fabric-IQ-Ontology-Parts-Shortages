@@ -10,6 +10,7 @@ export interface RuntimeConfig {
   readonly network: {
     readonly privateVnetName: string;
     readonly privateDnsZone: string;
+    readonly privateDnsZones?: ReadonlyArray<string>;
     readonly privateEndpointResourceIds: ReadonlyArray<string>;
     readonly uiPublicBaseUrl: string;
   };
@@ -27,6 +28,7 @@ export interface RuntimeConfig {
       readonly shortageSignals: string;
       readonly shortageFeedback: string;
       readonly dataAgentPrompts: string;
+      readonly chatAssistant: string;
       readonly lakehouseQuery: string;
     };
     readonly topics?: {
@@ -50,8 +52,12 @@ export interface RuntimeConfig {
   };
   readonly aiAgent: {
     readonly endpoint: string;
+    readonly foundryProjectEndpoint: string;
     readonly modelDeployment: string;
     readonly confidenceTarget: number;
+    readonly authMode: 'managed-identity' | 'api-key';
+    readonly privateEndpointRequired: boolean;
+    readonly publicNetworkAccessEnabled: boolean;
   };
   readonly powerBi?: {
     readonly filterTable?: string;

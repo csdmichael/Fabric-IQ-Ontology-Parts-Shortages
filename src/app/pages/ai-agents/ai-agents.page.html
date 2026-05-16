@@ -1,0 +1,56 @@
+<ion-content class="ai-agents-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12" sizeLg="8">
+        <section class="glass-card intro">
+          <h1>AI Agents Layer</h1>
+          <p>
+            This layer routes shortage reasoning through Azure AI Foundry over private endpoints and managed identity.
+            Prompts are executed through the agent API contract and enriched with Fabric OneLake and semantic model context.
+          </p>
+          <ion-badge color="primary">Foundry Project: {{ config.aiAgent.foundryProjectEndpoint }}</ion-badge>
+        </section>
+      </ion-col>
+      <ion-col size="12" sizeLg="4">
+        <section class="glass-card status-panel">
+          <h2>Connectivity</h2>
+          <p><strong>Auth mode:</strong> {{ config.aiAgent.authMode }}</p>
+          <p><strong>Private endpoint required:</strong> {{ config.aiAgent.privateEndpointRequired ? 'Yes' : 'No' }}</p>
+          <p><strong>Public network access:</strong> {{ config.aiAgent.publicNetworkAccessEnabled ? 'Enabled' : 'Disabled' }}</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeLg="6">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Private Networking Scope</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ul>
+              @for (endpointId of config.network.privateEndpointResourceIds; track endpointId) {
+                <li>{{ endpointId }}</li>
+              }
+            </ul>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeLg="6">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Managed Identity RBAC</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ul>
+              @for (item of rbacRoles; track item.role) {
+                <li><strong>{{ item.role }}</strong>: {{ item.scope }}</li>
+              }
+            </ul>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

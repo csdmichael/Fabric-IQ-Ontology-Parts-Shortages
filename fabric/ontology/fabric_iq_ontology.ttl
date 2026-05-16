@@ -1,28 +1,111 @@
 @prefix fiq: <https://fabriciq.example.org/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-fiq:Material a fiq:Entity .
-fiq:Supplier a fiq:Entity .
-fiq:Plant a fiq:Entity .
-fiq:ProductionOrder a fiq:Entity .
-fiq:ShortageEvent a fiq:Entity .
-fiq:RecommendationPath a fiq:Entity .
-fiq:FeedbackEvent a fiq:Entity .
+fiq:Ontology a owl:Ontology ;
+  rdfs:label "Fabric IQ Part Shortages Ontology" ;
+  rdfs:comment "Domain ontology for shortage prediction, recommendation, SPM feedback, and Foundry agent traceability." .
 
-fiq:belongsToPlant a fiq:Relationship .
-fiq:providedBySupplier a fiq:Relationship .
-fiq:drivesShortageRisk a fiq:Relationship .
-fiq:hasRecommendationPath a fiq:Relationship .
-fiq:approvedBySPM a fiq:Relationship .
+fiq:Entity a owl:Class .
+fiq:Organization a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:Material a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:Supplier a owl:Class ;
+  rdfs:subClassOf fiq:Organization .
+fiq:Plant a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:ProductionOrder a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:ShortageEvent a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:RecommendationPath a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:FeedbackEvent a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:AgentExecution a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
+fiq:SemanticMeasure a owl:Class ;
+  rdfs:subClassOf fiq:Entity .
 
-fiq:shortageProbability a fiq:Metric ;
-  fiq:dataType xsd:decimal .
+fiq:belongsToPlant a owl:ObjectProperty ;
+  rdfs:domain fiq:Material ;
+  rdfs:range fiq:Plant .
 
-fiq:severityBand a fiq:Metric ;
-  fiq:dataType xsd:string .
+fiq:providedBySupplier a owl:ObjectProperty ;
+  rdfs:domain fiq:Material ;
+  rdfs:range fiq:Supplier .
 
-fiq:confidenceScore a fiq:Metric ;
-  fiq:dataType xsd:decimal .
+fiq:drivesShortageRisk a owl:ObjectProperty ;
+  rdfs:domain fiq:ProductionOrder ;
+  rdfs:range fiq:ShortageEvent .
 
-fiq:feedbackOutcome a fiq:Metric ;
-  fiq:dataType xsd:string .
+fiq:hasRecommendationPath a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:RecommendationPath .
+
+fiq:approvedBySPM a owl:ObjectProperty ;
+  rdfs:domain fiq:FeedbackEvent ;
+  rdfs:range fiq:Organization .
+
+fiq:relatesToShortage a owl:ObjectProperty ;
+  rdfs:domain fiq:FeedbackEvent ;
+  rdfs:range fiq:ShortageEvent .
+
+fiq:generatedByAgent a owl:ObjectProperty ;
+  rdfs:domain fiq:RecommendationPath ;
+  rdfs:range fiq:AgentExecution .
+
+fiq:usesSemanticModel a owl:ObjectProperty ;
+  rdfs:domain fiq:AgentExecution ;
+  rdfs:range fiq:SemanticMeasure .
+
+fiq:shortageProbability a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal .
+
+fiq:severityBand a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string .
+
+fiq:confidenceScore a owl:DatatypeProperty ;
+  rdfs:domain fiq:RecommendationPath ;
+  rdfs:range xsd:decimal .
+
+fiq:feedbackOutcome a owl:DatatypeProperty ;
+  rdfs:domain fiq:FeedbackEvent ;
+  rdfs:range xsd:string .
+
+fiq:decisionTimestamp a owl:DatatypeProperty ;
+  rdfs:domain fiq:FeedbackEvent ;
+  rdfs:range xsd:dateTime .
+
+fiq:agentTraceId a owl:DatatypeProperty ;
+  rdfs:domain fiq:AgentExecution ;
+  rdfs:range xsd:string .
+
+fiq:foundryProjectEndpoint a owl:DatatypeProperty ;
+  rdfs:domain fiq:AgentExecution ;
+  rdfs:range xsd:anyURI .
+
+fiq:privateEndpointRequired a owl:DatatypeProperty ;
+  rdfs:domain fiq:AgentExecution ;
+  rdfs:range xsd:boolean .
+
+fiq:managedIdentityAuth a owl:DatatypeProperty ;
+  rdfs:domain fiq:AgentExecution ;
+  rdfs:range xsd:boolean .
+
+fiq:severityCritical a fiq:SemanticMeasure ;
+  rdfs:label "Critical" .
+
+fiq:severityHigh a fiq:SemanticMeasure ;
+  rdfs:label "High" .
+
+fiq:severityMedium a fiq:SemanticMeasure ;
+  rdfs:label "Medium" .
+
+fiq:severityLow a fiq:SemanticMeasure ;
+  rdfs:label "Low" .
