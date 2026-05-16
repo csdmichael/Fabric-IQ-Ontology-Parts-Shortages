@@ -64,11 +64,11 @@ Architecture source files:
 ```mermaid
 flowchart LR
   subgraph Public Zone
-    UI[Ionic Angular UI]\n(Internet Accessible)
+    UI[Ionic Angular UI<br/>Internet Accessible]
   end
 
   subgraph Private Data Plane
-    FAB[Microsoft Fabric Workspace]\n(Lakehouse + Warehouse)
+    FAB[Microsoft Fabric Workspace<br/>Lakehouse + Warehouse]
     SM[Fabric Semantic Model]
     ONT[Fabric IQ Ontology]
     MLP[Forecast + Classification + Recommender]
@@ -149,7 +149,30 @@ flowchart LR
   F1 --> F2[fact_shortage_feedback]
 ```
 
-### 5. Foundry Private Endpoint Topology
+### 5. Fabric Ontology Concept Model
+```mermaid
+flowchart LR
+  M[Material]
+  S[Supplier]
+  P[Plant]
+  O[ProductionOrder]
+  E[ShortageEvent]
+  R[RecommendationPath]
+  F[FeedbackEvent]
+  X[AgentExecution]
+  K[SemanticMeasure]
+
+  M -->|belongsToPlant| P
+  M -->|providedBySupplier| S
+  O -->|drivesShortageRisk| E
+  E -->|hasRecommendationPath| R
+  F -->|relatesToShortage| E
+  F -->|approvedBySPM| S
+  R -->|generatedByAgent| X
+  X -->|usesSemanticModel| K
+```
+
+### 6. Foundry Private Endpoint Topology
 ```mermaid
 flowchart LR
   UI[Angular UI] --> API[Agent API Layer]
@@ -162,7 +185,7 @@ flowchart LR
   DNS --> PED
 ```
 
-### 6. Agent Execution Sequence
+### 7. Agent Execution Sequence
 ```mermaid
 sequenceDiagram
   participant U as User
@@ -183,7 +206,7 @@ sequenceDiagram
   A-->>W: Chat answer
 ```
 
-### 7. UI Information Architecture
+### 8. UI Information Architecture
 ```mermaid
 flowchart TD
   NAV[Left Navigation]
