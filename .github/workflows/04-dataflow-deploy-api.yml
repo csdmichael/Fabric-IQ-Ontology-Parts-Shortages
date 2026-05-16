@@ -52,7 +52,8 @@ jobs:
         if: ${{ steps.api-check.outputs.exists == 'true' }}
         run: |
           mkdir -p api-dist
-          tar -acf api-dist/api-package.zip api
+          cd api
+          tar -acf ../api-dist/api-package.zip .
 
       - name: Upload API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
@@ -94,13 +95,24 @@ jobs:
           RG_NAME="ai-myaacoub"
           PACKAGE_PATH="api-dist/api-package.zip"
 
+          az webapp config set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker"
+
+          az webapp config appsettings set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800
+
           az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
 
           if az webapp deploy \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
-            --type zip; then
+            --type zip \
+            --async true; then
             exit 0
           fi
 
@@ -111,4 +123,5 @@ jobs:
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
-            --type zip
+            --type zip \
+            --async true
