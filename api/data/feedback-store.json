@@ -1,0 +1,11 @@
+[
+  {
+    "feedbackId": "cac55e60-4bec-410d-93cd-4489d970d8e8",
+    "partNumber": "MAT-AXL-4421",
+    "approvedPath": "Path A",
+    "comments": "Smoke test feedback",
+    "approvedBy": "CI-SMOKE",
+    "approvedAtUtc": "2026-05-16T00:00:00Z",
+    "createdAtUtc": "2026-05-16T23:39:32Z"
+  }
+]
