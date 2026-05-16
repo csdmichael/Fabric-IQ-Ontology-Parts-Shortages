@@ -90,8 +90,25 @@ jobs:
         if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}
         shell: bash
         run: |
+          APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
+          RG_NAME="ai-myaacoub"
+          PACKAGE_PATH="api-dist/api-package.zip"
+
+          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
+
+          if az webapp deploy \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --src-path "$PACKAGE_PATH" \
+            --type zip; then
+            exit 0
+          fi
+
+          echo "Initial deploy attempt failed. Retrying once after app restart."
+          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
+
           az webapp deploy \
-            --name "${{ secrets.AZURE_API_WEBAPP_NAME }}" \
-            --resource-group "ai-myaacoub" \
-            --src-path "api-dist/api-package.zip" \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --src-path "$PACKAGE_PATH" \
             --type zip
