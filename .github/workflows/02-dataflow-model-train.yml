@@ -1,6 +1,16 @@
 name: 02 - Dataflow Model Train
 
 on:
+  workflow_call:
+    inputs:
+      input_dir:
+        required: false
+        type: string
+        default: fabric/output/onelake_extract
+      output_dir:
+        required: false
+        type: string
+        default: fabric/output/model_artifacts
   workflow_dispatch:
     inputs:
       input_dir:
@@ -44,6 +54,7 @@ jobs:
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           fi
+          pip install nbconvert nbformat ipykernel
 
       - name: Resolve data paths
         id: paths
@@ -64,6 +75,24 @@ jobs:
           else
             echo "OneLake extract not found in $INPUT_DIR. Skipping training run."
           fi
+
+      - name: Execute ML notebooks end-to-end when data is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          INPUT_DIR="${{ steps.paths.outputs.input_dir }}"
+
+          if [ ! -f "$INPUT_DIR/ecc.zspm_shortages.csv" ] || [ ! -f "$INPUT_DIR/ecc.zspm_shortages_feedback.csv" ]; then
+            echo "Required ML notebook input files are missing in $INPUT_DIR. Skipping notebook execution."
+            exit 0
+          fi
+
+          mkdir -p fabric/output/onelake_extract
+          cp "$INPUT_DIR"/*.csv fabric/output/onelake_extract/
+
+          python -m nbconvert --to notebook --execute fabric/notebooks/01_forecasting_pipeline.ipynb --output executed-01-forecasting.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
+          python -m nbconvert --to notebook --execute fabric/notebooks/02_risk_classification_pipeline.ipynb --output executed-02-risk.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
+          python -m nbconvert --to notebook --execute fabric/notebooks/03_action_recommender_pipeline.ipynb --output executed-03-recommender.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
 
       - name: Check model artifact directory
         id: artifact-check

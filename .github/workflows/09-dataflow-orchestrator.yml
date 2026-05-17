@@ -51,21 +51,32 @@ jobs:
     secrets: inherit
 
   deploy-api:
-    name: 3) Deploy API
+    name: 4) Deploy API
     needs:
       - load-data-and-sync-warehouse
+      - model-training
     uses: ./.github/workflows/04-dataflow-deploy-api.yml
     secrets: inherit
 
+  model-training:
+    name: 3) Train Models + Execute ML Notebooks
+    needs:
+      - load-data-and-sync-warehouse
+    uses: ./.github/workflows/02-dataflow-model-train.yml
+    with:
+      input_dir: fabric/output/objects
+      output_dir: fabric/output/model_artifacts
+    secrets: inherit
+
   deploy-ui:
-    name: 4) Deploy UI
+    name: 5) Deploy UI
     needs:
       - deploy-api
     uses: ./.github/workflows/05-dataflow-deploy-ui.yml
     secrets: inherit
 
   smoke-verify:
-    name: 5) Smoke Verification
+    name: 6) Smoke Verification
     needs:
       - deploy-ui
     uses: ./.github/workflows/06-dataflow-smoke-test.yml

@@ -126,3 +126,35 @@ jobs:
           trap cleanup EXIT
 
           python scripts/api_smoke_test.py --base-url http://127.0.0.1:8080
+
+      - name: Resolve deployed integration endpoints
+        id: deployed-endpoints
+        shell: bash
+        env:
+          INPUT_UI_URL: ${{ inputs.ui_url }}
+          INPUT_API_URL: ${{ inputs.api_url }}
+          SECRET_UI_APP: ${{ secrets.AZURE_WEBAPP_NAME }}
+          SECRET_API_APP: ${{ secrets.AZURE_API_WEBAPP_NAME }}
+        run: |
+          set -euo pipefail
+
+          ui_url="$INPUT_UI_URL"
+          api_url="$INPUT_API_URL"
+
+          if [ -z "$ui_url" ] && [ -n "$SECRET_UI_APP" ]; then
+            ui_url="https://${SECRET_UI_APP}.azurewebsites.net"
+          fi
+
+          if [ -z "$api_url" ] && [ -n "$SECRET_API_APP" ]; then
+            api_url="https://${SECRET_API_APP}.azurewebsites.net"
+          fi
+
+          echo "ui_url=$ui_url" >> "$GITHUB_OUTPUT"
+          echo "api_url=$api_url" >> "$GITHUB_OUTPUT"
+
+      - name: End-to-end integration verification (API + UI + Power BI contracts)
+        if: ${{ steps.deployed-endpoints.outputs.api_url != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/e2e_integration_verify.py --api-url "${{ steps.deployed-endpoints.outputs.api_url }}" --ui-url "${{ steps.deployed-endpoints.outputs.ui_url }}"
