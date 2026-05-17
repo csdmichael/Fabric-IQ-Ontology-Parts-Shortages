@@ -284,6 +284,220 @@ function Try-Ensure-FabricItemWithDefinition {
     }
 }
 
+function Ensure-FabricItemWithDefinitionParts {
+    param(
+        [string]$WorkspaceId,
+        [string]$DisplayName,
+        [string]$Type,
+        [string]$Token,
+        [object[]]$DefinitionParts,
+        [bool]$DryRun
+    )
+
+    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+    if ($null -ne $existing) {
+        Write-Host "Exists: $Type '$DisplayName' (id: $($existing.id))" -ForegroundColor Green
+        return $existing
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would create $Type '$DisplayName' from definition package with $($DefinitionParts.Count) part(s)" -ForegroundColor Yellow
+        return $null
+    }
+
+    $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items"
+    $body = @{
+        displayName = $DisplayName
+        type = $Type
+        definition = @{
+            parts = $DefinitionParts
+        }
+    }
+
+    $response = Invoke-PowerBiApiRaw -Method "POST" -Url $url -Token $Token -Body $body
+    if (($response.StatusCode -eq 200) -or ($response.StatusCode -eq 201)) {
+        Write-Host "Created: $Type '$DisplayName'" -ForegroundColor Cyan
+        return Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+    }
+
+    if ($response.StatusCode -eq 202) {
+        $operationUrl = Resolve-FabricOperationUrl -Response $response -WorkspaceId $WorkspaceId
+        if (-not [string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+            Write-Host "Waiting for Fabric operation for $Type '$DisplayName'..." -ForegroundColor DarkGray
+            Wait-FabricOperation -OperationUrl $operationUrl -Token $Token | Out-Null
+            Write-Host "Created: $Type '$DisplayName'" -ForegroundColor Cyan
+            return Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+        }
+    }
+
+    throw "Unexpected response while creating $Type '$DisplayName'. HTTP status: $($response.StatusCode)"
+}
+
+function New-SemanticModelDefinitionParts {
+    param(
+        [Parameter(Mandatory = $true)][string]$SemanticModelPath,
+        [Parameter(Mandatory = $true)][string]$SemanticModelName
+    )
+
+    if (-not (Test-Path -Path $SemanticModelPath)) {
+        throw "Semantic model source file not found: $SemanticModelPath"
+    }
+
+    $extension = [System.IO.Path]::GetExtension($SemanticModelPath).ToLowerInvariant()
+    if ($extension -eq ".bim") {
+        $definitionPbismPath = Join-Path ([System.IO.Path]::GetDirectoryName($SemanticModelPath)) "definition.pbism"
+        if (-not (Test-Path -Path $definitionPbismPath)) {
+            throw "Semantic model BIM package is missing required definition.pbism next to model.bim: $definitionPbismPath"
+        }
+
+        return @(
+            @{
+                path = "model.bim"
+                payload = New-DefinitionPartPayload -Path $SemanticModelPath
+                payloadType = "InlineBase64"
+            },
+            @{
+                path = "definition.pbism"
+                payload = New-DefinitionPartPayload -Path $definitionPbismPath
+                payloadType = "InlineBase64"
+            }
+        )
+    }
+
+    # Legacy semantic JSON format in this repo is transformed into a valid Fabric model.bim package.
+    $legacy = Get-Content -Path $SemanticModelPath -Raw | ConvertFrom-Json
+
+    $tables = @()
+    if ($legacy.tables) {
+        foreach ($legacyTable in $legacy.tables) {
+            $tableName = [string]$legacyTable.name
+            if ([string]::IsNullOrWhiteSpace($tableName)) {
+                continue
+            }
+
+            $colNames = @()
+            if ($legacyTable.columns) {
+                foreach ($col in $legacyTable.columns) {
+                    $colName = [string]$col
+                    if (-not [string]::IsNullOrWhiteSpace($colName)) {
+                        $colNames += $colName
+                    }
+                }
+            }
+
+            if ($colNames.Count -eq 0) {
+                $colNames = @("Value")
+            }
+
+            $quotedCols = ($colNames | ForEach-Object { '"' + $_.Replace('"', '\\"') + '"' }) -join ", "
+            $mExpression = @(
+                "let",
+                "    Source = #table({$quotedCols}, {})",
+                "in",
+                "    Source"
+            )
+
+            $tableColumns = @()
+            foreach ($colName in $colNames) {
+                $tableColumns += @{
+                    name = $colName
+                    dataType = "string"
+                    sourceColumn = $colName
+                }
+            }
+
+            $tables += @{
+                name = $tableName
+                columns = $tableColumns
+                partitions = @(
+                    @{
+                        name = $tableName
+                        mode = "import"
+                        source = @{
+                            type = "m"
+                            expression = $mExpression
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    if ($tables.Count -eq 0) {
+        $tables = @(
+            @{
+                name = "HealthCheck"
+                columns = @(
+                    @{
+                        name = "Message"
+                        dataType = "string"
+                        sourceColumn = "Message"
+                    }
+                )
+                partitions = @(
+                    @{
+                        name = "HealthCheck"
+                        mode = "import"
+                        source = @{
+                            type = "m"
+                            expression = @(
+                                "let",
+                                "    Source = #table({\"Message\"}, {{\"FabricSemanticModel\"}})",
+                                "in",
+                                "    Source"
+                            )
+                        }
+                    }
+                )
+            }
+        )
+    }
+
+    $modelBim = @{
+        name = $SemanticModelName
+        compatibilityLevel = 1567
+        model = @{
+            culture = "en-US"
+            defaultPowerBIDataSourceVersion = "powerBI_V3"
+            tables = $tables
+        }
+    } | ConvertTo-Json -Depth 40
+
+    $pbism = '{"version":"1.0"}'
+
+    return @(
+        @{
+            path = "model.bim"
+            payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($modelBim))
+            payloadType = "InlineBase64"
+        },
+        @{
+            path = "definition.pbism"
+            payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pbism))
+            payloadType = "InlineBase64"
+        }
+    )
+}
+
+function Try-Ensure-SemanticModelItem {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$SemanticModelName,
+        [Parameter(Mandatory = $true)][string]$SemanticModelPath,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [bool]$DryRun
+    )
+
+    try {
+        $parts = New-SemanticModelDefinitionParts -SemanticModelPath $SemanticModelPath -SemanticModelName $SemanticModelName
+        Ensure-FabricItemWithDefinitionParts -WorkspaceId $WorkspaceId -DisplayName $SemanticModelName -Type "SemanticModel" -Token $Token -DefinitionParts $parts -DryRun $DryRun | Out-Null
+        return $true
+    } catch {
+        Write-Warning "Could not deploy SemanticModel '$SemanticModelName' from '$SemanticModelPath'. $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Convert-IpynbToFabricNotebookPy {
     param(
         [Parameter(Mandatory = $true)][string]$NotebookPath
@@ -687,7 +901,7 @@ if ([string]::IsNullOrWhiteSpace($semanticModelName)) {
 }
 
 Write-Host "Deploying semantic model item..." -ForegroundColor Cyan
-$semanticDeployed = Try-Ensure-FabricItemWithDefinition -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token -DefinitionPartPath "model.bim" -SourceFile $semanticModelPath -DryRun $dryRun
+$semanticDeployed = Try-Ensure-SemanticModelItem -WorkspaceId $target.workspaceId -SemanticModelName $semanticModelName -SemanticModelPath $semanticModelPath -Token $token -DryRun $dryRun
 if (-not $semanticDeployed) {
     $artifactItemDeploymentWarnings += "Semantic model item '$semanticModelName' was not created via Fabric API. The semantic model artifact file is still published to OneLake for downstream import."
 }
