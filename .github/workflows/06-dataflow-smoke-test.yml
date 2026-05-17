@@ -18,6 +18,16 @@ on:
         required: false
         type: string
         default: /health
+  push:
+    branches:
+      - main
+    paths:
+      - api/**
+      - src/**
+      - src/assets/config/**
+      - fabric/config/**
+      - scripts/api_smoke_test.py
+      - .github/workflows/06-dataflow-smoke-test.yml
 
 permissions:
   contents: read

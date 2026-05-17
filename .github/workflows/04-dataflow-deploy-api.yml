@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - api/**
+      - requirements.txt
+      - scripts/**
       - .github/workflows/04-dataflow-deploy-api.yml
 
 permissions:

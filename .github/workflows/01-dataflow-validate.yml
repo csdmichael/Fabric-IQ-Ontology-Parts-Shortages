@@ -5,25 +5,39 @@ on:
   pull_request:
     paths:
       - src/**
-      - fabric/**
+      - api/**
+      - fabric/config/**
+      - fabric/deploy/**
+      - fabric/ontology/**
+      - fabric/semantic-model/**
+      - fabric/sql/**
+      - fabric/notebooks/**
       - scripts/**
+      - docs/**
       - requirements.txt
       - package.json
       - package-lock.json
       - angular.json
-      - .github/workflows/**
+      - .github/workflows/01-dataflow-validate.yml
   push:
     branches:
       - main
     paths:
       - src/**
-      - fabric/**
+      - api/**
+      - fabric/config/**
+      - fabric/deploy/**
+      - fabric/ontology/**
+      - fabric/semantic-model/**
+      - fabric/sql/**
+      - fabric/notebooks/**
       - scripts/**
+      - docs/**
       - requirements.txt
       - package.json
       - package-lock.json
       - angular.json
-      - .github/workflows/**
+      - .github/workflows/01-dataflow-validate.yml
 
 permissions:
   contents: read

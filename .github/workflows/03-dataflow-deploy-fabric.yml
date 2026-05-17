@@ -12,7 +12,11 @@ on:
     branches:
       - main
     paths:
-      - fabric/**
+      - fabric/config/**
+      - fabric/deploy/**
+      - fabric/ontology/**
+      - fabric/semantic-model/**
+      - fabric/sql/**
       - .github/workflows/03-dataflow-deploy-fabric.yml
 
 permissions:

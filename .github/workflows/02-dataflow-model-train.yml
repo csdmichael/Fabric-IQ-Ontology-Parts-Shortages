@@ -18,6 +18,8 @@ on:
       - main
     paths:
       - fabric/notebooks/**
+      - fabric/output/onelake_extract/**
+      - scripts/**
       - requirements.txt
       - .github/workflows/02-dataflow-model-train.yml
 
