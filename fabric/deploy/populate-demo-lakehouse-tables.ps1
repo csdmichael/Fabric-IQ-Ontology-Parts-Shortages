@@ -132,7 +132,15 @@ if ($WhatIf) {
     Write-Host "Step 1/3: Generate and publish mock data artifacts to OneLake deployment paths..." -ForegroundColor Cyan
     $env:FABRICIQ_ENABLE_MOCK_DATA = "true"
     try {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File "./fabric/deploy/deploy-fabric-components.ps1" -TargetConfigPath $TargetConfigPath -RuntimeConfigPath $RuntimeConfigPath
+        $shellCommand = if (Get-Command pwsh -ErrorAction SilentlyContinue) {
+            "pwsh"
+        } elseif (Get-Command powershell -ErrorAction SilentlyContinue) {
+            "powershell"
+        } else {
+            throw "PowerShell host not found. Expected 'pwsh' or 'powershell' in PATH."
+        }
+
+        & $shellCommand -NoProfile -ExecutionPolicy Bypass -File "./fabric/deploy/deploy-fabric-components.ps1" -TargetConfigPath $TargetConfigPath -RuntimeConfigPath $RuntimeConfigPath
         if ($LASTEXITCODE -ne 0) {
             throw "deploy-fabric-components.ps1 failed with exit code $LASTEXITCODE"
         }
