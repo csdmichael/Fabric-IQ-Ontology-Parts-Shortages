@@ -64,8 +64,8 @@ ion-card {
 }
 
 :host ::ng-deep ion-modal.architecture-zoom-modal {
-  --width: 98vw;
-  --height: 98vh;
+  --width: 99vw;
+  --height: 99vh;
   --border-radius: 0;
 }
 
@@ -77,9 +77,11 @@ ion-card {
   min-height: 100%;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 0.75rem;
   padding: clamp(0.8rem, 2vw, 1.5rem);
-  overflow: auto;
+  overflow: hidden;
 }
 
 .zoom-close {
@@ -94,9 +96,10 @@ ion-card {
 }
 
 .architecture-image-zoomed {
-  width: min(200%, 2400px);
-  max-width: none;
+  width: auto;
+  max-width: min(94vw, 2200px);
   height: auto;
+  max-height: calc(99vh - 6.25rem);
   object-fit: contain;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
@@ -106,7 +109,8 @@ ion-card {
 
 @media (max-width: 900px) {
   .architecture-image-zoomed {
-    width: min(160%, 1400px);
+    max-width: 94vw;
+    max-height: calc(99vh - 5.75rem);
   }
 }
 
