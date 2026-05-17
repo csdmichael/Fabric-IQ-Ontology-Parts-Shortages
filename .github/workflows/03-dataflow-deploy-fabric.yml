@@ -45,6 +45,8 @@ on:
       - fabric/dashboards/**
       - fabric/semantic-model/**
       - fabric/sql/**
+      - scripts/generate_fabric_ontology.py
+      - scripts/generate_powerbi_dashboards.py
       - requirements.txt
       - .github/workflows/03-dataflow-deploy-fabric.yml
 
@@ -194,6 +196,13 @@ jobs:
         run: |
           echo "[CUSTOMER-SAFE] default mode: mock data generation disabled"
           echo "[NON-CUSTOMER/DEMO] mock data enabled: ${FABRICIQ_ENABLE_MOCK_DATA}"
+
+      - name: Generate ontology and Power BI dashboard artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/generate_fabric_ontology.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output fabric/ontology/fabric_iq_ontology.ttl
+          python scripts/generate_powerbi_dashboards.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/dashboards
 
       - name: Deploy Fabric components (what-if) [CUSTOMER-SAFE default]
         if: ${{ inputs.what_if == true }}

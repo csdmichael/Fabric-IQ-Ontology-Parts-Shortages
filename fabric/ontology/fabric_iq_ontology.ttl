@@ -5,107 +5,191 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 fiq:Ontology a owl:Ontology ;
-  rdfs:label "Fabric IQ Part Shortages Ontology" ;
-  rdfs:comment "Domain ontology for shortage prediction, recommendation, SPM feedback, and Foundry agent traceability." .
+  rdfs:label "Fabric IQ Ontology (sm_part_shortages)" ;
+  rdfs:comment "Generated from semantic model sm_part_shortages version 1.0.0." .
 
 fiq:Entity a owl:Class .
-fiq:Organization a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:Material a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:Supplier a owl:Class ;
-  rdfs:subClassOf fiq:Organization .
-fiq:Plant a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:ProductionOrder a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:ShortageEvent a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:RecommendationPath a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:FeedbackEvent a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
-fiq:AgentExecution a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
+fiq:FactShortageEvents a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "fact_shortage_events" .
+fiq:FactShortageFeedback a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "fact_shortage_feedback" .
+fiq:DimMaterial a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "dim_material" .
+fiq:DimSupplier a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "dim_supplier" .
+fiq:DimPlant a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "dim_plant" .
+fiq:DimDate a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "dim_date" .
+
+fiq:fact_shortage_events_shortage_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.shortage_id" .
+fiq:fact_shortage_events_event_date a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "fact_shortage_events.event_date" .
+fiq:fact_shortage_events_material_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.material_id" .
+fiq:fact_shortage_events_supplier_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.supplier_id" .
+fiq:fact_shortage_events_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.plant" .
+fiq:fact_shortage_events_shortage_probability a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "fact_shortage_events.shortage_probability" .
+fiq:fact_shortage_events_severity a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.severity" .
+fiq:fact_shortage_events_recommended_path a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_events.recommended_path" .
+fiq:fact_shortage_events_is_shortage a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range xsd:boolean ;
+  rdfs:label "fact_shortage_events.is_shortage" .
+fiq:fact_shortage_feedback_feedback_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.feedback_id" .
+fiq:fact_shortage_feedback_shortage_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.shortage_id" .
+fiq:fact_shortage_feedback_approved_path a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.approved_path" .
+fiq:fact_shortage_feedback_approved_by a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.approved_by" .
+fiq:fact_shortage_feedback_approved_at a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "fact_shortage_feedback.approved_at" .
+fiq:fact_shortage_feedback_outcome_status a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.outcome_status" .
+fiq:fact_shortage_feedback_comments a owl:DatatypeProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range xsd:string ;
+  rdfs:label "fact_shortage_feedback.comments" .
+fiq:dim_material_material_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimMaterial ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_material.material_id" .
+fiq:dim_material_material_desc a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimMaterial ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_material.material_desc" .
+fiq:dim_material_commodity a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimMaterial ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_material.commodity" .
+fiq:dim_material_abc_class a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimMaterial ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_material.abc_class" .
+fiq:dim_supplier_supplier_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimSupplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_supplier.supplier_id" .
+fiq:dim_supplier_supplier_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimSupplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_supplier.supplier_name" .
+fiq:dim_supplier_risk_tier a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimSupplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_supplier.risk_tier" .
+fiq:dim_supplier_lead_time_days a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimSupplier ;
+  rdfs:range xsd:integer ;
+  rdfs:label "dim_supplier.lead_time_days" .
+fiq:dim_plant_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_plant.plant" .
+fiq:dim_plant_plant_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_plant.plant_name" .
+fiq:dim_plant_region a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "dim_plant.region" .
+fiq:dim_date_date a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimDate ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "dim_date.date" .
+fiq:dim_date_year a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimDate ;
+  rdfs:range xsd:integer ;
+  rdfs:label "dim_date.year" .
+fiq:dim_date_quarter a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimDate ;
+  rdfs:range xsd:integer ;
+  rdfs:label "dim_date.quarter" .
+fiq:dim_date_month a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimDate ;
+  rdfs:range xsd:integer ;
+  rdfs:label "dim_date.month" .
+fiq:dim_date_week a owl:DatatypeProperty ;
+  rdfs:domain fiq:DimDate ;
+  rdfs:range xsd:integer ;
+  rdfs:label "dim_date.week" .
+
+fiq:rel_fact_shortage_events_to_dim_material a owl:ObjectProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range fiq:DimMaterial ;
+  rdfs:label "fact_shortage_events.material_id -> dim_material.material_id" .
+fiq:rel_fact_shortage_events_to_dim_supplier a owl:ObjectProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range fiq:DimSupplier ;
+  rdfs:label "fact_shortage_events.supplier_id -> dim_supplier.supplier_id" .
+fiq:rel_fact_shortage_events_to_dim_plant a owl:ObjectProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range fiq:DimPlant ;
+  rdfs:label "fact_shortage_events.plant -> dim_plant.plant" .
+fiq:rel_fact_shortage_events_to_dim_date a owl:ObjectProperty ;
+  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:range fiq:DimDate ;
+  rdfs:label "fact_shortage_events.event_date -> dim_date.date" .
+fiq:rel_fact_shortage_feedback_to_fact_shortage_events a owl:ObjectProperty ;
+  rdfs:domain fiq:FactShortageFeedback ;
+  rdfs:range fiq:FactShortageEvents ;
+  rdfs:label "fact_shortage_feedback.shortage_id -> fact_shortage_events.shortage_id" .
+
 fiq:SemanticMeasure a owl:Class ;
   rdfs:subClassOf fiq:Entity .
 
-fiq:belongsToPlant a owl:ObjectProperty ;
-  rdfs:domain fiq:Material ;
-  rdfs:range fiq:Plant .
-
-fiq:providedBySupplier a owl:ObjectProperty ;
-  rdfs:domain fiq:Material ;
-  rdfs:range fiq:Supplier .
-
-fiq:drivesShortageRisk a owl:ObjectProperty ;
-  rdfs:domain fiq:ProductionOrder ;
-  rdfs:range fiq:ShortageEvent .
-
-fiq:hasRecommendationPath a owl:ObjectProperty ;
-  rdfs:domain fiq:ShortageEvent ;
-  rdfs:range fiq:RecommendationPath .
-
-fiq:approvedBySPM a owl:ObjectProperty ;
-  rdfs:domain fiq:FeedbackEvent ;
-  rdfs:range fiq:Organization .
-
-fiq:relatesToShortage a owl:ObjectProperty ;
-  rdfs:domain fiq:FeedbackEvent ;
-  rdfs:range fiq:ShortageEvent .
-
-fiq:generatedByAgent a owl:ObjectProperty ;
-  rdfs:domain fiq:RecommendationPath ;
-  rdfs:range fiq:AgentExecution .
-
-fiq:usesSemanticModel a owl:ObjectProperty ;
-  rdfs:domain fiq:AgentExecution ;
-  rdfs:range fiq:SemanticMeasure .
-
-fiq:shortageProbability a owl:DatatypeProperty ;
-  rdfs:domain fiq:ShortageEvent ;
-  rdfs:range xsd:decimal .
-
-fiq:severityBand a owl:DatatypeProperty ;
-  rdfs:domain fiq:ShortageEvent ;
-  rdfs:range xsd:string .
-
-fiq:confidenceScore a owl:DatatypeProperty ;
-  rdfs:domain fiq:RecommendationPath ;
-  rdfs:range xsd:decimal .
-
-fiq:feedbackOutcome a owl:DatatypeProperty ;
-  rdfs:domain fiq:FeedbackEvent ;
-  rdfs:range xsd:string .
-
-fiq:decisionTimestamp a owl:DatatypeProperty ;
-  rdfs:domain fiq:FeedbackEvent ;
-  rdfs:range xsd:dateTime .
-
-fiq:agentTraceId a owl:DatatypeProperty ;
-  rdfs:domain fiq:AgentExecution ;
-  rdfs:range xsd:string .
-
-fiq:foundryProjectEndpoint a owl:DatatypeProperty ;
-  rdfs:domain fiq:AgentExecution ;
-  rdfs:range xsd:anyURI .
-
-fiq:privateEndpointRequired a owl:DatatypeProperty ;
-  rdfs:domain fiq:AgentExecution ;
-  rdfs:range xsd:boolean .
-
-fiq:managedIdentityAuth a owl:DatatypeProperty ;
-  rdfs:domain fiq:AgentExecution ;
-  rdfs:range xsd:boolean .
-
-fiq:severityCritical a fiq:SemanticMeasure ;
-  rdfs:label "Critical" .
-
-fiq:severityHigh a fiq:SemanticMeasure ;
-  rdfs:label "High" .
-
-fiq:severityMedium a fiq:SemanticMeasure ;
-  rdfs:label "Medium" .
-
-fiq:severityLow a fiq:SemanticMeasure ;
-  rdfs:label "Low" .
+fiq:measure_Total_Shortages a fiq:SemanticMeasure ;
+  rdfs:label "Total Shortages" .
+fiq:measure_Critical_Shortages a fiq:SemanticMeasure ;
+  rdfs:label "Critical Shortages" .
+fiq:measure_Shortage_Probability_Avg a fiq:SemanticMeasure ;
+  rdfs:label "Shortage Probability Avg" .
+fiq:measure_SPM_Approval_Rate a fiq:SemanticMeasure ;
+  rdfs:label "SPM Approval Rate" .
+fiq:measure_Recommendation_Success_Rate a fiq:SemanticMeasure ;
+  rdfs:label "Recommendation Success Rate" .
+fiq:measure_Open_Critical_Exposure a fiq:SemanticMeasure ;
+  rdfs:label "Open Critical Exposure" .

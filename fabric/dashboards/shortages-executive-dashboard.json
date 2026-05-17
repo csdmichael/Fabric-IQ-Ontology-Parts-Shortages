@@ -1,0 +1,7 @@
+{
+  "displayName": "Shortages Executive Dashboard",
+  "description": "Executive overview of critical shortages, exposure, and recommendation outcomes.",
+  "semanticModel": "sm_part_shortages",
+  "primaryTopic": "predictionsInsights",
+  "generatedBy": "scripts/generate_powerbi_dashboards.py"
+}

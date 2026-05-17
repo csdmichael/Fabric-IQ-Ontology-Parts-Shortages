@@ -1,0 +1,7 @@
+{
+  "displayName": "SPM Feedback and Resolution Dashboard",
+  "description": "Tracks SPM approvals, resolution outcomes, and feedback loop health.",
+  "semanticModel": "sm_part_shortages",
+  "primaryTopic": "recentFeedback",
+  "generatedBy": "scripts/generate_powerbi_dashboards.py"
+}
