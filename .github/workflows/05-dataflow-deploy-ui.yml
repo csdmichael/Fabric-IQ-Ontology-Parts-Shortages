@@ -107,29 +107,8 @@ jobs:
           APP_NAME="${{ secrets.AZURE_WEBAPP_NAME }}"
           RG_NAME="ai-myaacoub"
           PACKAGE_PATH="ui-dist/ui-package.zip"
-
-          az webapp config set \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --startup-file "pm2 serve /home/site/wwwroot --no-daemon --spa"
-
-          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
-
-          if az webapp deploy \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --src-path "$PACKAGE_PATH" \
-            --type zip \
-            --clean true; then
-            exit 0
-          fi
-
-          echo "Initial deploy attempt failed. Retrying once after app restart."
-          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
-
           az webapp deploy \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
-            --type zip \
-            --clean true
+            --type zip

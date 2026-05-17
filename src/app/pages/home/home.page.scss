@@ -45,6 +45,62 @@ ion-card {
   border: 1px solid rgba(31, 70, 63, 0.16);
 }
 
+.architecture-zoom-trigger {
+  width: 100%;
+  display: block;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.zoom-hint {
+  display: inline-block;
+  margin-top: 0.35rem;
+  color: #0f5f5b;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+:host ::ng-deep ion-modal.architecture-zoom-modal {
+  --width: 100vw;
+  --height: 100vh;
+  --border-radius: 0;
+}
+
+.architecture-zoom-content {
+  --background: rgba(18, 34, 33, 0.78);
+}
+
+.zoom-shell {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(0.8rem, 2vw, 1.5rem);
+}
+
+.zoom-close {
+  align-self: flex-end;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.92);
+  color: #113836;
+  cursor: pointer;
+}
+
+.architecture-image-zoomed {
+  width: 100%;
+  height: calc(100vh - 5.5rem);
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
 .step-details {
   padding: 0.8rem 1rem 1rem;
 

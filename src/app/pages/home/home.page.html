@@ -37,7 +37,15 @@
               <ion-card-title>Architecture Diagram</ion-card-title>
             </ion-card-header>
             <ion-card-content>
-              <img src="assets/images/Architecture.png" alt="Fabric IQ Architecture Diagram" class="architecture-image" />
+              <button
+                type="button"
+                class="architecture-zoom-trigger"
+                (click)="openArchitectureZoom()"
+                aria-label="Open architecture diagram in zoom view"
+              >
+                <img src="assets/images/Architecture.png" alt="Fabric IQ Architecture Diagram" class="architecture-image" />
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
               <ion-accordion-group expand="inset" value="architecture-explain">
                 <ion-accordion value="architecture-explain">
                   <ion-item slot="header">
@@ -184,4 +192,24 @@
       </ion-row>
     }
   </ion-grid>
+
+  <ion-modal
+    [isOpen]="isArchitectureZoomOpen"
+    class="architecture-zoom-modal"
+    [backdropDismiss]="true"
+    (didDismiss)="closeArchitectureZoom()"
+  >
+    <ng-template>
+      <ion-content class="architecture-zoom-content">
+        <div class="zoom-shell">
+          <button type="button" class="zoom-close" (click)="closeArchitectureZoom()">Close</button>
+          <img
+            src="assets/images/Architecture.png"
+            alt="Fabric IQ Architecture Diagram enlarged"
+            class="architecture-image-zoomed"
+          />
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
 </ion-content>

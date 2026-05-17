@@ -12,6 +12,7 @@ import {
   IonGrid,
   IonCol,
   IonRow,
+  IonModal,
   IonItem,
   IonLabel,
   IonSegment,
@@ -53,6 +54,7 @@ interface HomeMlProblem {
     IonGrid,
     IonRow,
     IonCol,
+    IonModal,
     IonCard,
     IonBadge,
     IonCardHeader,
@@ -73,6 +75,7 @@ export class HomePage implements OnInit {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
 
   protected activeTab: HomeTab = 'architecture';
+  protected isArchitectureZoomOpen = false;
   protected dataflowSteps: ReadonlyArray<DataflowStep> = [];
   protected readonly architectureHighlights: ReadonlyArray<string> = [
     'Fabric OneLake and Warehouse remain the system of record for shortage, supplier, inventory, and planning signals.',
@@ -238,6 +241,14 @@ export class HomePage implements OnInit {
     if (value) {
       this.activeTab = value;
     }
+  }
+
+  protected openArchitectureZoom(): void {
+    this.isArchitectureZoomOpen = true;
+  }
+
+  protected closeArchitectureZoom(): void {
+    this.isArchitectureZoomOpen = false;
   }
 
   async ngOnInit(): Promise<void> {
