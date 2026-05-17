@@ -61,7 +61,20 @@ jobs:
         run: |
           mkdir -p ui-dist
           test -f dist/fabric-iq-ontology-parts-shortages/browser/index.html
-          tar -acf ui-dist/ui-package.zip -C dist/fabric-iq-ontology-parts-shortages/browser .
+          python - << 'PY'
+          from pathlib import Path
+          import zipfile
+
+          src = Path('dist/fabric-iq-ontology-parts-shortages/browser')
+          dst = Path('ui-dist/ui-package.zip')
+          dst.parent.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(dst, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+              for path in src.rglob('*'):
+                  if path.is_file():
+                      zf.write(path, arcname=path.relative_to(src).as_posix())
+          print(f'Created {dst} from {src}')
+          PY
 
       - name: Resolve UI deployment readiness
         id: deploy-ready
@@ -95,13 +108,19 @@ jobs:
           RG_NAME="ai-myaacoub"
           PACKAGE_PATH="ui-dist/ui-package.zip"
 
+          az webapp config set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --startup-file "pm2 serve /home/site/wwwroot --no-daemon --spa"
+
           az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
 
           if az webapp deploy \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
-            --type zip; then
+            --type zip \
+            --clean true; then
             exit 0
           fi
 
@@ -112,4 +131,5 @@ jobs:
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --src-path "$PACKAGE_PATH" \
-            --type zip
+            --type zip \
+            --clean true
