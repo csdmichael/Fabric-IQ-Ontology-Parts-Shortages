@@ -42,6 +42,17 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
 
+          function ConvertFrom-Base64Url {
+            param([Parameter(Mandatory = $true)][string]$Input)
+            $normalized = $Input.Replace('-', '+').Replace('_', '/')
+            switch ($normalized.Length % 4) {
+              2 { $normalized += '==' }
+              3 { $normalized += '=' }
+            }
+            $bytes = [Convert]::FromBase64String($normalized)
+            return [Text.Encoding]::UTF8.GetString($bytes)
+          }
+
           $target = Get-Content -Path "fabric/config/deployment.target.json" -Raw | ConvertFrom-Json
           $workspaceId = [string]$target.workspaceId
           if ([string]::IsNullOrWhiteSpace($workspaceId)) {
@@ -53,12 +64,33 @@ jobs:
               throw "Preflight failed: AZURE_CLIENT_ID secret is missing or empty."
           }
 
+            $servicePrincipalObjectId = ""
+            try {
+              $servicePrincipalObjectId = [string](az ad sp show --id $clientId --query id -o tsv)
+            } catch {
+              Write-Warning "Could not resolve service principal object ID for clientId '$clientId'. Matching will use clientId only."
+            }
+
           Write-Host "Checking Fabric workspace membership for app $clientId on workspace $workspaceId..."
 
           $token = az account get-access-token --resource "https://analysis.windows.net/powerbi/api" --query accessToken -o tsv
           if ([string]::IsNullOrWhiteSpace($token)) {
               throw "Preflight failed: unable to acquire Power BI/Fabric access token."
           }
+
+            $tokenObjectId = ""
+            $tokenAppId = ""
+            try {
+              $parts = $token.Split('.')
+              if ($parts.Length -ge 2) {
+                $payloadJson = ConvertFrom-Base64Url -Input $parts[1]
+                $payload = $payloadJson | ConvertFrom-Json
+                if ($payload.oid) { $tokenObjectId = [string]$payload.oid }
+                if ($payload.appid) { $tokenAppId = [string]$payload.appid }
+              }
+            } catch {
+              Write-Warning "Could not decode token claims for oid/appid. Matching will use available identifiers."
+            }
 
           $headers = @{ Authorization = "Bearer $token" }
           $usersUri = "https://api.powerbi.com/v1.0/myorg/groups/$workspaceId/users"
@@ -69,12 +101,37 @@ jobs:
               throw "Preflight failed: unable to read workspace users for '$workspaceId'. Ensure tenant settings allow service principals and that the caller can read workspace membership. Original error: $($_.Exception.Message)"
           }
 
-          $appMembership = $users.value | Where-Object { $_.principalType -eq "App" -and $_.identifier -eq $clientId } | Select-Object -First 1
+            $candidateIdentifiers = @($clientId)
+            if (-not [string]::IsNullOrWhiteSpace($tokenObjectId)) {
+              $candidateIdentifiers += $tokenObjectId
+            }
+            if (-not [string]::IsNullOrWhiteSpace($tokenAppId)) {
+              $candidateIdentifiers += $tokenAppId
+            }
+            if (-not [string]::IsNullOrWhiteSpace($servicePrincipalObjectId)) {
+              $candidateIdentifiers += $servicePrincipalObjectId
+            }
+            $candidateIdentifiers = $candidateIdentifiers | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique
+
+            $appMembership = $users.value | Where-Object {
+              $_.principalType -eq "App" -and ($candidateIdentifiers -contains ([string]$_.identifier).ToLowerInvariant())
+            } | Select-Object -First 1
+
           if ($null -eq $appMembership) {
-              throw "Preflight failed: GitHub OIDC app '$clientId' is not a member of Fabric workspace '$workspaceId'. Grant workspace role (Admin/Member/Contributor) before running workflow 03."
+              $workspaceApps = $users.value | Where-Object { $_.principalType -eq "App" } | Select-Object identifier, groupUserAccessRight
+              if ($workspaceApps) {
+                Write-Host "Current workspace app members:"
+                $workspaceApps | Format-Table -AutoSize | Out-String | Write-Host
+              } else {
+                Write-Host "No app principals currently found in workspace membership."
+              }
+
+              Write-Host "Expected app identifiers (client/object/token claims): $($candidateIdentifiers -join ', ')"
+
+              throw "Preflight failed: GitHub OIDC app is not a member of Fabric workspace '$workspaceId'. Expected identifiers: $($candidateIdentifiers -join ', '). Grant workspace role (Admin/Member/Contributor) to 'gha-foundry-privatevnet-oidc' before running workflow 03."
           }
 
-          Write-Host "Preflight passed: app '$clientId' has workspace role '$($appMembership.groupUserAccessRight)' on workspace '$workspaceId'."
+            Write-Host "Preflight passed: workspace membership identifier '$($appMembership.identifier)' has role '$($appMembership.groupUserAccessRight)' on workspace '$workspaceId'."
 
   deploy-fabric:
     needs: preflight-fabric-access
