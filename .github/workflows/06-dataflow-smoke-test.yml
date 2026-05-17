@@ -1,6 +1,20 @@
 name: 06 - Dataflow Smoke Test
 
 on:
+  workflow_call:
+    inputs:
+      ui_url:
+        required: false
+        type: string
+        default: ''
+      api_url:
+        required: false
+        type: string
+        default: ''
+      health_path:
+        required: false
+        type: string
+        default: /health
   workflow_dispatch:
     inputs:
       ui_url:

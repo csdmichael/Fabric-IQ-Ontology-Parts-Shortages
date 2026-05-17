@@ -1,0 +1,49 @@
+name: 00 - Contract Validate Reports and Dashboards
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - fabric/reports/**
+      - fabric/dashboards/**
+      - fabric/config/**
+      - .github/workflows/00-contract-validate.yml
+      - .github/workflows/03-dataflow-deploy-fabric.yml
+      - .github/workflows/08-dataflow-demo-populate-lakehouse.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate-artifact-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate PBIX and dashboard contracts
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = "Stop"
+
+          $pbixFiles = @(Get-ChildItem -Path "fabric/reports" -File -Filter "*.pbix" -Recurse -ErrorAction SilentlyContinue)
+          if ($pbixFiles.Count -eq 0) {
+            throw "Contract validation failed: no PBIX files found in fabric/reports."
+          }
+
+          $dashboardFiles = @(Get-ChildItem -Path "fabric/dashboards" -File -Filter "*.json" -Recurse -ErrorAction SilentlyContinue)
+          if ($dashboardFiles.Count -eq 0) {
+            throw "Contract validation failed: no dashboard JSON files found in fabric/dashboards."
+          }
+
+          foreach ($dashboardFile in $dashboardFiles) {
+            $json = Get-Content -Path $dashboardFile.FullName -Raw | ConvertFrom-Json
+            $dashboardName = if ($json.displayName) { [string]$json.displayName } elseif ($json.name) { [string]$json.name } else { "" }
+            if ([string]::IsNullOrWhiteSpace($dashboardName)) {
+              throw "Contract validation failed: dashboard file '$($dashboardFile.FullName)' must contain either 'displayName' or 'name'."
+            }
+          }
+
+          Write-Host "Contract validation passed. PBIX files: $($pbixFiles.Count), dashboard JSON files: $($dashboardFiles.Count)" -ForegroundColor Green

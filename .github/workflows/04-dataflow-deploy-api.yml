@@ -1,6 +1,7 @@
 name: 04 - Dataflow Deploy API
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches:

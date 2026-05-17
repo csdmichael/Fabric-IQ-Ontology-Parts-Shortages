@@ -3,7 +3,7 @@ param(
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
     [switch]$RequirePowerBiArtifacts,
     [switch]$ValidateLakehouseTables,
-    [string[]]$RequiredLakehouseTables = @("ecc.zspm_shortages")
+    [string[]]$RequiredLakehouseTables = @("zspm_shortages")
 )
 
 Set-StrictMode -Version Latest
@@ -169,7 +169,21 @@ if ($ValidateLakehouseTables) {
             continue
         }
 
-        if (-not ($tableNames -contains $required.ToLowerInvariant())) {
+        $normalized = $required.ToLowerInvariant()
+        $alternatives = @($normalized, $normalized.Replace(".", "_"))
+        if ($normalized.Contains(".")) {
+            $alternatives += $normalized.Split('.', 2)[1]
+        }
+
+        $matched = $false
+        foreach ($candidate in $alternatives | Select-Object -Unique) {
+            if ($tableNames -contains $candidate) {
+                $matched = $true
+                break
+            }
+        }
+
+        if (-not $matched) {
             throw "Required Lakehouse table missing: $required"
         }
     }

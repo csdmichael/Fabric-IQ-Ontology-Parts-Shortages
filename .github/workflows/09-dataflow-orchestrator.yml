@@ -1,0 +1,76 @@
+name: 09 - Dataflow Orchestrator Full Chain
+
+on:
+  workflow_dispatch:
+    inputs:
+      require_powerbi_artifacts:
+        description: Fail if PBIX/dashboard artifacts are missing or undeployed
+        required: false
+        type: boolean
+        default: true
+      ui_url:
+        description: Optional deployed UI URL override for smoke test
+        required: false
+        type: string
+        default: ''
+      api_url:
+        description: Optional deployed API URL override for smoke test
+        required: false
+        type: string
+        default: ''
+      health_path:
+        description: API health path appended to api_url
+        required: false
+        type: string
+        default: /health
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-fabric:
+    name: 1) Deploy Fabric
+    uses: ./.github/workflows/03-dataflow-deploy-fabric.yml
+    with:
+      what_if: false
+      enable_mock_data: false
+      require_powerbi_artifacts: ${{ inputs.require_powerbi_artifacts }}
+    secrets: inherit
+
+  load-data-and-sync-warehouse:
+    name: 2) Load Lakehouse Data + Sync Warehouse
+    needs:
+      - deploy-fabric
+    uses: ./.github/workflows/08-dataflow-demo-populate-lakehouse.yml
+    with:
+      what_if: false
+      loader_notebook_name: demo_load_mock_data_to_lakehouse_tables
+      sync_warehouse: true
+      require_powerbi_artifacts: ${{ inputs.require_powerbi_artifacts }}
+    secrets: inherit
+
+  deploy-api:
+    name: 3) Deploy API
+    needs:
+      - load-data-and-sync-warehouse
+    uses: ./.github/workflows/04-dataflow-deploy-api.yml
+    secrets: inherit
+
+  deploy-ui:
+    name: 4) Deploy UI
+    needs:
+      - deploy-api
+    uses: ./.github/workflows/05-dataflow-deploy-ui.yml
+    secrets: inherit
+
+  smoke-verify:
+    name: 5) Smoke Verification
+    needs:
+      - deploy-ui
+    uses: ./.github/workflows/06-dataflow-smoke-test.yml
+    with:
+      ui_url: ${{ inputs.ui_url }}
+      api_url: ${{ inputs.api_url }}
+      health_path: ${{ inputs.health_path }}
+    secrets: inherit

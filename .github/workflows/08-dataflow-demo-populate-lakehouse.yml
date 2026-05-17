@@ -1,6 +1,24 @@
 name: 08 - Dataflow Demo Populate Lakehouse
 
 on:
+  workflow_call:
+    inputs:
+      what_if:
+        required: false
+        type: boolean
+        default: false
+      loader_notebook_name:
+        required: false
+        type: string
+        default: demo_load_mock_data_to_lakehouse_tables
+      sync_warehouse:
+        required: false
+        type: boolean
+        default: true
+      require_powerbi_artifacts:
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       what_if:
@@ -13,6 +31,11 @@ on:
         required: false
         type: string
         default: demo_load_mock_data_to_lakehouse_tables
+      sync_warehouse:
+        description: Synchronize Lakehouse tables into Warehouse after load
+        required: false
+        type: boolean
+        default: true
       require_powerbi_artifacts:
         description: Fail if PBIX report/dashboard JSON artifacts are missing or not deployed
         required: false
@@ -65,6 +88,18 @@ jobs:
         shell: pwsh
         run: |
           ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -LoaderNotebookName "${{ inputs.loader_notebook_name }}"
+
+      - name: Sync Lakehouse tables into Warehouse (what-if)
+        if: ${{ inputs.what_if == true && inputs.sync_warehouse == true }}
+        shell: pwsh
+        run: |
+          ./fabric/deploy/sync-lakehouse-to-warehouse.ps1 -WhatIf
+
+      - name: Sync Lakehouse tables into Warehouse
+        if: ${{ inputs.what_if != true && inputs.sync_warehouse == true }}
+        shell: pwsh
+        run: |
+          ./fabric/deploy/sync-lakehouse-to-warehouse.ps1
 
       - name: Verify demo deployment state and table registration
         if: ${{ inputs.what_if != true }}
