@@ -632,6 +632,7 @@ Numbered workflows align to dataflow sequence:
 5. [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) - `[CUSTOMER-SAFE]`
 6. [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml) - `[CUSTOMER-SAFE]`
 7. [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) - `[CUSTOMER-SAFE when Foundry is in scope]`
+8. [08-dataflow-demo-populate-lakehouse.yml](.github/workflows/08-dataflow-demo-populate-lakehouse.yml) - `[NON-CUSTOMER/DEMO]`
 
 Tag intent:
 - `[CUSTOMER-SAFE]` means suitable for customer onboarding with existing workspace and OneLake data.
@@ -650,6 +651,7 @@ Workflow execution guidance:
 - Run workflows in numeric order for deterministic dataflow rollout.
 - Treat stage failures as blockers for downstream stage execution.
 - Use `workflow_dispatch` inputs for controlled replay and targeted smoke checks.
+- Use workflow 08 only for demo/sandbox data seeding when you explicitly want to populate Lakehouse tables from generated mock CSVs.
 
 ## Managed Identity and RBAC
 Required identity model:
@@ -815,6 +817,11 @@ Workflow [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fa
   - enable `workflow_dispatch` input `enable_mock_data=true`
   - runs synthetic data generation and uploads under `deployment/output/objects`
   - use only for demo/sandbox unless customer explicitly approves
+
+Workflow [08-dataflow-demo-populate-lakehouse.yml](.github/workflows/08-dataflow-demo-populate-lakehouse.yml) is explicitly `[NON-CUSTOMER/DEMO]`:
+- generates mock CSVs
+- publishes to OneLake deployment paths
+- runs a Fabric notebook job that loads those CSVs into Lakehouse Delta tables
 
 ### Customer handoff checklist
 - Workspace and tenant IDs mapped to customer values.

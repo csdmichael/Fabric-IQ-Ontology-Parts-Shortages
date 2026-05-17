@@ -81,6 +81,12 @@ Workflow: .github/workflows/03-dataflow-deploy-fabric.yml
   - Generates synthetic objects and uploads them under deployment/output/objects
   - Do not use for customer production onboarding without explicit approval
 
+Workflow: .github/workflows/08-dataflow-demo-populate-lakehouse.yml
+- [NON-CUSTOMER/DEMO]
+  - Generates mock CSVs and loads them into Lakehouse Delta tables via Fabric notebook job
+  - Use for demo/sandbox seeding only
+  - Do not run in customer production onboarding unless explicitly approved
+
 ## 8. Safe Validation and Deployment Order
 1. Run workflow 01 validate
 2. Run workflow 03 with what_if=true (customer-safe dry run)
