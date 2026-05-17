@@ -1,0 +1,639 @@
+{
+  "generatedAtUtc": "2026-05-17T03:49:17Z",
+  "seed": 42,
+  "days": 730,
+  "totalTables": 45,
+  "requiredTables": [
+    "ecc.afko",
+    "ecc.afpo",
+    "ecc.aufk",
+    "ecc.jest",
+    "ecc.eord",
+    "ecc.zmcmo_lifnr",
+    "ecc.zspo_location",
+    "ecc.t001w",
+    "ecc.zmmfg_plant",
+    "ecc.zopen_order_com",
+    "ecc.zmmrr_peg",
+    "ecc.vbuk",
+    "ecc.vekp",
+    "ecc.ztms_hu",
+    "mdm.supplier",
+    "mdm.material",
+    "mdm.functional_location",
+    "cdm.rpt_mast_snap",
+    "cdm.rpt_ww_inventory_onhand_snapshot",
+    "scm.rpt_purchase_orders",
+    "eng.rpt_matbom_flat",
+    "quality.rpt_nci_legacy",
+    "quality.rpt_nce_legacy",
+    "plan.vw_sobom_explosion",
+    "ecc.mard",
+    "ecc.mdtb",
+    "ecc.mdkp",
+    "ecc.marc",
+    "ecc.zpp_lpr_mch_head",
+    "ecc.zpp_lpr_mch_item",
+    "ecc.zpp_lpr_mch_detl",
+    "ecc.zpp_lpr_pom",
+    "ecc.zpp_lpr_product",
+    "ecc.zspm_shortages",
+    "ecc.ekko",
+    "ecc.zopen_order_po",
+    "ecc.zsupp_code_mstr",
+    "ecc.mbew",
+    "ecc.resb",
+    "ecc.vbap",
+    "ecc.zmmforecast",
+    "ecc.b502",
+    "eng.zt_iplm_problem_report",
+    "eng.zt_iplm_part_pr"
+  ],
+  "objects": [
+    {
+      "table": "cdm.rpt_mast_snap",
+      "file": "cdm.rpt_mast_snap.csv",
+      "rows": 20000,
+      "columns": [
+        "snapshot_date",
+        "material_id",
+        "plant",
+        "available_qty",
+        "demand_qty"
+      ],
+      "sha256": "b3d2cde3b7725cfccf5da0817c049af4c752fa0d71e9179ac56c8323c46930fc"
+    },
+    {
+      "table": "cdm.rpt_ww_inventory_onhand_snapshot",
+      "file": "cdm.rpt_ww_inventory_onhand_snapshot.csv",
+      "rows": 12000,
+      "columns": [
+        "snapshot_week",
+        "material_id",
+        "plant",
+        "onhand_qty"
+      ],
+      "sha256": "9191140d5af921c6605451f1ab248d30b6cda02487f41fee5f49e0450282b9ee"
+    },
+    {
+      "table": "ecc.afko",
+      "file": "ecc.afko.csv",
+      "rows": 4380,
+      "columns": [
+        "order_id",
+        "plant",
+        "material_id",
+        "start_date",
+        "finish_date"
+      ],
+      "sha256": "3ee857f1b5d0d700fb75ab0162eb013cd3689b0522766fd6a993db47c7beedea"
+    },
+    {
+      "table": "ecc.afpo",
+      "file": "ecc.afpo.csv",
+      "rows": 8760,
+      "columns": [
+        "order_id",
+        "item_id",
+        "material_id",
+        "req_qty",
+        "uom"
+      ],
+      "sha256": "296231e8f6cfa80c94fac8639a0c872d88a57f2b8c05aeda667188c08cbddc39"
+    },
+    {
+      "table": "ecc.aufk",
+      "file": "ecc.aufk.csv",
+      "rows": 4380,
+      "columns": [
+        "order_id",
+        "order_type",
+        "planner_group",
+        "status",
+        "created_on"
+      ],
+      "sha256": "b51de60bded6c26ff1d39d70af6c1e4e6c3a3fc56fc2a67ff1c60f8fe12085b4"
+    },
+    {
+      "table": "ecc.b502",
+      "file": "ecc.b502.csv",
+      "rows": 8000,
+      "columns": [
+        "condition_record",
+        "material_id",
+        "valid_from",
+        "valid_to",
+        "condition_value"
+      ],
+      "sha256": "a648b1c1d840d8fe87dd89cb6207a9ef5c4e59a4e36b546700ab458f56cd35ca"
+    },
+    {
+      "table": "ecc.ekko",
+      "file": "ecc.ekko.csv",
+      "rows": 2920,
+      "columns": [
+        "po_number",
+        "po_type",
+        "company_code",
+        "created_on",
+        "vendor_id"
+      ],
+      "sha256": "9be2d4bb1f65b9e157bcfffbfa514c1dc3f765281d6218a63b7b259c8faf8e3b"
+    },
+    {
+      "table": "ecc.eord",
+      "file": "ecc.eord.csv",
+      "rows": 800,
+      "columns": [
+        "material_id",
+        "supplier_id",
+        "valid_from",
+        "valid_to",
+        "source_rank"
+      ],
+      "sha256": "477660c0e2b0423de7f858f3228028dfb448fbfcbfcf17682c354e48d1c3ae84"
+    },
+    {
+      "table": "ecc.jest",
+      "file": "ecc.jest.csv",
+      "rows": 4380,
+      "columns": [
+        "object_number",
+        "status_code",
+        "status_text",
+        "is_inactive",
+        "status_date"
+      ],
+      "sha256": "2ced59eadfb46c7384c516d83ba8316d15c4fc86d310293410ec7a72f06fbfeb"
+    },
+    {
+      "table": "ecc.marc",
+      "file": "ecc.marc.csv",
+      "rows": 18000,
+      "columns": [
+        "material_id",
+        "plant",
+        "mrp_type",
+        "lot_size",
+        "safety_stock"
+      ],
+      "sha256": "f826c9f8087cedcd7d4d6611de518fd623555e022d4a51e39b0ee17dfedabdfe"
+    },
+    {
+      "table": "ecc.mard",
+      "file": "ecc.mard.csv",
+      "rows": 25000,
+      "columns": [
+        "material_id",
+        "plant",
+        "storage_location",
+        "unrestricted_stock",
+        "blocked_stock"
+      ],
+      "sha256": "328d7ae7fbc4c3f2aa347c52e46d44b5e39bdb369fcd3dfa360eea6637496810"
+    },
+    {
+      "table": "ecc.mbew",
+      "file": "ecc.mbew.csv",
+      "rows": 12000,
+      "columns": [
+        "material_id",
+        "valuation_area",
+        "standard_price",
+        "moving_avg_price"
+      ],
+      "sha256": "7699ef9059759ea211db5ab3071c4c8190a8629a3c46cf951a65e7b81a1329ef"
+    },
+    {
+      "table": "ecc.mdkp",
+      "file": "ecc.mdkp.csv",
+      "rows": 1500,
+      "columns": [
+        "planning_run_id",
+        "run_date",
+        "planner",
+        "planning_scope"
+      ],
+      "sha256": "ad9b119681898902072921afbd100cf672700e4a1d16e33b834db37072f7ca29"
+    },
+    {
+      "table": "ecc.mdtb",
+      "file": "ecc.mdtb.csv",
+      "rows": 10000,
+      "columns": [
+        "planning_run_id",
+        "material_id",
+        "planned_qty",
+        "requirement_date"
+      ],
+      "sha256": "c39392e79728812cabb1fafad14858f8dbb15a9e944e08f698146843fa6cb93d"
+    },
+    {
+      "table": "ecc.resb",
+      "file": "ecc.resb.csv",
+      "rows": 14000,
+      "columns": [
+        "reservation_number",
+        "item_id",
+        "material_id",
+        "req_qty",
+        "req_date"
+      ],
+      "sha256": "5e6d81aac0a5237ad01f5fb71e0260d1dd96a15478e0efe1da6addd503cf394f"
+    },
+    {
+      "table": "ecc.t001w",
+      "file": "ecc.t001w.csv",
+      "rows": 5,
+      "columns": [
+        "plant",
+        "plant_name",
+        "region",
+        "country"
+      ],
+      "sha256": "00f4e2518313f3303a2303260a4edac773643100355a73799341b3473511eae7"
+    },
+    {
+      "table": "ecc.vbap",
+      "file": "ecc.vbap.csv",
+      "rows": 9000,
+      "columns": [
+        "sales_doc",
+        "item_id",
+        "material_id",
+        "order_qty",
+        "request_date"
+      ],
+      "sha256": "7d0b9981e075afb3c88f7c225cf334fc896a12f1c5812232e62bf41133d8bd41"
+    },
+    {
+      "table": "ecc.vbuk",
+      "file": "ecc.vbuk.csv",
+      "rows": 4380,
+      "columns": [
+        "sales_doc",
+        "overall_status",
+        "delivery_status",
+        "billing_status"
+      ],
+      "sha256": "bae5595ff475775596b109e38a1507e10f7bd58fb6d50eb1a24e6f427a61083e"
+    },
+    {
+      "table": "ecc.vekp",
+      "file": "ecc.vekp.csv",
+      "rows": 7000,
+      "columns": [
+        "handling_unit",
+        "material_id",
+        "qty",
+        "warehouse"
+      ],
+      "sha256": "04ffd00bf240906ef6d2a935752b41eb40c4ae93abe225ab1e79689035d5ad95"
+    },
+    {
+      "table": "ecc.zmcmo_lifnr",
+      "file": "ecc.zmcmo_lifnr.csv",
+      "rows": 160,
+      "columns": [
+        "supplier_id",
+        "commodity_code",
+        "managed_by"
+      ],
+      "sha256": "323e08d41c7815d1c6e6ac4a1de333622d899a2fe160dc735aefdb23064c9203"
+    },
+    {
+      "table": "ecc.zmmfg_plant",
+      "file": "ecc.zmmfg_plant.csv",
+      "rows": 5,
+      "columns": [
+        "plant",
+        "business_unit",
+        "manufacturing_group"
+      ],
+      "sha256": "080aac3ea566f68e56cb8de42b9b151c5b7e8ed6119804ce71114e789972777c"
+    },
+    {
+      "table": "ecc.zmmforecast",
+      "file": "ecc.zmmforecast.csv",
+      "rows": 9000,
+      "columns": [
+        "forecast_month",
+        "material_id",
+        "forecast_qty",
+        "version"
+      ],
+      "sha256": "4d8142c2f47fc870011d59f6aec1d9d6a100a46df2f01c29c3e466a5bdb2dbb1"
+    },
+    {
+      "table": "ecc.zmmrr_peg",
+      "file": "ecc.zmmrr_peg.csv",
+      "rows": 8760,
+      "columns": [
+        "peg_id",
+        "material_id",
+        "demand_ref",
+        "pegged_qty"
+      ],
+      "sha256": "f89ed8fdcb9a1f956cb424fd87bdc1f978d994b4d3d5a19997378045c69abb24"
+    },
+    {
+      "table": "ecc.zopen_order_com",
+      "file": "ecc.zopen_order_com.csv",
+      "rows": 8760,
+      "columns": [
+        "order_id",
+        "line_id",
+        "commit_date",
+        "commit_qty"
+      ],
+      "sha256": "4b347f68b84638e70959b8903ebbaa69f4cc21d5cb2b1a2397f2e45eaafe5569"
+    },
+    {
+      "table": "ecc.zopen_order_po",
+      "file": "ecc.zopen_order_po.csv",
+      "rows": 3960,
+      "columns": [
+        "po_number",
+        "line_id",
+        "material_id",
+        "open_qty",
+        "due_date"
+      ],
+      "sha256": "c7bab4f8d03ddf376f234b6aa5b987ecbbc853acdfe09ef73981ff72f624b3dd"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_detl",
+      "file": "ecc.zpp_lpr_mch_detl.csv",
+      "rows": 12000,
+      "columns": [
+        "scenario_id",
+        "item_id",
+        "operation_seq",
+        "workstation",
+        "capacity_hours"
+      ],
+      "sha256": "98bb9a58315e4ecc90176c35c68f49f3de0d0d1ca1170c2248ddae42ccda177b"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_head",
+      "file": "ecc.zpp_lpr_mch_head.csv",
+      "rows": 500,
+      "columns": [
+        "scenario_id",
+        "scenario_name",
+        "created_on",
+        "status"
+      ],
+      "sha256": "d64f4dd30bcfb7f3a83a456f987d0cc0115e053bdaafe369b2f19aab56a21eb0"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_item",
+      "file": "ecc.zpp_lpr_mch_item.csv",
+      "rows": 6000,
+      "columns": [
+        "scenario_id",
+        "item_id",
+        "material_id",
+        "demand_qty"
+      ],
+      "sha256": "9c54f326b6437559d8d8a4cb66e70a00daf2ed3ebdf7a2a0750286f8420a786e"
+    },
+    {
+      "table": "ecc.zpp_lpr_pom",
+      "file": "ecc.zpp_lpr_pom.csv",
+      "rows": 3000,
+      "columns": [
+        "plan_id",
+        "material_id",
+        "target_qty",
+        "due_date"
+      ],
+      "sha256": "3ca9d911b06680b2bcf9afd2eaea1e23576c467fe56560931fb4c9ced7166ff4"
+    },
+    {
+      "table": "ecc.zpp_lpr_product",
+      "file": "ecc.zpp_lpr_product.csv",
+      "rows": 3000,
+      "columns": [
+        "product_id",
+        "product_family",
+        "release_status",
+        "launch_date"
+      ],
+      "sha256": "b9c916398a892385af743226b9d4ce7fbebc8772707a2321a9d961792c8aa401"
+    },
+    {
+      "table": "ecc.zspm_shortages",
+      "file": "ecc.zspm_shortages.csv",
+      "rows": 17520,
+      "columns": [
+        "shortage_id",
+        "event_date",
+        "material_id",
+        "supplier_id",
+        "plant",
+        "demand_qty",
+        "onhand_qty",
+        "lead_time_days",
+        "quality_risk_score",
+        "logistics_risk_score",
+        "shortage_probability",
+        "severity",
+        "recommended_path",
+        "is_shortage"
+      ],
+      "sha256": "d341eb218cee4fb11d45429b5f5ab724a2646cafd1b04034e9212bbead3319c5"
+    },
+    {
+      "table": "ecc.zspm_shortages_feedback",
+      "file": "ecc.zspm_shortages_feedback.csv",
+      "rows": 3504,
+      "columns": [
+        "feedback_id",
+        "shortage_id",
+        "approved_path",
+        "approved_by",
+        "comments",
+        "approved_at",
+        "outcome_status"
+      ],
+      "sha256": "1d0e0d7e008221b792a97693c148d50478c7a010681e9c214cc6c40809611c79"
+    },
+    {
+      "table": "ecc.zspo_location",
+      "file": "ecc.zspo_location.csv",
+      "rows": 160,
+      "columns": [
+        "supplier_id",
+        "location_code",
+        "region",
+        "country"
+      ],
+      "sha256": "cb8efe72380057d828f031159b7ab78c66106b9c5bd68dd1a05d1ea9df36c0b7"
+    },
+    {
+      "table": "ecc.zsupp_code_mstr",
+      "file": "ecc.zsupp_code_mstr.csv",
+      "rows": 160,
+      "columns": [
+        "supplier_code",
+        "supplier_name",
+        "region",
+        "quality_tier"
+      ],
+      "sha256": "c9c397ae706536b1f8ef3a16a31e02715ef5ab772ea55cda41c3f8d2ae2d0cbf"
+    },
+    {
+      "table": "ecc.ztms_hu",
+      "file": "ecc.ztms_hu.csv",
+      "rows": 7000,
+      "columns": [
+        "handling_unit",
+        "shipment_id",
+        "planned_departure",
+        "eta"
+      ],
+      "sha256": "433d37baf815b9cee1c6e7a9e4f528638423259acb12587e8eb2af9b9f55ffe2"
+    },
+    {
+      "table": "eng.rpt_matbom_flat",
+      "file": "eng.rpt_matbom_flat.csv",
+      "rows": 6000,
+      "columns": [
+        "assembly_material",
+        "component_material",
+        "component_qty",
+        "effective_from",
+        "effective_to"
+      ],
+      "sha256": "8f2ab7f47535a1802d16854bbf0170f98253c72c5647dcd3d29f34bae619fddc"
+    },
+    {
+      "table": "eng.zt_iplm_part_pr",
+      "file": "eng.zt_iplm_part_pr.csv",
+      "rows": 3600,
+      "columns": [
+        "pr_id",
+        "material_id",
+        "requested_qty",
+        "request_date",
+        "approval_status"
+      ],
+      "sha256": "71f4dfe3327d340a96704133ce467972a093ff055132a756d6306073616c48ae"
+    },
+    {
+      "table": "eng.zt_iplm_problem_report",
+      "file": "eng.zt_iplm_problem_report.csv",
+      "rows": 3200,
+      "columns": [
+        "report_id",
+        "material_id",
+        "issue_type",
+        "opened_on",
+        "closed_on",
+        "impact_level"
+      ],
+      "sha256": "765f0329c08ac1464d07d3e924457407c3c1431e09cb64f7ee2972955f51734d"
+    },
+    {
+      "table": "mdm.functional_location",
+      "file": "mdm.functional_location.csv",
+      "rows": 80,
+      "columns": [
+        "location_id",
+        "plant",
+        "area_code",
+        "work_center"
+      ],
+      "sha256": "8c80bdec40cd66a2649b81b0631cbe74ea00ddeef0a589df37c528286f613f4a"
+    },
+    {
+      "table": "mdm.material",
+      "file": "mdm.material.csv",
+      "rows": 800,
+      "columns": [
+        "material_id",
+        "material_desc",
+        "commodity",
+        "abc_class",
+        "shelf_life_days"
+      ],
+      "sha256": "d36a98bd8c7ba03f4b7aba9573002c9a668f96c3a9e8b001f884ddfcac2309bf"
+    },
+    {
+      "table": "mdm.supplier",
+      "file": "mdm.supplier.csv",
+      "rows": 160,
+      "columns": [
+        "supplier_id",
+        "supplier_name",
+        "risk_tier",
+        "preferred_flag",
+        "lead_time_days"
+      ],
+      "sha256": "ec4048d42b005a0d79565d1aef5bf79103caedef242f8c309aed379a5e132ee8"
+    },
+    {
+      "table": "plan.vw_sobom_explosion",
+      "file": "plan.vw_sobom_explosion.csv",
+      "rows": 6000,
+      "columns": [
+        "demand_id",
+        "parent_material",
+        "component_material",
+        "required_qty",
+        "due_date"
+      ],
+      "sha256": "7648ac9a18ebd683bfa0eddd6f2c4d7bc7474608fb6cb65baf704eef7f92647c"
+    },
+    {
+      "table": "quality.rpt_nce_legacy",
+      "file": "quality.rpt_nce_legacy.csv",
+      "rows": 2200,
+      "columns": [
+        "event_id",
+        "material_id",
+        "defect_type",
+        "event_date",
+        "disposition"
+      ],
+      "sha256": "83af23034775ce8f2c894ac33648f594d79ade5f8ec4d235b19fd9f72da1271e"
+    },
+    {
+      "table": "quality.rpt_nci_legacy",
+      "file": "quality.rpt_nci_legacy.csv",
+      "rows": 2400,
+      "columns": [
+        "incident_id",
+        "material_id",
+        "supplier_id",
+        "severity",
+        "opened_on",
+        "closed_on"
+      ],
+      "sha256": "edc32928fb4d5dc9b8df33b6655db0bc13b33ae5ff9a3c76b91cbf04811f364e"
+    },
+    {
+      "table": "scm.rpt_purchase_orders",
+      "file": "scm.rpt_purchase_orders.csv",
+      "rows": 5840,
+      "columns": [
+        "po_number",
+        "line_id",
+        "material_id",
+        "supplier_id",
+        "due_date",
+        "qty",
+        "status"
+      ],
+      "sha256": "4cfb367c0aaa76c08a987d2403f050bc4a0a1ac15381cbf41549ed68f9be6f9b"
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "errorCount": 0,
+    "warningCount": 0,
+    "errors": [],
+    "warnings": []
+  }
+}

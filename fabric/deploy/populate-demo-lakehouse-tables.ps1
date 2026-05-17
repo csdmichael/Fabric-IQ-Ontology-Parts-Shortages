@@ -3,6 +3,7 @@ param(
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
     [string]$LoaderNotebookName = "demo_load_mock_data_to_lakehouse_tables",
     [int]$NotebookTimeoutMinutes = 45,
+    [bool]$UpdateLoaderNotebookIfExists = $true,
     [switch]$WhatIf
 )
 
@@ -51,11 +52,30 @@ function Invoke-FabricApiRaw {
     return Invoke-WebRequest -Method $Method -Uri $Url -Headers $headers -Body $payload -ContentType "application/json" -UseBasicParsing
 }
 
+function Resolve-FabricOperationUrl {
+    param([Parameter(Mandatory = $true)]$Response)
+
+    $headers = $Response.Headers
+    if ($headers) {
+        $location = [string]$headers["Location"]
+        if (-not [string]::IsNullOrWhiteSpace($location)) {
+            return $location
+        }
+
+        $operationId = [string]$headers["x-ms-operation-id"]
+        if (-not [string]::IsNullOrWhiteSpace($operationId)) {
+            return "https://api.fabric.microsoft.com/v1/operations/$operationId"
+        }
+    }
+
+    return $null
+}
+
 function Wait-FabricOperation {
     param(
         [Parameter(Mandatory = $true)][string]$OperationUrl,
         [Parameter(Mandatory = $true)][string]$Token,
-        [int]$TimeoutMinutes = 15
+        [int]$TimeoutMinutes = 30
     )
 
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
@@ -73,7 +93,7 @@ function Wait-FabricOperation {
             }
         }
 
-        Start-Sleep -Seconds 15
+        Start-Sleep -Seconds 10
     } while ((Get-Date) -lt $deadline)
 
     throw "Timed out waiting for Fabric operation: $OperationUrl"
@@ -89,70 +109,6 @@ function Get-FabricItemByName {
 
     $items = Invoke-FabricApi -Method "GET" -Url "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items" -Token $Token
     return $items.value | Where-Object { $_.displayName -eq $DisplayName -and $_.type -eq $Type } | Select-Object -First 1
-}
-
-function New-LoaderNotebookSource {
-    param(
-        [Parameter(Mandatory = $true)][string]$WorkspaceName,
-        [Parameter(Mandatory = $true)][string]$LakehouseName
-    )
-
-    return @"
-# Fabric notebook source
-# METADATA ********************
-# META {
-# META   "kernel_info": {
-# META     "name": "synapse_pyspark"
-# META   },
-# META   "dependencies": {}
-# META }
-
-# CELL ********************
-workspace_name = "$WorkspaceName"
-lakehouse_name = "$LakehouseName"
-base_uri = f"abfss://{workspace_name}@onelake.dfs.fabric.microsoft.com/{lakehouse_name}.Lakehouse"
-source_dir = f"{base_uri}/Files/deployment/output/objects"
-
-print(f"Loading mock data from: {source_dir}")
-
-manifest_path = f"{source_dir}/object_generation_manifest.json"
-manifest_df = spark.read.option("multiLine", "true").json(manifest_path)
-objects = [r[0] for r in manifest_df.selectExpr("explode(objects).table as table_name").collect()]
-
-loaded = []
-for full_name in objects:
-    if not full_name or "." not in full_name:
-        continue
-
-    schema_name, table_name = full_name.split(".", 1)
-    csv_path = f"{source_dir}/{full_name}.csv"
-    target_path = f"{base_uri}/Tables/{schema_name}/{table_name}"
-
-    df = (
-        spark.read
-            .option("header", "true")
-            .option("inferSchema", "true")
-            .csv(csv_path)
-    )
-
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema_name}")
-    (
-        df.write
-          .format("delta")
-          .mode("overwrite")
-          .option("overwriteSchema", "true")
-          .save(target_path)
-    )
-
-    spark.sql(f"DROP TABLE IF EXISTS {schema_name}.{table_name}")
-    spark.sql(f"CREATE TABLE {schema_name}.{table_name} USING DELTA LOCATION '{target_path}'")
-
-    row_count = df.count()
-    loaded.append((full_name, row_count))
-    print(f"Loaded {full_name} rows={row_count}")
-
-print(f"Completed load for {len(loaded)} tables.")
-"@
 }
 
 $target = Get-JsonFile -Path $TargetConfigPath
@@ -197,80 +153,88 @@ if ([string]::IsNullOrWhiteSpace($workspaceName)) {
     throw "Unable to resolve Fabric workspace display name."
 }
 
-$notebookSource = New-LoaderNotebookSource -WorkspaceName $workspaceName -LakehouseName $lakehouseName
-$notebookPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($notebookSource))
+$lakehouseItem = Get-FabricItemByName -WorkspaceId $workspaceId -DisplayName $lakehouseName -Type "Lakehouse" -Token $token
+if ($null -eq $lakehouseItem) {
+    throw "Lakehouse '$lakehouseName' was not found in workspace '$workspaceId'."
+}
+$lakehouseId = [string]$lakehouseItem.id
 
-$existingNotebook = Get-FabricItemByName -WorkspaceId $workspaceId -DisplayName $LoaderNotebookName -Type "Notebook" -Token $token
+$manifestPath = Join-Path "fabric/output/objects" "object_generation_manifest.json"
+if (-not (Test-Path -Path $manifestPath)) {
+    throw "Mock data manifest not found: $manifestPath"
+}
+
+$manifest = Get-Content -Path $manifestPath -Raw | ConvertFrom-Json
+$objects = @()
+if ($manifest.objects) {
+    $objects = @($manifest.objects)
+}
+
+if ($objects.Count -eq 0) {
+    throw "Manifest does not contain any objects to load: $manifestPath"
+}
+
 if ($WhatIf) {
-    if ($null -eq $existingNotebook) {
-        Write-Host "[WhatIf] Would create loader notebook '$LoaderNotebookName'." -ForegroundColor Yellow
-    } else {
-        Write-Host "[WhatIf] Would reuse loader notebook '$LoaderNotebookName' (id: $($existingNotebook.id))." -ForegroundColor Yellow
-    }
-    Write-Host "[WhatIf] Would run notebook job to load CSVs into Delta tables under Lakehouse '$lakehouseName'." -ForegroundColor Yellow
+    Write-Host "[WhatIf] Would call Lakehouse Load Table API for $($objects.Count) table(s) in '$lakehouseName'." -ForegroundColor Yellow
     return
 }
 
-if ($null -eq $existingNotebook) {
-    Write-Host "Step 2/3: Creating loader notebook '$LoaderNotebookName'..." -ForegroundColor Cyan
-    $createBody = @{
-        displayName = $LoaderNotebookName
-        type = "Notebook"
-        definition = @{
-            parts = @(
-                @{
-                    path = "notebook-content.py"
-                    payload = $notebookPayload
-                    payloadType = "InlineBase64"
-                }
-            )
+Write-Host "Step 2/3: Loading generated CSV objects into Lakehouse tables via Fabric Lakehouse API..." -ForegroundColor Cyan
+$loadedTables = New-Object System.Collections.Generic.List[string]
+foreach ($object in $objects) {
+    $fullTableName = [string]$object.table
+    if ([string]::IsNullOrWhiteSpace($fullTableName) -or ($fullTableName -notmatch "\.")) {
+        Write-Warning "Skipping manifest entry with invalid table name: '$fullTableName'"
+        continue
+    }
+
+    $parts = $fullTableName.Split('.', 2)
+    $schemaName = [string]$parts[0]
+    $tableName = [string]$parts[1]
+    $relativePath = "Files/deployment/output/objects/$fullTableName.csv"
+
+    $loadUrl = "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/lakehouses/$lakehouseId/tables/$([Uri]::EscapeDataString($tableName))/load?schema=$([Uri]::EscapeDataString($schemaName))"
+    $loadBody = @{
+        relativePath = $relativePath
+        pathType = "File"
+        mode = "Overwrite"
+        recursive = $false
+        formatOptions = @{
+            format = "Csv"
+            header = $true
+            delimiter = ","
         }
     }
 
-    $createResponse = Invoke-FabricApiRaw -Method "POST" -Url "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/items" -Token $token -Body $createBody
-    $location = [string]$createResponse.Headers["Location"]
-    if ([string]::IsNullOrWhiteSpace($location)) {
-        throw "Notebook create returned no operation location header."
+    $loadResponse = Invoke-FabricApiRaw -Method "POST" -Url $loadUrl -Token $token -Body $loadBody
+    $operationUrl = Resolve-FabricOperationUrl -Response $loadResponse
+    if ([string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+        throw "Load table call did not return an operation URL for $fullTableName"
     }
 
-    Wait-FabricOperation -OperationUrl $location -Token $token -TimeoutMinutes 20 | Out-Null
-    $existingNotebook = Get-FabricItemByName -WorkspaceId $workspaceId -DisplayName $LoaderNotebookName -Type "Notebook" -Token $token
-    if ($null -eq $existingNotebook) {
-        throw "Notebook create operation succeeded but notebook '$LoaderNotebookName' was not found."
-    }
-    Write-Host "Created loader notebook '$LoaderNotebookName' (id: $($existingNotebook.id))" -ForegroundColor Green
-} else {
-    Write-Host "Step 2/3: Reusing existing loader notebook '$LoaderNotebookName' (id: $($existingNotebook.id))" -ForegroundColor Green
+    Wait-FabricOperation -OperationUrl $operationUrl -Token $token -TimeoutMinutes 20 | Out-Null
+    $loadedTables.Add($fullTableName) | Out-Null
+    Write-Host "Loaded table: $fullTableName" -ForegroundColor Green
 }
 
-Write-Host "Step 3/3: Running loader notebook job to populate Lakehouse tables..." -ForegroundColor Cyan
-$jobResponse = Invoke-FabricApiRaw -Method "POST" -Url "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/items/$($existingNotebook.id)/jobs/instances?jobType=RunNotebook" -Token $token -Body @{}
-$jobLocation = [string]$jobResponse.Headers["Location"]
-if ([string]::IsNullOrWhiteSpace($jobLocation)) {
-    throw "RunNotebook call returned no job location header."
+if ($loadedTables.Count -eq 0) {
+    throw "No tables were loaded from manifest entries."
 }
 
-$deadline = (Get-Date).AddMinutes($NotebookTimeoutMinutes)
-while ((Get-Date) -lt $deadline) {
-    $job = Invoke-FabricApi -Method "GET" -Url $jobLocation -Token $token
-    $status = [string]$job.status
-    Write-Host "Notebook job status: $status" -ForegroundColor DarkGray
-
-    switch ($status) {
-        "Completed" {
-            Write-Host "Demo mock-data load completed. Lakehouse tables are populated from generated CSVs." -ForegroundColor Green
-            return
-        }
-        "Failed" {
-            $reason = if ($job.failureReason) { [string]$job.failureReason } else { "Unknown failure reason." }
-            throw "Notebook job failed: $reason"
-        }
-        "Cancelled" {
-            throw "Notebook job was cancelled."
-        }
-    }
-
-    Start-Sleep -Seconds 30
+Write-Host "Step 3/3: Validating Lakehouse table registration..." -ForegroundColor Cyan
+$tablesResponse = Invoke-FabricApi -Method "GET" -Url "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/lakehouses/$lakehouseId/tables?maxResults=100" -Token $token
+$tableRows = @()
+if ($tablesResponse.data) {
+    $tableRows = @($tablesResponse.data)
 }
 
-throw "Timed out waiting for notebook job completion."
+if ($tableRows.Count -eq 0) {
+    throw "Load API operations completed but Lakehouse table list is still empty."
+}
+
+$tableNames = @($tableRows | ForEach-Object { [string]$_.name } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.ToLowerInvariant() })
+if (($tableNames -notcontains "zspm_shortages") -and ($tableNames -notcontains "ecc_zspm_shortages")) {
+    throw "Lakehouse table validation failed: shortage table was not discovered in loaded tables."
+}
+
+Write-Host "Demo mock-data load completed via Lakehouse Load Table API. Registered tables discovered: $($tableRows.Count)" -ForegroundColor Green

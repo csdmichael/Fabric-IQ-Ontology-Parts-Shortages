@@ -101,8 +101,15 @@ jobs:
           set -euo pipefail
 
           APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
-          RG_NAME="ai-myaacoub"
           PACKAGE_PATH="api-dist/api-package.zip"
+
+          RG_NAME="$(az webapp show --name "$APP_NAME" --query resourceGroup -o tsv)"
+          if [ -z "${RG_NAME:-}" ]; then
+            echo "Could not resolve resource group for web app '$APP_NAME'."
+            exit 1
+          fi
+
+          KUDU_BASE="https://${APP_NAME}.scm.azurewebsites.net"
 
           az webapp config set \
             --name "$APP_NAME" \
@@ -114,26 +121,59 @@ jobs:
             --resource-group "$RG_NAME" \
             --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800
 
-          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
+          creds_json="$(az webapp deployment list-publishing-credentials --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
+          KUDU_USER="$(printf '%s' "$creds_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("publishingUserName", ""))')"
+          KUDU_PASS="$(printf '%s' "$creds_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("publishingPassword", ""))')"
 
-          if az webapp deploy \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --src-path "$PACKAGE_PATH" \
-            --type zip \
-            --clean true; then
-            exit 0
-          fi
+          cleanup_stuck_kudu_deployment() {
+            local latest_json
+            latest_json="$(curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true)"
+            if [ -z "${latest_json:-}" ]; then
+              return 0
+            fi
 
-          echo "Initial deploy attempt failed. Retrying once after app restart."
-          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
+            local latest_id latest_status
+            latest_id="$(printf '%s' "$latest_json" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id",""))' 2>/dev/null || true)"
+            latest_status="$(printf '%s' "$latest_json" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("status",""))' 2>/dev/null || true)"
 
-          az webapp deploy \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --src-path "$PACKAGE_PATH" \
-            --type zip \
-            --clean true
+            if [ -n "${latest_id:-}" ] && [ "$latest_status" != "4" ]; then
+              echo "Deleting non-terminal/stale Kudu deployment id=$latest_id status=$latest_status"
+              curl -sS -u "$KUDU_USER:$KUDU_PASS" -X DELETE "$KUDU_BASE/api/deployments/$latest_id" >/dev/null || true
+            fi
+          }
+
+          print_latest_kudu_status() {
+            curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true
+            echo
+          }
+
+          max_attempts=3
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "Deploy attempt $attempt/$max_attempts"
+
+            az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
+            cleanup_stuck_kudu_deployment
+
+            if az webapp deploy \
+              --name "$APP_NAME" \
+              --resource-group "$RG_NAME" \
+              --src-path "$PACKAGE_PATH" \
+              --type zip \
+              --clean true; then
+              echo "Deployment succeeded on attempt $attempt"
+              exit 0
+            fi
+
+            echo "Deployment attempt $attempt failed. Latest Kudu deployment status:"
+            print_latest_kudu_status
+
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Retrying deployment after cleanup..."
+            fi
+          done
+
+          echo "Deployment failed after $max_attempts attempts."
+          exit 1
 
       - name: Verify API health after deployment
         if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}

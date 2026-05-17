@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: demo_load_mock_data_to_lakehouse_tables
+      require_powerbi_artifacts:
+        description: Fail if PBIX report/dashboard JSON artifacts are missing or not deployed
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -60,3 +65,13 @@ jobs:
         shell: pwsh
         run: |
           ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -LoaderNotebookName "${{ inputs.loader_notebook_name }}"
+
+      - name: Verify demo deployment state and table registration
+        if: ${{ inputs.what_if != true }}
+        shell: pwsh
+        run: |
+          if ("${{ inputs.require_powerbi_artifacts }}" -eq "true") {
+            ./fabric/deploy/verify-fabric-state.ps1 -RequirePowerBiArtifacts -ValidateLakehouseTables
+          } else {
+            ./fabric/deploy/verify-fabric-state.ps1 -ValidateLakehouseTables
+          }

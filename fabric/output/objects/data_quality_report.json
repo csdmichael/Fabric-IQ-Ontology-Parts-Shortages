@@ -1,0 +1,18 @@
+{
+  "generatedAtUtc": "2026-05-17T03:49:17Z",
+  "validation": {
+    "status": "passed",
+    "errorCount": 0,
+    "warningCount": 0,
+    "errors": [],
+    "warnings": []
+  },
+  "summary": {
+    "tableCount": 45,
+    "totalRowCount": 280274,
+    "criticalTableRows": {
+      "ecc.zspm_shortages": 17520,
+      "ecc.zspm_shortages_feedback": 3504
+    }
+  }
+}

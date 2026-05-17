@@ -526,6 +526,16 @@ function Convert-IpynbToFabricNotebookPy {
     foreach ($cell in $ipynb.cells) {
         $lines.Add("# CELL ********************")
         $cellType = [string]$cell.cell_type
+        $lines.Add("# METADATA ********************")
+        $lines.Add("# META {")
+        if ($cellType -eq "markdown") {
+            $lines.Add('# META   "language": "markdown",')
+            $lines.Add('# META   "language_group": "synapse_pyspark"')
+        } else {
+            $lines.Add('# META   "language": "python",')
+            $lines.Add('# META   "language_group": "synapse_pyspark"')
+        }
+        $lines.Add("# META }")
         $sourceLines = @()
         if ($cell.source) {
             $sourceLines = @($cell.source)
