@@ -36,12 +36,33 @@ function Get-FabricItemByName {
     param(
         [string]$WorkspaceId,
         [string]$DisplayName,
+        [string]$Type,
         [string]$Token
     )
 
     $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items"
     $response = Invoke-PowerBiApi -Method "GET" -Url $url -Token $Token
-    return $response.value | Where-Object { $_.displayName -eq $DisplayName } | Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($Type)) {
+        return $response.value | Where-Object { $_.displayName -eq $DisplayName } | Select-Object -First 1
+    }
+
+    return $response.value | Where-Object { $_.displayName -eq $DisplayName -and $_.type -eq $Type } | Select-Object -First 1
+}
+
+function Assert-FabricItemExists {
+    param(
+        [string]$WorkspaceId,
+        [string]$DisplayName,
+        [string]$Type,
+        [string]$Token
+    )
+
+    $item = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+    if ($null -eq $item) {
+        throw "Missing required Fabric item: $Type '$DisplayName'."
+    }
+
+    Write-Host "Verified: $Type '$DisplayName' (id: $($item.id))" -ForegroundColor Green
 }
 
 function Ensure-FabricItem {
@@ -53,7 +74,7 @@ function Ensure-FabricItem {
         [bool]$DryRun
     )
 
-    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Token $Token
+    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
     if ($null -ne $existing) {
         Write-Host "Exists: $Type '$DisplayName' (id: $($existing.id))" -ForegroundColor Green
         return $existing
@@ -92,21 +113,41 @@ if (-not $token) {
 }
 
 Write-Host "Validating workspace access..." -ForegroundColor Cyan
-$workspace = Invoke-PowerBiApi -Method "GET" -Url "https://api.powerbi.com/v1.0/myorg/groups/$($target.workspaceId)" -Token $token
-if ($workspace.id -ne $target.workspaceId) {
-    throw "Workspace validation failed for $($target.workspaceId)."
+$workspace = Invoke-PowerBiApi -Method "GET" -Url "https://api.fabric.microsoft.com/v1/workspaces/$($target.workspaceId)" -Token $token
+$workspaceId = if ($workspace.id) { $workspace.id } elseif ($workspace.workspaceId) { $workspace.workspaceId } else { $null }
+if ($workspaceId -ne $target.workspaceId) {
+    throw "Workspace validation failed for $($target.workspaceId). Ensure the GitHub OIDC service principal is granted Fabric workspace access."
 }
 
-Write-Host "Workspace resolved: $($workspace.name)" -ForegroundColor Green
+Write-Host "Workspace resolved: $($workspace.displayName)" -ForegroundColor Green
 Write-Host "Power BI URL: $($target.powerBiUrl)" -ForegroundColor DarkGray
 
 $dryRun = [bool]$WhatIf
+
+$artifactRoot = Resolve-Path "fabric"
+$semanticModelPath = Join-Path $artifactRoot "semantic-model/fabric_iq_semantic_model.json"
+
+$semanticModelName = "sm_part_shortages"
+if (Test-Path -Path $semanticModelPath) {
+    $semanticModel = Get-JsonFile -Path $semanticModelPath
+    if ($semanticModel.name) {
+        $semanticModelName = [string]$semanticModel.name
+    }
+}
+
+$reportName = "rpt_part_shortages"
+if ($runtime.workspace -and ($runtime.workspace.PSObject.Properties.Name -contains "report") -and -not [string]::IsNullOrWhiteSpace([string]$runtime.workspace.report)) {
+    $reportName = [string]$runtime.workspace.report
+}
 
 Write-Host "Ensuring Fabric core items..." -ForegroundColor Cyan
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token -DryRun $dryRun | Out-Null
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token -DryRun $dryRun | Out-Null
 
-$artifactRoot = Resolve-Path "fabric"
+Write-Host "Ensuring semantic model and report items..." -ForegroundColor Cyan
+Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token -DryRun $dryRun | Out-Null
+Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token -DryRun $dryRun | Out-Null
+
 $packagePath = Join-Path $artifactRoot "deploy/fabric-components-package.zip"
 
 if ($dryRun) {
@@ -118,12 +159,22 @@ if ($dryRun) {
 
     Push-Location $artifactRoot
     try {
-        tar.exe -acf "$packagePath" "sql" "ontology" "notebooks" "config"
+        $artifactPaths = @("sql", "ontology", "notebooks", "config", "semantic-model")
+        if (Test-Path -Path "reports") {
+            $artifactPaths += "reports"
+        }
+        tar.exe -acf "$packagePath" @artifactPaths
     } finally {
         Pop-Location
     }
 
     Write-Host "Packaged artifacts: $packagePath" -ForegroundColor Green
+
+    Write-Host "Verifying required Fabric items..." -ForegroundColor Cyan
+    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token
+    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token
+    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
 }
 
 Write-Host "Deployment bootstrap complete." -ForegroundColor Green
