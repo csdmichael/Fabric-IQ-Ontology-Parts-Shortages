@@ -398,14 +398,23 @@ function Get-RelativePathSafe {
         [Parameter(Mandatory = $true)][string]$TargetPath
     )
 
-    $baseFull = [System.IO.Path]::GetFullPath($BasePath)
-    if (-not $baseFull.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
-        $baseFull = "$baseFull$([System.IO.Path]::DirectorySeparatorChar)"
+    $baseFull = [System.IO.Path]::GetFullPath([string]$BasePath)
+    $targetFull = [System.IO.Path]::GetFullPath([string]$TargetPath)
+
+    $baseWithSep = $baseFull.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $isWindowsOs = [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows)
+    $comparison = if ($isWindowsOs) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+
+    if ($targetFull.StartsWith($baseWithSep, $comparison)) {
+        return $targetFull.Substring($baseWithSep.Length).Replace('\', '/')
     }
 
-    $baseUri = [Uri]$baseFull
-    $targetUri = [Uri]([System.IO.Path]::GetFullPath($TargetPath))
-    return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString())
+    # Fallback when target is outside base path.
+    $baseUriPath = ($baseWithSep -replace '\', '/').TrimStart('/')
+    $targetUriPath = ($targetFull -replace '\', '/').TrimStart('/')
+    $baseUri = [System.Uri]("file:///" + $baseUriPath)
+    $targetUri = [System.Uri]("file:///" + $targetUriPath)
+    return [System.Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString())
 }
 
 $target = Get-JsonFile -Path $TargetConfigPath
@@ -436,7 +445,7 @@ Write-Host "Power BI URL: $($target.powerBiUrl)" -ForegroundColor DarkGray
 
 $dryRun = [bool]$WhatIf
 
-$artifactRoot = Resolve-Path "fabric"
+$artifactRoot = (Resolve-Path "fabric").Path
 $semanticModelPath = Join-Path $artifactRoot "semantic-model/fabric_iq_semantic_model.json"
 
 $semanticModelName = $null
