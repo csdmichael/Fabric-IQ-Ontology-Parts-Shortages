@@ -3,6 +3,7 @@
     "fabricWorkspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
     "lakehouse": "lh_part_shortages",
     "warehouse": "wh_part_shortages",
+    "semanticModel": "sm_part_shortages",
     "environment": "dev"
   },
   "azure": {

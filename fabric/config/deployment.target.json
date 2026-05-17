@@ -6,6 +6,7 @@
   "deploymentMode": "create-or-update",
   "fabricItems": {
     "lakehouse": "lh_part_shortages",
-    "warehouse": "wh_part_shortages"
+    "warehouse": "wh_part_shortages",
+    "semanticModel": "sm_part_shortages"
   }
 }

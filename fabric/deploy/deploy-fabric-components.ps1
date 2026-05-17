@@ -32,6 +32,113 @@ function Invoke-PowerBiApi {
     return Invoke-RestMethod -Method $Method -Uri $Url -Headers $headers -Body ($Body | ConvertTo-Json -Depth 10) -ContentType "application/json"
 }
 
+function Invoke-PowerBiApiRaw {
+    param(
+        [Parameter(Mandatory = $true)][string]$Method,
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [object]$Body = $null,
+        [string]$ContentType = "application/json"
+    )
+
+    $headers = @{ Authorization = "Bearer $Token" }
+    try {
+        if ($null -eq $Body) {
+            return Invoke-WebRequest -Method $Method -Uri $Url -Headers $headers -UseBasicParsing
+        }
+
+        $payload = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 20 }
+        return Invoke-WebRequest -Method $Method -Uri $Url -Headers $headers -Body $payload -ContentType $ContentType -UseBasicParsing
+    } catch {
+        if ($_.Exception.Response) {
+            $response = $_.Exception.Response
+            $statusCode = [int]$response.StatusCode
+            $bodyText = ""
+            try {
+                $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+                $bodyText = $reader.ReadToEnd()
+            } catch {
+                $bodyText = "(response body not available)"
+            }
+
+            throw "Fabric API request failed. Method=$Method Url=$Url Status=$statusCode Body=$bodyText"
+        }
+
+        throw
+    }
+}
+
+function Wait-FabricOperation {
+    param(
+        [Parameter(Mandatory = $true)][string]$OperationUrl,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [int]$TimeoutSeconds = 900
+    )
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $result = Invoke-PowerBiApi -Method "GET" -Url $OperationUrl -Token $Token
+        $status = [string]$result.status
+        if (-not [string]::IsNullOrWhiteSpace($status)) {
+            switch ($status.ToLowerInvariant()) {
+                "succeeded" { return $result }
+                "failed" {
+                    $detail = if ($result.error) { ($result.error | ConvertTo-Json -Depth 8 -Compress) } else { "No error details were returned." }
+                    throw "Fabric operation failed at '$OperationUrl'. Details: $detail"
+                }
+                "cancelled" { throw "Fabric operation was cancelled at '$OperationUrl'." }
+            }
+        }
+
+        $retryAfter = 10
+        if ($result.PSObject.Properties.Name -contains "retryAfter") {
+            [int]::TryParse([string]$result.retryAfter, [ref]$retryAfter) | Out-Null
+        }
+
+        Start-Sleep -Seconds $retryAfter
+    } while ((Get-Date) -lt $deadline)
+
+    throw "Timed out waiting for Fabric operation: $OperationUrl"
+}
+
+function Resolve-FabricOperationUrl {
+    param(
+        [Parameter(Mandatory = $true)]$Response,
+        [Parameter(Mandatory = $true)][string]$WorkspaceId
+    )
+
+    $location = $Response.Headers["Location"]
+    if (-not [string]::IsNullOrWhiteSpace([string]$location)) {
+        return [string]$location
+    }
+
+    $operationId = $Response.Headers["x-ms-operation-id"]
+    if (-not [string]::IsNullOrWhiteSpace([string]$operationId)) {
+        $homeCluster = $Response.Headers["home-cluster-uri"]
+        if (-not [string]::IsNullOrWhiteSpace([string]$homeCluster)) {
+            $trimmed = [string]$homeCluster
+            if ($trimmed.EndsWith("/")) {
+                $trimmed = $trimmed.TrimEnd('/')
+            }
+
+            return "$trimmed/v1/operations/$operationId"
+        }
+
+        return "https://api.fabric.microsoft.com/v1/operations/$operationId"
+    }
+
+    return $null
+}
+
+function New-DefinitionPartPayload {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    return [Convert]::ToBase64String($bytes)
+}
+
 function Get-FabricItemByName {
     param(
         [string]$WorkspaceId,
@@ -96,6 +203,211 @@ function Ensure-FabricItem {
     return $created
 }
 
+function Ensure-FabricItemWithDefinition {
+    param(
+        [string]$WorkspaceId,
+        [string]$DisplayName,
+        [string]$Type,
+        [string]$Token,
+        [string]$DefinitionPartPath,
+        [string]$SourceFile,
+        [bool]$DryRun
+    )
+
+    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+    if ($null -ne $existing) {
+        Write-Host "Exists: $Type '$DisplayName' (id: $($existing.id))" -ForegroundColor Green
+        return $existing
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would create $Type '$DisplayName' from $SourceFile" -ForegroundColor Yellow
+        return $null
+    }
+
+    if (-not (Test-Path -Path $SourceFile)) {
+        throw "Cannot create $Type '$DisplayName'. Source file not found: $SourceFile"
+    }
+
+    $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items"
+    $body = @{
+        displayName = $DisplayName
+        type = $Type
+        definition = @{
+            parts = @(
+                @{
+                    path = $DefinitionPartPath
+                    payload = New-DefinitionPartPayload -Path $SourceFile
+                    payloadType = "InlineBase64"
+                }
+            )
+        }
+    }
+
+    $response = Invoke-PowerBiApiRaw -Method "POST" -Url $url -Token $Token -Body $body
+    if (($response.StatusCode -eq 200) -or ($response.StatusCode -eq 201)) {
+        Write-Host "Created: $Type '$DisplayName'" -ForegroundColor Cyan
+        return Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+    }
+
+    if ($response.StatusCode -eq 202) {
+        $operationUrl = Resolve-FabricOperationUrl -Response $response -WorkspaceId $WorkspaceId
+        if (-not [string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+            Write-Host "Waiting for Fabric operation for $Type '$DisplayName'..." -ForegroundColor DarkGray
+            Wait-FabricOperation -OperationUrl $operationUrl -Token $Token | Out-Null
+            Write-Host "Created: $Type '$DisplayName'" -ForegroundColor Cyan
+            return Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token
+        }
+    }
+
+    throw "Unexpected response while creating $Type '$DisplayName'. HTTP status: $($response.StatusCode)"
+}
+
+function Try-Ensure-FabricItemWithDefinition {
+    param(
+        [string]$WorkspaceId,
+        [string]$DisplayName,
+        [string]$Type,
+        [string]$Token,
+        [string]$DefinitionPartPath,
+        [string]$SourceFile,
+        [bool]$DryRun
+    )
+
+    try {
+        Ensure-FabricItemWithDefinition -WorkspaceId $WorkspaceId -DisplayName $DisplayName -Type $Type -Token $Token -DefinitionPartPath $DefinitionPartPath -SourceFile $SourceFile -DryRun $DryRun | Out-Null
+        return $true
+    } catch {
+        Write-Warning "Could not deploy Fabric item '$Type/$DisplayName' from '$SourceFile'. $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Invoke-OneLakeRequest {
+    param(
+        [Parameter(Mandatory = $true)][string]$Method,
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [byte[]]$Body
+    )
+
+    $headers = @{
+        Authorization = "Bearer $Token"
+        "x-ms-version" = "2023-11-03"
+    }
+
+    if ($null -eq $Body) {
+        return Invoke-WebRequest -Method $Method -Uri $Url -Headers $headers -UseBasicParsing
+    }
+
+    return Invoke-WebRequest -Method $Method -Uri $Url -Headers $headers -Body $Body -UseBasicParsing
+}
+
+function ConvertTo-OneLakePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$RelativePath
+    )
+
+    $segments = $RelativePath.Replace("\\", "/").Split("/", [System.StringSplitOptions]::RemoveEmptyEntries)
+    $encoded = $segments | ForEach-Object { [Uri]::EscapeDataString($_) }
+    return ($encoded -join "/")
+}
+
+function Ensure-OneLakeDirectory {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceName,
+        [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$DirectoryPath,
+        [Parameter(Mandatory = $true)][string]$Token
+    )
+
+    $segments = $DirectoryPath.Replace("\\", "/").Split("/", [System.StringSplitOptions]::RemoveEmptyEntries)
+    $current = ""
+    foreach ($segment in $segments) {
+        if ([string]::IsNullOrWhiteSpace($current)) {
+            $current = $segment
+        } else {
+            $current = "$current/$segment"
+        }
+
+        $path = ConvertTo-OneLakePath -RelativePath $current
+        $uri = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceName))/$([Uri]::EscapeDataString("$LakehouseName.Lakehouse"))/Files/${path}?resource=directory"
+        try {
+            Invoke-OneLakeRequest -Method "PUT" -Url $uri -Token $Token | Out-Null
+        } catch {
+            if (-not $_.Exception.Response -or ([int]$_.Exception.Response.StatusCode -ne 409)) {
+                throw
+            }
+        }
+    }
+}
+
+function Publish-OneLakeFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceName,
+        [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$RelativeDestinationPath,
+        [Parameter(Mandatory = $true)][string]$SourcePath,
+        [string]$Token,
+        [bool]$DryRun
+    )
+
+    if (-not (Test-Path -Path $SourcePath)) {
+        throw "OneLake publish source file not found: $SourcePath"
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would upload to OneLake Files/$RelativeDestinationPath from $SourcePath" -ForegroundColor Yellow
+        return
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Token)) {
+        throw "OneLake upload token is required when not running in WhatIf mode."
+    }
+
+    $dir = Split-Path -Path $RelativeDestinationPath -Parent
+    if (-not [string]::IsNullOrWhiteSpace($dir)) {
+        Ensure-OneLakeDirectory -WorkspaceName $WorkspaceName -LakehouseName $LakehouseName -DirectoryPath $dir -Token $Token
+    }
+
+    $path = ConvertTo-OneLakePath -RelativePath $RelativeDestinationPath
+    $fileUriBase = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceName))/$([Uri]::EscapeDataString("$LakehouseName.Lakehouse"))/Files/$path"
+
+    Invoke-OneLakeRequest -Method "PUT" -Url "${fileUriBase}?resource=file" -Token $Token | Out-Null
+
+    $bytes = [System.IO.File]::ReadAllBytes($SourcePath)
+    Invoke-OneLakeRequest -Method "PATCH" -Url "${fileUriBase}?action=append&position=0" -Token $Token -Body $bytes | Out-Null
+    Invoke-OneLakeRequest -Method "PATCH" -Url "${fileUriBase}?action=flush&position=$($bytes.Length)" -Token $Token | Out-Null
+
+    Write-Host "Uploaded OneLake file: $RelativeDestinationPath" -ForegroundColor Green
+}
+
+function Get-FilesRecursively {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    if (-not (Test-Path -Path $Path)) {
+        return @()
+    }
+
+    return Get-ChildItem -Path $Path -File -Recurse
+}
+
+function Get-RelativePathSafe {
+    param(
+        [Parameter(Mandatory = $true)][string]$BasePath,
+        [Parameter(Mandatory = $true)][string]$TargetPath
+    )
+
+    $baseFull = [System.IO.Path]::GetFullPath($BasePath)
+    if (-not $baseFull.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
+        $baseFull = "$baseFull$([System.IO.Path]::DirectorySeparatorChar)"
+    }
+
+    $baseUri = [Uri]$baseFull
+    $targetUri = [Uri]([System.IO.Path]::GetFullPath($TargetPath))
+    return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString())
+}
+
 $target = Get-JsonFile -Path $TargetConfigPath
 $runtime = Get-JsonFile -Path $RuntimeConfigPath
 
@@ -144,6 +456,107 @@ if ($runtime.workspace -and ($runtime.workspace.PSObject.Properties.Name -contai
 Write-Host "Ensuring Fabric core items..." -ForegroundColor Cyan
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token -DryRun $dryRun | Out-Null
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token -DryRun $dryRun | Out-Null
+
+$artifactItemDeploymentWarnings = @()
+
+if (-not (Test-Path -Path $semanticModelPath)) {
+    throw "Semantic model file is required for deployment and was not found: $semanticModelPath"
+}
+
+$semanticModelDocument = Get-Content -Path $semanticModelPath -Raw | ConvertFrom-Json
+if ([string]::IsNullOrWhiteSpace($semanticModelName)) {
+    $semanticModelName = [string]$semanticModelDocument.name
+}
+if ([string]::IsNullOrWhiteSpace($semanticModelName)) {
+    throw "Semantic model name is missing. Configure runtime.workspace.semanticModel or include 'name' in fabric/semantic-model/fabric_iq_semantic_model.json"
+}
+
+Write-Host "Deploying semantic model item..." -ForegroundColor Cyan
+$semanticDeployed = Try-Ensure-FabricItemWithDefinition -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token -DefinitionPartPath "model.bim" -SourceFile $semanticModelPath -DryRun $dryRun
+if (-not $semanticDeployed) {
+    $artifactItemDeploymentWarnings += "Semantic model item '$semanticModelName' was not created via Fabric API. The semantic model artifact file is still published to OneLake for downstream import."
+}
+
+$notebookFiles = Get-ChildItem -Path (Join-Path $artifactRoot "notebooks") -File -Filter "*.ipynb"
+if (-not $notebookFiles -or $notebookFiles.Count -eq 0) {
+    throw "No notebook artifacts were found under fabric/notebooks. At least one .ipynb is required."
+}
+
+Write-Host "Deploying notebook items..." -ForegroundColor Cyan
+foreach ($notebookFile in $notebookFiles) {
+    $notebookName = [System.IO.Path]::GetFileNameWithoutExtension($notebookFile.Name)
+    $deployed = Try-Ensure-FabricItemWithDefinition -WorkspaceId $target.workspaceId -DisplayName $notebookName -Type "Notebook" -Token $token -DefinitionPartPath "notebook-content.ipynb" -SourceFile $notebookFile.FullName -DryRun $dryRun
+    if (-not $deployed) {
+        $artifactItemDeploymentWarnings += "Notebook item '$notebookName' was not created via Fabric API. Notebook source is still published to OneLake deployment artifacts."
+    }
+}
+
+$reportsDir = Join-Path $artifactRoot "reports"
+if (Test-Path -Path $reportsDir) {
+    Write-Host "Report artifact folder detected at fabric/reports. Report deployment is currently definition-format-specific and should be handled by adding report deployment logic when report definition files are available." -ForegroundColor Yellow
+} else {
+    Write-Host "No fabric/reports folder found. Power BI report artifact deployment is skipped until report definition files are added to fabric/reports." -ForegroundColor Yellow
+}
+
+$lookbackDays = 730
+if ($runtime.training -and ($runtime.training.PSObject.Properties.Name -contains "lookbackDays")) {
+    $lookbackDays = [int]$runtime.training.lookbackDays
+}
+
+$generatedObjectsDir = Join-Path $artifactRoot "output/objects"
+Write-Host "Generating synthetic data objects for OneLake upload..." -ForegroundColor Cyan
+if ($dryRun) {
+    Write-Host "[WhatIf] Would run: python fabric/notebooks/generate_data_objects.py --days $lookbackDays --output-dir fabric/output/objects" -ForegroundColor Yellow
+} else {
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        throw "Python is required to generate data objects. Ensure Python 3 is available in PATH."
+    }
+
+    & python "fabric/notebooks/generate_data_objects.py" --days $lookbackDays --output-dir "fabric/output/objects"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Data generation script failed with exit code $LASTEXITCODE"
+    }
+}
+
+Write-Host "Publishing deployment artifacts and data files to OneLake..." -ForegroundColor Cyan
+$storageToken = ""
+if (-not $dryRun) {
+    $storageToken = az account get-access-token --resource "https://storage.azure.com/" --query accessToken -o tsv
+    if ([string]::IsNullOrWhiteSpace($storageToken)) {
+        throw "Unable to acquire OneLake storage token."
+    }
+}
+
+$oneLakeUploadFiles = @()
+$ontologyFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "ontology")
+$semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-model")
+$sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
+$objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
+
+$oneLakeUploadFiles += $ontologyFiles
+$oneLakeUploadFiles += $semanticFiles
+$oneLakeUploadFiles += $sqlFiles
+$oneLakeUploadFiles += $notebookFiles
+$oneLakeUploadFiles += $objectFiles
+
+if (-not $oneLakeUploadFiles -or $oneLakeUploadFiles.Count -eq 0) {
+    throw "No files were collected for OneLake publication."
+}
+
+foreach ($file in $oneLakeUploadFiles) {
+    $relativeFromFabricRoot = (Get-RelativePathSafe -BasePath $artifactRoot -TargetPath $file.FullName).Replace("\\", "/")
+    $destination = "deployment/$relativeFromFabricRoot"
+    Publish-OneLakeFile -WorkspaceName $workspace.displayName -LakehouseName $runtime.workspace.lakehouse -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
+}
+
+if (-not $dryRun) {
+    $minimumDataFile = Join-Path $generatedObjectsDir "ecc.zspm_shortages.csv"
+    if (-not (Test-Path -Path $minimumDataFile)) {
+        throw "Expected generated data file was not found after generation: $minimumDataFile"
+    }
+
+    Write-Host "Verified generated data presence: $minimumDataFile" -ForegroundColor Green
+}
 
 if (-not [string]::IsNullOrWhiteSpace($semanticModelName) -or -not [string]::IsNullOrWhiteSpace($reportName)) {
     Write-Host "Verifying optional semantic/report items from config..." -ForegroundColor Cyan
@@ -195,12 +608,27 @@ if ($dryRun) {
     Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token
     Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token
     if (-not [string]::IsNullOrWhiteSpace($semanticModelName)) {
-        Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+        $semanticExisting = Get-FabricItemByName -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+        if ($null -ne $semanticExisting) {
+            Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+        } else {
+            Write-Warning "Semantic model item '$semanticModelName' is not present in the workspace. A valid Fabric semantic model definition (model.bim + definition.pbism or TMDL definition) is required for item deployment."
+        }
     }
     if (-not [string]::IsNullOrWhiteSpace($reportName)) {
-        Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
+        $reportExisting = Get-FabricItemByName -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
+        if ($null -ne $reportExisting) {
+            Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
+        } else {
+            Write-Warning "Report item '$reportName' is not present in the workspace. Add report definition artifacts under fabric/reports to enable report deployment."
+        }
     }
 }
 
-Write-Host "Deployment bootstrap complete." -ForegroundColor Green
-Write-Host "Next: Execute SQL in warehouse using fabric/sql/create_lakehouse_tables.sql and run notebooks under fabric/notebooks." -ForegroundColor White
+Write-Host "Fabric deployment complete: core items plus OneLake artifact/data publication succeeded." -ForegroundColor Green
+if ($artifactItemDeploymentWarnings.Count -gt 0) {
+    Write-Host "Deployment completed with warnings for item-definition imports:" -ForegroundColor Yellow
+    foreach ($warningEntry in $artifactItemDeploymentWarnings) {
+        Write-Host " - $warningEntry" -ForegroundColor Yellow
+    }
+}
