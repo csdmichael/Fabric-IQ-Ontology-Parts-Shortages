@@ -86,7 +86,7 @@ PROMPT 08 - UI SHELL
 "Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure that matches full architecture dataflow."
 
 PROMPT 09 - HOME PAGE
-"Implement home page with architecture image at top, use case summary, dataflow explanation, ML problem definition, algorithms used, and interactive expand/collapse sections."
+"Implement home page with mobile-first tabs (Architecture, Solution Dataflow, Machine Learning Algos) to avoid horizontal scrolling. Architecture tab must include diagram plus expand/collapse explanation under the diagram and a rich use-case narrative. Solution Dataflow tab must include a high-fidelity stage diagram plus detailed expandable stage explanations. Machine Learning Algos tab must include expand/collapse sections for all three ML problems, each with recommended algorithm, rationale, and a comparison table of possible algorithms matching README structure."
 
 PROMPT 10 - DATA DRIVEN PAGES
 "Implement pages for ingestion, feature engineering, model training, predictions, agent orchestration, visualization, feedback learning, and Power BI. Use charting and render only API/topic-driven data."
@@ -113,7 +113,7 @@ PROMPT 17 - CONFIG-ONLY ONBOARDING
 "Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
 
 PROMPT 18 - README DOCUMENTATION
-"Generate a complete README with clickable TOC, architecture diagram at top, diagram gallery, dataflow sequence, model/ontology/semantic layer, UI pages, agent layer, workflows, config guide, RBAC, and deployment runbook."
+"Generate a complete README with clickable TOC, architecture diagram at top, deployed UI URL near the beginning, diagram gallery, dataflow sequence, model/ontology/semantic layer, detailed UI page explanations (including tabbed home behavior), agent layer, workflows, config guide, RBAC, and deployment runbook."
 
 PROMPT 19 - DIAGRAM VISIBILITY
 "Display and reference all architecture diagrams from docs/architecture in README in logical dataflow order."

@@ -1,5 +1,7 @@
 ﻿# Fabric IQ Ontology | Part Shortages Intelligence
 
+Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
+
 ![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
 
 Core flow: OneLake source data -> feature processing -> multi-model AI pipeline -> Foundry agent layer (private endpoint + managed identity) -> SPM feedback loop -> continuous learning.
@@ -524,20 +526,36 @@ Contract design rules:
 - Treat null/empty payloads as valid operational states and surface clear UX messaging.
 
 ## UI Pages and Navigation
-Main UI routes:
-- Home and architecture
-- Data ingestion
-- Feature engineering
-- Model training
-- Predictions and insights
-- Agent orchestration
-- Visualization layer
-- Feedback and learning
-- Power BI reports
-- AI Agents:
-  - Foundry Agent Layer
-  - Agent Prompt Lab (50)
-  - Agent Packaging
+The UI is organized to mirror the solution flow from architecture context to operational decisions.
+
+### Home page (tabbed to prevent horizontal scrolling)
+- **Architecture tab**
+  - Displays the architecture diagram and a collapsible architecture explanation section.
+  - Summarizes the business use case, decision model, and human-in-loop control expectations.
+- **Solution Dataflow tab**
+  - Shows a high-fidelity, stage-by-stage dataflow diagram from ingestion through retraining.
+  - Includes expandable details for each pipeline stage and output contract.
+- **Machine Learning Algos tab**
+  - Uses expand/collapse sections for all three ML problems:
+    1. Forecasting
+    2. Risk classification
+    3. Prescriptive recommendation
+  - Each section follows README structure: objective, recommended algorithm, rationale, and comparison table of alternatives.
+
+### Operational and analytics pages
+- **Data ingestion**: source freshness, quality indicators, and ingestion-volume trend visibility.
+- **Feature engineering**: feature importance, coefficient/matrix views, and transformed feature diagnostics.
+- **Model training**: training metrics, threshold checks, and model readiness indicators.
+- **Predictions and insights**: shortage risk ranking, impact indicators, and recommendation context.
+- **Agent orchestration**: execution stages, tool orchestration telemetry, and latency summaries.
+- **Visualization layer**: semantic model-driven charts and KPI views for cross-functional consumption.
+- **Feedback and learning**: SPM approvals, outcome history, and learning-cycle quality trends.
+- **Power BI reports**: embedded enterprise dashboards and report drill-through alignment.
+
+### AI Agents menu category
+- **Foundry Agent Layer**: runtime architecture and connectivity status context.
+- **Agent Prompt Lab (50 prompts)**: load/edit/copy/execute/history interactions backed by chat assistant endpoint.
+- **Agent Packaging**: packaging workflow and deployment readiness information.
 
 ## Configuration Files
 1. [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
