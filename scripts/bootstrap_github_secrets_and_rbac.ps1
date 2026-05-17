@@ -14,6 +14,9 @@ param(
     [string]$FoundryProjectName = "proj-default",
     [string]$FoundryPrivateEndpointName = "pe-fdryvnetgwfdry-eastus",
     [string]$FoundryPrivateDnsZoneName = "privatelink.services.ai.azure.com",
+    [string]$FabricWorkspaceId = "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    [ValidateSet("Admin", "Member", "Contributor", "Viewer")]
+    [string]$FabricWorkspaceAccessRight = "Admin",
     [string]$GithubOidcIdentityName = "gha-foundry-privatevnet-oidc",
     [string]$RuntimeUserAssignedIdentityName = "msi-fdryvnetgwapi-eastus",
     [switch]$WhatIf
@@ -103,6 +106,59 @@ function Ensure-FederatedCredential {
         --only-show-errors | Out-Null
 
     Write-Host "Created federated credential: $CredentialName"
+}
+
+function Ensure-FabricWorkspaceAccess {
+    param(
+        [string]$WorkspaceId,
+        [string]$PrincipalAppId,
+        [string]$AccessRight
+    )
+
+    if ([string]::IsNullOrWhiteSpace($WorkspaceId)) {
+        throw "Fabric workspace ID is required."
+    }
+
+    if ([string]::IsNullOrWhiteSpace($PrincipalAppId)) {
+        throw "Principal app ID is required for Fabric workspace access assignment."
+    }
+
+    $pbiToken = az account get-access-token --resource "https://analysis.windows.net/powerbi/api" --query accessToken -o tsv
+    if ([string]::IsNullOrWhiteSpace($pbiToken)) {
+        throw "Failed to acquire Power BI/Fabric access token."
+    }
+
+    $headers = @{ Authorization = "Bearer $pbiToken" }
+    $usersUri = "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/users"
+    try {
+        $current = Invoke-RestMethod -Method Get -Uri $usersUri -Headers $headers
+    } catch {
+        throw "Unable to read Fabric workspace users for '$WorkspaceId'. Ensure this caller is Fabric/Power BI workspace admin and tenant setting allows service principal API access. Original error: $($_.Exception.Message)"
+    }
+    $existing = $current.value | Where-Object { $_.principalType -eq "App" -and $_.identifier -eq $PrincipalAppId } | Select-Object -First 1
+
+    if ($null -ne $existing -and $existing.groupUserAccessRight -eq $AccessRight) {
+        Write-Host "Fabric workspace access already exists: App $PrincipalAppId as $AccessRight on workspace $WorkspaceId"
+        return
+    }
+
+    if ($WhatIf) {
+        Write-Host "[WhatIf] Would grant Fabric workspace access: App $PrincipalAppId as $AccessRight on workspace $WorkspaceId"
+        return
+    }
+
+    $body = @{
+        identifier = $PrincipalAppId
+        principalType = "App"
+        groupUserAccessRight = $AccessRight
+    } | ConvertTo-Json
+
+    try {
+        Invoke-RestMethod -Method Post -Uri $usersUri -Headers $headers -ContentType "application/json" -Body $body | Out-Null
+    } catch {
+        throw "Failed to grant Fabric workspace access for app '$PrincipalAppId' on workspace '$WorkspaceId'. Ensure your caller is workspace admin and tenant setting allows service principals. Original error: $($_.Exception.Message)"
+    }
+    Write-Host "Granted Fabric workspace access: App $PrincipalAppId as $AccessRight on workspace $WorkspaceId"
 }
 
 function Ensure-WebAppVnetIntegration {
@@ -265,6 +321,7 @@ $foundryPrivateDnsZone = az network private-dns zone show --name $FoundryPrivate
 $federatedCredentialName = "github-actions-main"
 $subject = "repo:$repoSlug:ref:refs/heads/main"
 Ensure-FederatedCredential -IdentityResourceGroup $ResourceGroup -IdentityName $GithubOidcIdentityName -CredentialName $federatedCredentialName -Subject $subject
+Ensure-FabricWorkspaceAccess -WorkspaceId $FabricWorkspaceId -PrincipalAppId $oidcIdentity.clientId -AccessRight $FabricWorkspaceAccessRight
 
 $resourceGroupScope = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup"
 Ensure-RoleAssignment -AssigneeObjectId $oidcIdentity.principalId -Role "Contributor" -Scope $resourceGroupScope

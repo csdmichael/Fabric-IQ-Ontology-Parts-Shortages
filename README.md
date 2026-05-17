@@ -651,18 +651,49 @@ Required identity model:
 - User-assigned managed identity for agent API/runtime
 - OIDC for workflow deployment identity
 
-Minimum RBAC roles:
-1. `Cognitive Services OpenAI User`
-- scope: Foundry AI Services resource
-- purpose: invoke model/agent inference APIs
+Required roles and permissions for CI/CD identities:
 
-2. `Reader`
-- scope: Foundry project resource group
-- purpose: metadata discovery and health validation in deployment workflow
+1. GitHub OIDC identity (`gha-foundry-privatevnet-oidc`)
+- Azure role: `Contributor`
+- scope: deployment resource group
+- purpose: deploy/update App Service, networking, and deployment resources.
 
-3. `Fabric Workspace Contributor` (or equivalent Fabric workspace role)
-- scope: Fabric workspace
-- purpose: read semantic data and persist feedback loop outputs
+- Azure role: `User Access Administrator`
+- scope: deployment resource group
+- purpose: assign RBAC to managed identities during workflow bootstrap.
+
+- Fabric workspace role: `Admin` (minimum `Contributor` if no membership updates are needed)
+- scope: Fabric workspace `2b2c447d-86e1-4982-a5b6-09d2e0f3482d`
+- purpose: call Fabric item APIs used by `deploy-fabric-components.ps1` (`GET/POST /v1/workspaces/{id}/items`).
+
+2. Runtime managed identity (`msi-fdryvnetgwapi-eastus`)
+- Azure role: `Cognitive Services OpenAI User`
+- scope: Foundry project resource
+- purpose: invoke Foundry model/agent runtime from API.
+
+3. Tenant-level prerequisite (Power BI/Fabric admin)
+- enable service principal API access for Power BI/Fabric in tenant settings.
+- without this, workspace role assignment and Fabric API calls can still fail even when Azure RBAC is present.
+
+InsufficientPrivileges fix for Fabric workflow:
+- Run [scripts/bootstrap_github_secrets_and_rbac.ps1](scripts/bootstrap_github_secrets_and_rbac.ps1) with the new parameters:
+  - `-FabricWorkspaceId 2b2c447d-86e1-4982-a5b6-09d2e0f3482d`
+  - `-FabricWorkspaceAccessRight Admin`
+- This now grants the GitHub OIDC app explicit workspace access through the Power BI Groups Users API, which resolves:
+  - `errorCode: InsufficientPrivileges`
+  - `relatedResource.resourceType: Workspace`
+
+Fabric workspace manual setup (UI path):
+1. Open workspace `Fabric IQ Parts Shortages`.
+2. Select `Manage access`.
+3. Select `Add people or groups`.
+4. Search by name: `gha-foundry-privatevnet-oidc` (not by GUID, not by email).
+5. Assign role: `Admin` (or `Contributor` minimum).
+
+If role grant returns `403 Forbidden`:
+- Your current principal is not allowed to manage workspace members.
+- Ask a Fabric/Power BI workspace admin to grant the GitHub OIDC app (`clientId` of `gha-foundry-privatevnet-oidc`) a workspace role (`Admin` or `Contributor`) in workspace `2b2c447d-86e1-4982-a5b6-09d2e0f3482d`.
+- Also ensure tenant settings allow service principals to use Power BI/Fabric APIs.
 
 Private endpoint requirements:
 - Foundry project endpoint must resolve through private DNS zone `privatelink.services.ai.azure.com`

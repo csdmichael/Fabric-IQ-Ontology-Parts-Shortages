@@ -24,7 +24,60 @@ permissions:
   id-token: write
 
 jobs:
+  preflight-fabric-access:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify Fabric workspace membership
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $target = Get-Content -Path "fabric/config/deployment.target.json" -Raw | ConvertFrom-Json
+          $workspaceId = [string]$target.workspaceId
+          if ([string]::IsNullOrWhiteSpace($workspaceId)) {
+              throw "Preflight failed: workspaceId is missing from fabric/config/deployment.target.json."
+          }
+
+          $clientId = [string]"${{ secrets.AZURE_CLIENT_ID }}"
+          if ([string]::IsNullOrWhiteSpace($clientId)) {
+              throw "Preflight failed: AZURE_CLIENT_ID secret is missing or empty."
+          }
+
+          Write-Host "Checking Fabric workspace membership for app $clientId on workspace $workspaceId..."
+
+          $token = az account get-access-token --resource "https://analysis.windows.net/powerbi/api" --query accessToken -o tsv
+          if ([string]::IsNullOrWhiteSpace($token)) {
+              throw "Preflight failed: unable to acquire Power BI/Fabric access token."
+          }
+
+          $headers = @{ Authorization = "Bearer $token" }
+          $usersUri = "https://api.powerbi.com/v1.0/myorg/groups/$workspaceId/users"
+
+          try {
+              $users = Invoke-RestMethod -Method Get -Uri $usersUri -Headers $headers
+          } catch {
+              throw "Preflight failed: unable to read workspace users for '$workspaceId'. Ensure tenant settings allow service principals and that the caller can read workspace membership. Original error: $($_.Exception.Message)"
+          }
+
+          $appMembership = $users.value | Where-Object { $_.principalType -eq "App" -and $_.identifier -eq $clientId } | Select-Object -First 1
+          if ($null -eq $appMembership) {
+              throw "Preflight failed: GitHub OIDC app '$clientId' is not a member of Fabric workspace '$workspaceId'. Grant workspace role (Admin/Member/Contributor) before running workflow 03."
+          }
+
+          Write-Host "Preflight passed: app '$clientId' has workspace role '$($appMembership.groupUserAccessRight)' on workspace '$workspaceId'."
+
   deploy-fabric:
+    needs: preflight-fabric-access
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
