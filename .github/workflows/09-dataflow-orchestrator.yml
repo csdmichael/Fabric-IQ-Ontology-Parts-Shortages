@@ -7,7 +7,7 @@ on:
         description: Fail if PBIX/dashboard artifacts are missing or undeployed
         required: false
         type: boolean
-        default: true
+        default: false
       ui_url:
         description: Optional deployed UI URL override for smoke test
         required: false

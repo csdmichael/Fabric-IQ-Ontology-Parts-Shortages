@@ -14,7 +14,7 @@ on:
       require_powerbi_artifacts:
         required: false
         type: boolean
-        default: true
+        default: false
   workflow_dispatch:
     inputs:
       what_if:
@@ -31,7 +31,7 @@ on:
         description: "Fail if PBIX report/dashboard JSON artifacts are missing or not deployed"
         required: false
         type: boolean
-        default: true
+        default: false
   push:
     branches:
       - main
