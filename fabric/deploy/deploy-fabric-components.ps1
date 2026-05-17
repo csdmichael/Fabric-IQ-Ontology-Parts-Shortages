@@ -172,7 +172,19 @@ if ($dryRun) {
         if (Test-Path -Path "reports") {
             $artifactPaths += "reports"
         }
-        tar.exe -acf "$packagePath" @artifactPaths
+
+        $tarCommand = $null
+        if (Get-Command tar -ErrorAction SilentlyContinue) {
+            $tarCommand = "tar"
+        } elseif (Get-Command tar.exe -ErrorAction SilentlyContinue) {
+            $tarCommand = "tar.exe"
+        }
+
+        if ($null -eq $tarCommand) {
+            throw "No tar command found in PATH. Install tar/bsdtar or ensure it is available on the runner."
+        }
+
+        & $tarCommand -acf "$packagePath" @artifactPaths
     } finally {
         Pop-Location
     }
