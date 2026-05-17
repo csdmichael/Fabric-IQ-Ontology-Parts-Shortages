@@ -442,7 +442,7 @@ function New-SemanticModelDefinitionParts {
                             type = "m"
                             expression = @(
                                 "let",
-                                "    Source = #table({\"Message\"}, {{\"FabricSemanticModel\"}})",
+                                '    Source = #table({"Message"}, {{"FabricSemanticModel"}})',
                                 "in",
                                 "    Source"
                             )
