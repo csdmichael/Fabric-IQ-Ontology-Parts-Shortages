@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: false
+      enable_mock_data:
+        description: "[NON-CUSTOMER/DEMO] Enable synthetic mock data generation and upload to OneLake deployment/output/objects"
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -139,6 +144,8 @@ jobs:
   deploy-fabric:
     needs: preflight-fabric-access
     runs-on: ubuntu-latest
+    env:
+      FABRICIQ_ENABLE_MOCK_DATA: ${{ inputs.enable_mock_data == true && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -155,19 +162,25 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install deployment data dependencies
+      - name: Install deployment data dependencies [for NON-CUSTOMER/DEMO mock-data mode]
         shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Deploy Fabric components (what-if)
+      - name: Show deployment mode tags
+        shell: bash
+        run: |
+          echo "[CUSTOMER-SAFE] default mode: mock data generation disabled"
+          echo "[NON-CUSTOMER/DEMO] mock data enabled: ${FABRICIQ_ENABLE_MOCK_DATA}"
+
+      - name: Deploy Fabric components (what-if) [CUSTOMER-SAFE default]
         if: ${{ inputs.what_if == true }}
         shell: pwsh
         run: |
           ./fabric/deploy/deploy-fabric-components.ps1 -WhatIf
 
-      - name: Deploy Fabric components
+      - name: Deploy Fabric components [CUSTOMER-SAFE default]
         if: ${{ inputs.what_if != true }}
         shell: pwsh
         run: |

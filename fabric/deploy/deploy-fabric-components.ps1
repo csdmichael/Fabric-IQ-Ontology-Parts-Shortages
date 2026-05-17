@@ -1,6 +1,7 @@
 param(
     [string]$TargetConfigPath = "fabric/config/deployment.target.json",
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
+    [switch]$EnableMockDataGeneration,
     [switch]$WhatIf
 )
 
@@ -445,6 +446,17 @@ Write-Host "Power BI URL: $($target.powerBiUrl)" -ForegroundColor DarkGray
 
 $dryRun = [bool]$WhatIf
 
+$mockDataEnv = [string]$env:FABRICIQ_ENABLE_MOCK_DATA
+$mockDataEnabled = $false
+if ($EnableMockDataGeneration) {
+    $mockDataEnabled = $true
+} elseif (-not [string]::IsNullOrWhiteSpace($mockDataEnv)) {
+    $normalizedMockDataEnv = $mockDataEnv.Trim().ToLowerInvariant()
+    if (($normalizedMockDataEnv -eq "true") -or ($normalizedMockDataEnv -eq "1") -or ($normalizedMockDataEnv -eq "yes")) {
+        $mockDataEnabled = $true
+    }
+}
+
 $artifactRoot = (Resolve-Path "fabric").Path
 $semanticModelPath = Join-Path $artifactRoot "semantic-model/fabric_iq_semantic_model.json"
 
@@ -513,18 +525,22 @@ if ($runtime.training -and ($runtime.training.PSObject.Properties.Name -contains
 }
 
 $generatedObjectsDir = Join-Path $artifactRoot "output/objects"
-Write-Host "Generating synthetic data objects for OneLake upload..." -ForegroundColor Cyan
-if ($dryRun) {
-    Write-Host "[WhatIf] Would run: python fabric/notebooks/generate_data_objects.py --days $lookbackDays --output-dir fabric/output/objects" -ForegroundColor Yellow
-} else {
-    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-        throw "Python is required to generate data objects. Ensure Python 3 is available in PATH."
-    }
+if ($mockDataEnabled) {
+    Write-Host "[NON-CUSTOMER/DEMO] Generating synthetic data objects for OneLake upload..." -ForegroundColor Cyan
+    if ($dryRun) {
+        Write-Host "[WhatIf] Would run: python fabric/notebooks/generate_data_objects.py --days $lookbackDays --output-dir fabric/output/objects" -ForegroundColor Yellow
+    } else {
+        if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+            throw "Python is required to generate data objects. Ensure Python 3 is available in PATH."
+        }
 
-    & python "fabric/notebooks/generate_data_objects.py" --days $lookbackDays --output-dir "fabric/output/objects"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Data generation script failed with exit code $LASTEXITCODE"
+        & python "fabric/notebooks/generate_data_objects.py" --days $lookbackDays --output-dir "fabric/output/objects"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Data generation script failed with exit code $LASTEXITCODE"
+        }
     }
+} else {
+    Write-Host "[CUSTOMER-SAFE] Mock data generation is disabled. Existing customer OneLake data will be preserved." -ForegroundColor Green
 }
 
 Write-Host "Publishing deployment artifacts and data files to OneLake..." -ForegroundColor Cyan
@@ -540,7 +556,10 @@ $oneLakeUploadFiles = @()
 $ontologyFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "ontology")
 $semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-model")
 $sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
-$objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
+$objectFiles = @()
+if ($mockDataEnabled) {
+    $objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
+}
 
 $oneLakeUploadFiles += $ontologyFiles
 $oneLakeUploadFiles += $semanticFiles
@@ -558,7 +577,7 @@ foreach ($file in $oneLakeUploadFiles) {
     Publish-OneLakeFile -WorkspaceName $workspace.displayName -LakehouseName $runtime.workspace.lakehouse -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
 }
 
-if (-not $dryRun) {
+if ($mockDataEnabled -and -not $dryRun) {
     $minimumDataFile = Join-Path $generatedObjectsDir "ecc.zspm_shortages.csv"
     if (-not (Test-Path -Path $minimumDataFile)) {
         throw "Expected generated data file was not found after generation: $minimumDataFile"

@@ -24,10 +24,11 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 15. [Managed Identity and RBAC](#managed-identity-and-rbac)
 16. [Observability, Reliability, and DR](#observability-reliability-and-dr)
 17. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-18. [Execution Runbook](#execution-runbook)
-19. [Requirements Traceability Matrix](#requirements-traceability-matrix)
-20. [Repository Structure](#repository-structure)
-21. [License and Attribution](#license-and-attribution)
+18. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
+19. [Execution Runbook](#execution-runbook)
+20. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+21. [Repository Structure](#repository-structure)
+22. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -624,13 +625,17 @@ MLOps application details:
 
 ## Deployment and Workflows
 Numbered workflows align to dataflow sequence:
-1. [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml)
-2. [02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml)
-3. [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml)
-4. [04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml)
-5. [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml)
-6. [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml)
-7. [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml)
+1. [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml) - `[CUSTOMER-SAFE]`
+2. [02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) - `[NON-CUSTOMER/DEMO or controlled customer ML retrain]`
+3. [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) - `[CUSTOMER-SAFE default]`, `[NON-CUSTOMER/DEMO when enable_mock_data=true]`
+4. [04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml) - `[CUSTOMER-SAFE]`
+5. [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) - `[CUSTOMER-SAFE]`
+6. [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml) - `[CUSTOMER-SAFE]`
+7. [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) - `[CUSTOMER-SAFE when Foundry is in scope]`
+
+Tag intent:
+- `[CUSTOMER-SAFE]` means suitable for customer onboarding with existing workspace and OneLake data.
+- `[NON-CUSTOMER/DEMO]` means synthetic/mock or demo-oriented behavior that should only run with explicit approval.
 
 Bootstrap for GitHub secrets, RBAC, and network posture:
 - [scripts/bootstrap_github_secrets_and_rbac.ps1](scripts/bootstrap_github_secrets_and_rbac.ps1)
@@ -732,6 +737,95 @@ Release controls:
 - Pull-request validation required for model, config, and workflow changes.
 - Deployment approvals for production stages.
 - Change traceability across code, config, model artifacts, and workflow runs.
+
+## Customer Portability for Existing Fabric and OneLake
+This repository can be moved to a customer tenant with minimal configuration changes. If the customer already has a Fabric workspace, Lakehouse, and production data in OneLake, use the non-destructive onboarding flow below.
+
+### Portability goal
+- Reuse existing customer Fabric and OneLake assets.
+- Avoid table/data overwrite in customer production zones.
+- Keep onboarding to config updates and identity/permission setup.
+
+Start from onboarding template:
+- [CUSTOMER_ONBOARDING_TEMPLATE.md](CUSTOMER_ONBOARDING_TEMPLATE.md)
+
+### Clone and bootstrap in customer environment
+1. Clone the repository:
+```bash
+git clone https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages.git
+cd Fabric-IQ-Ontology-Parts-Shortages
+```
+
+2. Create a customer configuration branch:
+```bash
+git checkout -b customer/<customer-name>-config
+```
+
+3. Update only the minimum configuration files:
+- [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
+  - workspaceId
+  - tenantId
+  - subscriptionId
+  - powerBiUrl
+  - fabricItems names (must match existing customer Lakehouse/Warehouse and optional semantic model)
+- [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
+  - workspace.fabricWorkspaceId
+  - workspace.lakehouse
+  - workspace.warehouse
+  - workspace.semanticModel (optional, only if customer already has compatible semantic model definitions)
+  - azure subscription/resource group/location
+  - foundry endpoint/auth settings if customer will use Foundry chat runtime
+- [src/assets/config/app-config.json](src/assets/config/app-config.json)
+- [src/assets/config/profiles/dev.app-config.json](src/assets/config/profiles/dev.app-config.json)
+- [src/assets/config/profiles/prod.app-config.json](src/assets/config/profiles/prod.app-config.json)
+  - point UI/API endpoints to customer-hosted services
+
+### Non-destructive deployment behavior
+Current Fabric deployment flow is designed to avoid direct overwrite of customer operational tables/data:
+- It validates workspace access and verifies core item presence.
+- It does not execute destructive SQL operations against customer Warehouse/Lakehouse tables.
+- It publishes deployment artifacts under OneLake Files deployment paths for traceability.
+- Notebook and semantic model item creation is attempted through Fabric APIs and falls back to warnings when definitions are not compatible.
+
+### Safe onboarding sequence (recommended)
+1. Validate config and permissions first:
+- Run workflow 01 validate.
+- Run workflow 03 in what-if mode to confirm identity and target mapping without mutation.
+
+2. Confirm customer access prerequisites:
+- GitHub OIDC app has Fabric workspace role (Admin or Contributor).
+- Tenant allows service principal Fabric API usage.
+- Azure RBAC assignments are set for deployment identity and runtime identity.
+
+3. Run deploy workflows in order after validation:
+- 03 deploy fabric
+- 04 deploy API
+- 05 deploy UI
+- 06 smoke tests
+- 07 Foundry agent deployment (if customer enables Foundry integration)
+
+### Workflow tags (customer-safe vs demo)
+Workflow [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) includes explicit mode tags:
+
+- `[CUSTOMER-SAFE]` (default)
+  - mock data generation disabled
+  - use this for customer onboarding to existing OneLake data
+
+- `[NON-CUSTOMER/DEMO]`
+  - enable `workflow_dispatch` input `enable_mock_data=true`
+  - runs synthetic data generation and uploads under `deployment/output/objects`
+  - use only for demo/sandbox unless customer explicitly approves
+
+### Customer handoff checklist
+- Workspace and tenant IDs mapped to customer values.
+- Lakehouse/Warehouse names mapped to existing customer assets.
+- Endpoint profiles updated for customer domains.
+- What-if run output reviewed and approved.
+- Production run executed with no destructive schema/data steps.
+- Smoke test evidence captured in workflow artifacts.
+
+### Important note for existing customer data
+If customer policy requires strict no-write behavior in OneLake, run workflow 03 in what-if mode until customer approves artifact publication paths. The workflow can still validate access and target resolution without applying changes.
 
 ## Execution Runbook
 1. Validate and build
