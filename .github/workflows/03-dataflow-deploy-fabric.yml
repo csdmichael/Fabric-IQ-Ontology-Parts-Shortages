@@ -46,6 +46,7 @@ on:
       - fabric/semantic-model/**
       - fabric/sql/**
       - scripts/generate_fabric_ontology.py
+      - scripts/generate_powerbi_reports.py
       - scripts/generate_powerbi_dashboards.py
       - requirements.txt
       - .github/workflows/03-dataflow-deploy-fabric.yml
@@ -202,6 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/generate_fabric_ontology.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output fabric/ontology/fabric_iq_ontology.ttl
+          python scripts/generate_powerbi_reports.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/reports
           python scripts/generate_powerbi_dashboards.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/dashboards
 
       - name: Deploy Fabric components (what-if) [CUSTOMER-SAFE default]

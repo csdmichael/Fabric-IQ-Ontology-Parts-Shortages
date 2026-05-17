@@ -195,8 +195,9 @@ if ($RequirePowerBiArtifacts) {
     Write-Host "Validating report/dashboard artifact contracts..." -ForegroundColor Cyan
 
     $repoPbix = @(Get-ChildItem -Path "fabric/reports" -File -Filter "*.pbix" -Recurse -ErrorAction SilentlyContinue)
-    if ($repoPbix.Count -eq 0) {
-        throw "No PBIX files found in fabric/reports. Add at least one PBIX report artifact to complete end-to-end deployment."
+    $repoPbir = @(Get-ChildItem -Path "fabric/reports" -File -Filter "*.pbir" -Recurse -ErrorAction SilentlyContinue)
+    if (($repoPbix.Count -eq 0) -and ($repoPbir.Count -eq 0)) {
+        throw "No PBIX/PBIR files found in fabric/reports. Add at least one report artifact to complete end-to-end deployment."
     }
 
     $repoDashboards = @(Get-ChildItem -Path "fabric/dashboards" -File -Filter "*.json" -Recurse -ErrorAction SilentlyContinue)
@@ -206,6 +207,11 @@ if ($RequirePowerBiArtifacts) {
 
     foreach ($pbix in $repoPbix) {
         $reportName = [System.IO.Path]::GetFileNameWithoutExtension($pbix.Name)
+        Assert-FabricItemExists -WorkspaceId $workspaceId -DisplayName $reportName -Type "Report" -Token $fabricToken | Out-Null
+    }
+
+    foreach ($pbir in $repoPbir) {
+        $reportName = [System.IO.Path]::GetFileNameWithoutExtension($pbir.Name)
         Assert-FabricItemExists -WorkspaceId $workspaceId -DisplayName $reportName -Type "Report" -Token $fabricToken | Out-Null
     }
 

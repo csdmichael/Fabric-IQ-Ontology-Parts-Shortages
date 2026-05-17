@@ -677,6 +677,72 @@ function Import-PowerBiReportPbix {
     throw "Timed out waiting for PBIX import for '$ReportName'."
 }
 
+function Ensure-FabricReportFromPbir {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$ReportName,
+        [Parameter(Mandatory = $true)][string]$PbirPath,
+        [Parameter(Mandatory = $true)][string]$SemanticModelId,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [bool]$DryRun
+    )
+
+    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $ReportName -Type "Report" -Token $Token
+    if ($null -ne $existing) {
+        Write-Host "Exists: Report '$ReportName' (id: $($existing.id))" -ForegroundColor Green
+        return
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would create Report '$ReportName' from PBIR definition $PbirPath" -ForegroundColor Yellow
+        return
+    }
+
+    if (-not (Test-Path -Path $PbirPath)) {
+        throw "PBIR report definition file not found: $PbirPath"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($SemanticModelId)) {
+        throw "SemanticModelId is required to materialize PBIR report '$ReportName'."
+    }
+
+    $pbirText = Get-Content -Path $PbirPath -Raw
+    $pbirText = $pbirText.Replace("__SEMANTIC_MODEL_ID__", $SemanticModelId)
+    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pbirText))
+
+    $body = @{
+        displayName = $ReportName
+        type = "Report"
+        definition = @{
+            format = "PBIR"
+            parts = @(
+                @{
+                    path = "definition.pbir"
+                    payload = $payload
+                    payloadType = "InlineBase64"
+                }
+            )
+        }
+    }
+
+    $response = Invoke-PowerBiApiRaw -Method "POST" -Url "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items" -Token $Token -Body $body
+    if (($response.StatusCode -eq 200) -or ($response.StatusCode -eq 201)) {
+        Write-Host "Created report from PBIR: '$ReportName'" -ForegroundColor Green
+        return
+    }
+
+    if ($response.StatusCode -eq 202) {
+        $operationUrl = Resolve-FabricOperationUrl -Response $response -WorkspaceId $WorkspaceId
+        if (-not [string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+            Wait-FabricOperation -OperationUrl $operationUrl -Token $Token | Out-Null
+            Write-Host "Created report from PBIR: '$ReportName'" -ForegroundColor Green
+            return
+        }
+    }
+
+    throw "Unexpected HTTP status while creating report '$ReportName' from PBIR: $($response.StatusCode)"
+}
+
 function Ensure-PowerBiDashboard {
     param(
         [Parameter(Mandatory = $true)][string]$WorkspaceId,
@@ -933,9 +999,9 @@ foreach ($notebookFile in $notebookFiles) {
 $reportsDir = Join-Path $artifactRoot "reports"
 if (Test-Path -Path $reportsDir) {
     $pbixFiles = @(Get-ChildItem -Path $reportsDir -File -Filter "*.pbix" -Recurse)
-    if ($pbixFiles.Count -eq 0) {
-        Write-Host "Report artifact folder detected at fabric/reports but no PBIX files were found." -ForegroundColor Yellow
-    } else {
+    $pbirFiles = @(Get-ChildItem -Path $reportsDir -File -Filter "*.pbir" -Recurse)
+
+    if ($pbixFiles.Count -gt 0) {
         Write-Host "Deploying Power BI reports from PBIX artifacts..." -ForegroundColor Cyan
         foreach ($pbix in $pbixFiles) {
             $reportDisplayName = [System.IO.Path]::GetFileNameWithoutExtension($pbix.Name)
@@ -946,6 +1012,22 @@ if (Test-Path -Path $reportsDir) {
                 Write-Warning "Could not import report '$reportDisplayName'. $($_.Exception.Message)"
             }
         }
+    } elseif ($pbirFiles.Count -gt 0) {
+        Write-Host "Deploying Power BI reports from PBIR definitions..." -ForegroundColor Cyan
+        $semanticModelItem = Get-FabricItemByName -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+        $semanticModelId = if ($null -ne $semanticModelItem) { [string]$semanticModelItem.id } else { "" }
+
+        foreach ($pbir in $pbirFiles) {
+            $reportDisplayName = [System.IO.Path]::GetFileNameWithoutExtension($pbir.Name)
+            try {
+                Ensure-FabricReportFromPbir -WorkspaceId $target.workspaceId -ReportName $reportDisplayName -PbirPath $pbir.FullName -SemanticModelId $semanticModelId -Token $token -DryRun $dryRun
+            } catch {
+                $artifactItemDeploymentWarnings += "Report '$reportDisplayName' could not be created from PBIR definition. $($_.Exception.Message)"
+                Write-Warning "Could not deploy report '$reportDisplayName' from PBIR. $($_.Exception.Message)"
+            }
+        }
+    } else {
+        Write-Host "Report artifact folder detected at fabric/reports but no PBIX/PBIR files were found." -ForegroundColor Yellow
     }
 } else {
     Write-Host "No fabric/reports folder found. Power BI report artifact deployment is skipped until report definition files are added to fabric/reports." -ForegroundColor Yellow

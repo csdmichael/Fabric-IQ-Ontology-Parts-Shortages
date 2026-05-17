@@ -29,8 +29,9 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           $pbixFiles = @(Get-ChildItem -Path "fabric/reports" -File -Filter "*.pbix" -Recurse -ErrorAction SilentlyContinue)
-          if ($pbixFiles.Count -eq 0) {
-            throw "Contract validation failed: no PBIX files found in fabric/reports."
+          $pbirFiles = @(Get-ChildItem -Path "fabric/reports" -File -Filter "*.pbir" -Recurse -ErrorAction SilentlyContinue)
+          if (($pbixFiles.Count -eq 0) -and ($pbirFiles.Count -eq 0)) {
+            throw "Contract validation failed: no PBIX/PBIR files found in fabric/reports."
           }
 
           $dashboardFiles = @(Get-ChildItem -Path "fabric/dashboards" -File -Filter "*.json" -Recurse -ErrorAction SilentlyContinue)
@@ -46,4 +47,4 @@ jobs:
             }
           }
 
-          Write-Host "Contract validation passed. PBIX files: $($pbixFiles.Count), dashboard JSON files: $($dashboardFiles.Count)" -ForegroundColor Green
+          Write-Host "Contract validation passed. PBIX files: $($pbixFiles.Count), PBIR files: $($pbirFiles.Count), dashboard JSON files: $($dashboardFiles.Count)" -ForegroundColor Green
