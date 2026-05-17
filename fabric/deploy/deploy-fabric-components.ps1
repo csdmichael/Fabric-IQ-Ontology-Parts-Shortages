@@ -127,26 +127,35 @@ $dryRun = [bool]$WhatIf
 $artifactRoot = Resolve-Path "fabric"
 $semanticModelPath = Join-Path $artifactRoot "semantic-model/fabric_iq_semantic_model.json"
 
-$semanticModelName = "sm_part_shortages"
-if (Test-Path -Path $semanticModelPath) {
-    $semanticModel = Get-JsonFile -Path $semanticModelPath
-    if ($semanticModel.name) {
-        $semanticModelName = [string]$semanticModel.name
-    }
+$semanticModelName = $null
+if ($runtime.workspace -and ($runtime.workspace.PSObject.Properties.Name -contains "semanticModel") -and -not [string]::IsNullOrWhiteSpace([string]$runtime.workspace.semanticModel)) {
+    $semanticModelName = [string]$runtime.workspace.semanticModel
+} elseif ($target.fabricItems -and ($target.fabricItems.PSObject.Properties.Name -contains "semanticModel") -and -not [string]::IsNullOrWhiteSpace([string]$target.fabricItems.semanticModel)) {
+    $semanticModelName = [string]$target.fabricItems.semanticModel
 }
 
-$reportName = "rpt_part_shortages"
+$reportName = $null
 if ($runtime.workspace -and ($runtime.workspace.PSObject.Properties.Name -contains "report") -and -not [string]::IsNullOrWhiteSpace([string]$runtime.workspace.report)) {
     $reportName = [string]$runtime.workspace.report
+} elseif ($target.fabricItems -and ($target.fabricItems.PSObject.Properties.Name -contains "report") -and -not [string]::IsNullOrWhiteSpace([string]$target.fabricItems.report)) {
+    $reportName = [string]$target.fabricItems.report
 }
 
 Write-Host "Ensuring Fabric core items..." -ForegroundColor Cyan
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token -DryRun $dryRun | Out-Null
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token -DryRun $dryRun | Out-Null
 
-Write-Host "Ensuring semantic model and report items..." -ForegroundColor Cyan
-Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token -DryRun $dryRun | Out-Null
-Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token -DryRun $dryRun | Out-Null
+if (-not [string]::IsNullOrWhiteSpace($semanticModelName) -or -not [string]::IsNullOrWhiteSpace($reportName)) {
+    Write-Host "Verifying optional semantic/report items from config..." -ForegroundColor Cyan
+    if (-not [string]::IsNullOrWhiteSpace($semanticModelName)) {
+        Write-Host "Configured semantic model item: $semanticModelName" -ForegroundColor DarkGray
+    }
+    if (-not [string]::IsNullOrWhiteSpace($reportName)) {
+        Write-Host "Configured report item: $reportName" -ForegroundColor DarkGray
+    }
+} else {
+    Write-Host "No semantic model/report item names configured under runtime.workspace or deployment.target.fabricItems. Skipping item verification for these types." -ForegroundColor Yellow
+}
 
 $packagePath = Join-Path $artifactRoot "deploy/fabric-components-package.zip"
 
@@ -173,8 +182,12 @@ if ($dryRun) {
     Write-Host "Verifying required Fabric items..." -ForegroundColor Cyan
     Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token
     Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token
-    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
-    Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
+    if (-not [string]::IsNullOrWhiteSpace($semanticModelName)) {
+        Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $semanticModelName -Type "SemanticModel" -Token $token
+    }
+    if (-not [string]::IsNullOrWhiteSpace($reportName)) {
+        Assert-FabricItemExists -WorkspaceId $target.workspaceId -DisplayName $reportName -Type "Report" -Token $token
+    }
 }
 
 Write-Host "Deployment bootstrap complete." -ForegroundColor Green
