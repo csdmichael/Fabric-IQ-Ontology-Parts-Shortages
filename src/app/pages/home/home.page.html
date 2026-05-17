@@ -25,6 +25,9 @@
           <ion-segment-button value="ml">
             <ion-label>Machine Learning Algos</ion-label>
           </ion-segment-button>
+          <ion-segment-button value="urls">
+            <ion-label>Application URLs</ion-label>
+          </ion-segment-button>
         </ion-segment>
       </ion-col>
     </ion-row>
@@ -186,6 +189,29 @@
                   </ion-accordion>
                 }
               </ion-accordion-group>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    @if (activeTab === 'urls') {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card>
+            <ion-card-header>
+              <ion-card-title>Application URLs</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <div class="url-links-grid">
+                @for (link of applicationLinks; track link.href) {
+                  <a class="url-link-card" [href]="link.href" target="_blank" rel="noopener noreferrer">
+                    <h3>{{ link.title }}</h3>
+                    <p>{{ link.description }}</p>
+                    <span>{{ link.href }}</span>
+                  </a>
+                }
+              </div>
             </ion-card-content>
           </ion-card>
         </ion-col>

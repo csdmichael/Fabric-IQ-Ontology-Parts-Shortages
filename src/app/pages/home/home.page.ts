@@ -20,7 +20,13 @@ import {
 } from '@ionic/angular/standalone';
 import { DataflowStep, IntegrationDataService } from '../../services/integration-data.service';
 
-type HomeTab = 'architecture' | 'dataflow' | 'ml';
+type HomeTab = 'architecture' | 'dataflow' | 'ml' | 'urls';
+
+interface ApplicationLink {
+  readonly title: string;
+  readonly description: string;
+  readonly href: string;
+}
 
 interface DiagramNode {
   readonly title: string;
@@ -233,6 +239,23 @@ export class HomePage implements OnInit {
           selectionNote: 'Strong post-ranking enhancement layer'
         }
       ]
+    }
+  ];
+  protected readonly applicationLinks: ReadonlyArray<ApplicationLink> = [
+    {
+      title: 'Fabric Workspace',
+      description: 'Open the Fabric IQ Parts Shortages workspace in Power BI/Fabric.',
+      href: 'https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/list?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi'
+    },
+    {
+      title: 'API Swagger Documentation',
+      description: 'Open live FastAPI Swagger docs for shortages endpoints.',
+      href: 'https://fabriciq-shortages-api-b3.azurewebsites.net/docs'
+    },
+    {
+      title: 'GitHub README',
+      description: 'Open repository README with architecture, workflows, and runbooks.',
+      href: 'https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages#readme'
     }
   ];
 

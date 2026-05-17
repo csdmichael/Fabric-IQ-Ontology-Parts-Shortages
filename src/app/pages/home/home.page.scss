@@ -167,6 +167,47 @@ ion-card {
   margin-bottom: 0.9rem;
 }
 
+.url-links-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.url-link-card {
+  display: block;
+  text-decoration: none;
+  border: 1px solid rgba(18, 74, 70, 0.18);
+  border-radius: 12px;
+  padding: 0.9rem;
+  background: linear-gradient(145deg, rgba(238, 246, 246, 0.9), rgba(255, 255, 255, 0.94));
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  h3 {
+    margin: 0 0 0.35rem;
+    color: #123f3e;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0 0 0.45rem;
+    color: #2d4f49;
+    line-height: 1.4;
+  }
+
+  span {
+    display: block;
+    color: #0f5f5b;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -16px rgba(12, 57, 54, 0.65);
+  }
+}
+
 .ml-table {
   width: 100%;
   border-collapse: collapse;
