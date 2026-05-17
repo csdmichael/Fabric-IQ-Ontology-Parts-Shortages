@@ -51,12 +51,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fabric-iq-ui-dist
-          path: dist/fabric-iq-ontology-parts-shortages/
+          path: dist/fabric-iq-ontology-parts-shortages/browser/
 
       - name: Archive UI deploy package
         run: |
           mkdir -p ui-dist
-          tar -acf ui-dist/ui-package.zip dist/fabric-iq-ontology-parts-shortages
+          test -f dist/fabric-iq-ontology-parts-shortages/browser/index.html
+          tar -acf ui-dist/ui-package.zip -C dist/fabric-iq-ontology-parts-shortages/browser .
 
       - name: Resolve UI deployment readiness
         id: deploy-ready
