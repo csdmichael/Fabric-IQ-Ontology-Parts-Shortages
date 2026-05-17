@@ -284,6 +284,200 @@ function Try-Ensure-FabricItemWithDefinition {
     }
 }
 
+function Convert-IpynbToFabricNotebookPy {
+    param(
+        [Parameter(Mandatory = $true)][string]$NotebookPath
+    )
+
+    if (-not (Test-Path -Path $NotebookPath)) {
+        throw "Notebook source file not found: $NotebookPath"
+    }
+
+    $ipynb = Get-Content -Path $NotebookPath -Raw | ConvertFrom-Json
+    if ($null -eq $ipynb.cells) {
+        throw "Notebook does not contain cells: $NotebookPath"
+    }
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("# Fabric notebook source")
+    $lines.Add("# METADATA ********************")
+    $lines.Add("# META {")
+    $lines.Add('# META   "kernel_info": {')
+    $lines.Add('# META     "name": "synapse_pyspark"')
+    $lines.Add("# META   },")
+    $lines.Add('# META   "dependencies": {}')
+    $lines.Add("# META }")
+    $lines.Add("")
+
+    foreach ($cell in $ipynb.cells) {
+        $lines.Add("# CELL ********************")
+        $cellType = [string]$cell.cell_type
+        $sourceLines = @()
+        if ($cell.source) {
+            $sourceLines = @($cell.source)
+        }
+
+        if ($cellType -eq "markdown") {
+            foreach ($line in $sourceLines) {
+                $text = [string]$line
+                $text = $text.TrimEnd("`r", "`n")
+                if ([string]::IsNullOrWhiteSpace($text)) {
+                    $lines.Add("#")
+                } else {
+                    $lines.Add("# $text")
+                }
+            }
+        } else {
+            foreach ($line in $sourceLines) {
+                $text = [string]$line
+                $lines.Add($text.TrimEnd("`r", "`n"))
+            }
+        }
+
+        $lines.Add("")
+    }
+
+    return [string]::Join("`n", $lines)
+}
+
+function Try-Ensure-NotebookItemFromIpynb {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$NotebookName,
+        [Parameter(Mandatory = $true)][string]$NotebookPath,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [bool]$DryRun
+    )
+
+    try {
+        $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $NotebookName -Type "Notebook" -Token $Token
+        if ($null -ne $existing) {
+            Write-Host "Exists: Notebook '$NotebookName' (id: $($existing.id))" -ForegroundColor Green
+            return $true
+        }
+
+        if ($DryRun) {
+            Write-Host "[WhatIf] Would create Notebook '$NotebookName' from $NotebookPath" -ForegroundColor Yellow
+            return $true
+        }
+
+        $notebookPy = Convert-IpynbToFabricNotebookPy -NotebookPath $NotebookPath
+        $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($notebookPy))
+
+        $body = @{
+            displayName = $NotebookName
+            type = "Notebook"
+            definition = @{
+                parts = @(
+                    @{
+                        path = "notebook-content.py"
+                        payload = $payload
+                        payloadType = "InlineBase64"
+                    }
+                )
+            }
+        }
+
+        $response = Invoke-PowerBiApiRaw -Method "POST" -Url "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items" -Token $Token -Body $body
+        if (($response.StatusCode -eq 202) -or ($response.StatusCode -eq 200) -or ($response.StatusCode -eq 201)) {
+            $operationUrl = Resolve-FabricOperationUrl -Response $response -WorkspaceId $WorkspaceId
+            if (-not [string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+                Wait-FabricOperation -OperationUrl $operationUrl -Token $Token | Out-Null
+            }
+
+            Write-Host "Created: Notebook '$NotebookName'" -ForegroundColor Cyan
+            return $true
+        }
+
+        throw "Unexpected HTTP status while creating notebook '$NotebookName': $($response.StatusCode)"
+    } catch {
+        Write-Warning "Could not deploy Notebook '$NotebookName' from '$NotebookPath'. $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Get-PowerBiReports {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$Token
+    )
+
+    $headers = @{ Authorization = "Bearer $Token" }
+    return Invoke-RestMethod -Method Get -Uri "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/reports" -Headers $headers
+}
+
+function Import-PowerBiReportPbix {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$ReportName,
+        [Parameter(Mandatory = $true)][string]$PbixPath,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [bool]$DryRun
+    )
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would import PBIX report '$ReportName' from $PbixPath" -ForegroundColor Yellow
+        return
+    }
+
+    if (-not (Test-Path -Path $PbixPath)) {
+        throw "PBIX report file not found: $PbixPath"
+    }
+
+    $headers = @{ Authorization = "Bearer $Token" }
+    $datasetDisplayName = [Uri]::EscapeDataString($ReportName)
+    $importUrl = "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/imports?datasetDisplayName=$datasetDisplayName&nameConflict=CreateOrOverwrite"
+    $fileInfo = Get-Item -Path $PbixPath
+
+    $importResult = Invoke-RestMethod -Method Post -Uri $importUrl -Headers $headers -Form @{ file = $fileInfo }
+    $importId = [string]$importResult.id
+    if ([string]::IsNullOrWhiteSpace($importId)) {
+        throw "PBIX import did not return an import id for '$ReportName'."
+    }
+
+    $deadline = (Get-Date).AddMinutes(20)
+    do {
+        $statusResult = Invoke-RestMethod -Method Get -Uri "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/imports/$importId" -Headers $headers
+        $status = [string]$statusResult.importState
+        if ($status -eq "Succeeded") {
+            Write-Host "Imported report: '$ReportName'" -ForegroundColor Green
+            return
+        }
+        if ($status -eq "Failed") {
+            throw "PBIX import failed for '$ReportName'."
+        }
+
+        Start-Sleep -Seconds 15
+    } while ((Get-Date) -lt $deadline)
+
+    throw "Timed out waiting for PBIX import for '$ReportName'."
+}
+
+function Ensure-PowerBiDashboard {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$DashboardName,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [bool]$DryRun
+    )
+
+    $headers = @{ Authorization = "Bearer $Token" }
+    $dashboards = Invoke-RestMethod -Method Get -Uri "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/dashboards" -Headers $headers
+    $existing = $dashboards.value | Where-Object { $_.displayName -eq $DashboardName } | Select-Object -First 1
+    if ($null -ne $existing) {
+        Write-Host "Exists: Dashboard '$DashboardName' (id: $($existing.id))" -ForegroundColor Green
+        return
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would create dashboard '$DashboardName'" -ForegroundColor Yellow
+        return
+    }
+
+    Invoke-RestMethod -Method Post -Uri "https://api.powerbi.com/v1.0/myorg/groups/$WorkspaceId/dashboards" -Headers $headers -Body (@{ name = $DashboardName } | ConvertTo-Json) -ContentType "application/json" | Out-Null
+    Write-Host "Created: Dashboard '$DashboardName'" -ForegroundColor Cyan
+}
+
 function Invoke-OneLakeRequest {
     param(
         [Parameter(Mandatory = $true)][string]$Method,
@@ -506,7 +700,7 @@ if (-not $notebookFiles -or $notebookFiles.Count -eq 0) {
 Write-Host "Deploying notebook items..." -ForegroundColor Cyan
 foreach ($notebookFile in $notebookFiles) {
     $notebookName = [System.IO.Path]::GetFileNameWithoutExtension($notebookFile.Name)
-    $deployed = Try-Ensure-FabricItemWithDefinition -WorkspaceId $target.workspaceId -DisplayName $notebookName -Type "Notebook" -Token $token -DefinitionPartPath "notebook-content.ipynb" -SourceFile $notebookFile.FullName -DryRun $dryRun
+    $deployed = Try-Ensure-NotebookItemFromIpynb -WorkspaceId $target.workspaceId -NotebookName $notebookName -NotebookPath $notebookFile.FullName -Token $token -DryRun $dryRun
     if (-not $deployed) {
         $artifactItemDeploymentWarnings += "Notebook item '$notebookName' was not created via Fabric API. Notebook source is still published to OneLake deployment artifacts."
     }
@@ -514,9 +708,45 @@ foreach ($notebookFile in $notebookFiles) {
 
 $reportsDir = Join-Path $artifactRoot "reports"
 if (Test-Path -Path $reportsDir) {
-    Write-Host "Report artifact folder detected at fabric/reports. Report deployment is currently definition-format-specific and should be handled by adding report deployment logic when report definition files are available." -ForegroundColor Yellow
+    $pbixFiles = @(Get-ChildItem -Path $reportsDir -File -Filter "*.pbix" -Recurse)
+    if ($pbixFiles.Count -eq 0) {
+        Write-Host "Report artifact folder detected at fabric/reports but no PBIX files were found." -ForegroundColor Yellow
+    } else {
+        Write-Host "Deploying Power BI reports from PBIX artifacts..." -ForegroundColor Cyan
+        foreach ($pbix in $pbixFiles) {
+            $reportDisplayName = [System.IO.Path]::GetFileNameWithoutExtension($pbix.Name)
+            try {
+                Import-PowerBiReportPbix -WorkspaceId $target.workspaceId -ReportName $reportDisplayName -PbixPath $pbix.FullName -Token $token -DryRun $dryRun
+            } catch {
+                $artifactItemDeploymentWarnings += "Report '$reportDisplayName' could not be imported from PBIX. $($_.Exception.Message)"
+                Write-Warning "Could not import report '$reportDisplayName'. $($_.Exception.Message)"
+            }
+        }
+    }
 } else {
     Write-Host "No fabric/reports folder found. Power BI report artifact deployment is skipped until report definition files are added to fabric/reports." -ForegroundColor Yellow
+}
+
+$dashboardsDir = Join-Path $artifactRoot "dashboards"
+if (Test-Path -Path $dashboardsDir) {
+    $dashboardJsonFiles = @(Get-ChildItem -Path $dashboardsDir -File -Filter "*.json" -Recurse)
+    if ($dashboardJsonFiles.Count -eq 0) {
+        Write-Host "Dashboards folder detected at fabric/dashboards but no JSON dashboard definitions were found." -ForegroundColor Yellow
+    } else {
+        Write-Host "Deploying Power BI dashboards from definitions..." -ForegroundColor Cyan
+        foreach ($dashboardFile in $dashboardJsonFiles) {
+            try {
+                $dashboardDefinition = Get-Content -Path $dashboardFile.FullName -Raw | ConvertFrom-Json
+                $dashboardName = if ($dashboardDefinition.displayName) { [string]$dashboardDefinition.displayName } elseif ($dashboardDefinition.name) { [string]$dashboardDefinition.name } else { [System.IO.Path]::GetFileNameWithoutExtension($dashboardFile.Name) }
+                Ensure-PowerBiDashboard -WorkspaceId $target.workspaceId -DashboardName $dashboardName -Token $token -DryRun $dryRun
+            } catch {
+                $artifactItemDeploymentWarnings += "Dashboard definition '$($dashboardFile.Name)' could not be applied. $($_.Exception.Message)"
+                Write-Warning "Could not deploy dashboard from '$($dashboardFile.FullName)'. $($_.Exception.Message)"
+            }
+        }
+    }
+} else {
+    Write-Host "No fabric/dashboards folder found. Dashboard creation is skipped until dashboard definitions are added to fabric/dashboards." -ForegroundColor Yellow
 }
 
 $lookbackDays = 730
@@ -556,6 +786,8 @@ $oneLakeUploadFiles = @()
 $ontologyFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "ontology")
 $semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-model")
 $sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
+$reportFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "reports")
+$dashboardFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "dashboards")
 $objectFiles = @()
 if ($mockDataEnabled) {
     $objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
@@ -565,6 +797,8 @@ $oneLakeUploadFiles += $ontologyFiles
 $oneLakeUploadFiles += $semanticFiles
 $oneLakeUploadFiles += $sqlFiles
 $oneLakeUploadFiles += $notebookFiles
+$oneLakeUploadFiles += $reportFiles
+$oneLakeUploadFiles += $dashboardFiles
 $oneLakeUploadFiles += $objectFiles
 
 if (-not $oneLakeUploadFiles -or $oneLakeUploadFiles.Count -eq 0) {
@@ -612,6 +846,9 @@ if ($dryRun) {
         $artifactPaths = @("sql", "ontology", "notebooks", "config", "semantic-model")
         if (Test-Path -Path "reports") {
             $artifactPaths += "reports"
+        }
+        if (Test-Path -Path "dashboards") {
+            $artifactPaths += "dashboards"
         }
 
         $tarCommand = $null

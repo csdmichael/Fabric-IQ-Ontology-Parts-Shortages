@@ -653,6 +653,13 @@ Workflow execution guidance:
 - Use `workflow_dispatch` inputs for controlled replay and targeted smoke checks.
 - Use workflow 08 only for demo/sandbox data seeding when you explicitly want to populate Lakehouse tables from generated mock CSVs.
 
+Fabric entity deployment coverage in workflow 03:
+- Ontology artifacts from [fabric/ontology](fabric/ontology) are published to OneLake deployment paths.
+- Semantic model artifacts from [fabric/semantic-model](fabric/semantic-model) are published, and item creation is attempted when compatible definition package parts are present.
+- Notebooks from [fabric/notebooks](fabric/notebooks) are transformed and created as Fabric Notebook items.
+- Power BI reports are imported from PBIX artifacts in [fabric/reports](fabric/reports).
+- Dashboards are created from JSON definitions in [fabric/dashboards](fabric/dashboards).
+
 ## Managed Identity and RBAC
 Required identity model:
 - User-assigned managed identity for agent API/runtime

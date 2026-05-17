@@ -22,6 +22,8 @@ on:
       - fabric/notebooks/**
       - fabric/ontology/**
       - fabric/output/**
+      - fabric/reports/**
+      - fabric/dashboards/**
       - fabric/semantic-model/**
       - fabric/sql/**
       - requirements.txt
