@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   IonApp,
   IonContent,
@@ -52,6 +52,8 @@ interface NavItem {
   readonly icon: string;
 }
 
+type SiteMode = 'business' | 'docs' | 'admin';
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -77,7 +79,7 @@ interface NavItem {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent {
-  protected readonly navSections: ReadonlyArray<NavSection> = [
+  private readonly businessNavSections: ReadonlyArray<NavSection> = [
     {
       title: 'Business & Operations',
       items: [
@@ -96,45 +98,101 @@ export class AppComponent {
       ]
     },
     {
-      title: 'Solution Overview',
+      title: 'Portals',
       items: [
-        { label: 'Home & Architecture', path: '/home', icon: 'home-outline' }
-      ]
-    },
-    {
-      title: 'Data Platform',
-      items: [
-        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' },
-        { label: 'Ontology Explorer', path: '/data-sources/ontology-explorer', icon: 'cube-outline' }
-      ]
-    },
-    {
-      title: 'AI Pipeline',
-      items: [
-        { label: 'Data Ingestion', path: '/data-ingestion', icon: 'server-outline' },
-        { label: 'Feature Engineering', path: '/feature-engineering', icon: 'bar-chart-outline' },
-        { label: 'Model Training', path: '/model-training', icon: 'flask-outline' },
-        { label: 'ML Performance & Efficiency', path: '/ml-performance', icon: 'analytics-outline' },
-        { label: 'Predictions & Insights', path: '/predictions-insights', icon: 'bulb-outline' }
-      ]
-    },
-    {
-      title: 'Agent Infrastructure',
-      items: [
-        { label: 'Agent Orchestration', path: '/agent-orchestration', icon: 'git-network-outline' },
-        { label: 'Agent Packaging', path: '/packaging', icon: 'archive-outline' }
-      ]
-    },
-    {
-      title: 'Operations & Learning',
-      items: [
-        { label: 'Visualization Layer', path: '/visualization-layer', icon: 'grid-outline' },
-        { label: 'Feedback & Learning', path: '/feedback-learning', icon: 'infinite-outline' }
+        { label: 'System Design & Documentation', path: '/docs/home', icon: 'cube-outline' },
+        { label: 'Admin Operations', path: '/admin/data-ingestion', icon: 'server-outline' }
       ]
     }
   ];
 
-  constructor() {
+  private readonly docsNavSections: ReadonlyArray<NavSection> = [
+    {
+      title: 'System Design & Documentation',
+      items: [
+        { label: 'Home & Architecture', path: '/docs/home', icon: 'home-outline' },
+        { label: 'OneLake Tables', path: '/docs/data-sources/onelake-tables', icon: 'layers-outline' },
+        { label: 'Ontology Explorer', path: '/docs/data-sources/ontology-explorer', icon: 'cube-outline' }
+      ]
+    },
+    {
+      title: 'Portals',
+      items: [
+        { label: 'Business & Operations', path: '/shortages-cockpit', icon: 'pulse-outline' },
+        { label: 'Admin Operations', path: '/admin/data-ingestion', icon: 'server-outline' }
+      ]
+    }
+  ];
+
+  private readonly adminNavSections: ReadonlyArray<NavSection> = [
+    {
+      title: 'Admin Operations',
+      items: [
+        { label: 'Data Ingestion', path: '/admin/data-ingestion', icon: 'server-outline' },
+        { label: 'Feature Engineering', path: '/admin/feature-engineering', icon: 'bar-chart-outline' },
+        { label: 'Model Training', path: '/admin/model-training', icon: 'flask-outline' },
+        { label: 'ML Performance & Drift', path: '/admin/ml-performance', icon: 'analytics-outline' },
+        { label: 'Predictions & Insights', path: '/admin/predictions-insights', icon: 'bulb-outline' },
+        { label: 'Agent Orchestration', path: '/admin/agent-orchestration', icon: 'git-network-outline' },
+        { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },
+        { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
+        { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' }
+      ]
+    },
+    {
+      title: 'Portals',
+      items: [
+        { label: 'Business & Operations', path: '/shortages-cockpit', icon: 'pulse-outline' },
+        { label: 'System Design & Documentation', path: '/docs/home', icon: 'cube-outline' }
+      ]
+    }
+  ];
+
+  protected get navSections(): ReadonlyArray<NavSection> {
+    const siteMode = this.getSiteMode(this.router.url);
+    if (siteMode === 'docs') {
+      return this.docsNavSections;
+    }
+    if (siteMode === 'admin') {
+      return this.adminNavSections;
+    }
+    return this.businessNavSections;
+  }
+
+  protected get portalTitle(): string {
+    const siteMode = this.getSiteMode(this.router.url);
+    if (siteMode === 'docs') {
+      return 'System Design & Documentation';
+    }
+    if (siteMode === 'admin') {
+      return 'Admin Operations';
+    }
+    return 'Operations IQ - Parts Shortage';
+  }
+
+  protected get portalSubtitle(): string {
+    const siteMode = this.getSiteMode(this.router.url);
+    if (siteMode === 'docs') {
+      return 'Architecture, ontology, and machine learning design';
+    }
+    if (siteMode === 'admin') {
+      return 'Model operations, pipeline runs, and reliability controls';
+    }
+    return 'Business Operations + Agentic Intelligence';
+  }
+
+  protected get topHeaderTitle(): string {
+    const siteMode = this.getSiteMode(this.router.url);
+    if (siteMode === 'docs') {
+      return 'System Design & Documentation';
+    }
+    if (siteMode === 'admin') {
+      return 'Admin Operations';
+    }
+    return 'Operations Shortage Intelligence';
+  }
+
+  constructor(private readonly router: Router) {
     addIcons({
       'analytics-sharp': analyticsSharp,
       'analytics-outline': analyticsOutline,
@@ -159,5 +217,15 @@ export class AppComponent {
       'shield-checkmark-outline': shieldCheckmarkOutline,
       'sparkles-outline': sparklesOutline
     });
+  }
+
+  private getSiteMode(url: string): SiteMode {
+    if (url.startsWith('/docs')) {
+      return 'docs';
+    }
+    if (url.startsWith('/admin')) {
+      return 'admin';
+    }
+    return 'business';
   }
 }

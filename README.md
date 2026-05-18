@@ -264,40 +264,32 @@ sequenceDiagram
 ### 8. UI Information Architecture
 ```mermaid
 flowchart TD
-  NAV[Left Navigation]
-  NAV --> BO[Business & Operations]
-  NAV --> AG[AI Agents]
-  NAV --> SO[Solution Overview]
-  NAV --> DP[Data Platform]
-  NAV --> PIPE[AI Pipeline]
-  NAV --> AI[Agent Infrastructure]
-  NAV --> OL[Operations & Learning]
+  NAV[App Service Base URL]
+  NAV --> BIZ[Business Portal /]
+  NAV --> DOCS[System Design and Documentation /docs]
+  NAV --> ADMIN[Admin Operations /admin]
 
-  BO --> B1[Shortages Cockpit]
-  BO --> B2[Power BI Reports]
-  BO --> B3[Power BI Dashboards]
+  BIZ --> B1[Shortages Cockpit]
+  BIZ --> B2[Power BI Reports]
+  BIZ --> B3[Power BI Dashboards]
+  BIZ --> A1[Fabric Data Agent 🚧]
+  BIZ --> A2[Recommendation Copilot 🚧]
+  BIZ --> A3[Foundry Orchestration Agent]
+  BIZ --> A4[Agent Prompt Lab 50]
 
-  AG --> A1[Fabric Data Agent 🚧]
-  AG --> A2[Recommendation Copilot 🚧]
-  AG --> A3[Foundry Orchestration Agent]
-  AG --> A4[Agent Prompt Lab 50]
+  DOCS --> D1[Home and Architecture]
+  DOCS --> D2[OneLake Tables]
+  DOCS --> D3[Ontology Explorer]
 
-  SO --> S1[Home & Architecture]
-
-  DP --> D1[OneLake Tables]
-  DP --> D2[Ontology Explorer]
-
-  PIPE --> P1[Data Ingestion]
-  PIPE --> P2[Feature Engineering]
-  PIPE --> P3[Model Training]
-  PIPE --> P4[ML Performance & Efficiency]
-  PIPE --> P5[Predictions & Insights]
-
-  AI --> I1[Agent Orchestration]
-  AI --> I2[Agent Packaging]
-
-  OL --> O1[Visualization Layer]
-  OL --> O2[Feedback & Learning]
+  ADMIN --> O1[Data Ingestion]
+  ADMIN --> O2[Feature Engineering]
+  ADMIN --> O3[Model Training and Fine-Tuning]
+  ADMIN --> O4[ML Performance and Drift]
+  ADMIN --> O5[Predictions and Insights]
+  ADMIN --> O6[Agent Orchestration]
+  ADMIN --> O7[Agent Packaging]
+  ADMIN --> O8[Visualization Layer]
+  ADMIN --> O9[Feedback and Learning]
 ```
 
 ## Data Flow Sequence
@@ -551,6 +543,9 @@ Current service endpoints (from runtime config):
 | Service | URL |
 |---|---|
 | UI Base URL | https://fabriciq-shortages-ui-b3.azurewebsites.net |
+| UI Business Portal | https://fabriciq-shortages-ui-b3.azurewebsites.net/ |
+| UI System Design & Documentation Portal | https://fabriciq-shortages-ui-b3.azurewebsites.net/docs |
+| UI Admin Portal | https://fabriciq-shortages-ui-b3.azurewebsites.net/admin |
 | API Base URL | https://fabriciq-shortages-api-b3.azurewebsites.net |
 | API Chat Assistant | https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat |
 | API Prompts | https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts |
@@ -612,50 +607,32 @@ Contract design rules:
 - Treat null/empty payloads as valid operational states and surface clear UX messaging.
 
 ## UI Pages and Navigation
-The UI is organized into two clear sections: **Business & Operations** (quick operational access) and **IT documentation** sections (technical pipeline, data platform, and agent infrastructure).
+The UI is separated into three subsites under the same application service and base domain, each with its own left-side menu.
 
-### Business & Operations (quick access, top of navigation)
-- **Shortages Operations Cockpit**: single-screen executive and operations view of the parts-shortages program.
-  - 8 KPI tiles (open shortages, at-risk 24h, MTTR, supplier OTD, approval rate, action queue, AI value capture USD, line-down avoidance) with delta arrows, polarity-aware color, and per-tile targets.
-  - 14-week trend line chart overlays open shortages, at-risk, resolved, and the next-period forecast.
-  - Severity donut + SLA legend, and stacked horizontal bar of open / at-risk / resolved per plant.
-  - Top at-risk parts table with sortable risk badges, formatted USD impact, and the recommended remediation path.
-  - Supplier OTD horizontal bar color-coded by `healthy|watch|critical` band.
-  - AI Action Queue donut (Paths A/B/C/D) with success rate and average cycle time.
-  - IT pipeline health table for reliability owners.
-- **Power BI Reports**: embedded enterprise shortage intelligence reports.
-- **Power BI Dashboards**: embedded operational dashboards for cross-functional consumption.
+### Business Portal (`/`)
+- **Shortages Operations Cockpit**
+- **Power BI Reports**
+- **Power BI Dashboards**
+- **Fabric Data Agent** *(placeholder)*
+- **Recommendation Copilot** *(placeholder)*
+- **Foundry Orchestration Agent**
+- **Agent Prompt Lab (50 prompts)**
 
-### AI Agents (second in navigation — prominent for quick access)
-- **Fabric Data Agent** *(🚧 Under Construction — Placeholder)*: natural language access to Microsoft Fabric OneLake shortage, supplier, inventory, and planning data. Planned capabilities include NL queries, shortage summarization, ontology-aware context, and data-grounded briefings. Full integration pending.
-- **Recommendation Copilot** *(🚧 Under Construction — Placeholder)*: guides Supplier Business Managers through AI-ranked shortage mitigation actions with predicted success probability, conversational approval workflow, and structured decision packages. Full integration pending.
-- **Foundry Orchestration Agent** *(Partial — infrastructure configured, full UI integration pending)*: Azure AI Foundry private endpoint, managed identity RBAC, and connectivity configuration. Prompts execute against the live Foundry endpoint today via the Agent Prompt Lab.
-- **Agent Prompt Lab (50 prompts)**: load/edit/copy/execute/history interactions backed by chat assistant endpoint.
+### System Design and Documentation Portal (`/docs`)
+- **Home & Architecture** (architecture, solution dataflow, and machine learning algorithm tabs)
+- **OneLake Tables** (technical data catalog and drill-through)
+- **Ontology Explorer** (ontology entities and relationships)
 
-### Solution Overview (IT)
-- **Home & Architecture** (tabbed to prevent horizontal scrolling)
-  - **Architecture tab**: architecture diagram, collapsible explanation, business use case, decision model, and human-in-loop controls.
-  - **Solution Dataflow tab**: high-fidelity stage-by-stage dataflow diagram from ingestion through retraining, with expandable stage details.
-  - **Machine Learning Algos tab**: expand/collapse for all three ML problems (Forecasting, Risk Classification, Prescriptive Recommendation), each with objective, chosen algorithm, rationale, and comparison table.
-
-### Data Platform (IT)
-- **OneLake Tables**: one card per OneLake table with row count and description. Drill-through to paginated row browser, CSV download, and CSV replace/append import controls.
-- **Ontology Explorer**: Fabric IQ ontology visualization — entity types, relationship types, and the semantic bindings that power AI explainability and agent context.
-
-### AI Pipeline (IT)
-- **Data Ingestion**: source freshness, quality indicators, and ingestion-volume trend. Explains Stage 1 of the end-to-end pipeline.
-- **Feature Engineering** *(enhanced)*: bar chart of top feature importances, divergent teal/orange HTML heatmap of the coefficient matrix (rotated headers, value-bucketed cells, color legend), and selected-features catalog (definition, source, dtype, retained/dropped status).
-- **Model Training**: training metrics, threshold checks, and model readiness indicators for all three ML problem tracks.
-- **ML Performance & Efficiency** *(new)*: per-problem ML evaluation with an ion-segment switching between **Forecasting** (regression — actual-vs-predicted scatter, residual histogram, MAPE/RMSE/MAE/Bias), **Risk Classification** (ROC curve, confusion matrix, ROC-AUC/PR-AUC/Precision/Recall/F1) and **Recommender** (top-K accuracy bar, path distribution, MAP@k/HitRate@k). Each tab includes an efficiency chart (training time, p50/p95 inference latency, throughput, model size) and 7 KPI tiles.
-- **Predictions & Insights**: shortage risk ranking, impact indicators, and recommendation context.
-
-### Agent Infrastructure (IT)
-- **Agent Orchestration**: execution stages, tool orchestration telemetry, and latency summaries for the Foundry agent layer.
-- **Agent Packaging**: Teams Developer Portal packaging workflow and deployment readiness information.
-
-### Operations & Learning (IT)
-- **Visualization Layer**: semantic model-driven charts and KPI views for cross-functional consumption.
-- **Feedback & Learning**: SPM approval history, outcome tracking, and learning-cycle quality trends that feed the continuous retraining pipeline.
+### Admin Operations Portal (`/admin`)
+- **Data Ingestion**
+- **Feature Engineering**
+- **Model Training** (including reruns/fine-tuning workflows)
+- **ML Performance & Efficiency** (model performance and drift monitoring)
+- **Predictions & Insights**
+- **Agent Orchestration**
+- **Agent Packaging**
+- **Visualization Layer**
+- **Feedback & Learning**
 
 ### No-data diagnostics (UI reports/charts)
 Primary causes for empty visualization/report pages:

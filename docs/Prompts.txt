@@ -1,5 +1,5 @@
 FABRIC IQ REGENERATION PROMPT PACK
-Version: 2026-05-15
+Version: 2026-05-18
 
 PURPOSE
 - This file is the canonical prompt catalog for coding assistants to regenerate the full Fabric IQ application.
@@ -83,7 +83,7 @@ PROMPT 07 - ORCHESTRATION SCRIPT
 "Implement script-based orchestration to train all models in sequence from OneLake extract input and publish unified metrics artifact."
 
 PROMPT 08 - UI SHELL
-"Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure. Navigation is organized into two groups: Business & Operations (quick access at top: Shortages Cockpit, Power BI Reports, Power BI Dashboards, AI Agents section) and IT Documentation sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). Keep business users on the top sections; direct IT and technical users to the lower sections."
+"Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure. Split the UI into three subsites under the same app and base URL: (1) Business Portal at `/` (shortages cockpit, Power BI, and AI agents), (2) System Design and Documentation at `/docs` (architecture, ontology, machine learning design), and (3) Admin Operations at `/admin` (model drift monitoring, rerunning/fine-tuning pipelines, and IT operations pages). Each subsite must have its own side menu items."
 
 PROMPT 09 - HOME PAGE
 "Implement home page with mobile-first tabs (Architecture, Solution Dataflow, Machine Learning Algos) to avoid horizontal scrolling. Architecture tab must include diagram plus expand/collapse explanation under the diagram and a rich use-case narrative. Solution Dataflow tab must include a high-fidelity stage diagram plus detailed expandable stage explanations. Machine Learning Algos tab must include expand/collapse sections for all three ML problems, each with recommended algorithm, rationale, and a comparison table of possible algorithms matching README structure."
@@ -122,7 +122,7 @@ PROMPT 17 - CONFIG-ONLY ONBOARDING
 "Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
 
 PROMPT 18 - README DOCUMENTATION
-"Generate a complete README with clickable TOC, architecture diagram at top, deployed UI URL near the beginning, diagram gallery, dataflow sequence, model/ontology/semantic layer, detailed UI page explanations organized into Business & Operations section (Shortages Cockpit, Power BI), AI Agents section (Fabric Data Agent placeholder, Recommendation Copilot placeholder, Foundry Orchestration Agent, Prompt Lab), and IT Documentation sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). Include agent layer, workflows, config guide, RBAC, and deployment runbook."
+"Generate a complete README with clickable TOC, architecture diagram at top, deployed UI URL near the beginning, diagram gallery, dataflow sequence, model/ontology/semantic layer, and detailed UI page explanations organized by subsite: Business Portal (`/`), System Design and Documentation (`/docs`), and Admin Operations (`/admin`). Include side menu breakdown per subsite, agent layer, workflows, config guide, RBAC, and deployment runbook."
 
 PROMPT 19 - DIAGRAM VISIBILITY
 "Display and reference all architecture diagrams from docs/architecture in README in logical dataflow order."
@@ -158,7 +158,7 @@ PROMPT 25 - API DEPLOY WORKFLOW SPEEDUP
 "Refactor .github/workflows/04-dataflow-deploy-api.yml to: (1) extend trigger paths with data dirs (src/assets/data/**, fabric/output/objects/**, fabric/output/dataset_manifest.json), (2) add a workflow_dispatch input include_data with values auto|yes|no, (3) checkout with fetch-depth: 2 so a git diff HEAD~1 HEAD step can decide whether to ship the ~3MB data payload, with regex match on ^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\\.json$)), (4) build the zip with API code only by default and include data dirs only when INCLUDE_DATA=yes, (5) drop all Kudu basic-auth code paths (publishing credentials, polling, az webapp stop/start, manual deployment-status iteration) and rely on a single 'az webapp deploy --async false --track-status true --restart true --clean true --timeout 1800' with a 2-attempt retry. Keep the health check to 10 attempts of 10 seconds and document the change in README."
 
 PROMPT 26 - UI NAVIGATION BUSINESS/IT SEPARATION
-"Restructure left navigation into: (1) Business & Operations — Shortages Cockpit, Power BI Reports, Power BI Dashboards; (2) AI Agents — Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Agent Prompt Lab; (3) Solution Overview — Home & Architecture; (4) Data Platform — OneLake Tables, Ontology Explorer; (5) AI Pipeline — Data Ingestion, Feature Engineering, Model Training, ML Performance & Efficiency, Predictions & Insights; (6) Agent Infrastructure — Agent Orchestration, Agent Packaging; (7) Operations & Learning — Visualization Layer, Feedback & Learning. Reflect this in README UI section, Prompts.txt, and the mermaid UI Information Architecture diagram."
+"Restructure navigation into separate subsites with the same base URL and app service: (1) Business Portal `/` — Shortages Cockpit, Power BI Reports, Power BI Dashboards, Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Agent Prompt Lab; (2) System Design and Documentation `/docs` — Home & Architecture, OneLake Tables, Ontology Explorer; (3) Admin Operations `/admin` — Data Ingestion, Feature Engineering, Model Training, ML Performance & Efficiency, Predictions & Insights, Agent Orchestration, Agent Packaging, Visualization Layer, Feedback & Learning. Reflect this in README UI section, Prompts.txt, and the mermaid UI Information Architecture diagram."
 
 AGENT PROMPT DATASET (50)
 Category: Source Data
