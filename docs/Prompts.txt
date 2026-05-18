@@ -130,6 +130,27 @@ PROMPT 20A - NO-DATA DIAGNOSTICS
 PROMPT 21 - HANDOFF PACKAGE
 "Produce customer handoff checklist: config values to set, required secrets, required RBAC roles, data topic contract list, workflow execution order, and smoke-test steps."
 
+PROMPT 22 - SHORTAGES OPERATIONS COCKPIT PAGE (NEW)
+"Build a single Angular/Ionic standalone page at src/app/pages/shortages-cockpit that serves as a one-screen monitoring + demo surface for both business and IT operators of the parts-shortages program. Wire it to /lakehouse/query topics so the entire payload comes from FastAPI. Implement these sections:
+ - 8 KPI tiles fed by topic 'shortageKpi' with id/label/value/unit/delta/deltaUnit/trend/polarity/target/format. Format integer/decimal/percent/currency via Intl.NumberFormat. Show ion-badge for delta with success/danger color derived from polarity vs delta sign. Show target line below the value.
+ - Severity donut from 'shortageSeverity' (severity/count/color/slaHours) with HTML legend table.
+ - 13-week trend line chart from 'shortageTrend' (period/openShortages/atRisk/resolved/forecast) with the forecast series rendered as a dashed line.
+ - Stacked horizontal bar of shortages by plant from 'shortagesByPlant' (plant/open/atRisk/resolved7d).
+ - Top at-risk parts table from 'topAtRiskParts' with risk badge (danger>=0.8, warning>=0.6), formatted USD impact, plant/supplier, lead/on-hand days, recommended path.
+ - Supplier health horizontal bar of OTD% from 'supplierHealth' with bar color by riskBand (healthy=teal, watch=amber, critical=red), X-axis clamped 80-100, and a small companion table.
+ - AI Action Queue donut + small table from 'actionMixQueue' (path/queued/approved7d/rejected7d/successRate/avgCycleHours).
+ - IT pipeline health table from 'pipelineHealth' (stage/slaPct/lastRunUtc/status/latencyMin/freshnessMin) with badge color by status (healthy/degraded/failed).
+Use ChangeDetectionStrategy.OnPush, ViewChild canvas refs, and a renderCharts() routine that destroys and rebuilds Chart.js charts. Add a 'shortages-cockpit' lazy route in app.routes.ts and a nav entry 'Shortages Operations Cockpit' under 'Solution Overview' with the 'pulse-outline' Ionicon. Add a matching FastAPI fallback dict block in api/main.py and topic interface keys in app-config.service.ts + app-config.json."
+
+PROMPT 23 - ML PERFORMANCE & EFFICIENCY PAGE (NEW)
+"Create src/app/pages/ml-performance with an ion-segment that switches between three problem tabs: forecasting (regression), risk_classification, and recommender. Each tab is fed by topic 'mlPerformance' and shows: (a) primary metric card and 4 secondary metric cards, (b) a primary chart per task type (actual-vs-predicted scatter with y=x ideal line for regression, ROC curve with random-baseline diagonal for classification, top-K accuracy bar for ranking), (c) a secondary chart (residual histogram, HTML confusion matrix, or recommendation-path distribution donut), (d) a horizontal-bar efficiency chart from topic 'mlEfficiency' showing training time, p50/p95 inference latency, throughput, and model size with axis on a log-friendly scale, (e) 7 KPI tiles (samples train/val, last-trained UTC, etc.). On tab switch, destroy and rebuild Chart.js instances. Register the page on the nav as 'ML Performance & Efficiency' with 'analytics-outline' icon under 'End-to-End Pipeline', and add a 'ml-performance' lazy route."
+
+PROMPT 24 - FEATURE ENGINEERING REWRITE (ENHANCED)
+"Rewrite src/app/pages/feature-engineering as: (1) header row with retained/dropped/total feature counts, (2) a Chart.js bar chart of top feature importances from topic 'featureImportance', (3) an HTML heatmap of the coefficient matrix from topic 'coefficientMatrix' using a diverging teal/orange palette with value-bucketed cell colors, -30deg rotated column headers, and a legend strip below, and (4) a selected-features catalog table from topic 'selectedFeatures' showing name, definition, source, dtype, importance, and retained/dropped status. Keep the page OnPush and avoid runtime template expressions that allocate."
+
+PROMPT 25 - API DEPLOY WORKFLOW SPEEDUP
+"Refactor .github/workflows/04-dataflow-deploy-api.yml to: (1) extend trigger paths with data dirs (src/assets/data/**, fabric/output/objects/**, fabric/output/dataset_manifest.json), (2) add a workflow_dispatch input include_data with values auto|yes|no, (3) checkout with fetch-depth: 2 so a git diff HEAD~1 HEAD step can decide whether to ship the ~3MB data payload, with regex match on ^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\\.json$)), (4) build the zip with API code only by default and include data dirs only when INCLUDE_DATA=yes, (5) drop all Kudu basic-auth code paths (publishing credentials, polling, az webapp stop/start, manual deployment-status iteration) and rely on a single 'az webapp deploy --async false --track-status true --restart true --clean true --timeout 1800' with a 2-attempt retry. Keep the health check to 10 attempts of 10 seconds and document the change in README."
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
