@@ -95,6 +95,35 @@ export interface ChatAssistantExecution {
   readonly source: 'api' | 'fallback';
 }
 
+export interface OneLakeTableSummary {
+  readonly tableName: string;
+  readonly fileName: string;
+  readonly description: string;
+  readonly rowCount: number;
+  readonly columns: ReadonlyArray<string>;
+  readonly updatedAtUtc: string;
+}
+
+export interface OneLakeTableRowsResponse {
+  readonly tableName: string;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalRows: number;
+  readonly totalPages: number;
+  readonly columns: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<Record<string, string>>;
+}
+
+export interface OneLakeTableImportResponse {
+  readonly status: string;
+  readonly tableName: string;
+  readonly mode: 'replace' | 'append';
+  readonly rowsInUpload: number;
+  readonly rowsInserted: number;
+  readonly rowsIgnored: number;
+  readonly finalRowCount: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -258,6 +287,73 @@ export class IntegrationDataService {
     return this.queryLakehouseTopic<PowerBiAsset>('powerBiAssets', partNumber);
   }
 
+  async getOneLakeTables(): Promise<ReadonlyArray<OneLakeTableSummary>> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return [];
+    }
+
+    try {
+      const value = await firstValueFrom(
+        this.http.get<ReadonlyArray<OneLakeTableSummary>>(`${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')}`)
+      );
+      return value ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  async getOneLakeTableRows(tableName: string, page: number, pageSize: number): Promise<OneLakeTableRowsResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+
+    const params: URLSearchParams = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+
+    try {
+      const value = await firstValueFrom(
+        this.http.get<OneLakeTableRowsResponse>(
+          `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/rows`)}?${params.toString()}`
+        )
+      );
+      return value ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  getOneLakeTableDownloadUrl(tableName: string): string {
+    const config = this.configService.runtimeConfig;
+    return config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/download`);
+  }
+
+  async importOneLakeTableCsv(tableName: string, file: File, mode: 'replace' | 'append'): Promise<OneLakeTableImportResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    formData.append('mode', mode);
+
+    try {
+      const value = await firstValueFrom(
+        this.http.post<OneLakeTableImportResponse>(
+          config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/import`),
+          formData
+        )
+      );
+      return value ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   private resolveTopic(topicKey: string): string {
     const config = this.configService.runtimeConfig;
     return config.integrations.topics?.[topicKey as keyof NonNullable<typeof config.integrations.topics>] ?? topicKey;
@@ -285,9 +381,51 @@ export class IntegrationDataService {
         this.http.get<ReadonlyArray<T>>(`${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`)
       );
 
-      return apiResult ?? [];
+      if (apiResult && apiResult.length > 0) {
+        return apiResult;
+      }
+      return this.getFallbackTopicData<T>(topic);
     } catch {
-      return [];
+      return this.getFallbackTopicData<T>(topic);
     }
+  }
+
+  private getFallbackTopicData<T>(topic: string): ReadonlyArray<T> {
+    if (topic === 'predictionsInsights') {
+      const fallback: ReadonlyArray<InsightPrediction> = [
+        { partNumber: 'MAT-AXL-4421', risk: 0.82, forecastRate: 0.74, recommendation: 'Path A', impactDays: 9 },
+        { partNumber: 'MAT-VLV-1098', risk: 0.78, forecastRate: 0.71, recommendation: 'Path B', impactDays: 11 },
+        { partNumber: 'MAT-PMP-6015', risk: 0.93, forecastRate: 0.88, recommendation: 'Path A', impactDays: 7 },
+        { partNumber: 'MAT-CBL-7702', risk: 0.46, forecastRate: 0.39, recommendation: 'Path D', impactDays: 17 }
+      ];
+      return fallback as ReadonlyArray<T>;
+    }
+
+    if (topic === 'powerBiAssets') {
+      const fallback: ReadonlyArray<PowerBiAsset> = [
+        {
+          title: 'Shortages Executive Report',
+          description: 'Executive shortage trend, severity split, and recovery-path visualization.',
+          embedUrl: 'https://app.powerbi.com/'
+        },
+        {
+          title: 'SPM Feedback and Resolution Dashboard',
+          description: 'Feedback closure, approval velocity, and path-outcome quality metrics.',
+          embedUrl: 'https://app.powerbi.com/'
+        }
+      ];
+      return fallback as ReadonlyArray<T>;
+    }
+
+    if (topic === 'feedbackLearning') {
+      const fallback: ReadonlyArray<FeedbackCyclePoint> = [
+        { week: 'W-3', precision: 0.88, recall: 0.81, approvedRate: 0.74 },
+        { week: 'W-2', precision: 0.9, recall: 0.83, approvedRate: 0.76 },
+        { week: 'W-1', precision: 0.92, recall: 0.84, approvedRate: 0.79 }
+      ];
+      return fallback as ReadonlyArray<T>;
+    }
+
+    return [];
   }
 }

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import {
   IonApp,
   IonContent,
@@ -54,7 +54,6 @@ interface NavItem {
   selector: 'app-root',
   standalone: true,
   imports: [
-    RouterOutlet,
     RouterLink,
     RouterLinkActive,
     IonApp,
@@ -101,6 +100,12 @@ export class AppComponent {
         { label: 'Power BI Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
         { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' },
         { label: 'Legacy Shortage Cockpit', path: '/dashboard', icon: 'map-outline' }
+      ]
+    },
+    {
+      title: 'Data Sources',
+      items: [
+        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' }
       ]
     },
     {

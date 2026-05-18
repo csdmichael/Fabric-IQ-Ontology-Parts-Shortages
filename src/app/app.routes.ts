@@ -57,6 +57,11 @@ export const routes: Routes = [
       import('./pages/powerbi-reports/powerbi-reports.page').then((module) => module.PowerBiReportsPage)
   },
   {
+    path: 'data-sources/onelake-tables',
+    loadComponent: () =>
+      import('./pages/data-sources/onelake-tables.page').then((module) => module.OneLakeTablesPage)
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./pages/dashboard/dashboard.page').then((module) => module.DashboardPage)

@@ -488,6 +488,10 @@ Current service endpoints (from runtime config):
 | API Chat Assistant | https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat |
 | API Prompts | https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts |
 | API Lakehouse Query | https://fabriciq-shortages-api-b3.azurewebsites.net/lakehouse/query |
+| API OneLake Tables | https://fabriciq-shortages-api-b3.azurewebsites.net/onelake/tables |
+| API OneLake Table Rows | https://fabriciq-shortages-api-b3.azurewebsites.net/onelake/tables/{tableName}/rows?page=1&pageSize=25 |
+| API OneLake CSV Download | https://fabriciq-shortages-api-b3.azurewebsites.net/onelake/tables/{tableName}/download |
+| API OneLake CSV Import | https://fabriciq-shortages-api-b3.azurewebsites.net/onelake/tables/{tableName}/import |
 | Foundry Project | https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default |
 | Swagger UI | https://fabriciq-shortages-api-b3.azurewebsites.net/docs |
 | OpenAPI JSON | https://fabriciq-shortages-api-b3.azurewebsites.net/openapi.json |
@@ -512,6 +516,10 @@ Core endpoint contracts:
 - `dataAgentPrompts`: curated prompt catalog.
 - `chatAssistant`: Foundry-backed conversational execution endpoint.
 - `lakehouseQuery`: topic-based retrieval for dataflow and analytics views.
+- `onelake/tables`: table catalog endpoint for OneLake cards (row count, schema, metadata).
+- `onelake/tables/{tableName}/rows`: paginated drill-through dataset retrieval.
+- `onelake/tables/{tableName}/download`: CSV export for selected table.
+- `onelake/tables/{tableName}/import`: CSV replace/append ingestion (append ignores duplicate existing records).
 
 Core topics powering the experience:
 - `dataflowSteps`, `mlProblems`
@@ -552,11 +560,23 @@ The UI is organized to mirror the solution flow from architecture context to ope
 - **Visualization layer**: semantic model-driven charts and KPI views for cross-functional consumption.
 - **Feedback and learning**: SPM approvals, outcome history, and learning-cycle quality trends.
 - **Power BI reports**: embedded enterprise dashboards and report drill-through alignment.
+- **Data Sources - OneLake Tables**: one card per table with record count and description, drill-through to paginated row browser, CSV download, and CSV replace/append import controls.
 
 ### AI Agents menu category
 - **Foundry Agent Layer**: runtime architecture and connectivity status context.
 - **Agent Prompt Lab (50 prompts)**: load/edit/copy/execute/history interactions backed by chat assistant endpoint.
 - **Agent Packaging**: packaging workflow and deployment readiness information.
+
+### No-data diagnostics (UI reports/charts)
+Primary causes for empty visualization/report pages:
+- API responses blocked by browser CORS when UI and API hosts differ.
+- API endpoint connectivity issues returning empty arrays.
+- Minimal/placeholder report assets with no bound visuals.
+
+Mitigations implemented:
+- FastAPI CORS middleware now allows local/dev UI origins plus configured public UI origin.
+- Integration service now includes fallback data for key chart/report topics when API payloads are empty.
+- Workflow 03 now validates report/dashboard artifacts and source OneLake CSV object presence before deploy.
 
 ## Configuration Files
 1. [fabric/config/runtime.config.json](fabric/config/runtime.config.json)
@@ -659,6 +679,8 @@ Fabric entity deployment coverage in workflow 03:
 - Notebooks from [fabric/notebooks](fabric/notebooks) are transformed and created as Fabric Notebook items.
 - Power BI reports are imported from PBIX artifacts in [fabric/reports](fabric/reports).
 - Dashboards are created from JSON definitions in [fabric/dashboards](fabric/dashboards).
+- Optional dashboard `linkedReports` metadata is validated during deploy to catch missing report dependencies early.
+- Verification phase validates required Lakehouse table registration and report/dashboard artifact presence.
 
 ## Managed Identity and RBAC
 Required identity model:

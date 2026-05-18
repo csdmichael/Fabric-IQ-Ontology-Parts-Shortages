@@ -14,7 +14,7 @@ on:
       require_powerbi_artifacts:
         required: false
         type: boolean
-        default: false
+        default: true
   workflow_dispatch:
     inputs:
       what_if:
@@ -31,7 +31,7 @@ on:
         description: "Fail if PBIX report/dashboard JSON artifacts are missing or not deployed"
         required: false
         type: boolean
-        default: false
+        default: true
   push:
     branches:
       - main
@@ -206,6 +206,31 @@ jobs:
           python scripts/generate_powerbi_reports.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/reports
           python scripts/generate_powerbi_dashboards.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/dashboards
 
+      - name: Validate Power BI artifacts and OneLake source objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d fabric/reports
+          test -d fabric/dashboards
+          REPORT_COUNT=$(find fabric/reports -maxdepth 1 \( -name '*.pbix' -o -name '*.pbir' \) | wc -l)
+          DASHBOARD_COUNT=$(find fabric/dashboards -maxdepth 1 -name '*.json' | wc -l)
+          OBJECT_COUNT=$(find fabric/output/objects -maxdepth 1 -name '*.csv' | wc -l)
+          echo "Report artifacts: ${REPORT_COUNT}"
+          echo "Dashboard artifacts: ${DASHBOARD_COUNT}"
+          echo "OneLake CSV source objects: ${OBJECT_COUNT}"
+          if [ "${REPORT_COUNT}" -lt 1 ]; then
+            echo "No report artifacts found in fabric/reports" >&2
+            exit 1
+          fi
+          if [ "${DASHBOARD_COUNT}" -lt 1 ]; then
+            echo "No dashboard artifacts found in fabric/dashboards" >&2
+            exit 1
+          fi
+          if [ "${OBJECT_COUNT}" -lt 1 ]; then
+            echo "No OneLake CSV source objects found in fabric/output/objects" >&2
+            exit 1
+          fi
+
       - name: Deploy Fabric components (what-if) [CUSTOMER-SAFE default]
         if: ${{ inputs.what_if == true }}
         shell: pwsh
@@ -223,7 +248,7 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ inputs.require_powerbi_artifacts }}" -eq "true") {
-            ./fabric/deploy/verify-fabric-state.ps1 -RequirePowerBiArtifacts
+            ./fabric/deploy/verify-fabric-state.ps1 -RequirePowerBiArtifacts -ValidateLakehouseTables -RequiredLakehouseTables @("ecc.zspm_shortages")
           } else {
-            ./fabric/deploy/verify-fabric-state.ps1
+            ./fabric/deploy/verify-fabric-state.ps1 -ValidateLakehouseTables -RequiredLakehouseTables @("ecc.zspm_shortages")
           }

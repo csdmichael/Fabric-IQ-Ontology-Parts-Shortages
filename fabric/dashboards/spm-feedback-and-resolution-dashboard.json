@@ -3,5 +3,28 @@
   "description": "Tracks SPM approvals, resolution outcomes, and feedback loop health.",
   "semanticModel": "sm_part_shortages",
   "primaryTopic": "recentFeedback",
+  "linkedReports": [
+    "spm-feedback-and-resolution-report"
+  ],
+  "visualContracts": [
+    {
+      "title": "Approved Path Distribution",
+      "chartType": "donut",
+      "topic": "recentFeedback",
+      "category": "approvedPath",
+      "value": "count"
+    },
+    {
+      "title": "Feedback by Part",
+      "chartType": "table",
+      "topic": "recentFeedback",
+      "columns": [
+        "partNumber",
+        "approvedPath",
+        "approvedBy",
+        "approvedAtUtc"
+      ]
+    }
+  ],
   "generatedBy": "scripts/generate_powerbi_dashboards.py"
 }

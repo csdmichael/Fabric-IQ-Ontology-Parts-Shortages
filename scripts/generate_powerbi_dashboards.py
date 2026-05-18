@@ -13,12 +13,22 @@ def _slug(name: str) -> str:
     return "".join(ch.lower() if ch.isalnum() else "-" for ch in name).strip("-")
 
 
-def _dashboard_payload(name: str, description: str, semantic_model: str, primary_topic: str) -> dict:
+def _dashboard_payload(
+    *,
+    name: str,
+    description: str,
+    semantic_model: str,
+    primary_topic: str,
+    linked_reports: list[str],
+    visual_contracts: list[dict],
+) -> dict:
     return {
         "displayName": name,
         "description": description,
         "semanticModel": semantic_model,
         "primaryTopic": primary_topic,
+        "linkedReports": linked_reports,
+        "visualContracts": visual_contracts,
         "generatedBy": "scripts/generate_powerbi_dashboards.py",
     }
 
@@ -52,12 +62,45 @@ def main() -> None:
             description="Executive overview of critical shortages, exposure, and recommendation outcomes.",
             semantic_model=semantic_model_name,
             primary_topic="predictionsInsights",
+            linked_reports=["shortages-executive-report"],
+            visual_contracts=[
+                {
+                    "title": "Risk by Part",
+                    "chartType": "bar",
+                    "topic": "predictionsInsights",
+                    "x": "partNumber",
+                    "y": "risk",
+                },
+                {
+                    "title": "Forecast vs Risk",
+                    "chartType": "line",
+                    "topic": "predictionsInsights",
+                    "x": "partNumber",
+                    "series": ["forecastRate", "risk"],
+                },
+            ],
         ),
         _dashboard_payload(
             name="SPM Feedback and Resolution Dashboard",
             description="Tracks SPM approvals, resolution outcomes, and feedback loop health.",
             semantic_model=semantic_model_name,
             primary_topic="recentFeedback",
+            linked_reports=["spm-feedback-and-resolution-report"],
+            visual_contracts=[
+                {
+                    "title": "Approved Path Distribution",
+                    "chartType": "donut",
+                    "topic": "recentFeedback",
+                    "category": "approvedPath",
+                    "value": "count",
+                },
+                {
+                    "title": "Feedback by Part",
+                    "chartType": "table",
+                    "topic": "recentFeedback",
+                    "columns": ["partNumber", "approvedPath", "approvedBy", "approvedAtUtc"],
+                },
+            ],
         ),
     ]
 

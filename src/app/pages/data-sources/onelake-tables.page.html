@@ -1,0 +1,117 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Data Sources</p>
+          <h1>OneLake Tables</h1>
+          <p>Browse curated OneLake tables, inspect paged rows, and import CSV in replace or append mode.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (!selectedTable) {
+      <ion-row>
+        @for (table of tables; track table.tableName) {
+          <ion-col size="12" sizeMd="6" sizeXl="4">
+            <ion-card class="table-card" button="true" (click)="openTable(table)">
+              <ion-card-header>
+                <ion-card-subtitle>{{ table.fileName }}</ion-card-subtitle>
+                <ion-card-title>{{ table.tableName }}</ion-card-title>
+              </ion-card-header>
+              <ion-card-content>
+                <p>{{ table.description }}</p>
+                <ion-chip color="primary">Rows: {{ table.rowCount }}</ion-chip>
+                <ion-chip color="secondary">Columns: {{ table.columns.length }}</ion-chip>
+                <p class="meta">Updated: {{ table.updatedAtUtc | date : 'medium' }}</p>
+              </ion-card-content>
+            </ion-card>
+          </ion-col>
+        }
+      </ion-row>
+
+      @if (!tables.length && !isBusy) {
+        <ion-row>
+          <ion-col size="12">
+            <ion-card>
+              <ion-card-content>
+                <ion-text color="warning">No OneLake table metadata was returned. Check API/CORS and deployment artifacts.</ion-text>
+              </ion-card-content>
+            </ion-card>
+          </ion-col>
+        </ion-row>
+      }
+    }
+
+    @if (selectedTable) {
+      <ion-row>
+        <ion-col size="12" sizeXl="3">
+          <ion-card>
+            <ion-card-header>
+              <ion-card-title>Table Actions</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <ion-button expand="block" fill="outline" (click)="goBackToCards()">Back to OneLake Tables</ion-button>
+              <ion-button expand="block" [href]="getDownloadUrl()" target="_blank" rel="noopener noreferrer">Download CSV</ion-button>
+
+              <ion-item lines="none">
+                <ion-label>Import Mode</ion-label>
+              </ion-item>
+              <div class="mode-wrap">
+                <ion-button [fill]="selectedUploadMode === 'append' ? 'solid' : 'outline'" (click)="selectedUploadMode = 'append'">Append (ignore duplicates)</ion-button>
+                <ion-button [fill]="selectedUploadMode === 'replace' ? 'solid' : 'outline'" color="warning" (click)="selectedUploadMode = 'replace'">Replace table data</ion-button>
+              </div>
+
+              <label class="csv-upload">
+                <span>Import CSV</span>
+                <input type="file" accept=".csv" (change)="onFileSelected($event)" />
+              </label>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <ion-col size="12" sizeXl="9">
+          <ion-card>
+            <ion-card-header>
+              <ion-card-title>{{ selectedTable.tableName }}</ion-card-title>
+              <ion-card-subtitle>
+                Page {{ tableRows?.page ?? 1 }} of {{ tableRows?.totalPages ?? 1 }} | Total Rows: {{ tableRows?.totalRows ?? 0 }}
+              </ion-card-subtitle>
+            </ion-card-header>
+            <ion-card-content>
+              @if (tableRows?.rows?.length) {
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        @for (column of tableRows?.columns ?? []; track column) {
+                          <th>{{ column }}</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of tableRows?.rows ?? []; track $index) {
+                        <tr>
+                          @for (column of tableRows?.columns ?? []; track column) {
+                            <td>{{ row[column] }}</td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <ion-text color="medium">No rows available for this page.</ion-text>
+              }
+
+              <div class="pager">
+                <ion-button fill="outline" [disabled]="!tableRows || tableRows.page <= 1 || isBusy" (click)="previousPage()">Previous</ion-button>
+                <ion-button fill="outline" [disabled]="!tableRows || tableRows.page >= tableRows.totalPages || isBusy" (click)="nextPage()">Next</ion-button>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+  </ion-grid>
+</ion-content>

@@ -94,6 +94,9 @@ PROMPT 10 - DATA DRIVEN PAGES
 PROMPT 11 - POWER BI INTEGRATION
 "Implement Power BI reports page with embed URLs loaded from API/config and part-level drill-through filtering from predictions."
 
+PROMPT 11A - ONE LAKE TABLES DATA SOURCES UX
+"Add a left-menu Data Sources category with OneLake Tables page. Render one ion-card per OneLake table with row count and table description. On click, drill into paginated row view with Back action, CSV download, CSV import-replace, and CSV import-append where duplicate records are ignored."
+
 PROMPT 12 - AGENT LAYER IN UI
 "Add AI Agents category in left menu and create dedicated agent prompt workspace page with editable prompt textbox, copy action, execute action against chat assistant endpoint, and prompt history panel."
 
@@ -120,6 +123,9 @@ PROMPT 19 - DIAGRAM VISIBILITY
 
 PROMPT 20 - VERIFICATION LOOP
 "Run build/test/validation loop: compile Python modules, build Angular app, lint/parse workflow YAML, and validate config contracts. Fix issues and rerun until clean."
+
+PROMPT 20A - NO-DATA DIAGNOSTICS
+"Diagnose why UI visual/report pages render no data. Validate API reachability, CORS policy, endpoint configuration, topic payloads, and fallback behavior. Implement resilient fallback data so pages still visualize key metrics when APIs are unavailable."
 
 PROMPT 21 - HANDOFF PACKAGE
 "Produce customer handoff checklist: config values to set, required secrets, required RBAC roles, data topic contract list, workflow execution order, and smoke-test steps."

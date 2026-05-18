@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 from datetime import UTC, datetime
@@ -10,13 +12,26 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
 PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
+ONELAKE_OBJECTS_DIR = ROOT / "fabric" / "output" / "objects"
+
+TABLE_DESCRIPTION_HINTS: dict[str, str] = {
+    "ecc": "Operational SAP ECC transactional records used for shortages and execution telemetry.",
+    "mdm": "Master data records for suppliers, materials, and core planning entities.",
+    "cdm": "Curated data-model outputs prepared for analytics and executive consumption.",
+    "scm": "Supply chain management datasets including purchase order and logistics context.",
+    "eng": "Engineering datasets used for BOM and quality correlation insights.",
+    "quality": "Quality events and defect streams used in shortage risk enrichment.",
+    "plan": "Planning model extracts used for shortage scenario projection and scheduling.",
+}
 
 
 def _utc_now_iso() -> str:
@@ -136,6 +151,129 @@ def _extract_chat_response(payload: dict[str, Any]) -> str:
     return "Foundry response did not include choices.message.content"
 
 
+def _allowed_cors_origins() -> list[str]:
+    configured = str(os.getenv("UI_PUBLIC_BASE_URL", "")).strip()
+    defaults = [
+        "http://localhost:8100",
+        "http://localhost:4200",
+        "https://fabriciq-shortages-ui-b3.azurewebsites.net",
+    ]
+    if configured:
+        defaults.append(configured)
+    return defaults
+
+
+def _table_name_for_path(path: Path) -> str:
+    return path.stem.strip().lower()
+
+
+def _table_description(table_name: str) -> str:
+    prefix = table_name.split(".", 1)[0] if "." in table_name else table_name.split("_", 1)[0]
+    return TABLE_DESCRIPTION_HINTS.get(prefix.lower(), "OneLake table used by Fabric IQ analytics and agent workflows.")
+
+
+def _get_table_files() -> list[Path]:
+    if not ONELAKE_OBJECTS_DIR.exists():
+        return []
+    files = [path for path in ONELAKE_OBJECTS_DIR.glob("*.csv") if path.is_file()]
+    files.sort(key=lambda path: path.name.lower())
+    return files
+
+
+def _resolve_table_file(table_name: str) -> Path:
+    normalized = table_name.strip().lower()
+    if not normalized:
+        raise HTTPException(status_code=400, detail="tableName is required.")
+
+    for path in _get_table_files():
+        if _table_name_for_path(path) == normalized:
+            return path
+
+    raise HTTPException(status_code=404, detail=f"OneLake table CSV was not found for '{table_name}'.")
+
+
+def _read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        columns = [str(item) for item in (reader.fieldnames or []) if item is not None]
+        rows: list[dict[str, str]] = []
+        for row in reader:
+            normalized_row: dict[str, str] = {}
+            for key in columns:
+                value = row.get(key)
+                normalized_row[key] = "" if value is None else str(value)
+            rows.append(normalized_row)
+    return columns, rows
+
+
+def _count_csv_rows(path: Path) -> tuple[int, list[str]]:
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        columns = [str(item) for item in (reader.fieldnames or []) if item is not None]
+        count = sum(1 for _ in reader)
+    return count, columns
+
+
+def _append_or_replace_table(*, table_path: Path, upload_content: bytes, mode: str) -> dict[str, int]:
+    parsed_mode = mode.strip().lower()
+    if parsed_mode not in {"replace", "append"}:
+        raise HTTPException(status_code=400, detail="mode must be either 'replace' or 'append'.")
+
+    upload_text = upload_content.decode("utf-8-sig")
+    incoming_reader = csv.DictReader(io.StringIO(upload_text))
+    incoming_columns = [str(item) for item in (incoming_reader.fieldnames or []) if item is not None]
+    if not incoming_columns:
+        raise HTTPException(status_code=400, detail="Uploaded CSV must include a header row.")
+
+    incoming_rows: list[dict[str, str]] = []
+    for row in incoming_reader:
+        normalized_row: dict[str, str] = {}
+        for key in incoming_columns:
+            value = row.get(key)
+            normalized_row[key] = "" if value is None else str(value)
+        incoming_rows.append(normalized_row)
+
+    if parsed_mode == "replace":
+        existing_rows: list[dict[str, str]] = []
+        output_columns = incoming_columns
+    else:
+        output_columns, existing_rows = _read_csv_rows(table_path)
+        if output_columns != incoming_columns:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "CSV schema mismatch for append mode. "
+                    f"Expected columns: {output_columns}, uploaded columns: {incoming_columns}."
+                ),
+            )
+
+    existing_keys = {
+        tuple(existing_row.get(column, "") for column in output_columns)
+        for existing_row in existing_rows
+    }
+
+    inserted = 0
+    for incoming_row in incoming_rows:
+        row_key = tuple(incoming_row.get(column, "") for column in output_columns)
+        if row_key in existing_keys:
+            continue
+        existing_rows.append(incoming_row)
+        existing_keys.add(row_key)
+        inserted += 1
+
+    with table_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=output_columns)
+        writer.writeheader()
+        writer.writerows(existing_rows)
+
+    return {
+        "rowsInUpload": len(incoming_rows),
+        "rowsInserted": inserted,
+        "rowsIgnored": len(incoming_rows) - inserted,
+        "finalRowCount": len(existing_rows),
+    }
+
+
 class PromptRequest(BaseModel):
     prompt: str = Field(min_length=1)
     sessionId: str | None = None
@@ -160,6 +298,25 @@ class FeedbackEntry(BaseModel):
     approvedAtUtc: str = Field(min_length=1)
 
 
+class OneLakeTableSummary(BaseModel):
+    tableName: str
+    fileName: str
+    description: str
+    rowCount: int
+    columns: list[str]
+    updatedAtUtc: str
+
+
+class OneLakeTableRowsResponse(BaseModel):
+    tableName: str
+    page: int
+    pageSize: int
+    totalRows: int
+    totalPages: int
+    columns: list[str]
+    rows: list[dict[str, str]]
+
+
 app = FastAPI(
     title="Fabric IQ Shortages API",
     version="1.0.0",
@@ -170,6 +327,14 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_cors_origins(),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -247,6 +412,36 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             return [row for row in rows if str(row.get("partNumber", "")).lower() == lower]
         return rows
 
+    reports_dir = ROOT / "fabric" / "reports"
+    dashboards_dir = ROOT / "fabric" / "dashboards"
+    power_bi_group_url = str(os.getenv("POWERBI_GROUP_URL", "https://app.powerbi.com/")).strip() or "https://app.powerbi.com/"
+
+    power_bi_assets: list[dict[str, Any]] = []
+    if reports_dir.exists():
+        for report_path in sorted(reports_dir.glob("*.pbir")):
+            report_title = report_path.stem.replace("-", " ").title()
+            power_bi_assets.append(
+                {
+                    "title": f"Report: {report_title}",
+                    "description": "Fabric report definition available for deployment. Open workspace link to validate visuals and data bindings.",
+                    "embedUrl": power_bi_group_url,
+                }
+            )
+    if dashboards_dir.exists():
+        for dashboard_path in sorted(dashboards_dir.glob("*.json")):
+            try:
+                parsed = json.loads(dashboard_path.read_text(encoding="utf-8"))
+                dashboard_title = str(parsed.get("displayName") or parsed.get("name") or dashboard_path.stem)
+            except Exception:
+                dashboard_title = dashboard_path.stem.replace("-", " ").title()
+            power_bi_assets.append(
+                {
+                    "title": f"Dashboard: {dashboard_title}",
+                    "description": "Dashboard artifact detected. After deployment, pin report visuals into this dashboard to surface live metrics.",
+                    "embedUrl": power_bi_group_url,
+                }
+            )
+
     fallback: dict[str, list[dict[str, Any]]] = {
         "dataflowSteps": [
             {"id": "01", "title": "Validate", "summary": "Validate code and config", "details": ["UI build", "Python compile", "Workflow lint"]},
@@ -293,21 +488,83 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             {"week": "W-2", "precision": 0.9, "recall": 0.83, "approvedRate": 0.76},
             {"week": "W-1", "precision": 0.92, "recall": 0.84, "approvedRate": 0.79},
         ],
-        "powerBiAssets": [
-            {
-                "title": "Shortage Severity Overview",
-                "description": "Severity trend and exposure by plant and supplier.",
-                "embedUrl": "https://app.powerbi.com/",
-            },
-            {
-                "title": "Recommendation Outcome Tracker",
-                "description": "Approved-path performance and closure outcomes.",
-                "embedUrl": "https://app.powerbi.com/",
-            },
-        ],
+        "powerBiAssets": power_bi_assets,
     }
 
     return fallback.get(topic, [])
+
+
+@app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
+def list_onelake_tables() -> list[OneLakeTableSummary]:
+    summaries: list[OneLakeTableSummary] = []
+    for table_file in _get_table_files():
+        row_count, columns = _count_csv_rows(table_file)
+        updated_at = datetime.fromtimestamp(table_file.stat().st_mtime, tz=UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        table_name = _table_name_for_path(table_file)
+        summaries.append(
+            OneLakeTableSummary(
+                tableName=table_name,
+                fileName=table_file.name,
+                description=_table_description(table_name),
+                rowCount=row_count,
+                columns=columns,
+                updatedAtUtc=updated_at,
+            )
+        )
+    return summaries
+
+
+@app.get("/onelake/tables/{table_name}/rows", response_model=OneLakeTableRowsResponse)
+def get_onelake_table_rows(table_name: str, page: int = 1, pageSize: int = 25) -> OneLakeTableRowsResponse:
+    safe_page = max(1, page)
+    safe_page_size = min(200, max(5, pageSize))
+    table_path = _resolve_table_file(table_name)
+
+    columns, rows = _read_csv_rows(table_path)
+    total_rows = len(rows)
+    total_pages = max(1, (total_rows + safe_page_size - 1) // safe_page_size)
+    if safe_page > total_pages:
+        safe_page = total_pages
+
+    start_index = (safe_page - 1) * safe_page_size
+    end_index = start_index + safe_page_size
+    page_rows = rows[start_index:end_index]
+
+    return OneLakeTableRowsResponse(
+        tableName=_table_name_for_path(table_path),
+        page=safe_page,
+        pageSize=safe_page_size,
+        totalRows=total_rows,
+        totalPages=total_pages,
+        columns=columns,
+        rows=page_rows,
+    )
+
+
+@app.get("/onelake/tables/{table_name}/download")
+def download_onelake_table(table_name: str) -> FileResponse:
+    table_path = _resolve_table_file(table_name)
+    return FileResponse(path=table_path, media_type="text/csv", filename=table_path.name)
+
+
+@app.post("/onelake/tables/{table_name}/import")
+async def import_onelake_table_csv(
+    table_name: str,
+    file: UploadFile = File(...),
+    mode: str = Form("append"),
+) -> dict[str, Any]:
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only CSV files are supported for import.")
+
+    table_path = _resolve_table_file(table_name)
+    content = await file.read()
+    stats = _append_or_replace_table(table_path=table_path, upload_content=content, mode=mode)
+    return {
+        "status": "ok",
+        "tableName": _table_name_for_path(table_path),
+        "mode": mode.strip().lower(),
+        **stats,
+    }
 
 
 @app.get("/lakehouse/query")

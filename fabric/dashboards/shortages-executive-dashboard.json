@@ -3,5 +3,27 @@
   "description": "Executive overview of critical shortages, exposure, and recommendation outcomes.",
   "semanticModel": "sm_part_shortages",
   "primaryTopic": "predictionsInsights",
+  "linkedReports": [
+    "shortages-executive-report"
+  ],
+  "visualContracts": [
+    {
+      "title": "Risk by Part",
+      "chartType": "bar",
+      "topic": "predictionsInsights",
+      "x": "partNumber",
+      "y": "risk"
+    },
+    {
+      "title": "Forecast vs Risk",
+      "chartType": "line",
+      "topic": "predictionsInsights",
+      "x": "partNumber",
+      "series": [
+        "forecastRate",
+        "risk"
+      ]
+    }
+  ],
   "generatedBy": "scripts/generate_powerbi_dashboards.py"
 }

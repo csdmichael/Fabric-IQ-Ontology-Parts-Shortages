@@ -1044,6 +1044,21 @@ if (Test-Path -Path $dashboardsDir) {
             try {
                 $dashboardDefinition = Get-Content -Path $dashboardFile.FullName -Raw | ConvertFrom-Json
                 $dashboardName = if ($dashboardDefinition.displayName) { [string]$dashboardDefinition.displayName } elseif ($dashboardDefinition.name) { [string]$dashboardDefinition.name } else { [System.IO.Path]::GetFileNameWithoutExtension($dashboardFile.Name) }
+                if ($dashboardDefinition.PSObject.Properties.Name -contains "linkedReports") {
+                    foreach ($linkedReport in @($dashboardDefinition.linkedReports)) {
+                        $linkedReportName = [string]$linkedReport
+                        if ([string]::IsNullOrWhiteSpace($linkedReportName)) {
+                            continue
+                        }
+
+                        $reportExisting = Invoke-RestMethod -Method Get -Uri "https://api.powerbi.com/v1.0/myorg/groups/$($target.workspaceId)/reports" -Headers @{ Authorization = "Bearer $token" }
+                        $match = $reportExisting.value | Where-Object { $_.name -eq $linkedReportName -or $_.name -eq ($linkedReportName -replace "-", " ") } | Select-Object -First 1
+                        if ($null -eq $match) {
+                            Write-Warning "Dashboard '$dashboardName' references linked report '$linkedReportName' but the report is not present in workspace yet."
+                        }
+                    }
+                }
+
                 Ensure-PowerBiDashboard -WorkspaceId $target.workspaceId -DashboardName $dashboardName -Token $token -DryRun $dryRun
             } catch {
                 $artifactItemDeploymentWarnings += "Dashboard definition '$($dashboardFile.Name)' could not be applied. $($_.Exception.Message)"

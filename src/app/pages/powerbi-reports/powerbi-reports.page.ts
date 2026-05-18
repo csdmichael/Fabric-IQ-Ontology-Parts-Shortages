@@ -4,7 +4,12 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { AppConfigService } from '../../services/app-config.service';
-import { IntegrationDataService, PowerBiAsset } from '../../services/integration-data.service';
+import {
+  FeedbackCyclePoint,
+  IntegrationDataService,
+  InsightPrediction,
+  PowerBiAsset
+} from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
 
 @Component({
@@ -24,6 +29,8 @@ export class PowerBiReportsPage implements OnInit {
 
   protected assets: ReadonlyArray<PowerBiAsset> = [];
   protected selectedPart: string | null = null;
+  protected predictions: ReadonlyArray<InsightPrediction> = [];
+  protected feedbackPoints: ReadonlyArray<FeedbackCyclePoint> = [];
 
   async ngOnInit(): Promise<void> {
     const partFromRoute: string | null = this.route.snapshot.queryParamMap.get('part');
@@ -34,6 +41,8 @@ export class PowerBiReportsPage implements OnInit {
     }
 
     this.assets = await this.integrationService.getPowerBiAssets(this.selectedPart ?? undefined);
+    this.predictions = await this.integrationService.getPredictionsInsights();
+    this.feedbackPoints = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
   }
 
   protected trustedEmbedUrl(url: string): SafeResourceUrl {
