@@ -119,15 +119,35 @@ jobs:
 
           KUDU_BASE="https://${APP_NAME}.scm.azurewebsites.net"
 
+          # Ensure Linux Python runtime is correct so Oryx picks 3.12 (auto-detection can pick the wrong version).
           az webapp config set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
-            --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker"
+            --linux-fx-version "PYTHON|3.12" \
+            --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker" >/dev/null
 
-          az webapp config appsettings set \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800
+          # Only update app settings if they differ to avoid an extra worker restart that races with Kudu OneDeploy.
+          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
+          current_settings_json="$(az webapp config appsettings list --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
+          needs_update="false"
+          for kv in $desired_settings; do
+            key="${kv%%=*}"
+            val="${kv#*=}"
+            current_val="$(printf '%s' "$current_settings_json" | python -c "import json,sys; d=json.load(sys.stdin); print(next((x['value'] for x in d if x['name']=='${key}'), ''))")"
+            if [ "$current_val" != "$val" ]; then
+              needs_update="true"
+              break
+            fi
+          done
+          if [ "$needs_update" = "true" ]; then
+            echo "Updating app settings (current values differ from desired)."
+            az webapp config appsettings set \
+              --name "$APP_NAME" \
+              --resource-group "$RG_NAME" \
+              --settings $desired_settings >/dev/null
+          else
+            echo "App settings already current; skipping update."
+          fi
 
           creds_json="$(az webapp deployment list-publishing-credentials --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
           KUDU_USER="$(printf '%s' "$creds_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("publishingUserName", ""))')"
@@ -155,11 +175,34 @@ jobs:
             echo
           }
 
+          wait_for_kudu() {
+            # The Kudu/SCM site must be reachable before OneDeploy or we get 502.
+            for i in $(seq 1 30); do
+              code="$(curl -sS -o /dev/null -w '%{http_code}' -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments?\$top=1" || true)"
+              if [ "$code" = "200" ]; then
+                echo "Kudu reachable (status $code) on poll $i."
+                return 0
+              fi
+              echo "Kudu not ready yet (status: ${code:-n/a}); waiting 10s..."
+              sleep 10
+            done
+            echo "Kudu did not become reachable in time."
+            return 1
+          }
+
+          # Stop the app once before deploying so the worker is not holding file locks or crash-looping
+          # during the OneDeploy call. We will start it again after the deploy succeeds.
+          echo "Stopping web app to ensure a clean OneDeploy push..."
+          az webapp stop --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null
+
+          # Make sure SCM/Kudu is warm before invoking OneDeploy to avoid 502s on cold SCM.
+          wait_for_kudu || true
+
           max_attempts=3
+          deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
             echo "Deploy attempt $attempt/$max_attempts"
 
-            az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" || true
             cleanup_stuck_kudu_deployment
 
             if az webapp deploy \
@@ -167,9 +210,29 @@ jobs:
               --resource-group "$RG_NAME" \
               --src-path "$PACKAGE_PATH" \
               --type zip \
+              --async true \
+              --track-status false \
               --clean true; then
-              echo "Deployment succeeded on attempt $attempt"
-              exit 0
+              echo "OneDeploy push accepted on attempt $attempt; polling Kudu for completion..."
+              # Poll Kudu deployments/latest until status==4 (success) or failure.
+              for poll in $(seq 1 120); do
+                latest_json="$(curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true)"
+                latest_status="$(printf '%s' "$latest_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
+                latest_complete="$(printf '%s' "$latest_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("complete",""))' 2>/dev/null || true)"
+                if [ "$latest_status" = "4" ]; then
+                  echo "Kudu reports deployment succeeded."
+                  deploy_ok="true"
+                  break
+                fi
+                if [ "$latest_status" = "3" ] || [ "$latest_complete" = "True" -a "$latest_status" != "4" ]; then
+                  echo "Kudu reports deployment failed."
+                  break
+                fi
+                sleep 10
+              done
+              if [ "$deploy_ok" = "true" ]; then
+                break
+              fi
             fi
 
             echo "Deployment attempt $attempt failed. Latest Kudu deployment status:"
@@ -177,11 +240,18 @@ jobs:
 
             if [ "$attempt" -lt "$max_attempts" ]; then
               echo "Retrying deployment after cleanup..."
+              sleep 15
             fi
           done
 
-          echo "Deployment failed after $max_attempts attempts."
-          exit 1
+          echo "Starting web app..."
+          az webapp start --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null
+
+          if [ "$deploy_ok" != "true" ]; then
+            echo "Deployment failed after $max_attempts attempts."
+            exit 1
+          fi
+          echo "Deployment succeeded."
 
       - name: Verify API health after deployment
         if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}

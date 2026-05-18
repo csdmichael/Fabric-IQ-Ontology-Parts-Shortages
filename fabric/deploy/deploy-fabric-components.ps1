@@ -333,6 +333,41 @@ function Ensure-FabricItemWithDefinitionParts {
     throw "Unexpected response while creating $Type '$DisplayName'. HTTP status: $($response.StatusCode)"
 }
 
+function Update-FabricItemDefinitionParts {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$ItemId,
+        [Parameter(Mandatory = $true)][string]$Token,
+        [Parameter(Mandatory = $true)][object[]]$DefinitionParts,
+        [string]$DisplayContext = "",
+        [int]$OperationTimeoutSeconds = 900
+    )
+
+    $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items/$ItemId/updateDefinition?updateMetadata=False"
+    $body = @{
+        definition = @{
+            parts = $DefinitionParts
+        }
+    }
+
+    $response = Invoke-PowerBiApiRaw -Method "POST" -Url $url -Token $Token -Body $body
+    if (($response.StatusCode -eq 200) -or ($response.StatusCode -eq 201)) {
+        Write-Host "Updated definition: $DisplayContext" -ForegroundColor Cyan
+        return
+    }
+
+    if ($response.StatusCode -eq 202) {
+        $operationUrl = Resolve-FabricOperationUrl -Response $response -WorkspaceId $WorkspaceId
+        if (-not [string]::IsNullOrWhiteSpace([string]$operationUrl)) {
+            Wait-FabricOperation -OperationUrl $operationUrl -Token $Token -TimeoutSeconds $OperationTimeoutSeconds | Out-Null
+            Write-Host "Updated definition: $DisplayContext" -ForegroundColor Cyan
+            return
+        }
+    }
+
+    throw "Unexpected response while updating definition for $DisplayContext. HTTP status: $($response.StatusCode)"
+}
+
 function New-SemanticModelDefinitionParts {
     param(
         [Parameter(Mandatory = $true)][string]$SemanticModelPath,
@@ -490,7 +525,17 @@ function Try-Ensure-SemanticModelItem {
 
     try {
         $parts = New-SemanticModelDefinitionParts -SemanticModelPath $SemanticModelPath -SemanticModelName $SemanticModelName
-        Ensure-FabricItemWithDefinitionParts -WorkspaceId $WorkspaceId -DisplayName $SemanticModelName -Type "SemanticModel" -Token $Token -DefinitionParts $parts -DryRun $DryRun | Out-Null
+        $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $SemanticModelName -Type "SemanticModel" -Token $Token
+        if ($null -ne $existing) {
+            if ($DryRun) {
+                Write-Host "[WhatIf] Would update SemanticModel '$SemanticModelName' definition ($($parts.Count) part(s))" -ForegroundColor Yellow
+            } else {
+                Write-Host "Updating definition: SemanticModel '$SemanticModelName' (id: $($existing.id))" -ForegroundColor Cyan
+                Update-FabricItemDefinitionParts -WorkspaceId $WorkspaceId -ItemId ([string]$existing.id) -Token $Token -DefinitionParts $parts -DisplayContext "SemanticModel '$SemanticModelName'"
+            }
+        } else {
+            Ensure-FabricItemWithDefinitionParts -WorkspaceId $WorkspaceId -DisplayName $SemanticModelName -Type "SemanticModel" -Token $Token -DefinitionParts $parts -DryRun $DryRun | Out-Null
+        }
         return $true
     } catch {
         Write-Warning "Could not deploy SemanticModel '$SemanticModelName' from '$SemanticModelPath'. $($_.Exception.Message)"
@@ -687,17 +732,6 @@ function Ensure-FabricReportFromPbir {
         [bool]$DryRun
     )
 
-    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $ReportName -Type "Report" -Token $Token
-    if ($null -ne $existing) {
-        Write-Host "Exists: Report '$ReportName' (id: $($existing.id))" -ForegroundColor Green
-        return
-    }
-
-    if ($DryRun) {
-        Write-Host "[WhatIf] Would create Report '$ReportName' from PBIR definition $PbirPath" -ForegroundColor Yellow
-        return
-    }
-
     if (-not (Test-Path -Path $PbirPath)) {
         throw "PBIR report definition file not found: $PbirPath"
     }
@@ -706,82 +740,111 @@ function Ensure-FabricReportFromPbir {
         throw "SemanticModelId is required to materialize PBIR report '$ReportName'."
     }
 
-    $pbirText = Get-Content -Path $PbirPath -Raw
-    $pbirText = $pbirText.Replace("__SEMANTIC_MODEL_ID__", $SemanticModelId)
-    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pbirText))
-
-    $reportJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".report.json")
-    $reportJsonText = ""
-    if (Test-Path -Path $reportJsonPath) {
-        $reportJsonText = Get-Content -Path $reportJsonPath -Raw
-    } else {
-        Write-Warning "Companion report definition file not found for '$ReportName': $reportJsonPath"
-    }
-
+    $pbirText = (Get-Content -Path $PbirPath -Raw).Replace("__SEMANTIC_MODEL_ID__", $SemanticModelId)
     $parts = @(
         @{
             path = "definition.pbir"
-            payload = $payload
+            payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pbirText))
             payloadType = "InlineBase64"
         }
     )
+
+    $reportJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".report.json")
+    if (Test-Path -Path $reportJsonPath) {
+        $reportJsonText = Get-Content -Path $reportJsonPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($reportJsonText)) {
+            $parts += @{
+                path = "definition/report.json"
+                payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($reportJsonText))
+                payloadType = "InlineBase64"
+            }
+        }
+    } else {
+        Write-Warning "Companion report definition file not found for '$ReportName': $reportJsonPath"
+    }
 
     $versionJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".version.json")
     if (Test-Path -Path $versionJsonPath) {
         $versionJsonText = Get-Content -Path $versionJsonPath -Raw
         if (-not [string]::IsNullOrWhiteSpace($versionJsonText)) {
-            $versionPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($versionJsonText))
             $parts += @{
                 path = "definition/version.json"
-                payload = $versionPayload
+                payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($versionJsonText))
                 payloadType = "InlineBase64"
             }
         }
     }
 
-    $pagesJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".pages.json")
-    $pageJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".page.json")
-    $activePageName = "ReportSection"
-    if (Test-Path -Path $pagesJsonPath) {
-        $pagesJsonText = Get-Content -Path $pagesJsonPath -Raw
-        if (-not [string]::IsNullOrWhiteSpace($pagesJsonText)) {
-            try {
-                $pagesJson = $pagesJsonText | ConvertFrom-Json
-                if (-not [string]::IsNullOrWhiteSpace([string]$pagesJson.activePageName)) {
-                    $activePageName = [string]$pagesJson.activePageName
+    # Preferred layout: a sibling `<basename>.pages/` directory containing the full page/visual tree.
+    # Files inside become PBIR parts under `definition/pages/<relative-path>`.
+    $pagesDir = [System.IO.Path]::ChangeExtension($PbirPath, $null).TrimEnd('.') + ".pages"
+    $usedPagesDir = $false
+    if (Test-Path -Path $pagesDir -PathType Container) {
+        $pageFiles = Get-ChildItem -Path $pagesDir -File -Recurse
+        foreach ($pf in $pageFiles) {
+            $rel = $pf.FullName.Substring($pagesDir.Length).TrimStart('\','/').Replace('\','/')
+            $content = Get-Content -Path $pf.FullName -Raw
+            if ([string]::IsNullOrWhiteSpace($content)) { continue }
+            $parts += @{
+                path = "definition/pages/$rel"
+                payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($content))
+                payloadType = "InlineBase64"
+            }
+            $usedPagesDir = $true
+        }
+    }
+
+    # Legacy/fallback flat layout: <basename>.pages.json + <basename>.page.json
+    if (-not $usedPagesDir) {
+        $pagesJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".pages.json")
+        $pageJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".page.json")
+        $activePageName = "ReportSection"
+        if (Test-Path -Path $pagesJsonPath) {
+            $pagesJsonText = Get-Content -Path $pagesJsonPath -Raw
+            if (-not [string]::IsNullOrWhiteSpace($pagesJsonText)) {
+                try {
+                    $pagesJson = $pagesJsonText | ConvertFrom-Json
+                    if (-not [string]::IsNullOrWhiteSpace([string]$pagesJson.activePageName)) {
+                        $activePageName = [string]$pagesJson.activePageName
+                    }
+                } catch {
+                    Write-Warning "Could not parse pages metadata for '$ReportName': $pagesJsonPath"
                 }
-            } catch {
-                Write-Warning "Could not parse pages metadata for '$ReportName': $pagesJsonPath"
-            }
 
-            $pagesPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pagesJsonText))
-            $parts += @{
-                path = "definition/pages/pages.json"
-                payload = $pagesPayload
-                payloadType = "InlineBase64"
+                $parts += @{
+                    path = "definition/pages/pages.json"
+                    payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pagesJsonText))
+                    payloadType = "InlineBase64"
+                }
             }
         }
-    }
 
-    if (Test-Path -Path $pageJsonPath) {
-        $pageJsonText = Get-Content -Path $pageJsonPath -Raw
-        if (-not [string]::IsNullOrWhiteSpace($pageJsonText)) {
-            $pagePayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pageJsonText))
-            $parts += @{
-                path = "definition/pages/$activePageName/page.json"
-                payload = $pagePayload
-                payloadType = "InlineBase64"
+        if (Test-Path -Path $pageJsonPath) {
+            $pageJsonText = Get-Content -Path $pageJsonPath -Raw
+            if (-not [string]::IsNullOrWhiteSpace($pageJsonText)) {
+                $parts += @{
+                    path = "definition/pages/$activePageName/page.json"
+                    payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pageJsonText))
+                    payloadType = "InlineBase64"
+                }
             }
         }
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($reportJsonText)) {
-        $reportPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($reportJsonText))
-        $parts += @{
-            path = "definition/report.json"
-            payload = $reportPayload
-            payloadType = "InlineBase64"
+    $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $ReportName -Type "Report" -Token $Token
+    if ($null -ne $existing) {
+        if ($DryRun) {
+            Write-Host "[WhatIf] Would update Report '$ReportName' definition ($($parts.Count) part(s))" -ForegroundColor Yellow
+            return
         }
+        Write-Host "Updating definition: Report '$ReportName' (id: $($existing.id))" -ForegroundColor Cyan
+        Update-FabricItemDefinitionParts -WorkspaceId $WorkspaceId -ItemId ([string]$existing.id) -Token $Token -DefinitionParts $parts -DisplayContext "Report '$ReportName'" -OperationTimeoutSeconds 240
+        return
+    }
+
+    if ($DryRun) {
+        Write-Host "[WhatIf] Would create Report '$ReportName' from PBIR definition $PbirPath ($($parts.Count) part(s))" -ForegroundColor Yellow
+        return
     }
 
     $body = @{
@@ -1059,7 +1122,56 @@ if ([string]::IsNullOrWhiteSpace($semanticModelName)) {
 }
 
 Write-Host "Deploying semantic model item..." -ForegroundColor Cyan
-$semanticDeployed = Try-Ensure-SemanticModelItem -WorkspaceId $target.workspaceId -SemanticModelName $semanticModelName -SemanticModelPath $semanticModelPath -Token $token -DryRun $dryRun
+
+# Build a Direct Lake model.bim bound to the live Lakehouse SQL endpoint so the
+# semantic model returns real data when reports query it.
+$directLakeModelBim = Join-Path $artifactRoot "semantic-model/model.bim"
+$directLakeReady = $false
+if (-not $dryRun -and -not [string]::IsNullOrWhiteSpace($lakehouseId)) {
+    try {
+        $lhDetailsUrl = "https://api.fabric.microsoft.com/v1/workspaces/$($target.workspaceId)/lakehouses/$lakehouseId"
+        $lhDetailsResp = Invoke-PowerBiApiRaw -Method "GET" -Url $lhDetailsUrl -Token $token
+        if ($lhDetailsResp.StatusCode -eq 200) {
+            $lhDetails = $lhDetailsResp.Content | ConvertFrom-Json
+            $sqlConnString = ""
+            if ($lhDetails.properties -and $lhDetails.properties.sqlEndpointProperties -and $lhDetails.properties.sqlEndpointProperties.connectionString) {
+                $sqlConnString = [string]$lhDetails.properties.sqlEndpointProperties.connectionString
+            }
+            if (-not [string]::IsNullOrWhiteSpace($sqlConnString)) {
+                $genScript = Join-Path (Resolve-Path ".").Path "scripts/generate_directlake_model.py"
+                if (Test-Path -Path $genScript) {
+                    $pythonExe = "python"
+                    & $pythonExe $genScript `
+                        --output $directLakeModelBim `
+                        --sql-endpoint-server $sqlConnString `
+                        --lakehouse-name $runtime.workspace.lakehouse `
+                        --model-name $semanticModelName 2>&1 | Write-Host
+                    if ($LASTEXITCODE -eq 0 -and (Test-Path -Path $directLakeModelBim)) {
+                        $directLakeReady = $true
+                        Write-Host "Direct Lake model.bim generated (sql endpoint: $sqlConnString)" -ForegroundColor Cyan
+                    } else {
+                        Write-Warning "Direct Lake model generation script exited with code $LASTEXITCODE; falling back to legacy semantic model JSON."
+                    }
+                } else {
+                    Write-Warning "Direct Lake generator script not found at $genScript; falling back to legacy semantic model JSON."
+                }
+            } else {
+                Write-Warning "Lakehouse SQL endpoint connection string not yet available; falling back to legacy semantic model JSON."
+            }
+        } else {
+            Write-Warning "Could not fetch Lakehouse details (HTTP $($lhDetailsResp.StatusCode)); falling back to legacy semantic model JSON."
+        }
+    } catch {
+        Write-Warning "Could not generate Direct Lake model.bim. $($_.Exception.Message)"
+    }
+}
+
+$effectiveSemanticModelPath = $semanticModelPath
+if ($directLakeReady) {
+    $effectiveSemanticModelPath = $directLakeModelBim
+}
+
+$semanticDeployed = Try-Ensure-SemanticModelItem -WorkspaceId $target.workspaceId -SemanticModelName $semanticModelName -SemanticModelPath $effectiveSemanticModelPath -Token $token -DryRun $dryRun
 if (-not $semanticDeployed) {
     $artifactItemDeploymentWarnings += "Semantic model item '$semanticModelName' was not created via Fabric API. The semantic model artifact file is still published to OneLake for downstream import."
 }

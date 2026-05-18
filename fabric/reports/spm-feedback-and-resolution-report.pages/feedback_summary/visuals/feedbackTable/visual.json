@@ -1,0 +1,95 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "feedbackTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages_feedback"
+                    }
+                  },
+                  "Property": "shortage_id"
+                }
+              },
+              "queryRef": "zspm_shortages_feedback.shortage_id",
+              "nativeQueryRef": "zspm_shortages_feedback.shortage_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages_feedback"
+                    }
+                  },
+                  "Property": "approved_path"
+                }
+              },
+              "queryRef": "zspm_shortages_feedback.approved_path",
+              "nativeQueryRef": "zspm_shortages_feedback.approved_path"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages_feedback"
+                    }
+                  },
+                  "Property": "outcome_status"
+                }
+              },
+              "queryRef": "zspm_shortages_feedback.outcome_status",
+              "nativeQueryRef": "zspm_shortages_feedback.outcome_status"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages_feedback"
+                    }
+                  },
+                  "Property": "approved_by"
+                }
+              },
+              "queryRef": "zspm_shortages_feedback.approved_by",
+              "nativeQueryRef": "zspm_shortages_feedback.approved_by"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages_feedback"
+                    }
+                  },
+                  "Property": "feedback_timestamp"
+                }
+              },
+              "queryRef": "zspm_shortages_feedback.feedback_timestamp",
+              "nativeQueryRef": "zspm_shortages_feedback.feedback_timestamp"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

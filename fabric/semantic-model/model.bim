@@ -1,0 +1,560 @@
+{
+  "name": "sm_part_shortages",
+  "compatibilityLevel": 1604,
+  "model": {
+    "culture": "en-US",
+    "dataAccessOptions": {
+      "legacyRedirects": true,
+      "returnErrorValuesAsNull": true
+    },
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "sourceQueryCulture": "en-US",
+    "tables": [
+      {
+        "name": "zspm_shortages",
+        "lineageTag": "6e215382-4712-440e-8890-0c7829336c2f",
+        "sourceLineageTag": "[dbo].[zspm_shortages]",
+        "columns": [
+          {
+            "name": "shortage_id",
+            "dataType": "string",
+            "sourceColumn": "shortage_id",
+            "summarizeBy": "none",
+            "lineageTag": "39f68228-71f7-4ac2-bea8-638812c7a5bc",
+            "sourceLineageTag": "shortage_id"
+          },
+          {
+            "name": "event_date",
+            "dataType": "string",
+            "sourceColumn": "event_date",
+            "summarizeBy": "none",
+            "lineageTag": "2cf4d9ca-1479-4748-9873-fa5d7afaed71",
+            "sourceLineageTag": "event_date"
+          },
+          {
+            "name": "material_id",
+            "dataType": "string",
+            "sourceColumn": "material_id",
+            "summarizeBy": "none",
+            "lineageTag": "542ab24e-3991-48e2-9b92-92363252e0c2",
+            "sourceLineageTag": "material_id"
+          },
+          {
+            "name": "supplier_id",
+            "dataType": "string",
+            "sourceColumn": "supplier_id",
+            "summarizeBy": "none",
+            "lineageTag": "030c6be6-ce3a-4e04-b4af-95f9cc5efa5b",
+            "sourceLineageTag": "supplier_id"
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "lineageTag": "8d15f609-e326-4299-a718-1ea741c6bcdd",
+            "sourceLineageTag": "plant"
+          },
+          {
+            "name": "demand_qty",
+            "dataType": "string",
+            "sourceColumn": "demand_qty",
+            "summarizeBy": "none",
+            "lineageTag": "6bebd2e9-938c-43eb-a3bd-904cc3da30e4",
+            "sourceLineageTag": "demand_qty"
+          },
+          {
+            "name": "onhand_qty",
+            "dataType": "string",
+            "sourceColumn": "onhand_qty",
+            "summarizeBy": "none",
+            "lineageTag": "7a479f43-f92d-4f74-85b2-ad6e88c2483e",
+            "sourceLineageTag": "onhand_qty"
+          },
+          {
+            "name": "lead_time_days",
+            "dataType": "double",
+            "sourceColumn": "lead_time_days",
+            "summarizeBy": "sum",
+            "lineageTag": "566babe2-7000-494e-9542-31c8f8fadc6a",
+            "sourceLineageTag": "lead_time_days"
+          },
+          {
+            "name": "quality_risk_score",
+            "dataType": "string",
+            "sourceColumn": "quality_risk_score",
+            "summarizeBy": "none",
+            "lineageTag": "16a862a7-59eb-413e-9b00-36466c5925ee",
+            "sourceLineageTag": "quality_risk_score"
+          },
+          {
+            "name": "logistics_risk_score",
+            "dataType": "string",
+            "sourceColumn": "logistics_risk_score",
+            "summarizeBy": "none",
+            "lineageTag": "f77b290f-c428-42a3-9b28-0e4f9ce86cc3",
+            "sourceLineageTag": "logistics_risk_score"
+          },
+          {
+            "name": "shortage_probability",
+            "dataType": "double",
+            "sourceColumn": "shortage_probability",
+            "summarizeBy": "sum",
+            "lineageTag": "74ab1c85-41ab-4468-8668-90b8ab7d4683",
+            "sourceLineageTag": "shortage_probability"
+          },
+          {
+            "name": "severity",
+            "dataType": "string",
+            "sourceColumn": "severity",
+            "summarizeBy": "none",
+            "lineageTag": "de8c2966-844c-4bd4-ba23-f466124c700c",
+            "sourceLineageTag": "severity"
+          },
+          {
+            "name": "recommended_path",
+            "dataType": "string",
+            "sourceColumn": "recommended_path",
+            "summarizeBy": "none",
+            "lineageTag": "464ab9af-da3d-4ed7-b64d-f06cfc80bbcf",
+            "sourceLineageTag": "recommended_path"
+          },
+          {
+            "name": "is_shortage",
+            "dataType": "string",
+            "sourceColumn": "is_shortage",
+            "summarizeBy": "none",
+            "lineageTag": "77b86430-2105-4778-b35a-cc913466782c",
+            "sourceLineageTag": "is_shortage"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "zspm_shortages",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "zspm_shortages",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "zspm_shortages Row Count",
+            "expression": "COUNTROWS('zspm_shortages')",
+            "formatString": "#,0",
+            "lineageTag": "07f209ab-b52f-44da-a1f5-083a574d7f49"
+          }
+        ]
+      },
+      {
+        "name": "zspm_shortages_feedback",
+        "lineageTag": "a8aea927-5bb2-4d2a-9aa2-d763193c80ad",
+        "sourceLineageTag": "[dbo].[zspm_shortages_feedback]",
+        "columns": [
+          {
+            "name": "feedback_id",
+            "dataType": "string",
+            "sourceColumn": "feedback_id",
+            "summarizeBy": "none",
+            "lineageTag": "926da6a4-1988-4f42-b1c1-0dccefee0aa0",
+            "sourceLineageTag": "feedback_id"
+          },
+          {
+            "name": "shortage_id",
+            "dataType": "string",
+            "sourceColumn": "shortage_id",
+            "summarizeBy": "none",
+            "lineageTag": "e28686cb-b2f6-420a-9d55-51f8dc216f32",
+            "sourceLineageTag": "shortage_id"
+          },
+          {
+            "name": "approved_path",
+            "dataType": "string",
+            "sourceColumn": "approved_path",
+            "summarizeBy": "none",
+            "lineageTag": "e4f57685-5d4f-43d1-a9f7-8fef400f5e05",
+            "sourceLineageTag": "approved_path"
+          },
+          {
+            "name": "approved_by",
+            "dataType": "string",
+            "sourceColumn": "approved_by",
+            "summarizeBy": "none",
+            "lineageTag": "607bd163-832d-4348-bbae-62340abe7b68",
+            "sourceLineageTag": "approved_by"
+          },
+          {
+            "name": "comments",
+            "dataType": "string",
+            "sourceColumn": "comments",
+            "summarizeBy": "none",
+            "lineageTag": "b3838c0a-c146-4f24-b67d-6195707f185f",
+            "sourceLineageTag": "comments"
+          },
+          {
+            "name": "approved_at",
+            "dataType": "string",
+            "sourceColumn": "approved_at",
+            "summarizeBy": "none",
+            "lineageTag": "69cb8aa2-ccac-437a-96b2-a7408c8c769c",
+            "sourceLineageTag": "approved_at"
+          },
+          {
+            "name": "outcome_status",
+            "dataType": "string",
+            "sourceColumn": "outcome_status",
+            "summarizeBy": "none",
+            "lineageTag": "da535e9b-2722-4da0-8438-d5ff40b8d74e",
+            "sourceLineageTag": "outcome_status"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "zspm_shortages_feedback",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "zspm_shortages_feedback",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "zspm_shortages_feedback Row Count",
+            "expression": "COUNTROWS('zspm_shortages_feedback')",
+            "formatString": "#,0",
+            "lineageTag": "28d8593a-79f7-4076-86d3-49a8dbcabc11"
+          }
+        ]
+      },
+      {
+        "name": "material",
+        "lineageTag": "07c0b177-776f-42d0-b9d2-b7337f388abf",
+        "sourceLineageTag": "[dbo].[material]",
+        "columns": [
+          {
+            "name": "material_id",
+            "dataType": "string",
+            "sourceColumn": "material_id",
+            "summarizeBy": "none",
+            "lineageTag": "b42e2652-c38e-4b24-90f0-1dfafcf28461",
+            "sourceLineageTag": "material_id"
+          },
+          {
+            "name": "material_desc",
+            "dataType": "string",
+            "sourceColumn": "material_desc",
+            "summarizeBy": "none",
+            "lineageTag": "7f3cb3a0-ee6b-4d80-884a-29f7fc1625b6",
+            "sourceLineageTag": "material_desc"
+          },
+          {
+            "name": "commodity",
+            "dataType": "string",
+            "sourceColumn": "commodity",
+            "summarizeBy": "none",
+            "lineageTag": "72737084-23f9-424c-8248-158451b14742",
+            "sourceLineageTag": "commodity"
+          },
+          {
+            "name": "abc_class",
+            "dataType": "string",
+            "sourceColumn": "abc_class",
+            "summarizeBy": "none",
+            "lineageTag": "e7766785-13c4-4700-85ca-2be5de731fe8",
+            "sourceLineageTag": "abc_class"
+          },
+          {
+            "name": "shelf_life_days",
+            "dataType": "string",
+            "sourceColumn": "shelf_life_days",
+            "summarizeBy": "none",
+            "lineageTag": "5460b458-09a2-4a29-95d7-37e0f3198ce0",
+            "sourceLineageTag": "shelf_life_days"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "material",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "material",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "material Row Count",
+            "expression": "COUNTROWS('material')",
+            "formatString": "#,0",
+            "lineageTag": "fe8d6984-45e2-4b53-ac64-835e8790617a"
+          }
+        ]
+      },
+      {
+        "name": "supplier",
+        "lineageTag": "0a2d2b10-489e-41dd-8369-df043debe77c",
+        "sourceLineageTag": "[dbo].[supplier]",
+        "columns": [
+          {
+            "name": "supplier_id",
+            "dataType": "string",
+            "sourceColumn": "supplier_id",
+            "summarizeBy": "none",
+            "lineageTag": "ad8667a3-8cb5-4bb4-a29d-dda281e1f0de",
+            "sourceLineageTag": "supplier_id"
+          },
+          {
+            "name": "supplier_name",
+            "dataType": "string",
+            "sourceColumn": "supplier_name",
+            "summarizeBy": "none",
+            "lineageTag": "f97e09ac-880f-46e5-b426-6d8da5afd552",
+            "sourceLineageTag": "supplier_name"
+          },
+          {
+            "name": "risk_tier",
+            "dataType": "string",
+            "sourceColumn": "risk_tier",
+            "summarizeBy": "none",
+            "lineageTag": "ddb57e77-d916-44fc-b5a9-2fad47eb9767",
+            "sourceLineageTag": "risk_tier"
+          },
+          {
+            "name": "preferred_flag",
+            "dataType": "string",
+            "sourceColumn": "preferred_flag",
+            "summarizeBy": "none",
+            "lineageTag": "4d57f6f6-8219-454d-96c9-6e6b6455d329",
+            "sourceLineageTag": "preferred_flag"
+          },
+          {
+            "name": "lead_time_days",
+            "dataType": "double",
+            "sourceColumn": "lead_time_days",
+            "summarizeBy": "sum",
+            "lineageTag": "7d489b35-b8dd-427c-b5d7-51ff58cb8736",
+            "sourceLineageTag": "lead_time_days"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "supplier",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "supplier",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "supplier Row Count",
+            "expression": "COUNTROWS('supplier')",
+            "formatString": "#,0",
+            "lineageTag": "eb8f58c3-3c69-4b1c-8fcf-61689f87e4fc"
+          }
+        ]
+      },
+      {
+        "name": "t001w",
+        "lineageTag": "c9942f77-5eb4-4ede-b72e-42240783241d",
+        "sourceLineageTag": "[dbo].[t001w]",
+        "columns": [
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "lineageTag": "06f8cf1b-b7b9-49d5-b332-7dd60b5984cb",
+            "sourceLineageTag": "plant"
+          },
+          {
+            "name": "plant_name",
+            "dataType": "string",
+            "sourceColumn": "plant_name",
+            "summarizeBy": "none",
+            "lineageTag": "788148ab-0981-4c55-8ca7-3cda9cb5571f",
+            "sourceLineageTag": "plant_name"
+          },
+          {
+            "name": "region",
+            "dataType": "string",
+            "sourceColumn": "region",
+            "summarizeBy": "none",
+            "lineageTag": "3ccfaf5b-874e-4d0c-97ce-278aa30afddd",
+            "sourceLineageTag": "region"
+          },
+          {
+            "name": "country",
+            "dataType": "string",
+            "sourceColumn": "country",
+            "summarizeBy": "none",
+            "lineageTag": "307693ed-6c68-4b8c-aea7-ffde75d8ca08",
+            "sourceLineageTag": "country"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "t001w",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "t001w",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "t001w Row Count",
+            "expression": "COUNTROWS('t001w')",
+            "formatString": "#,0",
+            "lineageTag": "fc8ecc85-8375-45b0-a159-f82b4deaee5a"
+          }
+        ]
+      },
+      {
+        "name": "ontology_triples",
+        "lineageTag": "106f656a-ac94-47fa-9104-c9e0dca094da",
+        "sourceLineageTag": "[dbo].[ontology_triples]",
+        "columns": [
+          {
+            "name": "triple_id",
+            "dataType": "string",
+            "sourceColumn": "triple_id",
+            "summarizeBy": "none",
+            "lineageTag": "4abcc5e7-ba15-4e72-807a-2dce6fae4ea3",
+            "sourceLineageTag": "triple_id"
+          },
+          {
+            "name": "subject",
+            "dataType": "string",
+            "sourceColumn": "subject",
+            "summarizeBy": "none",
+            "lineageTag": "1f7e519e-39d7-4ed0-bb6a-3ce08bd1d7eb",
+            "sourceLineageTag": "subject"
+          },
+          {
+            "name": "predicate",
+            "dataType": "string",
+            "sourceColumn": "predicate",
+            "summarizeBy": "none",
+            "lineageTag": "b069c7aa-8e76-4d9d-9bbf-006cd07462a2",
+            "sourceLineageTag": "predicate"
+          },
+          {
+            "name": "object",
+            "dataType": "string",
+            "sourceColumn": "object",
+            "summarizeBy": "none",
+            "lineageTag": "9afab255-58ce-46c7-9a4b-e3fef23b0459",
+            "sourceLineageTag": "object"
+          },
+          {
+            "name": "object_type",
+            "dataType": "string",
+            "sourceColumn": "object_type",
+            "summarizeBy": "none",
+            "lineageTag": "20ba0e6e-7eed-4c72-ab29-dd6c8fdd8cfe",
+            "sourceLineageTag": "object_type"
+          },
+          {
+            "name": "subject_prefix",
+            "dataType": "string",
+            "sourceColumn": "subject_prefix",
+            "summarizeBy": "none",
+            "lineageTag": "ed60f627-2858-4a9d-ad64-be3b833ff0f7",
+            "sourceLineageTag": "subject_prefix"
+          },
+          {
+            "name": "predicate_prefix",
+            "dataType": "string",
+            "sourceColumn": "predicate_prefix",
+            "summarizeBy": "none",
+            "lineageTag": "0af1dde0-03e9-45dc-b0bb-37c7b7b4248d",
+            "sourceLineageTag": "predicate_prefix"
+          },
+          {
+            "name": "object_prefix",
+            "dataType": "string",
+            "sourceColumn": "object_prefix",
+            "summarizeBy": "none",
+            "lineageTag": "84893439-5cbb-4745-b3d3-e552273df193",
+            "sourceLineageTag": "object_prefix"
+          },
+          {
+            "name": "ontology_name",
+            "dataType": "string",
+            "sourceColumn": "ontology_name",
+            "summarizeBy": "none",
+            "lineageTag": "fa16de28-df8e-43e5-9759-4b1f20775121",
+            "sourceLineageTag": "ontology_name"
+          },
+          {
+            "name": "loaded_at_utc",
+            "dataType": "string",
+            "sourceColumn": "loaded_at_utc",
+            "summarizeBy": "none",
+            "lineageTag": "cdd47e65-3a6b-4ffd-b601-10c239d6a752",
+            "sourceLineageTag": "loaded_at_utc"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "ontology_triples",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "ontology_triples",
+              "schemaName": "dbo",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "ontology_triples Row Count",
+            "expression": "COUNTROWS('ontology_triples')",
+            "formatString": "#,0",
+            "lineageTag": "7b468a14-c863-4bf1-a947-eed27bfab785"
+          }
+        ]
+      }
+    ],
+    "expressions": [
+      {
+        "name": "DatabaseQuery",
+        "kind": "m",
+        "expression": [
+          "let",
+          "    database = Sql.Database(\"hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com\", \"lh_part_shortages\")",
+          "in",
+          "    database"
+        ],
+        "lineageTag": "7c82af4a-604f-4583-a838-351d3d347fad"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "PBI_QueryOrder",
+        "value": "[\"DatabaseQuery\"]"
+      },
+      {
+        "name": "PBIDesktopVersion",
+        "value": "2.130.0.0 (25.04)"
+      }
+    ]
+  }
+}

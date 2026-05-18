@@ -1,0 +1,123 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "zspmShortagesTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "shortage_id"
+                }
+              },
+              "queryRef": "zspm_shortages.shortage_id",
+              "nativeQueryRef": "zspm_shortages.shortage_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "material_id"
+                }
+              },
+              "queryRef": "zspm_shortages.material_id",
+              "nativeQueryRef": "zspm_shortages.material_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "plant"
+                }
+              },
+              "queryRef": "zspm_shortages.plant",
+              "nativeQueryRef": "zspm_shortages.plant"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "supplier_id"
+                }
+              },
+              "queryRef": "zspm_shortages.supplier_id",
+              "nativeQueryRef": "zspm_shortages.supplier_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "severity"
+                }
+              },
+              "queryRef": "zspm_shortages.severity",
+              "nativeQueryRef": "zspm_shortages.severity"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "shortage_probability"
+                }
+              },
+              "queryRef": "zspm_shortages.shortage_probability",
+              "nativeQueryRef": "zspm_shortages.shortage_probability"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "recommended_path"
+                }
+              },
+              "queryRef": "zspm_shortages.recommended_path",
+              "nativeQueryRef": "zspm_shortages.recommended_path"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}
