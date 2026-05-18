@@ -17,7 +17,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-ROOT = Path(__file__).resolve().parents[1]
+# ROOT resolution:
+#   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
+#   - Azure App Service deploy: this file is flattened to /home/site/wwwroot/main.py
+#     (no "api/" parent), so the data root is the same directory as main.py.
+#   - FABRICIQ_DATA_ROOT env var overrides both (useful for tests / alternate layouts).
+_HERE = Path(__file__).resolve()
+_ENV_ROOT = os.getenv("FABRICIQ_DATA_ROOT", "").strip()
+if _ENV_ROOT:
+    ROOT = Path(_ENV_ROOT).resolve()
+elif _HERE.parent.name == "api":
+    ROOT = _HERE.parents[1]
+else:
+    ROOT = _HERE.parent
 PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"

@@ -59,9 +59,36 @@ jobs:
       - name: Archive API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
         run: |
-          mkdir -p api-dist
-          cd api
-          zip -r ../api-dist/api-package.zip .
+          set -euo pipefail
+          mkdir -p api-dist api-stage
+
+          # Flat application files at the wwwroot root (matches gunicorn 'main:app' startup).
+          cp api/main.py            api-stage/main.py
+          cp api/requirements.txt   api-stage/requirements.txt
+          [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
+
+          # Preserve repo-relative layout for data folders so main.py's ROOT/(api|src|fabric)
+          # path lookups resolve at runtime.
+          if [ -d api/data ]; then
+            mkdir -p api-stage/api
+            cp -R api/data api-stage/api/data
+          fi
+          if [ -d src/assets/data ]; then
+            mkdir -p api-stage/src/assets
+            cp -R src/assets/data api-stage/src/assets/data
+          fi
+          if [ -d fabric/output/objects ]; then
+            mkdir -p api-stage/fabric/output
+            cp -R fabric/output/objects api-stage/fabric/output/objects
+          fi
+          [ -f fabric/output/dataset_manifest.json ] && {
+            mkdir -p api-stage/fabric/output
+            cp fabric/output/dataset_manifest.json api-stage/fabric/output/dataset_manifest.json
+          } || true
+
+          (cd api-stage && zip -r ../api-dist/api-package.zip .)
+          echo "Package layout:"
+          unzip -l api-dist/api-package.zip | head -40
 
       - name: Upload API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
