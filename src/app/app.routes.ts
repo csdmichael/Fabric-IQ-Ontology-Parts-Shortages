@@ -77,11 +77,6 @@ export const routes: Routes = [
       import('./pages/data-sources/ontology-explorer.page').then((module) => module.OntologyExplorerPage)
   },
   {
-    path: 'dashboard',
-    loadComponent: () =>
-      import('./pages/dashboard/dashboard.page').then((module) => module.DashboardPage)
-  },
-  {
     path: 'prompts',
     loadComponent: () =>
       import('./pages/prompts/prompts.page').then((module) => module.PromptsPage)

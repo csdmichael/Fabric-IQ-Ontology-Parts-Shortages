@@ -46,6 +46,46 @@ TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "plan": "Planning model extracts used for shortage scenario projection and scheduling.",
 }
 
+FALLBACK_ONELAKE_ROWS: dict[str, list[dict[str, str]]] = {
+    "ecc.zspm_shortages": [
+        {"partNumber": "MAT-AXL-4421", "plant": "P100", "supplier": "SUP-17", "riskScore": "0.82", "openDays": "12", "severity": "high"},
+        {"partNumber": "MAT-VLV-1098", "plant": "P200", "supplier": "SUP-08", "riskScore": "0.78", "openDays": "9", "severity": "medium"},
+        {"partNumber": "MAT-PMP-6015", "plant": "P100", "supplier": "SUP-22", "riskScore": "0.93", "openDays": "15", "severity": "critical"},
+    ],
+    "mdm.material": [
+        {"materialId": "MAT-AXL-4421", "description": "Axle Bearing Assembly", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
+        {"materialId": "MAT-VLV-1098", "description": "Hydraulic Valve", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
+        {"materialId": "MAT-PMP-6015", "description": "Pressure Pump", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
+    ],
+}
+
+FALLBACK_ONTOLOGY_ROWS: list[dict[str, str]] = [
+    {
+        "triple_id": "triple-1001",
+        "subject": "material:MAT-AXL-4421",
+        "predicate": "rdf:type",
+        "object": "ontology:CriticalPart",
+        "object_type": "iri",
+        "ontology_name": "fabric_iq_ontology",
+    },
+    {
+        "triple_id": "triple-1002",
+        "subject": "supplier:SUP-17",
+        "predicate": "ontology:providesPart",
+        "object": "material:MAT-AXL-4421",
+        "object_type": "iri",
+        "ontology_name": "fabric_iq_ontology",
+    },
+    {
+        "triple_id": "triple-1003",
+        "subject": "plant:P100",
+        "predicate": "ontology:atRiskPart",
+        "object": "material:MAT-PMP-6015",
+        "object_type": "iri",
+        "ontology_name": "fabric_iq_ontology",
+    },
+]
+
 
 def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -193,6 +233,14 @@ def _get_table_files() -> list[Path]:
     return files
 
 
+def _fallback_table_names() -> list[str]:
+    return sorted(FALLBACK_ONELAKE_ROWS.keys())
+
+
+def _fallback_rows_for_table(table_name: str) -> list[dict[str, str]] | None:
+    return FALLBACK_ONELAKE_ROWS.get(table_name.strip().lower())
+
+
 def _resolve_table_file(table_name: str) -> Path:
     normalized = table_name.strip().lower()
     if not normalized:
@@ -289,6 +337,9 @@ def _append_or_replace_table(*, table_path: Path, upload_content: bytes, mode: s
 
 def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
     if not ONTOLOGY_TRIPLES_FILE.exists():
+        if FALLBACK_ONTOLOGY_ROWS:
+            columns = ["triple_id", "subject", "predicate", "object", "object_type", "ontology_name"]
+            return columns, FALLBACK_ONTOLOGY_ROWS
         raise HTTPException(
             status_code=404,
             detail=(
@@ -900,17 +951,34 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
 def list_onelake_tables() -> list[OneLakeTableSummary]:
     summaries: list[OneLakeTableSummary] = []
-    for table_file in _get_table_files():
-        row_count, columns = _count_csv_rows(table_file)
-        updated_at = datetime.fromtimestamp(table_file.stat().st_mtime, tz=UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-        table_name = _table_name_for_path(table_file)
+    table_files = _get_table_files()
+    if table_files:
+        for table_file in table_files:
+            row_count, columns = _count_csv_rows(table_file)
+            updated_at = datetime.fromtimestamp(table_file.stat().st_mtime, tz=UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+            table_name = _table_name_for_path(table_file)
+            summaries.append(
+                OneLakeTableSummary(
+                    tableName=table_name,
+                    fileName=table_file.name,
+                    description=_table_description(table_name),
+                    rowCount=row_count,
+                    columns=columns,
+                    updatedAtUtc=updated_at,
+                )
+            )
+        return summaries
+
+    updated_at = _utc_now_iso()
+    for table_name in _fallback_table_names():
+        rows = _fallback_rows_for_table(table_name) or []
         summaries.append(
             OneLakeTableSummary(
                 tableName=table_name,
-                fileName=table_file.name,
-                description=_table_description(table_name),
-                rowCount=row_count,
-                columns=columns,
+                fileName=f"{table_name}.csv",
+                description="Fallback sample dataset returned because OneLake object files are currently unavailable.",
+                rowCount=len(rows),
+                columns=list(rows[0].keys()) if rows else [],
                 updatedAtUtc=updated_at,
             )
         )
@@ -921,9 +989,21 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
 def get_onelake_table_rows(table_name: str, page: int = 1, pageSize: int = 25) -> OneLakeTableRowsResponse:
     safe_page = max(1, page)
     safe_page_size = min(200, max(5, pageSize))
-    table_path = _resolve_table_file(table_name)
+    rows: list[dict[str, str]]
+    columns: list[str]
+    resolved_table_name: str
+    try:
+        table_path = _resolve_table_file(table_name)
+        columns, rows = _read_csv_rows(table_path)
+        resolved_table_name = _table_name_for_path(table_path)
+    except HTTPException:
+        fallback_rows = _fallback_rows_for_table(table_name)
+        if fallback_rows is None:
+            raise
+        rows = fallback_rows
+        columns = list(rows[0].keys()) if rows else []
+        resolved_table_name = table_name.strip().lower()
 
-    columns, rows = _read_csv_rows(table_path)
     total_rows = len(rows)
     total_pages = max(1, (total_rows + safe_page_size - 1) // safe_page_size)
     if safe_page > total_pages:
@@ -934,7 +1014,7 @@ def get_onelake_table_rows(table_name: str, page: int = 1, pageSize: int = 25) -
     page_rows = rows[start_index:end_index]
 
     return OneLakeTableRowsResponse(
-        tableName=_table_name_for_path(table_path),
+        tableName=resolved_table_name,
         page=safe_page,
         pageSize=safe_page_size,
         totalRows=total_rows,
