@@ -93,6 +93,9 @@
               <ion-card-title>High-Fidelity Solution Dataflow</ion-card-title>
             </ion-card-header>
             <ion-card-content>
+              <div class="dataflow-diagram-wrap">
+                <img src="assets/images/enterprise-dataflow-numbered.png" alt="Fabric IQ Numbered Dataflow (Enterprise View)" class="dataflow-diagram-img" />
+              </div>
               <div class="flow-diagram" aria-label="Fabric IQ high fidelity dataflow diagram">
                 @for (node of dataflowLanes; track node.title; let idx = $index) {
                   <section class="flow-node">

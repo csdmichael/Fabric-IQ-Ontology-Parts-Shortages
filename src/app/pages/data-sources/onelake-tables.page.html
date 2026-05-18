@@ -5,21 +5,44 @@
         <section class="glass-card header-card">
           <p class="eyebrow">Data Sources</p>
           <h1>OneLake Tables</h1>
-          <p>Browse curated OneLake tables, inspect paged rows, and import CSV in replace or append mode.</p>
+          <p>Browse curated OneLake tables grouped by <strong>Input</strong> (source data) and <strong>Output</strong> (ML/analytics results). Inspect paged rows and import CSV in replace or append mode.</p>
         </section>
       </ion-col>
     </ion-row>
 
     @if (!selectedTable) {
       <ion-row>
-        @for (table of tables; track table.tableName) {
+        <ion-col size="12">
+          <div class="category-filter-bar">
+            <button class="cat-btn" [class.active]="categoryFilter === 'all'" (click)="setCategoryFilter('all')">
+              All Tables <span class="cat-count">{{ tables.length }}</span>
+            </button>
+            <button class="cat-btn cat-input" [class.active]="categoryFilter === 'input'" (click)="setCategoryFilter('input')">
+              Input Tables <span class="cat-count">{{ inputCount }}</span>
+            </button>
+            <button class="cat-btn cat-output" [class.active]="categoryFilter === 'output'" (click)="setCategoryFilter('output')">
+              Output Tables (ML) <span class="cat-count">{{ outputCount }}</span>
+            </button>
+          </div>
+        </ion-col>
+      </ion-row>
+
+      <ion-row>
+        @for (table of filteredTables; track table.tableName) {
           <ion-col size="12" sizeMd="6" sizeXl="4">
-            <ion-card class="table-card" button="true" (click)="openTable(table)">
+            <ion-card class="table-card" [class.table-card-output]="table.tableCategory === 'output'" button="true" (click)="openTable(table)">
               <ion-card-header>
                 <ion-card-subtitle>{{ table.fileName }}</ion-card-subtitle>
                 <ion-card-title>{{ table.tableName }}</ion-card-title>
               </ion-card-header>
               <ion-card-content>
+                <div class="cat-badge-row">
+                  @if (table.tableCategory === 'output') {
+                    <span class="cat-badge output-badge">Output (ML)</span>
+                  } @else {
+                    <span class="cat-badge input-badge">Input</span>
+                  }
+                </div>
                 <p>{{ table.description }}</p>
                 <ion-chip color="primary">Rows: {{ table.rowCount }}</ion-chip>
                 <ion-chip color="secondary">Columns: {{ table.columns.length }}</ion-chip>
@@ -51,6 +74,13 @@
               <ion-card-title>Table Actions</ion-card-title>
             </ion-card-header>
             <ion-card-content>
+              <div class="cat-badge-row">
+                @if (selectedTable.tableCategory === 'output') {
+                  <span class="cat-badge output-badge">Output (ML)</span>
+                } @else {
+                  <span class="cat-badge input-badge">Input</span>
+                }
+              </div>
               <ion-button expand="block" fill="outline" (click)="goBackToCards()">Back to OneLake Tables</ion-button>
               <ion-button expand="block" [href]="getDownloadUrl()" target="_blank" rel="noopener noreferrer">Download CSV</ion-button>
 

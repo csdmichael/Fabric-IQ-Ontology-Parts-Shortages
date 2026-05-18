@@ -144,6 +144,19 @@ ion-card {
   line-height: 1.58;
 }
 
+.dataflow-diagram-wrap {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.dataflow-diagram-img {
+  width: 100%;
+  max-width: 1350px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(11, 80, 76, 0.14);
+}
+
 .flow-diagram {
   display: grid;
   grid-template-columns: 1fr;
