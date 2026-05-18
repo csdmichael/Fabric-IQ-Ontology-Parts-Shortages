@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import {
   IonButton,
   IonCard,
@@ -12,6 +13,7 @@ import {
   IonGrid,
   IonCol,
   IonRow,
+  IonInput,
   IonItem,
   IonLabel,
   IonText,
@@ -29,6 +31,7 @@ import {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     IonContent,
     IonGrid,
     IonRow,
@@ -40,6 +43,7 @@ import {
     IonCardContent,
     IonButton,
     IonChip,
+    IonInput,
     IonItem,
     IonLabel,
     IonText
@@ -60,6 +64,7 @@ export class OneLakeTablesPage implements OnInit {
   protected selectedUploadMode: 'replace' | 'append' = 'append';
   protected isBusy = false;
   protected categoryFilter: OneLakeTableCategory | 'all' = 'all';
+  protected jumpInput: string | number | null = '';
 
   async ngOnInit(): Promise<void> {
     await this.loadTables();
@@ -126,6 +131,80 @@ export class OneLakeTablesPage implements OnInit {
       return;
     }
     await this.loadRows(this.tableRows.page + 1);
+  }
+
+  protected async goToPage(page: number | string): Promise<void> {
+    if (!this.tableRows) {
+      return;
+    }
+    const target = typeof page === 'string' ? Number.parseInt(page, 10) : page;
+    if (!Number.isFinite(target)) {
+      return;
+    }
+    const safe = Math.min(Math.max(1, Math.trunc(target)), this.tableRows.totalPages);
+    if (safe === this.tableRows.page) {
+      return;
+    }
+    await this.loadRows(safe);
+  }
+
+  protected async jumpToPage(): Promise<void> {
+    const raw = String(this.jumpInput ?? '').trim();
+    if (!raw) {
+      return;
+    }
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      await this.showToast('Enter a page number between 1 and the total page count.', 'danger');
+      return;
+    }
+    await this.goToPage(parsed);
+    this.jumpInput = '';
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /**
+   * Build a compact pagination ribbon for the rows pager.
+   *
+   * Always includes page 1, the current ±1 window, the last page, and
+   * inserts string `…` ellipsis markers when there are gaps. Returns an
+   * empty list when there is no active table rows response.
+   */
+  protected get pageNumbers(): ReadonlyArray<number | '…'> {
+    const rows = this.tableRows;
+    if (!rows || rows.totalPages <= 1) {
+      return [];
+    }
+    const total = rows.totalPages;
+    const current = rows.page;
+    const window = 1;
+
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages: Array<number | '…'> = [];
+    const add = (value: number | '…'): void => {
+      if (pages.length === 0 || pages[pages.length - 1] !== value) {
+        pages.push(value);
+      }
+    };
+
+    const start = Math.max(2, current - window);
+    const end = Math.min(total - 1, current + window);
+
+    add(1);
+    if (start > 2) {
+      add('…');
+    }
+    for (let p = start; p <= end; p++) {
+      add(p);
+    }
+    if (end < total - 1) {
+      add('…');
+    }
+    add(total);
+    return pages;
   }
 
   protected goBackToCards(): void {

@@ -149,6 +149,43 @@ th {
 
 .pager {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
   margin-top: 1rem;
+}
+
+.pager ion-button {
+  --padding-start: 0.6rem;
+  --padding-end: 0.6rem;
+  min-width: 2.25rem;
+  margin: 0;
+}
+
+.pager-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 0.25rem;
+  color: var(--ion-color-medium, #6c757d);
+  font-weight: 600;
+  user-select: none;
+}
+
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  padding-left: 0.75rem;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.pager-jump-input {
+  width: 6rem;
+  --padding-start: 0.55rem;
+  --padding-end: 0.55rem;
+  --padding-top: 0.25rem;
+  --padding-bottom: 0.25rem;
 }

@@ -150,8 +150,54 @@
               }
 
               <div class="pager">
-                <ion-button fill="outline" [disabled]="!tableRows || tableRows.page <= 1 || isBusy" (click)="previousPage()">Previous</ion-button>
-                <ion-button fill="outline" [disabled]="!tableRows || tableRows.page >= tableRows.totalPages || isBusy" (click)="nextPage()">Next</ion-button>
+                <ion-button fill="outline" size="small" [disabled]="!tableRows || tableRows.page <= 1 || isBusy" (click)="goToPage(1)" title="First page">«</ion-button>
+                <ion-button fill="outline" size="small" [disabled]="!tableRows || tableRows.page <= 1 || isBusy" (click)="previousPage()">Previous</ion-button>
+
+                @for (entry of pageNumbers; track $index) {
+                  @if (entry === '…') {
+                    <span class="pager-ellipsis" aria-hidden="true">…</span>
+                  } @else {
+                    <ion-button
+                      size="small"
+                      [fill]="entry === (tableRows?.page ?? 1) ? 'solid' : 'outline'"
+                      [color]="entry === (tableRows?.page ?? 1) ? 'primary' : 'medium'"
+                      [disabled]="isBusy || entry === (tableRows?.page ?? 1)"
+                      (click)="goToPage(entry)"
+                      [attr.aria-label]="'Go to page ' + entry"
+                      [attr.aria-current]="entry === (tableRows?.page ?? 1) ? 'page' : null"
+                    >
+                      {{ entry }}
+                    </ion-button>
+                  }
+                }
+
+                <ion-button fill="outline" size="small" [disabled]="!tableRows || tableRows.page >= tableRows.totalPages || isBusy" (click)="nextPage()">Next</ion-button>
+                <ion-button fill="outline" size="small" [disabled]="!tableRows || tableRows.page >= tableRows.totalPages || isBusy" (click)="goToPage(tableRows?.totalPages ?? 1)" title="Last page">»</ion-button>
+
+                <span class="pager-jump">
+                  <ion-input
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    [max]="tableRows?.totalPages ?? 1"
+                    placeholder="Page #"
+                    aria-label="Jump to page number"
+                    [(ngModel)]="jumpInput"
+                    (keyup.enter)="jumpToPage()"
+                    [disabled]="!tableRows || tableRows.totalPages <= 1 || isBusy"
+                    fill="outline"
+                    class="pager-jump-input"
+                  ></ion-input>
+                  <ion-button
+                    size="small"
+                    fill="solid"
+                    color="primary"
+                    [disabled]="!tableRows || tableRows.totalPages <= 1 || isBusy || !jumpInput"
+                    (click)="jumpToPage()"
+                  >
+                    Go
+                  </ion-button>
+                </span>
               </div>
             </ion-card-content>
           </ion-card>
