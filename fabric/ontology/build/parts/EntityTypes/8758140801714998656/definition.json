@@ -1,0 +1,114 @@
+{
+  "id": "8758140801714998656",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ShortageEvent",
+  "entityIdParts": [
+    "8955085133892024188"
+  ],
+  "displayNamePropertyId": "8955085133892024188",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "8955085133892024188",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4473862396638818944",
+      "name": "event_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "279654692821242092",
+      "name": "material_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2960892292729031883",
+      "name": "supplier_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5408468722870902635",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "69325630686903730",
+      "name": "demand_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "1167456171664656915",
+      "name": "onhand_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "6565511897464110464",
+      "name": "lead_time_days",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "6008531160376580434",
+      "name": "quality_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "6940331137075181827",
+      "name": "logistics_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "1451999965553203020",
+      "name": "shortage_probability",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "3373701775471289242",
+      "name": "severity",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6055786139628279067",
+      "name": "recommended_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8903852450835881837",
+      "name": "is_shortage",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Boolean"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "A predicted or detected shortage instance for a (material, supplier, plant) on a specific date, with severity, probability, and a recommended clearing path."
+}

@@ -1,0 +1,35 @@
+{
+  "id": "c8fedc26-1471-59c6-8cc3-f8ac014e4504",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "supplier_id",
+        "targetPropertyId": "7181818283675375752"
+      },
+      {
+        "sourceColumnName": "supplier_name",
+        "targetPropertyId": "2132474131449563677"
+      },
+      {
+        "sourceColumnName": "risk_tier",
+        "targetPropertyId": "8079952646757920640"
+      },
+      {
+        "sourceColumnName": "preferred_flag",
+        "targetPropertyId": "47125381914871291"
+      },
+      {
+        "sourceColumnName": "lead_time_days",
+        "targetPropertyId": "8660270727771428870"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "sourceTableName": "supplier",
+      "sourceSchema": "dbo"
+    }
+  }
+}

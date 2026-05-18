@@ -1,0 +1,17 @@
+{
+  "name": "Supplier",
+  "description": "A vendor that supplies materials. Used to evaluate shortage risk attribution and remediation paths.",
+  "displayNameProperty": "supplier_name",
+  "idProperties": ["supplier_id"],
+  "dataBinding": {
+    "sourceTableName": "supplier",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "supplier_id",     "valueType": "String",  "sourceColumn": "supplier_id" },
+    { "name": "supplier_name",   "valueType": "String",  "sourceColumn": "supplier_name" },
+    { "name": "risk_tier",       "valueType": "String",  "sourceColumn": "risk_tier" },
+    { "name": "preferred_flag",  "valueType": "Boolean", "sourceColumn": "preferred_flag" },
+    { "name": "lead_time_days",  "valueType": "BigInt",  "sourceColumn": "lead_time_days" }
+  ]
+}

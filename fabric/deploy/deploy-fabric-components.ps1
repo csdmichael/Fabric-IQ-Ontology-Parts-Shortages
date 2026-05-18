@@ -1453,6 +1453,27 @@ if ($dryRun) {
     }
 }
 
+# Deploy/overwrite the Fabric Ontology item (preview) with business entities + relationships.
+Write-Host "Deploying Fabric Ontology item (on_part_shortages) entities and relationships..." -ForegroundColor Cyan
+$ontologyEntitiesDir = Join-Path (Resolve-Path "fabric/ontology").Path "entities"
+if (-not (Test-Path -Path $ontologyEntitiesDir)) {
+    Write-Warning "Ontology entities source dir not found: $ontologyEntitiesDir. Skipping ontology item deployment."
+} else {
+    if ($dryRun) {
+        Write-Host "[WhatIf] Would run: python scripts/deploy_fabric_ontology.py --workspace $($target.workspaceId) --lakehouse $lakehouseId --source $ontologyEntitiesDir --dry-run" -ForegroundColor Yellow
+    } else {
+        if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+            throw "Python is required to deploy the Fabric Ontology item. Ensure Python 3 is available in PATH."
+        }
+        $env:FABRIC_WORKSPACE_ID = $target.workspaceId
+        $env:FABRIC_LAKEHOUSE_ID = $lakehouseId
+        & python "scripts/deploy_fabric_ontology.py" --source $ontologyEntitiesDir
+        if ($LASTEXITCODE -ne 0) {
+            throw "Fabric Ontology item deployment failed with exit code $LASTEXITCODE"
+        }
+    }
+}
+
 Write-Host "Fabric deployment complete: core items plus OneLake artifact/data publication succeeded." -ForegroundColor Green
 if ($artifactItemDeploymentWarnings.Count -gt 0) {
     Write-Host "Deployment completed with warnings for item-definition imports:" -ForegroundColor Yellow

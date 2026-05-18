@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8327292795762936048",
+  "name": "atPlant",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "4606152342552123484"
+  },
+  "description": "A shortage event occurs at a specific manufacturing or distribution plant."
+}

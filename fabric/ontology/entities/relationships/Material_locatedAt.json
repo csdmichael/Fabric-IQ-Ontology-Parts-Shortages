@@ -1,0 +1,15 @@
+{
+  "name": "locatedAt",
+  "description": "A material is planned/stocked at a plant (derived from observed shortage events).",
+  "source": { "entity": "Material" },
+  "target": { "entity": "Plant" },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      { "sourceColumn": "material_id", "targetProperty": "material_id" }
+    ],
+    "targetKeyBindings": [
+      { "sourceColumn": "plant", "targetProperty": "plant" }
+    ]
+  }
+}

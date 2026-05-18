@@ -1,0 +1,51 @@
+{
+  "id": "3603931650590849744",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Material",
+  "entityIdParts": [
+    "6289327743972204604"
+  ],
+  "displayNamePropertyId": "8298962940312260463",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "6289327743972204604",
+      "name": "material_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8298962940312260463",
+      "name": "material_desc",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6420979763483982836",
+      "name": "commodity",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3663872079573834361",
+      "name": "abc_class",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9046875864625283992",
+      "name": "shelf_life_days",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "A SKU procured or manufactured for production. Linked to the master material list and used as the unit of demand and supply."
+}

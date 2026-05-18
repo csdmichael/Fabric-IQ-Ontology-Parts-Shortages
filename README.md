@@ -445,17 +445,33 @@ Useful training parameters:
 - `--cache-dir` and `--disable-cache` control pipeline preprocessing cache behavior.
 
 ## Semantic Model and Ontology
-- Ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)
+- TTL ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)
+- Ontology item source-of-truth (entities + relationships): [fabric/ontology/entities/](fabric/ontology/entities)
 - Semantic model artifact: [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json)
 
 Ontology deployment behavior:
-- The ontology is deployed as a OneLake file artifact under Files/deployment/ontology.
-- Fabric does not currently expose a native standalone Ontology item type in workspace items.
-- In this solution, ontology visibility in the workspace comes from:
-  - OneLake file path in the Lakehouse Files area.
-  - Semantic model usage of ontology-aligned business entities.
+- A native Fabric **Ontology item** (preview) named `on_part_shortages` is deployed into the workspace via `scripts/deploy_fabric_ontology.py` (invoked by `fabric/deploy/deploy-fabric-components.ps1`).
+- The script is idempotent: it looks up the ontology by display name and either creates it or overwrites its definition (`updateDefinition?updateMetadata=True`), so re-runs converge to the source-of-truth tree under `fabric/ontology/entities/`.
+- The TTL artifact is also published as a OneLake file under `Files/deployment/ontology/` for downstream SPARQL/RDF tooling, and is materialized into the `ontology_triples` Lakehouse Delta table so Direct Lake reporting can browse the ontology alongside business data.
 
-Canonical OneLake path format:
+Fabric Ontology item contents:
+- 6 EntityTypes, each bound to a Lakehouse table for data context:
+  - `Material` → `material`
+  - `Supplier` → `supplier`
+  - `Plant` → `t001w`
+  - `ShortageEvent` → `zspm_shortages`
+  - `ShortageFeedback` → `zspm_shortages_feedback`
+  - `OntologyTriple` → `ontology_triples`
+- 6 RelationshipTypes (each contextualized through the join table that links the two entities):
+  - `ShortageEvent --forMaterial--> Material` (via `zspm_shortages`)
+  - `ShortageEvent --fromSupplier--> Supplier` (via `zspm_shortages`)
+  - `ShortageEvent --atPlant--> Plant` (via `zspm_shortages`)
+  - `ShortageFeedback --reviews--> ShortageEvent` (via `zspm_shortages_feedback`)
+  - `Material --providedBy--> Supplier` (via `zspm_shortages`)
+  - `Material --locatedAt--> Plant` (via `zspm_shortages`)
+- Manual deploy: `python scripts/deploy_fabric_ontology.py --workspace <workspaceId> --lakehouse <lakehouseId>` (token sourced via Azure CLI). Add `--dry-run` to emit the assembled definition under `fabric/ontology/build/` without calling the Fabric REST API.
+
+Canonical OneLake path format (for the TTL file):
 - https://onelake.dfs.fabric.microsoft.com/{workspaceId}/{lakehouseId}/Files/deployment/ontology/fabric_iq_ontology.ttl
 
 Semantic model coverage:

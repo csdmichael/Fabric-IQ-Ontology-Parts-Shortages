@@ -1,0 +1,31 @@
+{
+  "id": "925b0ff3-4c21-5f22-a0fc-e21fe3cda290",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "3134576696446769754"
+      },
+      {
+        "sourceColumnName": "plant_name",
+        "targetPropertyId": "8218620794181279367"
+      },
+      {
+        "sourceColumnName": "region",
+        "targetPropertyId": "2622241457709972232"
+      },
+      {
+        "sourceColumnName": "country",
+        "targetPropertyId": "8790507472569392498"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "sourceTableName": "t001w",
+      "sourceSchema": "dbo"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Plant",
+  "description": "A manufacturing or distribution site where materials are planned, stocked, or consumed. Sourced from SAP T001W master.",
+  "displayNameProperty": "plant_name",
+  "idProperties": ["plant"],
+  "dataBinding": {
+    "sourceTableName": "t001w",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "plant",      "valueType": "String", "sourceColumn": "plant" },
+    { "name": "plant_name", "valueType": "String", "sourceColumn": "plant_name" },
+    { "name": "region",     "valueType": "String", "sourceColumn": "region" },
+    { "name": "country",    "valueType": "String", "sourceColumn": "country" }
+  ]
+}

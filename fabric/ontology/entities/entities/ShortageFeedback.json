@@ -1,0 +1,19 @@
+{
+  "name": "ShortageFeedback",
+  "description": "SPM (Supplier Business Manager) approval/rejection decision for a shortage's recommended path, with outcome status and free-text comments.",
+  "displayNameProperty": "feedback_id",
+  "idProperties": ["feedback_id"],
+  "dataBinding": {
+    "sourceTableName": "zspm_shortages_feedback",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "feedback_id",    "valueType": "String",   "sourceColumn": "feedback_id" },
+    { "name": "shortage_id",    "valueType": "String",   "sourceColumn": "shortage_id" },
+    { "name": "approved_path",  "valueType": "String",   "sourceColumn": "approved_path" },
+    { "name": "approved_by",    "valueType": "String",   "sourceColumn": "approved_by" },
+    { "name": "comments",       "valueType": "String",   "sourceColumn": "comments" },
+    { "name": "approved_at",    "valueType": "DateTime", "sourceColumn": "approved_at" },
+    { "name": "outcome_status", "valueType": "String",   "sourceColumn": "outcome_status" }
+  ]
+}

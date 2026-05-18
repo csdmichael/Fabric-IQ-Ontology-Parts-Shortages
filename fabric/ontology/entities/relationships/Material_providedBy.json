@@ -1,0 +1,15 @@
+{
+  "name": "providedBy",
+  "description": "A material is supplied by a supplier (derived from observed shortage events).",
+  "source": { "entity": "Material" },
+  "target": { "entity": "Supplier" },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      { "sourceColumn": "material_id", "targetProperty": "material_id" }
+    ],
+    "targetKeyBindings": [
+      { "sourceColumn": "supplier_id", "targetProperty": "supplier_id" }
+    ]
+  }
+}

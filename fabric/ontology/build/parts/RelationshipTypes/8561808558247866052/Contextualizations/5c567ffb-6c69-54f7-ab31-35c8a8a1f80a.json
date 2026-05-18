@@ -1,0 +1,22 @@
+{
+  "id": "5c567ffb-6c69-54f7-ab31-35c8a8a1f80a",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+    "sourceTableName": "zspm_shortages",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "shortage_id",
+      "targetPropertyId": "8955085133892024188"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_id",
+      "targetPropertyId": "7181818283675375752"
+    }
+  ]
+}

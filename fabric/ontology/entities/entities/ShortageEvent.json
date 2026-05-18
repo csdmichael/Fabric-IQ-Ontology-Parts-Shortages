@@ -1,0 +1,26 @@
+{
+  "name": "ShortageEvent",
+  "description": "A predicted or detected shortage instance for a (material, supplier, plant) on a specific date, with severity, probability, and a recommended clearing path.",
+  "displayNameProperty": "shortage_id",
+  "idProperties": ["shortage_id"],
+  "dataBinding": {
+    "sourceTableName": "zspm_shortages",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "shortage_id",          "valueType": "String",   "sourceColumn": "shortage_id" },
+    { "name": "event_date",           "valueType": "DateTime", "sourceColumn": "event_date" },
+    { "name": "material_id",          "valueType": "String",   "sourceColumn": "material_id" },
+    { "name": "supplier_id",          "valueType": "String",   "sourceColumn": "supplier_id" },
+    { "name": "plant",                "valueType": "String",   "sourceColumn": "plant" },
+    { "name": "demand_qty",           "valueType": "BigInt",   "sourceColumn": "demand_qty" },
+    { "name": "onhand_qty",           "valueType": "BigInt",   "sourceColumn": "onhand_qty" },
+    { "name": "lead_time_days",       "valueType": "BigInt",   "sourceColumn": "lead_time_days" },
+    { "name": "quality_risk_score",   "valueType": "BigInt",   "sourceColumn": "quality_risk_score" },
+    { "name": "logistics_risk_score", "valueType": "BigInt",   "sourceColumn": "logistics_risk_score" },
+    { "name": "shortage_probability", "valueType": "Double",   "sourceColumn": "shortage_probability" },
+    { "name": "severity",             "valueType": "String",   "sourceColumn": "severity" },
+    { "name": "recommended_path",     "valueType": "String",   "sourceColumn": "recommended_path" },
+    { "name": "is_shortage",          "valueType": "Boolean",  "sourceColumn": "is_shortage" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "forMaterial",
+  "description": "A shortage event is raised for a specific material SKU.",
+  "source": { "entity": "ShortageEvent" },
+  "target": { "entity": "Material" },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      { "sourceColumn": "shortage_id", "targetProperty": "shortage_id" }
+    ],
+    "targetKeyBindings": [
+      { "sourceColumn": "material_id", "targetProperty": "material_id" }
+    ]
+  }
+}

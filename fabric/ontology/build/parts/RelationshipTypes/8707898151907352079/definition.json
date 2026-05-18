@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8707898151907352079",
+  "name": "locatedAt",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "3603931650590849744"
+  },
+  "target": {
+    "entityTypeId": "4606152342552123484"
+  },
+  "description": "A material is planned/stocked at a plant (derived from observed shortage events)."
+}

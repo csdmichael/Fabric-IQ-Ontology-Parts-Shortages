@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6712706094237841241",
+  "name": "providedBy",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "3603931650590849744"
+  },
+  "target": {
+    "entityTypeId": "2308909433538486247"
+  },
+  "description": "A material is supplied by a supplier (derived from observed shortage events)."
+}

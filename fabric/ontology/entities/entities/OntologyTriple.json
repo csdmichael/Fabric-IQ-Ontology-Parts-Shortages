@@ -1,0 +1,22 @@
+{
+  "name": "OntologyTriple",
+  "description": "RDF-style subject/predicate/object triple materialized from the TTL ontology. Used by AI agents to reason over business semantics.",
+  "displayNameProperty": "subject",
+  "idProperties": ["triple_id"],
+  "dataBinding": {
+    "sourceTableName": "ontology_triples",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "triple_id",        "valueType": "String",   "sourceColumn": "triple_id" },
+    { "name": "subject",          "valueType": "String",   "sourceColumn": "subject" },
+    { "name": "predicate",        "valueType": "String",   "sourceColumn": "predicate" },
+    { "name": "object",           "valueType": "String",   "sourceColumn": "object" },
+    { "name": "object_type",      "valueType": "String",   "sourceColumn": "object_type" },
+    { "name": "subject_prefix",   "valueType": "String",   "sourceColumn": "subject_prefix" },
+    { "name": "predicate_prefix", "valueType": "String",   "sourceColumn": "predicate_prefix" },
+    { "name": "object_prefix",    "valueType": "String",   "sourceColumn": "object_prefix" },
+    { "name": "ontology_name",    "valueType": "String",   "sourceColumn": "ontology_name" },
+    { "name": "loaded_at_utc",    "valueType": "DateTime", "sourceColumn": "loaded_at_utc" }
+  ]
+}

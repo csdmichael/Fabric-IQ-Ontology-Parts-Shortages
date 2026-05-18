@@ -1,0 +1,17 @@
+{
+  "name": "Material",
+  "description": "A SKU procured or manufactured for production. Linked to the master material list and used as the unit of demand and supply.",
+  "displayNameProperty": "material_desc",
+  "idProperties": ["material_id"],
+  "dataBinding": {
+    "sourceTableName": "material",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    { "name": "material_id",     "valueType": "String", "sourceColumn": "material_id" },
+    { "name": "material_desc",   "valueType": "String", "sourceColumn": "material_desc" },
+    { "name": "commodity",       "valueType": "String", "sourceColumn": "commodity" },
+    { "name": "abc_class",       "valueType": "String", "sourceColumn": "abc_class" },
+    { "name": "shelf_life_days", "valueType": "BigInt", "sourceColumn": "shelf_life_days" }
+  ]
+}

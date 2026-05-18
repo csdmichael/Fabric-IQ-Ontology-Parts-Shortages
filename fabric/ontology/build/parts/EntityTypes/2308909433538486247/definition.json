@@ -1,0 +1,51 @@
+{
+  "id": "2308909433538486247",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Supplier",
+  "entityIdParts": [
+    "7181818283675375752"
+  ],
+  "displayNamePropertyId": "2132474131449563677",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7181818283675375752",
+      "name": "supplier_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2132474131449563677",
+      "name": "supplier_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8079952646757920640",
+      "name": "risk_tier",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "47125381914871291",
+      "name": "preferred_flag",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Boolean"
+    },
+    {
+      "id": "8660270727771428870",
+      "name": "lead_time_days",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "A vendor that supplies materials. Used to evaluate shortage risk attribution and remediation paths."
+}

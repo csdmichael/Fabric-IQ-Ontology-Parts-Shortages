@@ -1,0 +1,71 @@
+{
+  "id": "94f3f553-01da-5a03-8447-383d72cb458c",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "8955085133892024188"
+      },
+      {
+        "sourceColumnName": "event_date",
+        "targetPropertyId": "4473862396638818944"
+      },
+      {
+        "sourceColumnName": "material_id",
+        "targetPropertyId": "279654692821242092"
+      },
+      {
+        "sourceColumnName": "supplier_id",
+        "targetPropertyId": "2960892292729031883"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "5408468722870902635"
+      },
+      {
+        "sourceColumnName": "demand_qty",
+        "targetPropertyId": "69325630686903730"
+      },
+      {
+        "sourceColumnName": "onhand_qty",
+        "targetPropertyId": "1167456171664656915"
+      },
+      {
+        "sourceColumnName": "lead_time_days",
+        "targetPropertyId": "6565511897464110464"
+      },
+      {
+        "sourceColumnName": "quality_risk_score",
+        "targetPropertyId": "6008531160376580434"
+      },
+      {
+        "sourceColumnName": "logistics_risk_score",
+        "targetPropertyId": "6940331137075181827"
+      },
+      {
+        "sourceColumnName": "shortage_probability",
+        "targetPropertyId": "1451999965553203020"
+      },
+      {
+        "sourceColumnName": "severity",
+        "targetPropertyId": "3373701775471289242"
+      },
+      {
+        "sourceColumnName": "recommended_path",
+        "targetPropertyId": "6055786139628279067"
+      },
+      {
+        "sourceColumnName": "is_shortage",
+        "targetPropertyId": "8903852450835881837"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "sourceTableName": "zspm_shortages",
+      "sourceSchema": "dbo"
+    }
+  }
+}

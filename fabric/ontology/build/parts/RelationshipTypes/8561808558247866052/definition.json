@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8561808558247866052",
+  "name": "fromSupplier",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "2308909433538486247"
+  },
+  "description": "A shortage event is attributed to a specific supplier."
+}

@@ -1,0 +1,55 @@
+{
+  "id": "cc7e888e-a51a-5ddf-9170-98caa59d1aac",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "triple_id",
+        "targetPropertyId": "2765409688255969616"
+      },
+      {
+        "sourceColumnName": "subject",
+        "targetPropertyId": "1081250493608830086"
+      },
+      {
+        "sourceColumnName": "predicate",
+        "targetPropertyId": "5039793920421133055"
+      },
+      {
+        "sourceColumnName": "object",
+        "targetPropertyId": "8279359320260901610"
+      },
+      {
+        "sourceColumnName": "object_type",
+        "targetPropertyId": "3692767610079776391"
+      },
+      {
+        "sourceColumnName": "subject_prefix",
+        "targetPropertyId": "9056410380152257855"
+      },
+      {
+        "sourceColumnName": "predicate_prefix",
+        "targetPropertyId": "7556563506341085177"
+      },
+      {
+        "sourceColumnName": "object_prefix",
+        "targetPropertyId": "6355350775968429401"
+      },
+      {
+        "sourceColumnName": "ontology_name",
+        "targetPropertyId": "4079606862757210983"
+      },
+      {
+        "sourceColumnName": "loaded_at_utc",
+        "targetPropertyId": "4479852191295666314"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "sourceTableName": "ontology_triples",
+      "sourceSchema": "dbo"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "atPlant",
+  "description": "A shortage event occurs at a specific manufacturing or distribution plant.",
+  "source": { "entity": "ShortageEvent" },
+  "target": { "entity": "Plant" },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      { "sourceColumn": "shortage_id", "targetProperty": "shortage_id" }
+    ],
+    "targetKeyBindings": [
+      { "sourceColumn": "plant", "targetProperty": "plant" }
+    ]
+  }
+}

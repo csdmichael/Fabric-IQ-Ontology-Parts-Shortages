@@ -1,0 +1,43 @@
+{
+  "id": "fa0a5a24-9126-5f51-8730-4ce45515e57f",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "feedback_id",
+        "targetPropertyId": "6080562994414128465"
+      },
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "5947994757128827865"
+      },
+      {
+        "sourceColumnName": "approved_path",
+        "targetPropertyId": "4327229269298794552"
+      },
+      {
+        "sourceColumnName": "approved_by",
+        "targetPropertyId": "5979948644182943735"
+      },
+      {
+        "sourceColumnName": "comments",
+        "targetPropertyId": "1242446180192807799"
+      },
+      {
+        "sourceColumnName": "approved_at",
+        "targetPropertyId": "2652749741429043509"
+      },
+      {
+        "sourceColumnName": "outcome_status",
+        "targetPropertyId": "4820514431025285383"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "sourceTableName": "zspm_shortages_feedback",
+      "sourceSchema": "dbo"
+    }
+  }
+}
