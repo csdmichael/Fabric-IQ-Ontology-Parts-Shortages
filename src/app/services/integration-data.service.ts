@@ -266,6 +266,8 @@ export interface ChatAssistantExecution {
   readonly source: 'api' | 'fallback';
 }
 
+export type OneLakeTableCategory = 'input' | 'output';
+
 export interface OneLakeTableSummary {
   readonly tableName: string;
   readonly fileName: string;
@@ -273,6 +275,7 @@ export interface OneLakeTableSummary {
   readonly rowCount: number;
   readonly columns: ReadonlyArray<string>;
   readonly updatedAtUtc: string;
+  readonly tableCategory: OneLakeTableCategory;
 }
 
 export interface OneLakeTableRowsResponse {
@@ -359,6 +362,80 @@ const FALLBACK_ONELAKE_ROWS: Readonly<Record<string, ReadonlyArray<Record<string
     }
   ]
 };
+
+interface OneLakeTableMeta {
+  readonly description: string;
+  readonly tableCategory: OneLakeTableCategory;
+  readonly sampleColumns: ReadonlyArray<string>;
+}
+
+// Output tables = tables where ML algorithms and analytics pipelines write their results.
+// All other tables are input tables sourced from ECC, MDM, SCM, ENG, PLAN, QUALITY systems.
+const OUTPUT_TABLE_NAMES: ReadonlySet<string> = new Set([
+  'ecc.zspm_shortages',
+  'ecc.zspm_shortages_feedback',
+  'cdm.rpt_mast_snap',
+  'cdm.rpt_ww_inventory_onhand_snapshot',
+  'ontology_triples'
+]);
+
+const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }> = [
+  // ECC source tables (input)
+  { tableName: 'ecc.afko', description: 'Production order header data from SAP ECC (AFKO).', tableCategory: 'input', sampleColumns: ['aufnr', 'werks', 'plnal', 'stlal', 'gamng', 'gasmg', 'gstrp', 'gltrp'] },
+  { tableName: 'ecc.afpo', description: 'Production order item data from SAP ECC (AFPO).', tableCategory: 'input', sampleColumns: ['aufnr', 'posnr', 'matnr', 'werks', 'plnbez', 'bdmng', 'wemng'] },
+  { tableName: 'ecc.aufk', description: 'Order master data from SAP ECC (AUFK).', tableCategory: 'input', sampleColumns: ['aufnr', 'auart', 'bukrs', 'werks', 'kostl', 'ernam', 'erdat'] },
+  { tableName: 'ecc.b502', description: 'SAP ECC classification data (B502).', tableCategory: 'input', sampleColumns: ['objek', 'klart', 'atnam', 'atwrt', 'atflv'] },
+  { tableName: 'ecc.ekko', description: 'Purchase order header from SAP ECC (EKKO).', tableCategory: 'input', sampleColumns: ['ebeln', 'bukrs', 'bstyp', 'lifnr', 'ekorg', 'bedat', 'kdatb', 'kdate'] },
+  { tableName: 'ecc.eord', description: 'Purchasing source list from SAP ECC (EORD).', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'datab', 'datbi', 'lifnr', 'ekorg', 'fxkpe'] },
+  { tableName: 'ecc.jest', description: 'Individual status of objects (JEST) from SAP ECC.', tableCategory: 'input', sampleColumns: ['objnr', 'stat', 'inact', 'chgnr'] },
+  { tableName: 'ecc.marc', description: 'Plant-specific material data from SAP ECC (MARC).', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'plifz', 'webaz', 'eisbe', 'minbe', 'mtvfp', 'dismm'] },
+  { tableName: 'ecc.mard', description: 'Storage location data for materials (MARD) from SAP ECC.', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'lgort', 'labst', 'einme', 'umlme', 'insme'] },
+  { tableName: 'ecc.mbew', description: 'Material valuation data from SAP ECC (MBEW).', tableCategory: 'input', sampleColumns: ['matnr', 'bwkey', 'bwtar', 'stprs', 'peinh', 'verpr', 'salk3'] },
+  { tableName: 'ecc.mdkp', description: 'MRP documents (MDKP) from SAP ECC.', tableCategory: 'input', sampleColumns: ['mandt', 'matnr', 'werks', 'mdlid', 'mdpnr', 'kdatb', 'dspkz'] },
+  { tableName: 'ecc.mdtb', description: 'MRP table for requirements (MDTB) from SAP ECC.', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'mdlid', 'mdpnr', 'bedar', 'dmbtr', 'bstme'] },
+  { tableName: 'ecc.resb', description: 'Reservation and dependent requirements (RESB) from SAP ECC.', tableCategory: 'input', sampleColumns: ['rsnum', 'rspos', 'rsart', 'aufnr', 'matnr', 'werks', 'bdmng', 'enmng'] },
+  { tableName: 'ecc.t001w', description: 'Plant master data (T001W) from SAP ECC.', tableCategory: 'input', sampleColumns: ['werks', 'name1', 'land1', 'regio', 'ekorg', 'vkorg'] },
+  { tableName: 'ecc.vbap', description: 'Sales order item data (VBAP) from SAP ECC.', tableCategory: 'input', sampleColumns: ['vbeln', 'posnr', 'matnr', 'werks', 'kwmeng', 'waerk', 'netwr'] },
+  { tableName: 'ecc.vbuk', description: 'Sales order header status (VBUK) from SAP ECC.', tableCategory: 'input', sampleColumns: ['vbeln', 'wbstk', 'gbstk', 'fkstk', 'abstk', 'lfstk'] },
+  { tableName: 'ecc.vekp', description: 'Handling unit header data (VEKP) from SAP ECC.', tableCategory: 'input', sampleColumns: ['venum', 'vhilm', 'tarag', 'tragr', 'brgew', 'ntgew', 'gewei'] },
+  { tableName: 'ecc.zmcmo_lifnr', description: 'Custom SAP ECC vendor master table (ZMCMO_LIFNR).', tableCategory: 'input', sampleColumns: ['lifnr', 'name1', 'land1', 'regio', 'stras', 'ort01'] },
+  { tableName: 'ecc.zmmfg_plant', description: 'Custom SAP ECC manufacturing plant configuration table.', tableCategory: 'input', sampleColumns: ['werks', 'plant_type', 'region', 'country', 'active_flag'] },
+  { tableName: 'ecc.zmmforecast', description: 'Custom SAP ECC demand forecast table (ZMMFORECAST).', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'period', 'forecast_qty', 'uom', 'created_on'] },
+  { tableName: 'ecc.zmmrr_peg', description: 'Custom SAP ECC requirements-to-receipt pegging table.', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'req_date', 'rec_date', 'req_qty', 'rec_qty', 'peg_type'] },
+  { tableName: 'ecc.zopen_order_com', description: 'Custom SAP ECC open order commitments extract.', tableCategory: 'input', sampleColumns: ['vbeln', 'posnr', 'matnr', 'werks', 'open_qty', 'commit_date', 'lifnr'] },
+  { tableName: 'ecc.zopen_order_po', description: 'Custom SAP ECC open purchase orders extract.', tableCategory: 'input', sampleColumns: ['ebeln', 'ebelp', 'matnr', 'werks', 'menge', 'eindt', 'lifnr', 'netpr'] },
+  { tableName: 'ecc.zpp_lpr_mch_detl', description: 'Custom production planning LPR machine detail records.', tableCategory: 'input', sampleColumns: ['aufnr', 'matnr', 'werks', 'arbpl', 'mch_id', 'plan_qty', 'act_qty'] },
+  { tableName: 'ecc.zpp_lpr_mch_head', description: 'Custom production planning LPR machine header records.', tableCategory: 'input', sampleColumns: ['lpr_id', 'werks', 'arbpl', 'period', 'capacity', 'utilization'] },
+  { tableName: 'ecc.zpp_lpr_mch_item', description: 'Custom production planning LPR machine item records.', tableCategory: 'input', sampleColumns: ['lpr_id', 'item_no', 'matnr', 'qty', 'start_dt', 'end_dt'] },
+  { tableName: 'ecc.zpp_lpr_pom', description: 'Custom production planning LPR production order material table.', tableCategory: 'input', sampleColumns: ['aufnr', 'matnr', 'werks', 'req_qty', 'avail_qty', 'shortage_qty'] },
+  { tableName: 'ecc.zpp_lpr_product', description: 'Custom production planning LPR product-level rollup table.', tableCategory: 'input', sampleColumns: ['matnr', 'werks', 'period', 'plan_qty', 'act_qty', 'variance'] },
+  // ECC output/ML tables
+  { tableName: 'ecc.zspm_shortages', description: 'ML model output: predicted shortage events with risk scores, severity, and recommended mitigation paths.', tableCategory: 'output', sampleColumns: ['shortage_id', 'material_id', 'supplier_id', 'plant', 'shortage_probability', 'severity', 'recommended_path', 'is_shortage'] },
+  { tableName: 'ecc.zspm_shortages_feedback', description: 'SPM human-in-the-loop feedback output: approvals, rejections, and corrections for ML-recommended paths.', tableCategory: 'output', sampleColumns: ['feedback_id', 'shortage_id', 'approved_path', 'approved_by', 'approved_at', 'outcome_status', 'comments'] },
+  { tableName: 'ecc.zspo_location', description: 'Custom SAP ECC storage/shipping point location data.', tableCategory: 'input', sampleColumns: ['vstel', 'vname', 'werks', 'land1', 'regio', 'ort01'] },
+  { tableName: 'ecc.zsupp_code_mstr', description: 'Custom SAP ECC supplier code master data.', tableCategory: 'input', sampleColumns: ['lifnr', 'supp_code', 'supp_name', 'risk_tier', 'preferred_flag', 'lead_time_days'] },
+  { tableName: 'ecc.ztms_hu', description: 'Custom SAP ECC TMS handling unit data.', tableCategory: 'input', sampleColumns: ['venum', 'tdlnr', 'tknum', 'ship_date', 'arr_date', 'weight', 'volume'] },
+  // MDM tables (input)
+  { tableName: 'mdm.functional_location', description: 'Master data for functional locations used in plant and maintenance planning.', tableCategory: 'input', sampleColumns: ['floc_id', 'floc_name', 'plant', 'floc_type', 'superior_floc', 'active_flag'] },
+  { tableName: 'mdm.material', description: 'Material master data: SKU descriptions, commodity codes, ABC classification, and lifecycle status.', tableCategory: 'input', sampleColumns: ['material_id', 'material_desc', 'commodity', 'abc_class', 'shelf_life_days', 'base_uom'] },
+  { tableName: 'mdm.supplier', description: 'Supplier master data: vendor names, risk tiers, preferred flags, and lead time parameters.', tableCategory: 'input', sampleColumns: ['supplier_id', 'supplier_name', 'risk_tier', 'preferred_flag', 'lead_time_days', 'country'] },
+  // Engineering tables (input)
+  { tableName: 'eng.rpt_matbom_flat', description: 'Flattened Bill of Materials (BOM) report for engineering and sourcing analysis.', tableCategory: 'input', sampleColumns: ['parent_matnr', 'child_matnr', 'plant', 'qty', 'uom', 'bom_level', 'effective_from'] },
+  { tableName: 'eng.zt_iplm_part_pr', description: 'Engineering part project record from the integrated PLM system.', tableCategory: 'input', sampleColumns: ['part_id', 'project_id', 'matnr', 'revision', 'status', 'approved_by', 'approved_date'] },
+  { tableName: 'eng.zt_iplm_problem_report', description: 'Engineering problem reports linked to parts and quality issues.', tableCategory: 'input', sampleColumns: ['pr_id', 'part_id', 'matnr', 'description', 'severity', 'status', 'created_date'] },
+  // Planning tables (input)
+  { tableName: 'plan.vw_sobom_explosion', description: 'Sales order BOM explosion view for planning capacity and shortage risk projection.', tableCategory: 'input', sampleColumns: ['vbeln', 'posnr', 'parent_matnr', 'child_matnr', 'plant', 'req_qty', 'req_date'] },
+  // Quality tables (input)
+  { tableName: 'quality.rpt_nce_legacy', description: 'Non-conformance events (legacy system) used for supplier quality risk enrichment.', tableCategory: 'input', sampleColumns: ['nce_id', 'lifnr', 'matnr', 'plant', 'event_date', 'severity', 'disposition'] },
+  { tableName: 'quality.rpt_nci_legacy', description: 'Non-conformance items (legacy system) at part-lot level for quality risk scoring.', tableCategory: 'input', sampleColumns: ['nci_id', 'nce_id', 'matnr', 'batch', 'defect_qty', 'defect_code', 'event_date'] },
+  // SCM tables (input)
+  { tableName: 'scm.rpt_purchase_orders', description: 'Supply chain purchase order report with open, confirmed, and delivery details.', tableCategory: 'input', sampleColumns: ['ebeln', 'ebelp', 'matnr', 'lifnr', 'werks', 'menge', 'eindt', 'netpr', 'status'] },
+  // CDM output tables
+  { tableName: 'cdm.rpt_mast_snap', description: 'Curated master data snapshot: analytics output joining material, supplier, and plant dimensions.', tableCategory: 'output', sampleColumns: ['material_id', 'material_desc', 'supplier_id', 'supplier_name', 'plant', 'risk_tier', 'snapshot_date'] },
+  { tableName: 'cdm.rpt_ww_inventory_onhand_snapshot', description: 'Curated worldwide inventory on-hand snapshot: analytics pipeline output for demand planning.', tableCategory: 'output', sampleColumns: ['material_id', 'plant', 'lgort', 'on_hand_qty', 'uom', 'valuation', 'snapshot_date'] },
+  // Ontology output
+  { tableName: 'ontology_triples', description: 'Generated RDF-style ontology triples: output from the ontology build pipeline for AI agent reasoning.', tableCategory: 'output', sampleColumns: ['triple_id', 'subject', 'predicate', 'object', 'object_type', 'ontology_name', 'loaded_at_utc'] }
+];
 
 @Injectable({
   providedIn: 'root'
@@ -578,7 +655,7 @@ export class IntegrationDataService {
         this.http.get<ReadonlyArray<OneLakeTableSummary>>(`${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')}`)
       );
       if (value && value.length > 0) {
-        return value;
+        return value.map((t) => this.annotateTableCategory(t));
       }
       return this.getFallbackOneLakeTables();
     } catch {
@@ -706,50 +783,62 @@ export class IntegrationDataService {
     }
   }
 
+  private annotateTableCategory(table: OneLakeTableSummary): OneLakeTableSummary {
+    if (table.tableCategory) {
+      return table;
+    }
+    const cat = OUTPUT_TABLE_NAMES.has(table.tableName.trim().toLowerCase()) ? 'output' : 'input';
+    return { ...table, tableCategory: cat as OneLakeTableCategory };
+  }
+
   private getFallbackOneLakeTables(): ReadonlyArray<OneLakeTableSummary> {
     const updatedAtUtc = new Date().toISOString();
-    return Object.entries(FALLBACK_ONELAKE_ROWS).map(([tableName, rows]) => ({
-      tableName,
-      fileName: `${tableName}.csv`,
-      description: 'Fallback dataset shown because OneLake API metadata is currently unavailable.',
-      rowCount: rows.length,
-      columns: Object.keys(rows[0] ?? {}),
-      updatedAtUtc
-    }));
+    return ALL_ONELAKE_TABLES.map((meta) => {
+      const rows = FALLBACK_ONELAKE_ROWS[meta.tableName];
+      return {
+        tableName: meta.tableName,
+        fileName: `${meta.tableName}.csv`,
+        description: meta.description,
+        rowCount: rows ? rows.length : 0,
+        columns: rows ? Object.keys(rows[0] ?? {}) : meta.sampleColumns,
+        updatedAtUtc,
+        tableCategory: meta.tableCategory
+      };
+    });
   }
 
   private getFallbackOneLakeTableRows(tableName: string, page: number, pageSize: number): OneLakeTableRowsResponse | null {
     const key = tableName.trim().toLowerCase();
     const rows = FALLBACK_ONELAKE_ROWS[key];
-    if (!rows) {
+    const meta = ALL_ONELAKE_TABLES.find((t) => t.tableName === key);
+    if (!rows && !meta) {
       return null;
     }
     const safePageSize = Math.max(1, pageSize);
-    const totalRows = rows.length;
+    const allRows = rows ?? [];
+    const columns = allRows.length > 0 ? Object.keys(allRows[0]) : (meta?.sampleColumns ?? []);
+    const totalRows = allRows.length;
     const totalPages = Math.max(1, Math.ceil(totalRows / safePageSize));
     const safePage = Math.min(Math.max(1, page), totalPages);
     const start = (safePage - 1) * safePageSize;
-    const pagedRows = rows.slice(start, start + safePageSize);
+    const pagedRows = allRows.slice(start, start + safePageSize);
     return {
       tableName: key,
       page: safePage,
       pageSize: safePageSize,
       totalRows,
       totalPages,
-      columns: Object.keys(rows[0] ?? {}),
+      columns,
       rows: pagedRows
     };
   }
 
   private getFallbackOntologyRows(): ReadonlyArray<OntologyTripleRow> {
-    return (FALLBACK_ONELAKE_ROWS['ontology_triples'] ?? []).map((row) => ({
-      tripleId: String(row['tripleId'] ?? ''),
-      subject: String(row['subject'] ?? ''),
-      predicate: String(row['predicate'] ?? ''),
-      object: String(row['object'] ?? ''),
-      objectType: String(row['objectType'] ?? ''),
-      ontologyName: String(row['ontologyName'] ?? '')
-    }));
+    return [
+      { tripleId: 'triple-1001', subject: 'material:MAT-AXL-4421', predicate: 'rdf:type', object: 'ontology:CriticalPart', objectType: 'iri', ontologyName: 'fabric_iq_ontology' },
+      { tripleId: 'triple-1002', subject: 'supplier:SUP-17', predicate: 'ontology:providesPart', object: 'material:MAT-AXL-4421', objectType: 'iri', ontologyName: 'fabric_iq_ontology' },
+      { tripleId: 'triple-1003', subject: 'plant:P100', predicate: 'ontology:atRiskPart', object: 'material:MAT-PMP-6015', objectType: 'iri', ontologyName: 'fabric_iq_ontology' }
+    ];
   }
 
   private getFallbackOntologyBrowse(

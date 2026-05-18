@@ -1,113 +1,226 @@
 <ion-content class="stage-content">
   <ion-grid fixed>
+
+    <!-- Header -->
     <ion-row>
       <ion-col size="12">
         <section class="glass-card header-card">
           <p class="eyebrow">Data Sources</p>
-          <h1>Ontology Explorer</h1>
-          <p>Browse and search ontology triples materialized in Lakehouse for relationship discovery and shortage-use-case storytelling.</p>
+          <h1>Fabric Ontology Explorer</h1>
+          <p>
+            The <strong>{{ ontologyName }}</strong> ontology defines the entities, properties, and relationships that
+            model the Part Shortages domain in Microsoft Fabric. Entities bind to Direct Lake tables in
+            <strong>{{ lakehouse }}</strong>. The relationship diagram below follows Fabric ontology conventions.
+          </p>
+          <div class="meta-chips">
+            <ion-chip color="primary">Namespace: {{ namespace }}</ion-chip>
+            <ion-chip color="secondary">Lakehouse: {{ lakehouse }}</ion-chip>
+            <ion-chip color="tertiary">Entities: {{ entities.length }}</ion-chip>
+            <ion-chip color="success">Relationships: {{ relationships.length }}</ion-chip>
+          </div>
         </section>
       </ion-col>
     </ion-row>
 
+    <!-- Entity Relationship Diagram -->
     <ion-row>
-      <ion-col size="12" sizeXl="4">
+      <ion-col size="12">
         <ion-card>
           <ion-card-header>
-            <ion-card-title>Browse Filters</ion-card-title>
-            <ion-card-subtitle>Predicate and subject narrowing</ion-card-subtitle>
+            <ion-card-title>Entity Relationship Diagram</ion-card-title>
+            <ion-card-subtitle>Fabric Ontology — {{ ontologyName }}</ion-card-subtitle>
           </ion-card-header>
           <ion-card-content>
-            <ion-item lines="none">
-              <ion-label position="stacked">Predicate Equals</ion-label>
-              <ion-input [(ngModel)]="predicateFilter" placeholder="http://.../rdf-syntax-ns#type"></ion-input>
-            </ion-item>
+            <div class="diagram-wrap">
+              <svg
+                [attr.viewBox]="'0 0 ' + diagramWidth + ' ' + diagramHeight"
+                [attr.width]="diagramWidth"
+                [attr.height]="diagramHeight"
+                class="erd-svg"
+                aria-label="Fabric Ontology entity relationship diagram"
+                role="img"
+              >
+                <defs>
+                  <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#5a7a9a"/>
+                  </marker>
+                </defs>
 
-            <ion-item lines="none">
-              <ion-label position="stacked">Subject Contains</ion-label>
-              <ion-input [(ngModel)]="subjectFilter" placeholder="material"></ion-input>
-            </ion-item>
+                <!-- Relationship lines -->
+                @for (rel of relationships; track rel.name) {
+                  <line
+                    [attr.x1]="entityPositions[rel.from].x + entityBoxWidth / 2"
+                    [attr.y1]="entityPositions[rel.from].y + entityBoxHeight / 2"
+                    [attr.x2]="entityPositions[rel.to].x + entityBoxWidth / 2"
+                    [attr.y2]="entityPositions[rel.to].y + entityBoxHeight / 2"
+                    stroke="#b0c4d8"
+                    stroke-width="1.5"
+                    stroke-dasharray="5,3"
+                    marker-end="url(#arrow)"
+                  />
+                  <!-- Relationship label -->
+                  <text
+                    [attr.x]="(entityPositions[rel.from].x + entityPositions[rel.to].x) / 2 + entityBoxWidth / 2"
+                    [attr.y]="(entityPositions[rel.from].y + entityPositions[rel.to].y) / 2 + entityBoxHeight / 2 - 6"
+                    text-anchor="middle"
+                    font-size="10"
+                    fill="#5a7a9a"
+                    font-style="italic"
+                  >{{ rel.name }}</text>
+                }
 
-            <ion-button expand="block" (click)="applyFilters()" [disabled]="isBusy">Apply Filters</ion-button>
-          </ion-card-content>
-        </ion-card>
-
-        <ion-card>
-          <ion-card-header>
-            <ion-card-title>Search</ion-card-title>
-            <ion-card-subtitle>Text search over subject, predicate, object</ion-card-subtitle>
-          </ion-card-header>
-          <ion-card-content>
-            <ion-item lines="none">
-              <ion-label position="stacked">Query</ion-label>
-              <ion-input [(ngModel)]="searchText" placeholder="supplier"></ion-input>
-            </ion-item>
-            <div class="search-actions">
-              <ion-button (click)="runSearch()" [disabled]="isBusy">Search</ion-button>
-              <ion-button fill="outline" (click)="clearSearch()" [disabled]="isBusy">Clear</ion-button>
+                <!-- Entity boxes -->
+                @for (entity of entities; track entity.name) {
+                  <g>
+                    <!-- Box shadow -->
+                    <rect
+                      [attr.x]="entityPositions[entity.name].x + 3"
+                      [attr.y]="entityPositions[entity.name].y + 3"
+                      [attr.width]="entityBoxWidth"
+                      [attr.height]="entityBoxHeight"
+                      rx="7"
+                      fill="rgba(0,0,0,0.08)"
+                    />
+                    <!-- Box -->
+                    <rect
+                      [attr.x]="entityPositions[entity.name].x"
+                      [attr.y]="entityPositions[entity.name].y"
+                      [attr.width]="entityBoxWidth"
+                      [attr.height]="entityBoxHeight"
+                      rx="7"
+                      [attr.fill]="entity.color"
+                    />
+                    <!-- Entity name -->
+                    <text
+                      [attr.x]="entityPositions[entity.name].x + entityBoxWidth / 2"
+                      [attr.y]="entityPositions[entity.name].y + entityBoxHeight / 2 + 5"
+                      text-anchor="middle"
+                      font-size="13"
+                      font-weight="700"
+                      fill="white"
+                      font-family="Segoe UI, Arial, sans-serif"
+                    >{{ entity.label }}</text>
+                    <!-- Source table label below box -->
+                    <text
+                      [attr.x]="entityPositions[entity.name].x + entityBoxWidth / 2"
+                      [attr.y]="entityPositions[entity.name].y + entityBoxHeight + 16"
+                      text-anchor="middle"
+                      font-size="10"
+                      fill="#6e8fa8"
+                      font-family="Segoe UI, Arial, sans-serif"
+                    >{{ entity.sourceTable }}</text>
+                  </g>
+                }
+              </svg>
             </div>
 
-            @if (searchStats) {
-              <div class="search-stats">
-                <ion-chip color="primary">Matches: {{ searchStats.totalMatches }}</ion-chip>
-                <ion-chip color="secondary">Subjects: {{ searchStats.uniqueSubjects }}</ion-chip>
-                <ion-chip color="secondary">Predicates: {{ searchStats.uniquePredicates }}</ion-chip>
-                <ion-chip color="secondary">Objects: {{ searchStats.uniqueObjects }}</ion-chip>
+            <!-- Legend -->
+            <div class="diagram-legend">
+              <div class="legend-item">
+                <svg width="40" height="14"><line x1="0" y1="7" x2="40" y2="7" stroke="#b0c4d8" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrow)"/></svg>
+                <span>Relationship (directed)</span>
               </div>
-            }
+              @for (entity of entities; track entity.name) {
+                <div class="legend-item">
+                  <span class="legend-box" [style.background]="entity.color"></span>
+                  <span>{{ entity.label }}</span>
+                </div>
+              }
+            </div>
           </ion-card-content>
         </ion-card>
       </ion-col>
+    </ion-row>
 
-      <ion-col size="12" sizeXl="8">
+    <!-- Relationships table -->
+    <ion-row>
+      <ion-col size="12">
         <ion-card>
           <ion-card-header>
-            <ion-card-title>Ontology Triples</ion-card-title>
-            <ion-card-subtitle>
-              @if (searchStats) {
-                Search mode | Showing {{ rows.length }} of {{ totalRows }} matches
-              } @else {
-                Browse mode | Page {{ page }} of {{ totalPages }} | Total Rows: {{ totalRows }}
-              }
-            </ion-card-subtitle>
+            <ion-card-title>Relationships</ion-card-title>
+            <ion-card-subtitle>Directed relationships between entities in the ontology</ion-card-subtitle>
           </ion-card-header>
           <ion-card-content>
-            @if (rows.length) {
+            <div class="table-wrap">
+              <table class="rel-table">
+                <thead>
+                  <tr>
+                    <th>Relationship</th>
+                    <th>From Entity</th>
+                    <th>To Entity</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (rel of relationships; track rel.name) {
+                    <tr>
+                      <td><code>{{ rel.name }}</code></td>
+                      <td>
+                        <span class="entity-pill" [style.background]="getEntityColor(rel.from)">{{ rel.from }}</span>
+                      </td>
+                      <td>
+                        <span class="entity-pill" [style.background]="getEntityColor(rel.to)">{{ rel.to }}</span>
+                      </td>
+                      <td>{{ rel.description }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <!-- Entity cards -->
+    <ion-row>
+      <ion-col size="12">
+        <h2 class="section-title">Entities and Attributes</h2>
+      </ion-col>
+    </ion-row>
+
+    @for (entity of entities; track entity.name) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card class="entity-card">
+            <ion-card-header>
+              <div class="entity-header-band" [style.background]="entity.color">
+                <ion-card-title class="entity-title-light">{{ entity.label }}</ion-card-title>
+                <ion-card-subtitle class="entity-subtitle-light">Source table: {{ entity.sourceTable }}</ion-card-subtitle>
+              </div>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="entity-desc">{{ entity.description }}</p>
               <div class="table-wrap">
-                <table>
+                <table class="prop-table">
                   <thead>
                     <tr>
-                      <th>Subject</th>
-                      <th>Predicate</th>
-                      <th>Object</th>
+                      <th>Property</th>
                       <th>Type</th>
+                      <th>Description</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (row of rows; track row.tripleId) {
-                      <tr>
-                        <td>{{ row.subject }}</td>
-                        <td>{{ row.predicate }}</td>
-                        <td>{{ row.object }}</td>
-                        <td>{{ row.objectType }}</td>
+                    @for (prop of entity.properties; track prop.name) {
+                      <tr [class.id-row]="prop.isId">
+                        <td>
+                          <code>{{ prop.name }}</code>
+                          @if (prop.isId) { <span class="id-badge">ID</span> }
+                        </td>
+                        <td>
+                          <span class="type-badge" [style.color]="getTypeColor(prop.valueType)">{{ prop.valueType }}</span>
+                        </td>
+                        <td>{{ prop.description }}</td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-            } @else {
-              <ion-text color="warning">No ontology rows returned. Run deploy to generate ontology_triples.csv and verify API connectivity.</ion-text>
-            }
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
 
-            @if (!searchStats) {
-              <div class="pager">
-                <ion-button fill="outline" [disabled]="page <= 1 || isBusy" (click)="previousPage()">Previous</ion-button>
-                <ion-button fill="outline" [disabled]="page >= totalPages || isBusy" (click)="nextPage()">Next</ion-button>
-              </div>
-            }
-          </ion-card-content>
-        </ion-card>
-      </ion-col>
-    </ion-row>
   </ion-grid>
 </ion-content>

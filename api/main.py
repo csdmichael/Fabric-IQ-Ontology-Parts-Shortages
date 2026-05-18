@@ -374,6 +374,15 @@ class FeedbackEntry(BaseModel):
     approvedAtUtc: str = Field(min_length=1)
 
 
+OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
+    "ecc.zspm_shortages",
+    "ecc.zspm_shortages_feedback",
+    "cdm.rpt_mast_snap",
+    "cdm.rpt_ww_inventory_onhand_snapshot",
+    "ontology_triples",
+})
+
+
 class OneLakeTableSummary(BaseModel):
     tableName: str
     fileName: str
@@ -381,6 +390,7 @@ class OneLakeTableSummary(BaseModel):
     rowCount: int
     columns: list[str]
     updatedAtUtc: str
+    tableCategory: str = "input"
 
 
 class OneLakeTableRowsResponse(BaseModel):
@@ -965,6 +975,7 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
                     rowCount=row_count,
                     columns=columns,
                     updatedAtUtc=updated_at,
+                    tableCategory="output" if table_name in OUTPUT_TABLE_NAMES else "input",
                 )
             )
         return summaries
@@ -980,6 +991,7 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
                 rowCount=len(rows),
                 columns=list(rows[0].keys()) if rows else [],
                 updatedAtUtc=updated_at,
+                tableCategory="output" if table_name in OUTPUT_TABLE_NAMES else "input",
             )
         )
     return summaries

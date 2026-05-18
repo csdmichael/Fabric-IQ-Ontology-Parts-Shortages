@@ -2,17 +2,81 @@
   display: block;
 }
 
-.search-actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.search-stats {
+.meta-chips {
   margin-top: 0.75rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.diagram-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: #f5f8fc;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0.5rem;
+}
+
+.erd-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  align-items: center;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-box {
+  display: inline-block;
+  width: 20px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.section-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 0.5rem 0 0;
+  color: #1a3a5c;
+}
+
+.entity-card {
+  margin-bottom: 0.5rem;
+}
+
+.entity-header-band {
+  padding: 0.75rem 1rem;
+  border-radius: 10px 10px 0 0;
+}
+
+.entity-title-light {
+  color: white !important;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.entity-subtitle-light {
+  color: rgba(255, 255, 255, 0.82) !important;
+  font-size: 0.85rem;
+}
+
+.entity-desc {
+  margin: 0.75rem 0 0.85rem;
+  color: #2a4a6a;
+  line-height: 1.55;
 }
 
 .table-wrap {
@@ -29,19 +93,58 @@ th,
 td {
   text-align: left;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  padding: 0.5rem;
-  white-space: nowrap;
+  padding: 0.5rem 0.6rem;
   font-size: 0.875rem;
+  vertical-align: top;
 }
 
 th {
   position: sticky;
   top: 0;
   background: #f4f7fb;
+  color: #1a3a5c;
+  font-weight: 700;
 }
 
-.pager {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1rem;
+.prop-table td:first-child {
+  white-space: nowrap;
+}
+
+.id-row td {
+  background: rgba(240, 248, 255, 0.6);
+}
+
+code {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.85em;
+  background: rgba(0, 120, 212, 0.07);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  color: #0a3a6b;
+}
+
+.id-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #0078d4;
+  color: white;
+  border-radius: 6px;
+  padding: 0 0.35rem;
+  vertical-align: middle;
+}
+
+.type-badge {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.rel-table .entity-pill {
+  display: inline-block;
+  color: white;
+  border-radius: 10px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
