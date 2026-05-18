@@ -10,12 +10,24 @@
         </div>
         <div>
           <h1>Operations IQ - Parts Shortage</h1>
-          <p>Data Platform + Agentic Intelligence</p>
+          <p>{{ siteDescriptor }}</p>
         </div>
       </div>
     </ion-header>
 
     <ion-content>
+      <div class="menu-section">
+        <h2>Sites</h2>
+        <ion-list lines="none">
+          @for (siteNav of siteNavItems; track siteNav.key) {
+            <ion-item [routerLink]="siteNav.path" [class.active-item]="siteNav.key === currentSite">
+              <ion-icon [name]="siteNav.icon" slot="start"></ion-icon>
+              <ion-label>{{ siteNav.label }}</ion-label>
+            </ion-item>
+          }
+        </ion-list>
+      </div>
+
       @for (section of navSections; track section.title) {
         <div class="menu-section">
           <h2>{{ section.title }}</h2>
@@ -51,7 +63,7 @@
   <ion-header class="top-header">
     <ion-toolbar>
       <ion-menu-button slot="start" menu="main-menu"></ion-menu-button>
-      <ion-title>Operations Shortage Intelligence</ion-title>
+      <ion-title>{{ pageTitle }}</ion-title>
     </ion-toolbar>
   </ion-header>
 

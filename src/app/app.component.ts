@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   IonApp,
   IonContent,
@@ -40,6 +40,16 @@ import {
   shieldCheckmarkOutline,
   sparklesOutline
 } from 'ionicons/icons';
+import { filter } from 'rxjs';
+
+type SiteKey = 'business' | 'docs' | 'admin';
+
+interface SiteNavItem {
+  readonly key: SiteKey;
+  readonly label: string;
+  readonly path: string;
+  readonly icon: string;
+}
 
 interface NavSection {
   readonly title: string;
@@ -77,7 +87,13 @@ interface NavItem {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent {
-  protected readonly navSections: ReadonlyArray<NavSection> = [
+  protected readonly siteNavItems: ReadonlyArray<SiteNavItem> = [
+    { key: 'business', label: 'Business Operations', path: '/shortages-cockpit', icon: 'pulse-outline' },
+    { key: 'docs', label: 'System Design and Documentation', path: '/docs/home', icon: 'cube-outline' },
+    { key: 'admin', label: 'Admin', path: '/admin/data-ingestion', icon: 'server-outline' }
+  ];
+
+  private readonly businessNavSections: ReadonlyArray<NavSection> = [
     {
       title: 'Business & Operations',
       items: [
@@ -94,47 +110,43 @@ export class AppComponent {
         { label: 'Foundry Orchestration Agent', path: '/ai-agents', icon: 'shield-checkmark-outline' },
         { label: 'Agent Prompt Lab (50)', path: '/prompts', icon: 'sparkles-outline' }
       ]
-    },
+    }
+  ];
+
+  private readonly docsNavSections: ReadonlyArray<NavSection> = [
     {
-      title: 'Solution Overview',
+      title: 'System Design and Documentation',
       items: [
-        { label: 'Home & Architecture', path: '/home', icon: 'home-outline' }
-      ]
-    },
-    {
-      title: 'Data Platform',
-      items: [
-        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' },
-        { label: 'Ontology Explorer', path: '/data-sources/ontology-explorer', icon: 'cube-outline' }
-      ]
-    },
-    {
-      title: 'AI Pipeline',
-      items: [
-        { label: 'Data Ingestion', path: '/data-ingestion', icon: 'server-outline' },
-        { label: 'Feature Engineering', path: '/feature-engineering', icon: 'bar-chart-outline' },
-        { label: 'Model Training', path: '/model-training', icon: 'flask-outline' },
-        { label: 'ML Performance & Efficiency', path: '/ml-performance', icon: 'analytics-outline' },
-        { label: 'Predictions & Insights', path: '/predictions-insights', icon: 'bulb-outline' }
-      ]
-    },
-    {
-      title: 'Agent Infrastructure',
-      items: [
-        { label: 'Agent Orchestration', path: '/agent-orchestration', icon: 'git-network-outline' },
-        { label: 'Agent Packaging', path: '/packaging', icon: 'archive-outline' }
-      ]
-    },
-    {
-      title: 'Operations & Learning',
-      items: [
-        { label: 'Visualization Layer', path: '/visualization-layer', icon: 'grid-outline' },
-        { label: 'Feedback & Learning', path: '/feedback-learning', icon: 'infinite-outline' }
+        { label: 'Home & Architecture', path: '/docs/home', icon: 'home-outline' },
+        { label: 'Ontology Explorer', path: '/docs/data-sources/ontology-explorer', icon: 'cube-outline' }
       ]
     }
   ];
 
-  constructor() {
+  private readonly adminNavSections: ReadonlyArray<NavSection> = [
+    {
+      title: 'Admin Operations',
+      items: [
+        { label: 'OneLake Tables', path: '/admin/data-sources/onelake-tables', icon: 'layers-outline' },
+        { label: 'Data Ingestion', path: '/admin/data-ingestion', icon: 'server-outline' },
+        { label: 'Feature Engineering', path: '/admin/feature-engineering', icon: 'bar-chart-outline' },
+        { label: 'Model Training', path: '/admin/model-training', icon: 'flask-outline' },
+        { label: 'ML Performance & Efficiency', path: '/admin/ml-performance', icon: 'analytics-outline' },
+        { label: 'Predictions & Insights', path: '/admin/predictions-insights', icon: 'bulb-outline' },
+        { label: 'Agent Orchestration', path: '/admin/agent-orchestration', icon: 'git-network-outline' },
+        { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },
+        { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
+        { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' }
+      ]
+    }
+  ];
+
+  protected currentSite: SiteKey = 'business';
+  protected navSections: ReadonlyArray<NavSection> = this.businessNavSections;
+  protected siteDescriptor = 'Business operations workspace';
+  protected pageTitle = 'Operations Shortage Intelligence';
+
+  constructor(private readonly router: Router) {
     addIcons({
       'analytics-sharp': analyticsSharp,
       'analytics-outline': analyticsOutline,
@@ -159,5 +171,45 @@ export class AppComponent {
       'shield-checkmark-outline': shieldCheckmarkOutline,
       'sparkles-outline': sparklesOutline
     });
+
+    this.applySiteNavigation(this.router.url);
+    this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe((event) => this.applySiteNavigation(event.urlAfterRedirects));
+  }
+
+  private applySiteNavigation(url: string): void {
+    const site = this.resolveSite(url);
+    this.currentSite = site;
+
+    if (site === 'docs') {
+      this.navSections = this.docsNavSections;
+      this.siteDescriptor = 'System design and documentation workspace';
+      this.pageTitle = 'System Design and Documentation';
+      return;
+    }
+
+    if (site === 'admin') {
+      this.navSections = this.adminNavSections;
+      this.siteDescriptor = 'Admin operations workspace';
+      this.pageTitle = 'Admin Operations';
+      return;
+    }
+
+    this.navSections = this.businessNavSections;
+    this.siteDescriptor = 'Business operations workspace';
+    this.pageTitle = 'Operations Shortage Intelligence';
+  }
+
+  private resolveSite(url: string): SiteKey {
+    if (url.startsWith('/docs')) {
+      return 'docs';
+    }
+
+    if (url.startsWith('/admin')) {
+      return 'admin';
+    }
+
+    return 'business';
   }
 }
