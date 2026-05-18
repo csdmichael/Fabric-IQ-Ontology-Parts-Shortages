@@ -82,6 +82,7 @@ jobs:
         shell: bash
         env:
           AZURE_WEBAPP_NAME: ${{ secrets.AZURE_WEBAPP_NAME }}
+          AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -105,9 +106,23 @@ jobs:
         if: ${{ steps.deploy-ready.outputs.deploy == 'true' }}
         shell: bash
         run: |
+          set -euo pipefail
+
           APP_NAME="${{ secrets.AZURE_WEBAPP_NAME }}"
-          RG_NAME="ai-myaacoub"
+          RG_NAME="${{ secrets.AZURE_RESOURCE_GROUP }}"
           PACKAGE_PATH="ui-dist/ui-package.zip"
+
+          if [ -z "${RG_NAME:-}" ]; then
+            RG_NAME="$(az resource list --name "$APP_NAME" --resource-type "Microsoft.Web/sites" --query "[0].resourceGroup" -o tsv)"
+          fi
+
+          if [ -z "${RG_NAME:-}" ]; then
+            echo "Could not resolve resource group for web app '$APP_NAME'."
+            exit 1
+          fi
+
+          az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
+
           az webapp deploy \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \

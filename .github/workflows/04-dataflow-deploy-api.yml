@@ -76,6 +76,7 @@ jobs:
         shell: bash
         env:
           AZURE_API_WEBAPP_NAME: ${{ secrets.AZURE_API_WEBAPP_NAME }}
+          AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -103,12 +104,18 @@ jobs:
 
           APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
           PACKAGE_PATH="api-dist/api-package.zip"
+          RG_NAME="${{ secrets.AZURE_RESOURCE_GROUP }}"
 
-          RG_NAME="$(az webapp show --name "$APP_NAME" --query resourceGroup -o tsv)"
+          if [ -z "${RG_NAME:-}" ]; then
+            RG_NAME="$(az resource list --name "$APP_NAME" --resource-type "Microsoft.Web/sites" --query "[0].resourceGroup" -o tsv)"
+          fi
+
           if [ -z "${RG_NAME:-}" ]; then
             echo "Could not resolve resource group for web app '$APP_NAME'."
             exit 1
           fi
+
+          az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
 
           KUDU_BASE="https://${APP_NAME}.scm.azurewebsites.net"
 
