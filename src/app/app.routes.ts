@@ -20,7 +20,7 @@ type PageKey =
   | 'fabric-data-agent'
   | 'recommendation-copilot';
 
-const pageLoaders: Record<PageKey, () => Promise<unknown>> = {
+const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
   'shortages-cockpit': () =>
     import('./pages/shortages-cockpit/shortages-cockpit.page').then((module) => module.ShortagesCockpitPage),
