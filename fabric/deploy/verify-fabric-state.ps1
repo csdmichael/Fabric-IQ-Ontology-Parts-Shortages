@@ -66,14 +66,14 @@ function Assert-FabricItemExists {
 
 function Assert-OneLakeFileExists {
     param(
-        [Parameter(Mandatory = $true)][string]$WorkspaceName,
-        [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$LakehouseId,
         [Parameter(Mandatory = $true)][string]$RelativePath,
         [Parameter(Mandatory = $true)][string]$Token
     )
 
-    $escapedWorkspace = [Uri]::EscapeDataString($WorkspaceName)
-    $escapedLakehouse = [Uri]::EscapeDataString("$LakehouseName.Lakehouse")
+    $escapedWorkspace = [Uri]::EscapeDataString($WorkspaceId)
+    $escapedLakehouse = [Uri]::EscapeDataString($LakehouseId)
     $uri = "https://onelake.dfs.fabric.microsoft.com/$escapedWorkspace/$escapedLakehouse/Files/$RelativePath"
 
     try {
@@ -135,26 +135,26 @@ if ([string]::IsNullOrWhiteSpace($fabricToken) -or [string]::IsNullOrWhiteSpace(
 }
 
 $workspaceId = [string]$target.workspaceId
-$workspace = Invoke-FabricApi -Method "GET" -Url "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId" -Token $fabricToken
-$workspaceName = [string]$workspace.displayName
-if ([string]::IsNullOrWhiteSpace($workspaceName)) {
-    throw "Unable to resolve workspace display name for verification."
-}
+
 
 $lakehouseName = [string]$runtime.workspace.lakehouse
 $warehouseName = [string]$runtime.workspace.warehouse
 $semanticName = [string]$runtime.workspace.semanticModel
 
 $lakehouseItem = Assert-FabricItemExists -WorkspaceId $workspaceId -DisplayName $lakehouseName -Type "Lakehouse" -Token $fabricToken
+$lakehouseId = [string]$lakehouseItem.id
+if ([string]::IsNullOrWhiteSpace($lakehouseId)) {
+    throw "Unable to resolve lakehouse id for OneLake verification."
+}
 Assert-FabricItemExists -WorkspaceId $workspaceId -DisplayName $warehouseName -Type "Warehouse" -Token $fabricToken | Out-Null
 if (-not [string]::IsNullOrWhiteSpace($semanticName)) {
     Assert-FabricItemExists -WorkspaceId $workspaceId -DisplayName $semanticName -Type "SemanticModel" -Token $fabricToken | Out-Null
 }
 
-Assert-OneLakeFileExists -WorkspaceName $workspaceName -LakehouseName $lakehouseName -RelativePath "deployment/ontology/fabric_iq_ontology.ttl" -Token $storageToken
-Assert-OneLakeFileExists -WorkspaceName $workspaceName -LakehouseName $lakehouseName -RelativePath "deployment/semantic-model/fabric_iq_semantic_model.json" -Token $storageToken
-Assert-OneLakeFileExists -WorkspaceName $workspaceName -LakehouseName $lakehouseName -RelativePath "deployment/output/objects/object_generation_manifest.json" -Token $storageToken
-Assert-OneLakeFileExists -WorkspaceName $workspaceName -LakehouseName $lakehouseName -RelativePath "deployment/output/objects/ecc.zspm_shortages.csv" -Token $storageToken
+Assert-OneLakeFileExists -WorkspaceId $workspaceId -LakehouseId $lakehouseId -RelativePath "deployment/ontology/fabric_iq_ontology.ttl" -Token $storageToken
+Assert-OneLakeFileExists -WorkspaceId $workspaceId -LakehouseId $lakehouseId -RelativePath "deployment/semantic-model/fabric_iq_semantic_model.json" -Token $storageToken
+Assert-OneLakeFileExists -WorkspaceId $workspaceId -LakehouseId $lakehouseId -RelativePath "deployment/output/objects/object_generation_manifest.json" -Token $storageToken
+Assert-OneLakeFileExists -WorkspaceId $workspaceId -LakehouseId $lakehouseId -RelativePath "deployment/output/objects/ecc.zspm_shortages.csv" -Token $storageToken
 
 if ($ValidateLakehouseTables) {
     Write-Host "Validating Lakehouse table registration..." -ForegroundColor Cyan

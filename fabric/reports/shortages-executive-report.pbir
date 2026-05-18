@@ -5,7 +5,5 @@
     "byConnection": {
       "connectionString": "semanticmodelid=__SEMANTIC_MODEL_ID__"
     }
-  },
-  "reportDescription": "Executive report for shortage exposure and recommendation posture.",
-  "semanticModelName": "sm_part_shortages"
+  }
 }

@@ -710,18 +710,86 @@ function Ensure-FabricReportFromPbir {
     $pbirText = $pbirText.Replace("__SEMANTIC_MODEL_ID__", $SemanticModelId)
     $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pbirText))
 
+    $reportJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".report.json")
+    $reportJsonText = ""
+    if (Test-Path -Path $reportJsonPath) {
+        $reportJsonText = Get-Content -Path $reportJsonPath -Raw
+    } else {
+        Write-Warning "Companion report definition file not found for '$ReportName': $reportJsonPath"
+    }
+
+    $parts = @(
+        @{
+            path = "definition.pbir"
+            payload = $payload
+            payloadType = "InlineBase64"
+        }
+    )
+
+    $versionJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".version.json")
+    if (Test-Path -Path $versionJsonPath) {
+        $versionJsonText = Get-Content -Path $versionJsonPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($versionJsonText)) {
+            $versionPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($versionJsonText))
+            $parts += @{
+                path = "definition/version.json"
+                payload = $versionPayload
+                payloadType = "InlineBase64"
+            }
+        }
+    }
+
+    $pagesJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".pages.json")
+    $pageJsonPath = [System.IO.Path]::ChangeExtension($PbirPath, ".page.json")
+    $activePageName = "ReportSection"
+    if (Test-Path -Path $pagesJsonPath) {
+        $pagesJsonText = Get-Content -Path $pagesJsonPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($pagesJsonText)) {
+            try {
+                $pagesJson = $pagesJsonText | ConvertFrom-Json
+                if (-not [string]::IsNullOrWhiteSpace([string]$pagesJson.activePageName)) {
+                    $activePageName = [string]$pagesJson.activePageName
+                }
+            } catch {
+                Write-Warning "Could not parse pages metadata for '$ReportName': $pagesJsonPath"
+            }
+
+            $pagesPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pagesJsonText))
+            $parts += @{
+                path = "definition/pages/pages.json"
+                payload = $pagesPayload
+                payloadType = "InlineBase64"
+            }
+        }
+    }
+
+    if (Test-Path -Path $pageJsonPath) {
+        $pageJsonText = Get-Content -Path $pageJsonPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($pageJsonText)) {
+            $pagePayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pageJsonText))
+            $parts += @{
+                path = "definition/pages/$activePageName/page.json"
+                payload = $pagePayload
+                payloadType = "InlineBase64"
+            }
+        }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($reportJsonText)) {
+        $reportPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($reportJsonText))
+        $parts += @{
+            path = "definition/report.json"
+            payload = $reportPayload
+            payloadType = "InlineBase64"
+        }
+    }
+
     $body = @{
         displayName = $ReportName
         type = "Report"
         definition = @{
             format = "PBIR"
-            parts = @(
-                @{
-                    path = "definition.pbir"
-                    payload = $payload
-                    payloadType = "InlineBase64"
-                }
-            )
+            parts = $parts
         }
     }
 
@@ -800,8 +868,8 @@ function ConvertTo-OneLakePath {
 
 function Ensure-OneLakeDirectory {
     param(
-        [Parameter(Mandatory = $true)][string]$WorkspaceName,
-        [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$LakehouseId,
         [Parameter(Mandatory = $true)][string]$DirectoryPath,
         [Parameter(Mandatory = $true)][string]$Token
     )
@@ -816,7 +884,7 @@ function Ensure-OneLakeDirectory {
         }
 
         $path = ConvertTo-OneLakePath -RelativePath $current
-        $uri = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceName))/$([Uri]::EscapeDataString("$LakehouseName.Lakehouse"))/Files/${path}?resource=directory"
+        $uri = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceId))/$([Uri]::EscapeDataString($LakehouseId))/Files/${path}?resource=directory"
         try {
             Invoke-OneLakeRequest -Method "PUT" -Url $uri -Token $Token | Out-Null
         } catch {
@@ -829,8 +897,8 @@ function Ensure-OneLakeDirectory {
 
 function Publish-OneLakeFile {
     param(
-        [Parameter(Mandatory = $true)][string]$WorkspaceName,
-        [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$WorkspaceId,
+        [Parameter(Mandatory = $true)][string]$LakehouseId,
         [Parameter(Mandatory = $true)][string]$RelativeDestinationPath,
         [Parameter(Mandatory = $true)][string]$SourcePath,
         [string]$Token,
@@ -852,11 +920,11 @@ function Publish-OneLakeFile {
 
     $dir = Split-Path -Path $RelativeDestinationPath -Parent
     if (-not [string]::IsNullOrWhiteSpace($dir)) {
-        Ensure-OneLakeDirectory -WorkspaceName $WorkspaceName -LakehouseName $LakehouseName -DirectoryPath $dir -Token $Token
+        Ensure-OneLakeDirectory -WorkspaceId $WorkspaceId -LakehouseId $LakehouseId -DirectoryPath $dir -Token $Token
     }
 
     $path = ConvertTo-OneLakePath -RelativePath $RelativeDestinationPath
-    $fileUriBase = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceName))/$([Uri]::EscapeDataString("$LakehouseName.Lakehouse"))/Files/$path"
+    $fileUriBase = "https://onelake.dfs.fabric.microsoft.com/$([Uri]::EscapeDataString($WorkspaceId))/$([Uri]::EscapeDataString($LakehouseId))/Files/$path"
 
     Invoke-OneLakeRequest -Method "PUT" -Url "${fileUriBase}?resource=file" -Token $Token | Out-Null
 
@@ -959,8 +1027,22 @@ if ($runtime.workspace -and ($runtime.workspace.PSObject.Properties.Name -contai
 }
 
 Write-Host "Ensuring Fabric core items..." -ForegroundColor Cyan
-Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token -DryRun $dryRun | Out-Null
+$lakehouseItem = Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token -DryRun $dryRun
 Ensure-FabricItem -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.warehouse -Type "Warehouse" -Token $token -DryRun $dryRun | Out-Null
+
+$lakehouseId = ""
+if ($null -ne $lakehouseItem -and ($lakehouseItem.PSObject.Properties.Name -contains "id")) {
+    $lakehouseId = [string]$lakehouseItem.id
+}
+if ([string]::IsNullOrWhiteSpace($lakehouseId) -and -not $dryRun) {
+    $lakehouseResolved = Get-FabricItemByName -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token
+    if ($null -ne $lakehouseResolved) {
+        $lakehouseId = [string]$lakehouseResolved.id
+    }
+}
+if ([string]::IsNullOrWhiteSpace($lakehouseId) -and -not $dryRun) {
+    throw "Unable to resolve Lakehouse item id for OneLake publication."
+}
 
 $artifactItemDeploymentWarnings = @()
 
@@ -1129,7 +1211,7 @@ if (-not $oneLakeUploadFiles -or $oneLakeUploadFiles.Count -eq 0) {
 foreach ($file in $oneLakeUploadFiles) {
     $relativeFromFabricRoot = (Get-RelativePathSafe -BasePath $artifactRoot -TargetPath $file.FullName).Replace("\\", "/")
     $destination = "deployment/$relativeFromFabricRoot"
-    Publish-OneLakeFile -WorkspaceName $workspace.displayName -LakehouseName $runtime.workspace.lakehouse -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
+    Publish-OneLakeFile -WorkspaceId $target.workspaceId -LakehouseId $lakehouseId -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
 }
 
 if ($mockDataEnabled -and -not $dryRun) {

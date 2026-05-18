@@ -6,6 +6,10 @@ from pathlib import Path
 
 
 PBIR_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json"
+REPORT_JSON_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/1.2.0/schema.json"
+VERSION_JSON_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/versionMetadata/1.0.0/schema.json"
+PAGES_JSON_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json"
+PAGE_JSON_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/1.3.0/schema.json"
 SEMANTIC_MODEL_ID_PLACEHOLDER = "__SEMANTIC_MODEL_ID__"
 
 
@@ -22,6 +26,41 @@ def _build_pbir_content() -> dict:
                 "connectionString": f"semanticmodelid={SEMANTIC_MODEL_ID_PLACEHOLDER}"
             }
         }
+    }
+
+
+def _build_report_json_content(title: str) -> dict:
+    # Keep report metadata minimal and schema-compliant for Fabric PBIR imports.
+    return {
+        "$schema": REPORT_JSON_SCHEMA,
+        "themeCollection": {},
+        "layoutOptimization": "None",
+    }
+
+
+def _build_pages_json_content(page_name: str) -> dict:
+    return {
+        "$schema": PAGES_JSON_SCHEMA,
+        "pageOrder": [page_name],
+        "activePageName": page_name,
+    }
+
+
+def _build_page_json_content(page_name: str) -> dict:
+    return {
+        "$schema": PAGE_JSON_SCHEMA,
+        "name": page_name,
+        "displayName": "Page 1",
+        "displayOption": "FitToPage",
+        "height": 720,
+        "width": 1280,
+    }
+
+
+def _build_version_json_content() -> dict:
+    return {
+        "$schema": VERSION_JSON_SCHEMA,
+        "version": "2.0.0"
     }
 
 
@@ -63,13 +102,34 @@ def main() -> None:
 
     for report in report_defs:
         report_name = report["name"]
+        report_slug = _slug(report_name)
+        page_name = "ReportSection"
         pbir = _build_pbir_content()
-        pbir["reportDescription"] = report["description"]
-        pbir["semanticModelName"] = semantic_model_name
+        report_json = _build_report_json_content(report_name)
+        version_json = _build_version_json_content()
+        pages_json = _build_pages_json_content(page_name)
+        page_json = _build_page_json_content(page_name)
 
-        output_path = output_dir / f"{_slug(report_name)}.pbir"
+        output_path = output_dir / f"{report_slug}.pbir"
         output_path.write_text(json.dumps(pbir, indent=2), encoding="utf-8")
+
+        report_json_path = output_dir / f"{report_slug}.report.json"
+        report_json_path.write_text(json.dumps(report_json, indent=2), encoding="utf-8")
+
+        version_json_path = output_dir / f"{report_slug}.version.json"
+        version_json_path.write_text(json.dumps(version_json, indent=2), encoding="utf-8")
+
+        pages_json_path = output_dir / f"{report_slug}.pages.json"
+        pages_json_path.write_text(json.dumps(pages_json, indent=2), encoding="utf-8")
+
+        page_json_path = output_dir / f"{report_slug}.page.json"
+        page_json_path.write_text(json.dumps(page_json, indent=2), encoding="utf-8")
+
         print(f"Generated report definition: {output_path}")
+        print(f"Generated report layout: {report_json_path}")
+        print(f"Generated report version metadata: {version_json_path}")
+        print(f"Generated report pages metadata: {pages_json_path}")
+        print(f"Generated report page definition: {page_json_path}")
 
 
 if __name__ == "__main__":

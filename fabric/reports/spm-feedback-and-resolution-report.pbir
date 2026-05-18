@@ -5,7 +5,5 @@
     "byConnection": {
       "connectionString": "semanticmodelid=__SEMANTIC_MODEL_ID__"
     }
-  },
-  "reportDescription": "Operational report for SPM approvals, outcomes, and closure trend.",
-  "semanticModelName": "sm_part_shortages"
+  }
 }
