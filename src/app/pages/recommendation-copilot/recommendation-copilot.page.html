@@ -1,0 +1,69 @@
+<ion-content class="recommendation-copilot-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card placeholder-hero">
+          <div class="placeholder-badge-row">
+            <ion-badge color="warning">
+              <ion-icon name="construct-outline"></ion-icon>
+              Under Construction
+            </ion-badge>
+            <ion-badge color="medium">Placeholder</ion-badge>
+          </div>
+          <h1>
+            <ion-icon name="sparkles-outline"></ion-icon>
+            Recommendation Copilot Agent
+          </h1>
+          <p class="lead">
+            The Recommendation Copilot guides Supplier Business Managers through AI-ranked shortage
+            mitigation actions. It presents ranked remediation paths with confidence scores, supports
+            conversational approval workflows, and feeds decisions back into the continuous learning
+            pipeline for model improvement.
+          </p>
+          <p class="construction-note">
+            This page is a placeholder. The conversational approval interface, ranked action cards,
+            and feedback submission controls will be available once the Recommendation Copilot Agent
+            is integrated with the Azure AI Foundry runtime and the prescriptive recommendation models.
+          </p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      @for (cap of plannedCapabilities; track cap.title) {
+        <ion-col size="12" sizeMd="6">
+          <ion-card class="capability-card">
+            <ion-card-header>
+              <ion-card-title>
+                <ion-icon [name]="cap.icon"></ion-icon>
+                {{ cap.title }}
+              </ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              {{ cap.description }}
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      }
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card integration-plan">
+          <h2>Integration Roadmap</h2>
+          <ol>
+            <li><strong>Phase 1:</strong> Wire prescriptive recommendation model output (Paths A–D with composite scores) to the copilot presentation layer.</li>
+            <li><strong>Phase 2:</strong> Integrate Azure AI Foundry for conversational enrichment — explain model rationale, surface feature importance, and answer SPM questions.</li>
+            <li><strong>Phase 3:</strong> Implement in-page approval and rejection workflow with structured rationale capture and direct feedback API submission.</li>
+            <li><strong>Phase 4:</strong> Close the loop — approval outcomes trigger retraining signal ingestion and model performance updates visible in the ML Performance page.</li>
+          </ol>
+          <p>
+            Related pages: <strong>Predictions &amp; Insights</strong> for live risk scores,
+            <strong>Foundry Orchestration Agent</strong> for private endpoint connectivity details,
+            <strong>Feedback &amp; Learning</strong> for the continuous improvement cycle.
+          </p>
+        </section>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

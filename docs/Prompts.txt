@@ -83,7 +83,7 @@ PROMPT 07 - ORCHESTRATION SCRIPT
 "Implement script-based orchestration to train all models in sequence from OneLake extract input and publish unified metrics artifact."
 
 PROMPT 08 - UI SHELL
-"Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure that matches full architecture dataflow."
+"Build Ionic + Angular + TypeScript UI shell with responsive layout, sidebar navigation, and route structure. Navigation is organized into two groups: Business & Operations (quick access at top: Shortages Cockpit, Power BI Reports, Power BI Dashboards, AI Agents section) and IT Documentation sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). Keep business users on the top sections; direct IT and technical users to the lower sections."
 
 PROMPT 09 - HOME PAGE
 "Implement home page with mobile-first tabs (Architecture, Solution Dataflow, Machine Learning Algos) to avoid horizontal scrolling. Architecture tab must include diagram plus expand/collapse explanation under the diagram and a rich use-case narrative. Solution Dataflow tab must include a high-fidelity stage diagram plus detailed expandable stage explanations. Machine Learning Algos tab must include expand/collapse sections for all three ML problems, each with recommended algorithm, rationale, and a comparison table of possible algorithms matching README structure."
@@ -97,8 +97,14 @@ PROMPT 11 - POWER BI INTEGRATION
 PROMPT 11A - ONE LAKE TABLES DATA SOURCES UX
 "Add a left-menu Data Sources category with OneLake Tables page. Render one ion-card per OneLake table with row count and table description. On click, drill into paginated row view with Back action, CSV download, CSV import-replace, and CSV import-append where duplicate records are ignored."
 
-PROMPT 12 - AGENT LAYER IN UI
-"Add AI Agents category in left menu and create dedicated agent prompt workspace page with editable prompt textbox, copy action, execute action against chat assistant endpoint, and prompt history panel."
+PROMPT 12 - AI AGENTS NAVIGATION SECTION
+"Add a prominent AI Agents navigation section as the second item in the left menu (after Business & Operations), containing: Fabric Data Agent (placeholder page at /fabric-data-agent), Recommendation Copilot (placeholder page at /recommendation-copilot), Foundry Orchestration Agent (existing ai-agents page), and Agent Prompt Lab (50 prompts). Each placeholder page must display an 'Under Construction' warning badge and describe the planned capabilities and integration roadmap."
+
+PROMPT 12A - FABRIC DATA AGENT PLACEHOLDER PAGE
+"Create a placeholder page at src/app/pages/fabric-data-agent for the Fabric Data Agent. Display an Under Construction badge, a description of planned capabilities (natural language OneLake queries, shortage summarization, data-grounded briefings, ontology-aware context), and a 4-phase integration roadmap. Link to Agent Prompt Lab for prompt exploration while integration is pending."
+
+PROMPT 12B - RECOMMENDATION COPILOT PLACEHOLDER PAGE
+"Create a placeholder page at src/app/pages/recommendation-copilot for the Recommendation Copilot Agent. Display an Under Construction badge, planned capabilities (AI-ranked mitigation paths A–D with success probability, conversational SPM approval workflow, structured decision packages, feedback-loop integration), and a 4-phase integration roadmap. Reference Predictions & Insights, Foundry Orchestration Agent, and Feedback & Learning as related pages."
 
 PROMPT 13 - 50 SAMPLE AGENT PROMPTS
 "Populate agent prompt workspace with 50 prompts across Source Data, Reports and Dashboards, Prediction and Prescriptive, and Feedback and Learning. Support click-to-load, copy, edit, and execute."
@@ -116,7 +122,7 @@ PROMPT 17 - CONFIG-ONLY ONBOARDING
 "Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
 
 PROMPT 18 - README DOCUMENTATION
-"Generate a complete README with clickable TOC, architecture diagram at top, deployed UI URL near the beginning, diagram gallery, dataflow sequence, model/ontology/semantic layer, detailed UI page explanations (including tabbed home behavior), agent layer, workflows, config guide, RBAC, and deployment runbook."
+"Generate a complete README with clickable TOC, architecture diagram at top, deployed UI URL near the beginning, diagram gallery, dataflow sequence, model/ontology/semantic layer, detailed UI page explanations organized into Business & Operations section (Shortages Cockpit, Power BI), AI Agents section (Fabric Data Agent placeholder, Recommendation Copilot placeholder, Foundry Orchestration Agent, Prompt Lab), and IT Documentation sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). Include agent layer, workflows, config guide, RBAC, and deployment runbook."
 
 PROMPT 19 - DIAGRAM VISIBILITY
 "Display and reference all architecture diagrams from docs/architecture in README in logical dataflow order."
@@ -150,6 +156,9 @@ PROMPT 24 - FEATURE ENGINEERING REWRITE (ENHANCED)
 
 PROMPT 25 - API DEPLOY WORKFLOW SPEEDUP
 "Refactor .github/workflows/04-dataflow-deploy-api.yml to: (1) extend trigger paths with data dirs (src/assets/data/**, fabric/output/objects/**, fabric/output/dataset_manifest.json), (2) add a workflow_dispatch input include_data with values auto|yes|no, (3) checkout with fetch-depth: 2 so a git diff HEAD~1 HEAD step can decide whether to ship the ~3MB data payload, with regex match on ^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\\.json$)), (4) build the zip with API code only by default and include data dirs only when INCLUDE_DATA=yes, (5) drop all Kudu basic-auth code paths (publishing credentials, polling, az webapp stop/start, manual deployment-status iteration) and rely on a single 'az webapp deploy --async false --track-status true --restart true --clean true --timeout 1800' with a 2-attempt retry. Keep the health check to 10 attempts of 10 seconds and document the change in README."
+
+PROMPT 26 - UI NAVIGATION BUSINESS/IT SEPARATION
+"Restructure left navigation into: (1) Business & Operations — Shortages Cockpit, Power BI Reports, Power BI Dashboards; (2) AI Agents — Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Agent Prompt Lab; (3) Solution Overview — Home & Architecture; (4) Data Platform — OneLake Tables, Ontology Explorer; (5) AI Pipeline — Data Ingestion, Feature Engineering, Model Training, ML Performance & Efficiency, Predictions & Insights; (6) Agent Infrastructure — Agent Orchestration, Agent Packaging; (7) Operations & Learning — Visualization Layer, Feedback & Learning. Reflect this in README UI section, Prompts.txt, and the mermaid UI Information Architecture diagram."
 
 AGENT PROMPT DATASET (50)
 Category: Source Data
