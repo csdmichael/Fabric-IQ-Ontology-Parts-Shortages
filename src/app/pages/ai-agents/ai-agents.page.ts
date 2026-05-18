@@ -9,8 +9,11 @@ import {
   IonCol,
   IonContent,
   IonGrid,
+  IonIcon,
   IonRow
 } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { constructOutline } from 'ionicons/icons';
 import { AppConfigService } from '../../services/app-config.service';
 
 @Component({
@@ -26,7 +29,8 @@ import { AppConfigService } from '../../services/app-config.service';
     IonCardHeader,
     IonCardTitle,
     IonCardContent,
-    IonBadge
+    IonBadge,
+    IonIcon
   ],
   templateUrl: './ai-agents.page.html',
   styleUrl: './ai-agents.page.scss',
@@ -51,4 +55,8 @@ export class AiAgentsPage {
       scope: 'Fabric workspace with lakehouse, warehouse, semantic model, and feedback dataset access'
     }
   ];
+
+  constructor() {
+    addIcons({ 'construct-outline': constructOutline });
+  }
 }

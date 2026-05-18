@@ -1,0 +1,93 @@
+.recommendation-copilot-content {
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 2px 12px rgba(27, 47, 43, 0.08);
+}
+
+.placeholder-hero {
+  border-left: 4px solid #d6a824;
+
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.75rem;
+    font-weight: 800;
+    margin: 0.75rem 0 0.5rem;
+    color: #1b2f2b;
+  }
+
+  .lead {
+    font-size: 1rem;
+    color: #4f615d;
+    margin-bottom: 0.75rem;
+    line-height: 1.6;
+  }
+
+  .construction-note {
+    font-size: 0.875rem;
+    color: #856404;
+    background: rgba(214, 168, 36, 0.12);
+    border-radius: 8px;
+    padding: 0.6rem 0.9rem;
+    margin: 0;
+  }
+}
+
+.placeholder-badge-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+
+  ion-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}
+
+.capability-card {
+  height: 100%;
+
+  ion-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1rem;
+    color: #006a6b;
+  }
+}
+
+.integration-plan {
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #1b2f2b;
+  }
+
+  ol {
+    padding-left: 1.25rem;
+    margin: 0 0 0.75rem;
+
+    li {
+      margin-bottom: 0.5rem;
+      line-height: 1.5;
+      color: #4f615d;
+    }
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #4f615d;
+  }
+}

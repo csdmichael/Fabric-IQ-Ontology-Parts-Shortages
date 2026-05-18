@@ -2,6 +2,35 @@
   --background: transparent;
 }
 
+.placeholder-notice {
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.5rem;
+  box-shadow: 0 2px 12px rgba(27, 47, 43, 0.08);
+  border-left: 4px solid #d6a824;
+}
+
+.placeholder-badge-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+
+  ion-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}
+
+.construction-note {
+  font-size: 0.875rem;
+  color: #856404;
+  margin: 0;
+  line-height: 1.5;
+}
+
 .intro,
 .status-panel {
   margin-top: 1rem;

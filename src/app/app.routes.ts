@@ -85,5 +85,15 @@ export const routes: Routes = [
     path: 'packaging',
     loadComponent: () =>
       import('./pages/packaging/packaging.page').then((module) => module.PackagingPage)
+  },
+  {
+    path: 'fabric-data-agent',
+    loadComponent: () =>
+      import('./pages/fabric-data-agent/fabric-data-agent.page').then((module) => module.FabricDataAgentPage)
+  },
+  {
+    path: 'recommendation-copilot',
+    loadComponent: () =>
+      import('./pages/recommendation-copilot/recommendation-copilot.page').then((module) => module.RecommendationCopilotPage)
   }
 ];
