@@ -79,11 +79,11 @@
                       "Entity": "zspm_shortages_feedback"
                     }
                   },
-                  "Property": "feedback_timestamp"
+                  "Property": "approved_at"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.feedback_timestamp",
-              "nativeQueryRef": "zspm_shortages_feedback.feedback_timestamp"
+              "queryRef": "zspm_shortages_feedback.approved_at",
+              "nativeQueryRef": "zspm_shortages_feedback.approved_at"
             }
           ]
         }

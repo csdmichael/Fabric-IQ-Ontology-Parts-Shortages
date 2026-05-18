@@ -117,7 +117,7 @@ REPORTS = {
                 "approved_path",
                 "outcome_status",
                 "approved_by",
-                "feedback_timestamp",
+                "approved_at",
             ],
         },
     ],
