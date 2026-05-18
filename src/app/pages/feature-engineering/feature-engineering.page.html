@@ -5,16 +5,21 @@
         <section class="glass-card header-card">
           <p class="eyebrow">Stage 2</p>
           <h1>Feature Engineering</h1>
-          <p>Inspect top model features and coefficient matrix strength used in risk and forecasting models.</p>
+          <p>Inspect engineered features selected from raw lakehouse tables, their importance against trained models, and the coefficient interaction matrix used in risk and forecasting.</p>
+          <div class="header-stats">
+            <ion-badge color="success">{{ retainedFeatureCount() }} retained</ion-badge>
+            <ion-badge color="medium">{{ droppedFeatureCount() }} dropped</ion-badge>
+            <ion-badge color="tertiary">{{ heatmapFeatures.length }} features in coefficient matrix</ion-badge>
+          </div>
         </section>
       </ion-col>
     </ion-row>
 
     <ion-row>
-      <ion-col size="12" sizeXl="6">
+      <ion-col size="12" sizeXl="7">
         <ion-card>
           <ion-card-header>
-            <ion-card-title>Most Important Features</ion-card-title>
+            <ion-card-title>Top Feature Importance</ion-card-title>
           </ion-card-header>
           <ion-card-content>
             <div class="chart-wrap">
@@ -24,15 +29,105 @@
         </ion-card>
       </ion-col>
 
-      <ion-col size="12" sizeXl="6">
+      <ion-col size="12" sizeXl="5">
         <ion-card>
           <ion-card-header>
-            <ion-card-title>Coefficient Matrix (Interaction Strength)</ion-card-title>
+            <ion-card-title>Coefficient Matrix (heatmap)</ion-card-title>
           </ion-card-header>
           <ion-card-content>
-            <div class="chart-wrap">
-              <canvas #coefficientChart></canvas>
-            </div>
+            @if (heatmapFeatures.length === 0) {
+              <p class="empty-state">No coefficient matrix data available.</p>
+            } @else {
+              <div class="heatmap-scroll">
+                <table class="heatmap">
+                  <thead>
+                    <tr>
+                      <th class="corner"></th>
+                      @for (column of heatmapFeatures; track column) {
+                        <th class="col-header" [title]="column">{{ column }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of heatmapRows; track heatmapFeatures[$index]) {
+                      <tr>
+                        <th class="row-header" [title]="heatmapFeatures[$index]">{{ heatmapFeatures[$index] }}</th>
+                        @for (cell of row; track $index) {
+                          @if (cell) {
+                            <td
+                              class="cell"
+                              [style.background]="cell.background"
+                              [style.color]="cell.textColor"
+                              [title]="cell.yFeature + ' \u00d7 ' + cell.xFeature + ' = ' + (cell.coefficient | number: '1.2-2')"
+                            >
+                              {{ cell.coefficient | number: '1.2-2' }}
+                            </td>
+                          } @else {
+                            <td class="cell empty"></td>
+                          }
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                <div class="legend">
+                  <span class="legend-swatch neg"></span>
+                  <span class="legend-label">Negative (-1.0)</span>
+                  <span class="legend-swatch neutral"></span>
+                  <span class="legend-label">Neutral (0.0)</span>
+                  <span class="legend-swatch pos"></span>
+                  <span class="legend-label">Positive (+1.0)</span>
+                </div>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Selected Features (catalog)</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @if (selectedFeatures.length === 0) {
+              <p class="empty-state">No feature catalog data available.</p>
+            } @else {
+              <div class="table-scroll">
+                <table class="feature-table">
+                  <thead>
+                    <tr>
+                      <th>Feature</th>
+                      <th>Type</th>
+                      <th>Source</th>
+                      <th>Transformation</th>
+                      <th>Importance</th>
+                      <th>Used by model</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (feature of selectedFeatures; track trackByFeatureName($index, feature)) {
+                      <tr [class.dropped]="!feature.retained">
+                        <td><code>{{ feature.name }}</code></td>
+                        <td>{{ feature.dataType }}</td>
+                        <td class="source">{{ feature.source }}</td>
+                        <td class="transform"><code>{{ feature.transformation }}</code></td>
+                        <td class="numeric">{{ feature.importance | number: '1.3-3' }}</td>
+                        <td>{{ feature.model }}</td>
+                        <td>
+                          <ion-badge [color]="feature.retained ? 'success' : 'medium'">
+                            {{ feature.retained ? 'Retained' : 'Dropped' }}
+                          </ion-badge>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
           </ion-card-content>
         </ion-card>
       </ion-col>
@@ -49,6 +144,7 @@
               <li>Lag and rolling features capture temporal shortage persistence.</li>
               <li>Risk scores are normalized before model consumption.</li>
               <li>High-correlation features are monitored to reduce instability in retraining.</li>
+              <li>Features dropped after selection are kept in the catalog for traceability.</li>
             </ul>
           </ion-card-content>
         </ion-card>

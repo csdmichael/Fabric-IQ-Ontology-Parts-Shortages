@@ -1,0 +1,190 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Stage 3b</p>
+          <h1>ML Model Performance &amp; Efficiency</h1>
+          <p>Compare prediction quality and runtime efficiency across the three machine learning problems that power the shortages solution.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (views.length === 0) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card>
+            <ion-card-content>
+              <p class="empty-state">No ML performance data available. Verify the API <code>/lakehouse/query?topic=mlPerformance</code> endpoint.</p>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    } @else {
+      <ion-row>
+        <ion-col size="12">
+          <ion-segment [value]="selectedProblem" (ionChange)="selectProblem($event)" scrollable>
+            @for (view of views; track trackByProblem($index, view)) {
+              <ion-segment-button [value]="view.problem">
+                <ion-label>{{ view.performance.title }}</ion-label>
+              </ion-segment-button>
+            }
+          </ion-segment>
+        </ion-col>
+      </ion-row>
+
+      @for (view of views; track trackByProblem($index, view)) {
+        @if (view.problem === selectedProblem) {
+          <ion-row>
+            <ion-col size="12">
+              <ion-card class="summary-card">
+                <ion-card-header>
+                  <ion-card-title>
+                    {{ view.performance.title }}
+                    <ion-badge color="medium" class="task-badge">{{ view.performance.taskType }}</ion-badge>
+                  </ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  <div class="metric-grid">
+                    <div class="metric-tile primary">
+                      <p class="metric-label">{{ view.performance.primaryMetric.name }} (primary)</p>
+                      <p class="metric-value">{{ view.performance.primaryMetric.value | number: '1.3-3' }}</p>
+                      <p class="metric-target">target {{ view.performance.primaryMetric.target | number: '1.3-3' }} ({{ view.performance.primaryMetric.lowerIsBetter ? 'lower is better' : 'higher is better' }})</p>
+                      <ion-badge [color]="isMetricMet(view.performance.primaryMetric) ? 'success' : 'warning'">
+                        {{ isMetricMet(view.performance.primaryMetric) ? 'Pass' : 'Review' }} ({{ metricDelta(view.performance.primaryMetric) }})
+                      </ion-badge>
+                    </div>
+                    @for (metric of view.performance.secondaryMetrics; track metric.name) {
+                      <div class="metric-tile">
+                        <p class="metric-label">{{ metric.name }}</p>
+                        <p class="metric-value">{{ metric.value | number: '1.3-3' }}</p>
+                        <p class="metric-target">target {{ metric.target | number: '1.3-3' }}</p>
+                        <ion-badge [color]="isMetricMet(metric) ? 'success' : 'warning'">
+                          {{ metricDelta(metric) }}
+                        </ion-badge>
+                      </div>
+                    }
+                  </div>
+                </ion-card-content>
+              </ion-card>
+            </ion-col>
+          </ion-row>
+
+          <ion-row>
+            <ion-col size="12" sizeXl="7">
+              <ion-card>
+                <ion-card-header>
+                  <ion-card-title>Performance</ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  <div class="chart-wrap">
+                    <canvas #performanceCanvas></canvas>
+                  </div>
+                </ion-card-content>
+              </ion-card>
+            </ion-col>
+
+            <ion-col size="12" sizeXl="5">
+              <ion-card>
+                <ion-card-header>
+                  <ion-card-title>
+                    @if (view.performance.taskType === 'regression') { Residual distribution }
+                    @else if (view.performance.taskType === 'classification') { Confusion matrix }
+                    @else { Path mix vs approval }
+                  </ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  @if (view.performance.taskType === 'classification' && view.performance.confusionMatrix) {
+                    <div class="confusion-wrap">
+                      <table class="confusion">
+                        <thead>
+                          <tr>
+                            <th></th>
+                            @for (label of view.performance.confusionMatrix.labels; track label) {
+                              <th>Predicted: {{ label }}</th>
+                            }
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (row of view.performance.confusionMatrix.matrix; track $index) {
+                            <tr>
+                              <th class="row-label">Actual: {{ view.performance.confusionMatrix.labels[$index] }}</th>
+                              @for (cellValue of row; track $index) {
+                                <td
+                                  class="cell"
+                                  [style.background]="'rgba(14, 120, 121, ' + confusionCellOpacity(view.performance.confusionMatrix, cellValue) + ')'"
+                                  [style.color]="confusionCellOpacity(view.performance.confusionMatrix, cellValue) > 0.55 ? '#ffffff' : '#1c2e2c'"
+                                >
+                                  {{ formatNumber(cellValue) }}
+                                </td>
+                              }
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                      <p class="confusion-summary">
+                        Diagonal accuracy:
+                        <strong>{{ confusionDiagonal(view.performance.confusionMatrix) | percent: '1.1-1' }}</strong>
+                      </p>
+                    </div>
+                  } @else {
+                    <div class="chart-wrap">
+                      <canvas #secondaryCanvas></canvas>
+                    </div>
+                  }
+                </ion-card-content>
+              </ion-card>
+            </ion-col>
+          </ion-row>
+
+          @if (view.efficiency) {
+            <ion-row>
+              <ion-col size="12">
+                <ion-card>
+                  <ion-card-header>
+                    <ion-card-title>Efficiency</ion-card-title>
+                  </ion-card-header>
+                  <ion-card-content>
+                    <div class="efficiency-grid">
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Inference latency (p50)</p>
+                        <p class="kpi-value">{{ formatLatency(view.efficiency.inferenceLatencyMsP50) }}</p>
+                      </div>
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Inference latency (p95)</p>
+                        <p class="kpi-value">{{ formatLatency(view.efficiency.inferenceLatencyMsP95) }}</p>
+                      </div>
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Throughput</p>
+                        <p class="kpi-value">{{ formatNumber(view.efficiency.throughputPredPerSec) }} <span class="kpi-unit">pred/sec</span></p>
+                      </div>
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Training time</p>
+                        <p class="kpi-value">{{ view.efficiency.trainingTimeSec | number: '1.0-1' }} <span class="kpi-unit">sec</span></p>
+                      </div>
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Model size</p>
+                        <p class="kpi-value">{{ view.efficiency.modelSizeMb | number: '1.1-1' }} <span class="kpi-unit">MB</span></p>
+                      </div>
+                      <div class="kpi-tile">
+                        <p class="kpi-label">Samples (train / val)</p>
+                        <p class="kpi-value">{{ formatNumber(view.efficiency.samplesTrain) }} / {{ formatNumber(view.efficiency.samplesValidation) }}</p>
+                      </div>
+                      <div class="kpi-tile wide">
+                        <p class="kpi-label">Last trained</p>
+                        <p class="kpi-value small">{{ formatTrainedAt(view.efficiency.lastTrainedUtc) }}</p>
+                      </div>
+                    </div>
+                    <div class="chart-wrap efficiency-chart">
+                      <canvas #efficiencyCanvas></canvas>
+                    </div>
+                  </ion-card-content>
+                </ion-card>
+              </ion-col>
+            </ion-row>
+          }
+        }
+      }
+    }
+  </ion-grid>
+</ion-content>

@@ -38,12 +38,23 @@ export interface RuntimeConfig {
       readonly ingestionQuality?: string;
       readonly featureImportance?: string;
       readonly coefficientMatrix?: string;
+      readonly selectedFeatures?: string;
       readonly trainingMetrics?: string;
+      readonly mlPerformance?: string;
+      readonly mlEfficiency?: string;
       readonly predictionsInsights?: string;
       readonly agentStages?: string;
       readonly feedbackLearning?: string;
       readonly powerBiAssets?: string;
       readonly recentFeedback?: string;
+      readonly shortageKpi?: string;
+      readonly shortageSeverity?: string;
+      readonly shortagesByPlant?: string;
+      readonly shortageTrend?: string;
+      readonly topAtRiskParts?: string;
+      readonly supplierHealth?: string;
+      readonly actionMixQueue?: string;
+      readonly pipelineHealth?: string;
     };
     readonly fallbackAssets?: {
       readonly shortageSignals?: string;

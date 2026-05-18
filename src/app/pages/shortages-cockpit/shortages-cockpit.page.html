@@ -1,0 +1,254 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Operations Cockpit</p>
+          <h1>Parts Shortages — Live Operations View</h1>
+          <p>One screen for Supplier Business Managers, planners, and operations leaders: live KPIs, severity mix, trend, plant breakdown, supplier health, AI action queue, and pipeline telemetry.</p>
+          <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (loadError) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card color="danger">
+            <ion-card-content>{{ loadError }}</ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="kpi-strip">
+          @for (kpi of kpis; track trackByKpi($index, kpi)) {
+            <article class="kpi-card" [class.bad]="kpi.polarity === 'bad'">
+              <p class="kpi-label">{{ kpi.label }}</p>
+              <p class="kpi-value">{{ formatKpi(kpi) }}</p>
+              <div class="kpi-meta">
+                <ion-badge [color]="deltaTone(kpi)">{{ formatDelta(kpi) }}</ion-badge>
+                <span class="kpi-meta-text">{{ kpi.deltaUnit }}</span>
+              </div>
+              @if (kpi.target !== undefined) {
+                <p class="kpi-target">Target: {{
+                  kpi.format === 'percent' ? percent(kpi.target) :
+                  kpi.format === 'currency' ? currency(kpi.target) :
+                  kpi.format === 'decimal' ? kpi.target.toFixed(1) :
+                  kpi.target
+                }}</p>
+              }
+            </article>
+          }
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeLg="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Severity Mix</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap small">
+              <canvas #severityCanvas></canvas>
+            </div>
+            <table class="severity-legend">
+              <thead>
+                <tr><th>Severity</th><th>Count</th><th>SLA</th></tr>
+              </thead>
+              <tbody>
+                @for (row of severityRows; track row.severity) {
+                  <tr>
+                    <td>
+                      <span class="dot" [style.background]="row.color"></span>{{ row.severity }}
+                    </td>
+                    <td class="num">{{ row.count }}</td>
+                    <td class="num">{{ row.slaHours }} h</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeLg="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>13-Week Trend</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #trendCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Shortages by Plant</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #plantCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>AI Action Queue Mix</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap small">
+              <canvas #actionCanvas></canvas>
+            </div>
+            <table class="action-table">
+              <thead>
+                <tr><th>Path</th><th>Queued</th><th>Approved 7d</th><th>Success</th><th>Cycle</th></tr>
+              </thead>
+              <tbody>
+                @for (row of actionMix; track trackByAction($index, row)) {
+                  <tr>
+                    <td>{{ row.path }}</td>
+                    <td class="num">{{ row.queued }}</td>
+                    <td class="num">{{ row.approved7d }}</td>
+                    <td class="num">{{ percent(row.successRate) }}</td>
+                    <td class="num">{{ row.avgCycleHours.toFixed(1) }} h</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Top At-Risk Parts (next 24h)</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table class="parts-table">
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    <th>Plant</th>
+                    <th>Supplier</th>
+                    <th>Risk</th>
+                    <th>Forecast</th>
+                    <th>Lead / On-hand</th>
+                    <th>Impact</th>
+                    <th>Recommended action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of topAtRisk; track trackByPart($index, row)) {
+                    <tr>
+                      <td>
+                        <p class="part-name">{{ row.partNumber }}</p>
+                        <p class="part-desc">{{ row.description }}</p>
+                      </td>
+                      <td>{{ row.plant }}</td>
+                      <td>{{ row.supplier }}</td>
+                      <td>
+                        <ion-badge [color]="riskTone(row.risk)">{{ percent(row.risk) }}</ion-badge>
+                      </td>
+                      <td class="num">{{ percent(row.forecastRate) }}</td>
+                      <td class="num">{{ row.leadTimeDays }}d / {{ row.onHandDays }}d</td>
+                      <td class="num">{{ currency(row.impactUsd) }}</td>
+                      <td>{{ row.recommendedPath }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Supplier Health (OTD)</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #supplierCanvas></canvas>
+            </div>
+            <table class="supplier-table">
+              <thead>
+                <tr><th>Supplier</th><th>Open</th><th>Lead</th><th>Risk</th></tr>
+              </thead>
+              <tbody>
+                @for (row of suppliers; track trackBySupplier($index, row)) {
+                  <tr>
+                    <td>{{ row.supplier }}</td>
+                    <td class="num">{{ row.openShortages }}</td>
+                    <td class="num">{{ row.leadTimeDays }}d</td>
+                    <td>
+                      <ion-badge [color]="riskBandTone(row.riskBand)">{{ row.riskBand }}</ion-badge>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Pipeline &amp; Agent Telemetry (IT view)</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table class="pipeline-table">
+                <thead>
+                  <tr>
+                    <th>Stage</th>
+                    <th>Status</th>
+                    <th>SLA (30d)</th>
+                    <th>Last run</th>
+                    <th>Latency</th>
+                    <th>Freshness</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of pipeline; track trackByPipeline($index, row)) {
+                    <tr>
+                      <td>{{ row.stage }}</td>
+                      <td>
+                        <ion-badge [color]="pipelineTone(row.status)">{{ row.status }}</ion-badge>
+                      </td>
+                      <td class="num">{{ row.slaPct.toFixed(1) }}%</td>
+                      <td>{{ formatTime(row.lastRunUtc) }}</td>
+                      <td class="num">{{ row.latencyMin }} min</td>
+                      <td class="num">{{ row.freshnessMin }} min</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

@@ -23,6 +23,20 @@
     margin: 0;
     color: #2f4f49;
   }
+
+  .header-stats {
+    margin-top: 0.6rem;
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+
+    ion-badge {
+      --padding-start: 0.65rem;
+      --padding-end: 0.65rem;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+    }
+  }
 }
 
 ion-card {
@@ -32,7 +46,13 @@ ion-card {
 .chart-wrap {
   position: relative;
   width: 100%;
-  min-height: 310px;
+  min-height: 320px;
+}
+
+.empty-state {
+  margin: 0;
+  color: #6b6b6b;
+  font-style: italic;
 }
 
 ul {
@@ -44,3 +64,138 @@ ul {
     color: #2d4b46;
   }
 }
+
+.heatmap-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.heatmap {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.72rem;
+
+  th.corner {
+    background: transparent;
+  }
+
+  th.col-header,
+  th.row-header {
+    padding: 0.35rem 0.5rem;
+    background: rgba(13, 90, 93, 0.06);
+    color: #0d5a5d;
+    font-weight: 600;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  th.col-header {
+    transform: rotate(-30deg);
+    transform-origin: left bottom;
+    height: 7rem;
+    vertical-align: bottom;
+  }
+
+  td.cell {
+    width: 4.4rem;
+    min-width: 4.4rem;
+    padding: 0.4rem;
+    text-align: center;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    transition: transform 120ms ease;
+  }
+
+  td.cell:hover {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 1px rgba(13, 90, 93, 0.3);
+  }
+
+  td.cell.empty {
+    background: rgba(0, 0, 0, 0.04);
+  }
+}
+
+.legend {
+  margin-top: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: #2d4b46;
+
+  .legend-swatch {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  .legend-swatch.neg {
+    background: rgba(183, 93, 42, 0.85);
+  }
+
+  .legend-swatch.neutral {
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  .legend-swatch.pos {
+    background: rgba(14, 120, 121, 0.85);
+  }
+
+  .legend-label {
+    margin-right: 0.6rem;
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.feature-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+
+  thead th {
+    text-align: left;
+    padding: 0.5rem 0.7rem;
+    background: rgba(13, 90, 93, 0.08);
+    color: #0d5a5d;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(13, 90, 93, 0.2);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    vertical-align: top;
+    color: #2d4b46;
+  }
+
+  tbody tr.dropped {
+    color: #888;
+    font-style: italic;
+  }
+
+  td.numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.source,
+  td.transform {
+    font-size: 0.74rem;
+  }
+
+  code {
+    background: rgba(13, 90, 93, 0.06);
+    padding: 0.1rem 0.35rem;
+    border-radius: 3px;
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 0.74rem;
+  }
+}
+

@@ -34,6 +34,7 @@ import {
   logoLinkedin,
   mapOutline,
   peopleOutline,
+  pulseOutline,
   serverOutline,
   shieldCheckmarkOutline,
   sparklesOutline
@@ -79,7 +80,8 @@ export class AppComponent {
     {
       title: 'Solution Overview',
       items: [
-        { label: 'Home & Architecture', path: '/home', icon: 'home-outline' }
+        { label: 'Home & Architecture', path: '/home', icon: 'home-outline' },
+        { label: 'Shortages Operations Cockpit', path: '/shortages-cockpit', icon: 'pulse-outline' }
       ]
     },
     {
@@ -88,6 +90,7 @@ export class AppComponent {
         { label: 'Data Ingestion', path: '/data-ingestion', icon: 'server-outline' },
         { label: 'Feature Engineering', path: '/feature-engineering', icon: 'bar-chart-outline' },
         { label: 'Model Training', path: '/model-training', icon: 'flask-outline' },
+        { label: 'ML Performance & Efficiency', path: '/ml-performance', icon: 'analytics-outline' },
         { label: 'Predictions & Insights', path: '/predictions-insights', icon: 'bulb-outline' },
         { label: 'Agent Orchestration', path: '/agent-orchestration', icon: 'git-network-outline' },
         { label: 'Visualization Layer', path: '/visualization-layer', icon: 'grid-outline' },
@@ -137,6 +140,7 @@ export class AppComponent {
       'logo-linkedin': logoLinkedin,
       'map-outline': mapOutline,
       'people-outline': peopleOutline,
+      'pulse-outline': pulseOutline,
       'pie-chart-outline': pieChartOutline,
       'server-outline': serverOutline,
       'shield-checkmark-outline': shieldCheckmarkOutline,

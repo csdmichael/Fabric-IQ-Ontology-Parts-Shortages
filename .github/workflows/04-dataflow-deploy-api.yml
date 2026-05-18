@@ -3,6 +3,16 @@ name: 04 - Dataflow Deploy API
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      include_data:
+        description: 'Include data payload (api/data, src/assets/data, fabric/output) in the deploy zip'
+        required: false
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - 'yes'
+          - 'no'
   push:
     branches:
       - main
@@ -11,6 +21,9 @@ on:
       - requirements.txt
       - scripts/**
       - .github/workflows/04-dataflow-deploy-api.yml
+      - src/assets/data/**
+      - fabric/output/objects/**
+      - fabric/output/dataset_manifest.json
 
 permissions:
   contents: read
@@ -26,6 +39,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -56,8 +71,48 @@ jobs:
         if: ${{ steps.api-check.outputs.exists == 'true' }}
         run: python -m compileall api
 
+      - name: Decide whether to ship data payload
+        id: data-decision
+        if: ${{ steps.api-check.outputs.exists == 'true' }}
+        shell: bash
+        env:
+          OVERRIDE: ${{ inputs.include_data }}
+        run: |
+          set -euo pipefail
+          decision="no"
+          reason=""
+
+          override="${OVERRIDE:-auto}"
+          if [ "$override" = "yes" ]; then
+            decision="yes"
+            reason="workflow_dispatch override (yes)"
+          elif [ "$override" = "no" ]; then
+            decision="no"
+            reason="workflow_dispatch override (no)"
+          else
+            # Auto: inspect diff between current HEAD and previous commit.
+            if git rev-parse HEAD~1 >/dev/null 2>&1; then
+              changed="$(git diff --name-only HEAD~1 HEAD || true)"
+            else
+              changed="$(git ls-tree -r --name-only HEAD || true)"
+            fi
+            if printf '%s\n' "$changed" | grep -E '^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$))' >/dev/null 2>&1; then
+              decision="yes"
+              reason="data-bearing files changed in this push"
+            else
+              decision="no"
+              reason="only code/config changed in this push"
+            fi
+          fi
+
+          echo "include_data=$decision" >> "$GITHUB_OUTPUT"
+          echo "Decision: include_data=$decision ($reason)"
+
       - name: Archive API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
+        shell: bash
+        env:
+          INCLUDE_DATA: ${{ steps.data-decision.outputs.include_data }}
         run: |
           set -euo pipefail
           mkdir -p api-dist api-stage
@@ -67,28 +122,35 @@ jobs:
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
 
-          # Preserve repo-relative layout for data folders so main.py's ROOT/(api|src|fabric)
-          # path lookups resolve at runtime.
-          if [ -d api/data ]; then
-            mkdir -p api-stage/api
-            cp -R api/data api-stage/api/data
+          if [ "${INCLUDE_DATA:-no}" = "yes" ]; then
+            echo "Including data payload in API package."
+            # Preserve repo-relative layout for data folders so main.py's ROOT/(api|src|fabric)
+            # path lookups resolve at runtime.
+            if [ -d api/data ]; then
+              mkdir -p api-stage/api
+              cp -R api/data api-stage/api/data
+            fi
+            if [ -d src/assets/data ]; then
+              mkdir -p api-stage/src/assets
+              cp -R src/assets/data api-stage/src/assets/data
+            fi
+            if [ -d fabric/output/objects ]; then
+              mkdir -p api-stage/fabric/output
+              cp -R fabric/output/objects api-stage/fabric/output/objects
+            fi
+            [ -f fabric/output/dataset_manifest.json ] && {
+              mkdir -p api-stage/fabric/output
+              cp fabric/output/dataset_manifest.json api-stage/fabric/output/dataset_manifest.json
+            } || true
+          else
+            echo "Skipping data payload (code-only deploy). Existing data files on the web app remain untouched."
           fi
-          if [ -d src/assets/data ]; then
-            mkdir -p api-stage/src/assets
-            cp -R src/assets/data api-stage/src/assets/data
-          fi
-          if [ -d fabric/output/objects ]; then
-            mkdir -p api-stage/fabric/output
-            cp -R fabric/output/objects api-stage/fabric/output/objects
-          fi
-          [ -f fabric/output/dataset_manifest.json ] && {
-            mkdir -p api-stage/fabric/output
-            cp fabric/output/dataset_manifest.json api-stage/fabric/output/dataset_manifest.json
-          } || true
 
           (cd api-stage && zip -r ../api-dist/api-package.zip .)
-          echo "Package layout:"
+          echo "Package layout (first 40 entries):"
           unzip -l api-dist/api-package.zip | head -40
+          echo "Package size:"
+          du -h api-dist/api-package.zip
 
       - name: Upload API artifact
         if: ${{ steps.api-check.outputs.exists == 'true' }}
@@ -144,8 +206,6 @@ jobs:
 
           az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
 
-          KUDU_BASE="https://${APP_NAME}.scm.azurewebsites.net"
-
           # Ensure Linux Python runtime is correct so Oryx picks 3.12 (auto-detection can pick the wrong version).
           az webapp config set \
             --name "$APP_NAME" \
@@ -176,103 +236,33 @@ jobs:
             echo "App settings already current; skipping update."
           fi
 
-          creds_json="$(az webapp deployment list-publishing-credentials --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
-          KUDU_USER="$(printf '%s' "$creds_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("publishingUserName", ""))')"
-          KUDU_PASS="$(printf '%s' "$creds_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("publishingPassword", ""))')"
-
-          cleanup_stuck_kudu_deployment() {
-            local latest_json
-            latest_json="$(curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true)"
-            if [ -z "${latest_json:-}" ]; then
-              return 0
-            fi
-
-            local latest_id latest_status
-            latest_id="$(printf '%s' "$latest_json" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id",""))' 2>/dev/null || true)"
-            latest_status="$(printf '%s' "$latest_json" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("status",""))' 2>/dev/null || true)"
-
-            if [ -n "${latest_id:-}" ] && [ "$latest_status" != "4" ]; then
-              echo "Deleting non-terminal/stale Kudu deployment id=$latest_id status=$latest_status"
-              curl -sS -u "$KUDU_USER:$KUDU_PASS" -X DELETE "$KUDU_BASE/api/deployments/$latest_id" >/dev/null || true
-            fi
-          }
-
-          print_latest_kudu_status() {
-            curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true
-            echo
-          }
-
-          wait_for_kudu() {
-            # The Kudu/SCM site must be reachable before OneDeploy or we get 502.
-            for i in $(seq 1 30); do
-              code="$(curl -sS -o /dev/null -w '%{http_code}' -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments?\$top=1" || true)"
-              if [ "$code" = "200" ]; then
-                echo "Kudu reachable (status $code) on poll $i."
-                return 0
-              fi
-              echo "Kudu not ready yet (status: ${code:-n/a}); waiting 10s..."
-              sleep 10
-            done
-            echo "Kudu did not become reachable in time."
-            return 1
-          }
-
-          # Stop the app once before deploying so the worker is not holding file locks or crash-looping
-          # during the OneDeploy call. We will start it again after the deploy succeeds.
-          echo "Stopping web app to ensure a clean OneDeploy push..."
-          az webapp stop --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null
-
-          # Make sure SCM/Kudu is warm before invoking OneDeploy to avoid 502s on cold SCM.
-          wait_for_kudu || true
-
-          max_attempts=3
+          # Single AAD-authenticated deploy. The CLI tracks status itself when --async false
+          # is paired with --track-status true, so we no longer need manual SCM/Kudu polling
+          # (basic-auth on SCM is disabled on this app anyway). One retry on transient errors.
+          max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
-            echo "Deploy attempt $attempt/$max_attempts"
-
-            cleanup_stuck_kudu_deployment
-
+            echo "Deploy attempt $attempt/$max_attempts (AAD bearer)"
             if az webapp deploy \
               --name "$APP_NAME" \
               --resource-group "$RG_NAME" \
               --src-path "$PACKAGE_PATH" \
               --type zip \
-              --async true \
-              --track-status false \
-              --clean true; then
-              echo "OneDeploy push accepted on attempt $attempt; polling Kudu for completion..."
-              # Poll Kudu deployments/latest until status==4 (success) or failure.
-              for poll in $(seq 1 120); do
-                latest_json="$(curl -sS -u "$KUDU_USER:$KUDU_PASS" "$KUDU_BASE/api/deployments/latest" || true)"
-                latest_status="$(printf '%s' "$latest_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
-                latest_complete="$(printf '%s' "$latest_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("complete",""))' 2>/dev/null || true)"
-                if [ "$latest_status" = "4" ]; then
-                  echo "Kudu reports deployment succeeded."
-                  deploy_ok="true"
-                  break
-                fi
-                if [ "$latest_status" = "3" ] || [ "$latest_complete" = "True" -a "$latest_status" != "4" ]; then
-                  echo "Kudu reports deployment failed."
-                  break
-                fi
-                sleep 10
-              done
-              if [ "$deploy_ok" = "true" ]; then
-                break
-              fi
+              --async false \
+              --track-status true \
+              --restart true \
+              --clean true \
+              --timeout 1800; then
+              echo "OneDeploy completed successfully on attempt $attempt."
+              deploy_ok="true"
+              break
             fi
-
-            echo "Deployment attempt $attempt failed. Latest Kudu deployment status:"
-            print_latest_kudu_status
-
+            echo "Deploy attempt $attempt failed."
             if [ "$attempt" -lt "$max_attempts" ]; then
-              echo "Retrying deployment after cleanup..."
-              sleep 15
+              echo "Retrying in 20s..."
+              sleep 20
             fi
           done
-
-          echo "Starting web app..."
-          az webapp start --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null
 
           if [ "$deploy_ok" != "true" ]; then
             echo "Deployment failed after $max_attempts attempts."
@@ -289,14 +279,14 @@ jobs:
           APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
           HEALTH_URL="https://${APP_NAME}.azurewebsites.net/health"
 
-          for i in {1..20}; do
-            status="$(curl -sS -o /dev/null -w '%{http_code}' "$HEALTH_URL" || true)"
+          for i in {1..10}; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$HEALTH_URL" || true)"
             if [ "$status" = "200" ]; then
               echo "API health check passed on attempt $i."
               exit 0
             fi
-            echo "Health check attempt $i failed (status: ${status:-n/a}). Waiting 15s..."
-            sleep 15
+            echo "Health check attempt $i failed (status: ${status:-n/a}). Waiting 10s..."
+            sleep 10
           done
 
           echo "API health check failed after deployment."

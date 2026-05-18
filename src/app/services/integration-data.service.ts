@@ -34,6 +34,16 @@ export interface CoefficientPoint {
   readonly coefficient: number;
 }
 
+export interface SelectedFeature {
+  readonly name: string;
+  readonly dataType: string;
+  readonly source: string;
+  readonly transformation: string;
+  readonly importance: number;
+  readonly retained: boolean;
+  readonly model: string;
+}
+
 export interface TrainingMetric {
   readonly model: string;
   readonly metric: string;
@@ -41,11 +51,159 @@ export interface TrainingMetric {
   readonly target?: number;
 }
 
+export interface MetricScore {
+  readonly name: string;
+  readonly value: number;
+  readonly target: number;
+  readonly lowerIsBetter: boolean;
+}
+
+export interface ScatterPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface HistogramBin {
+  readonly bin: string;
+  readonly count: number;
+}
+
+export interface ConfusionMatrix {
+  readonly labels: ReadonlyArray<string>;
+  readonly matrix: ReadonlyArray<ReadonlyArray<number>>;
+}
+
+export interface RocPoint {
+  readonly fpr: number;
+  readonly tpr: number;
+}
+
+export interface TopKPoint {
+  readonly k: number;
+  readonly value: number;
+}
+
+export interface RecommenderPathShare {
+  readonly path: string;
+  readonly share: number;
+  readonly approvedShare: number;
+}
+
+export interface MlProblemPerformance {
+  readonly problem: 'forecasting' | 'risk_classification' | 'recommender' | string;
+  readonly title: string;
+  readonly taskType: 'regression' | 'classification' | 'ranking' | string;
+  readonly primaryMetric: MetricScore;
+  readonly secondaryMetrics: ReadonlyArray<MetricScore>;
+  readonly actualVsPredicted?: ReadonlyArray<ScatterPoint>;
+  readonly residualHistogram?: ReadonlyArray<HistogramBin>;
+  readonly confusionMatrix?: ConfusionMatrix;
+  readonly rocCurve?: ReadonlyArray<RocPoint>;
+  readonly topKAccuracy?: ReadonlyArray<TopKPoint>;
+  readonly pathDistribution?: ReadonlyArray<RecommenderPathShare>;
+}
+
+export interface MlProblemEfficiency {
+  readonly problem: string;
+  readonly title: string;
+  readonly trainingTimeSec: number;
+  readonly inferenceLatencyMsP50: number;
+  readonly inferenceLatencyMsP95: number;
+  readonly throughputPredPerSec: number;
+  readonly modelSizeMb: number;
+  readonly lastTrainedUtc: string;
+  readonly samplesTrain: number;
+  readonly samplesValidation: number;
+}
+
 export interface AgentStage {
   readonly stage: string;
   readonly tool: string;
   readonly purpose: string;
   readonly latencyMs: number;
+}
+
+export type KpiPolarity = 'good' | 'bad' | 'neutral';
+export type KpiTrend = 'up' | 'down' | 'flat';
+export type KpiFormat = 'integer' | 'decimal' | 'percent' | 'currency';
+
+export interface ShortageKpi {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly unit: string;
+  readonly delta: number;
+  readonly deltaUnit: string;
+  readonly trend: KpiTrend;
+  readonly polarity: KpiPolarity;
+  readonly target?: number;
+  readonly format: KpiFormat;
+}
+
+export interface ShortageSeverityCount {
+  readonly severity: string;
+  readonly count: number;
+  readonly color: string;
+  readonly slaHours: number;
+}
+
+export interface ShortageByPlant {
+  readonly plant: string;
+  readonly open: number;
+  readonly atRisk: number;
+  readonly resolved7d: number;
+}
+
+export interface ShortageTrendPoint {
+  readonly period: string;
+  readonly openShortages: number;
+  readonly atRisk: number;
+  readonly resolved: number;
+  readonly forecast: number;
+}
+
+export interface TopAtRiskPart {
+  readonly partNumber: string;
+  readonly description: string;
+  readonly plant: string;
+  readonly supplier: string;
+  readonly risk: number;
+  readonly forecastRate: number;
+  readonly leadTimeDays: number;
+  readonly onHandDays: number;
+  readonly recommendedPath: string;
+  readonly impactUsd: number;
+}
+
+export type SupplierRiskBand = 'healthy' | 'watch' | 'critical' | string;
+
+export interface SupplierHealthRow {
+  readonly supplier: string;
+  readonly otd: number;
+  readonly qualityScore: number;
+  readonly openShortages: number;
+  readonly leadTimeDays: number;
+  readonly riskBand: SupplierRiskBand;
+}
+
+export interface ActionMixQueueRow {
+  readonly path: string;
+  readonly queued: number;
+  readonly approved7d: number;
+  readonly rejected7d: number;
+  readonly successRate: number;
+  readonly avgCycleHours: number;
+}
+
+export type PipelineStageStatus = 'healthy' | 'degraded' | 'failed' | string;
+
+export interface PipelineHealthRow {
+  readonly stage: string;
+  readonly slaPct: number;
+  readonly lastRunUtc: string;
+  readonly status: PipelineStageStatus;
+  readonly latencyMin: number;
+  readonly freshnessMin: number;
 }
 
 export interface FeedbackCyclePoint {
@@ -289,8 +447,52 @@ export class IntegrationDataService {
     return this.queryLakehouseTopic<CoefficientPoint>('coefficientMatrix');
   }
 
+  async getSelectedFeatures(): Promise<ReadonlyArray<SelectedFeature>> {
+    return this.queryLakehouseTopic<SelectedFeature>('selectedFeatures');
+  }
+
   async getTrainingMetrics(): Promise<ReadonlyArray<TrainingMetric>> {
     return this.queryLakehouseTopic<TrainingMetric>('trainingMetrics');
+  }
+
+  async getMlPerformance(): Promise<ReadonlyArray<MlProblemPerformance>> {
+    return this.queryLakehouseTopic<MlProblemPerformance>('mlPerformance');
+  }
+
+  async getMlEfficiency(): Promise<ReadonlyArray<MlProblemEfficiency>> {
+    return this.queryLakehouseTopic<MlProblemEfficiency>('mlEfficiency');
+  }
+
+  async getShortageKpis(): Promise<ReadonlyArray<ShortageKpi>> {
+    return this.queryLakehouseTopic<ShortageKpi>('shortageKpi');
+  }
+
+  async getShortageSeverity(): Promise<ReadonlyArray<ShortageSeverityCount>> {
+    return this.queryLakehouseTopic<ShortageSeverityCount>('shortageSeverity');
+  }
+
+  async getShortagesByPlant(): Promise<ReadonlyArray<ShortageByPlant>> {
+    return this.queryLakehouseTopic<ShortageByPlant>('shortagesByPlant');
+  }
+
+  async getShortageTrend(): Promise<ReadonlyArray<ShortageTrendPoint>> {
+    return this.queryLakehouseTopic<ShortageTrendPoint>('shortageTrend');
+  }
+
+  async getTopAtRiskParts(): Promise<ReadonlyArray<TopAtRiskPart>> {
+    return this.queryLakehouseTopic<TopAtRiskPart>('topAtRiskParts');
+  }
+
+  async getSupplierHealth(): Promise<ReadonlyArray<SupplierHealthRow>> {
+    return this.queryLakehouseTopic<SupplierHealthRow>('supplierHealth');
+  }
+
+  async getActionMixQueue(): Promise<ReadonlyArray<ActionMixQueueRow>> {
+    return this.queryLakehouseTopic<ActionMixQueueRow>('actionMixQueue');
+  }
+
+  async getPipelineHealth(): Promise<ReadonlyArray<PipelineHealthRow>> {
+    return this.queryLakehouseTopic<PipelineHealthRow>('pipelineHealth');
   }
 
   async getAgentStages(): Promise<ReadonlyArray<AgentStage>> {

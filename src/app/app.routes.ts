@@ -12,6 +12,11 @@ export const routes: Routes = [
       import('./pages/home/home.page').then((module) => module.HomePage)
   },
   {
+    path: 'shortages-cockpit',
+    loadComponent: () =>
+      import('./pages/shortages-cockpit/shortages-cockpit.page').then((module) => module.ShortagesCockpitPage)
+  },
+  {
     path: 'data-ingestion',
     loadComponent: () =>
       import('./pages/data-ingestion/data-ingestion.page').then((module) => module.DataIngestionPage)
@@ -25,6 +30,11 @@ export const routes: Routes = [
     path: 'model-training',
     loadComponent: () =>
       import('./pages/model-training/model-training.page').then((module) => module.ModelTrainingPage)
+  },
+  {
+    path: 'ml-performance',
+    loadComponent: () =>
+      import('./pages/ml-performance/ml-performance.page').then((module) => module.MlPerformancePage)
   },
   {
     path: 'predictions-insights',
