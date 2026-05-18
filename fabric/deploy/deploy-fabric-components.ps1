@@ -1228,6 +1228,40 @@ foreach ($file in $oneLakeUploadFiles) {
     Publish-OneLakeFile -WorkspaceId $target.workspaceId -LakehouseId $lakehouseId -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
 }
 
+# Register ontology triples CSV as a Lakehouse Delta table so it is visible in the workspace Lakehouse explorer.
+Write-Host "Registering ontology Lakehouse table (ontology.ontology_triples)..." -ForegroundColor Cyan
+$ontologySchemaName = "ontology"
+$ontologyTableName = "ontology_triples"
+$ontologyRelativePath = "Files/deployment/output/objects/ontology_triples.csv"
+$ontologyLoadUrl = "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/lakehouses/$lakehouseId/tables/$([Uri]::EscapeDataString($ontologyTableName))/load?schema=$([Uri]::EscapeDataString($ontologySchemaName))"
+$ontologyLoadBody = @{
+    relativePath = $ontologyRelativePath
+    pathType = "File"
+    mode = "Overwrite"
+    recursive = $false
+    formatOptions = @{
+        format = "Csv"
+        header = $true
+        delimiter = ","
+    }
+}
+
+if ($dryRun) {
+    Write-Host "[WhatIf] Would POST Lakehouse Load Table API: $ontologyLoadUrl with relativePath=$ontologyRelativePath" -ForegroundColor Yellow
+} else {
+    try {
+        $ontologyLoadResponse = Invoke-PowerBiApiRaw -Method "POST" -Url $ontologyLoadUrl -Token $token -Body $ontologyLoadBody
+        $ontologyOperationUrl = Resolve-FabricOperationUrl -Response $ontologyLoadResponse -WorkspaceId $workspaceId
+        if (-not [string]::IsNullOrWhiteSpace([string]$ontologyOperationUrl)) {
+            Wait-FabricOperation -OperationUrl $ontologyOperationUrl -Token $token -TimeoutSeconds 600 | Out-Null
+        }
+        Write-Host "Ontology Lakehouse table registered: $ontologySchemaName.$ontologyTableName" -ForegroundColor Green
+    } catch {
+        Write-Warning "Ontology Lakehouse table registration failed: $($_.Exception.Message)"
+        $artifactItemDeploymentWarnings += "Ontology Lakehouse table '$ontologySchemaName.$ontologyTableName' was not registered. Ontology CSV is still published to OneLake at $ontologyRelativePath."
+    }
+}
+
 if ($mockDataEnabled -and -not $dryRun) {
     $minimumDataFile = Join-Path $generatedObjectsDir "ecc.zspm_shortages.csv"
     if (-not (Test-Path -Path $minimumDataFile)) {
