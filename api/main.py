@@ -467,40 +467,138 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
     dashboards_dir = ROOT / "fabric" / "dashboards"
     power_bi_group_url = str(os.getenv("POWERBI_GROUP_URL", "https://app.powerbi.com/")).strip() or "https://app.powerbi.com/"
 
+    # Map a stem like "shortages-executive-report" to a stable category used by the UI to
+    # pick an inline chart preview.
+    def _category_for_stem(stem: str) -> str:
+        lower = stem.lower()
+        if "feedback" in lower or "resolution" in lower or "spm" in lower:
+            return "feedback-spm"
+        if "ontology" in lower:
+            return "ontology"
+        return "shortages-executive"
+
     power_bi_assets: list[dict[str, Any]] = []
+    # Always include a baseline catalog so the UI page renders meaningful previews even when
+    # the deploy package omits fabric/reports and fabric/dashboards (e.g. minimal hot-fix zip).
+    baseline_assets: list[dict[str, Any]] = [
+        {
+            "title": "Report: Shortages Executive Report",
+            "description": "Executive-level Fabric report covering shortage rate, severity split, and recovery path performance for at-risk parts.",
+            "kind": "report",
+            "category": "shortages-executive",
+            "primaryTopic": "predictionsInsights",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+        {
+            "title": "Report: SPM Feedback and Resolution Report",
+            "description": "Operational Fabric report on supplier performance manager feedback, approval velocity, and resolution path quality.",
+            "kind": "report",
+            "category": "feedback-spm",
+            "primaryTopic": "feedbackLearning",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+        {
+            "title": "Dashboard: Shortages Executive Dashboard",
+            "description": "Pinned executive dashboard with KPIs, plant exposure, and risk-by-part visuals over the part shortages semantic model.",
+            "kind": "dashboard",
+            "category": "shortages-executive",
+            "primaryTopic": "predictionsInsights",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+        {
+            "title": "Dashboard: SPM Feedback and Resolution Dashboard",
+            "description": "Operational dashboard tracking SPM approvals, resolution outcomes, and feedback loop precision/recall trend.",
+            "kind": "dashboard",
+            "category": "feedback-spm",
+            "primaryTopic": "feedbackLearning",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+        {
+            "title": "Report: Ontology Explorer Demo",
+            "description": "Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse.",
+            "kind": "report",
+            "category": "ontology",
+            "primaryTopic": "ontologyTriples",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+    ]
+
+    asset_index: dict[str, dict[str, Any]] = {asset["title"]: asset for asset in baseline_assets}
+
     if reports_dir.exists():
         for report_path in sorted(reports_dir.glob("*.pbir")):
             report_title = report_path.stem.replace("-", " ").title()
-            power_bi_assets.append(
-                {
-                    "title": f"Report: {report_title}",
-                    "description": "Fabric report definition available for deployment. Open workspace link to validate visuals and data bindings.",
-                    "embedUrl": power_bi_group_url,
-                }
-            )
+            full_title = f"Report: {report_title}"
+            existing = asset_index.get(full_title)
+            entry = existing or {
+                "title": full_title,
+                "description": "Fabric report definition available for deployment. Open workspace link to validate visuals and data bindings.",
+                "kind": "report",
+                "category": _category_for_stem(report_path.stem),
+                "primaryTopic": None,
+                "embedUrl": power_bi_group_url,
+                "visualContracts": [],
+            }
+            entry["kind"] = "report"
+            asset_index[full_title] = entry
+
     if dashboards_dir.exists():
         for dashboard_path in sorted(dashboards_dir.glob("*.json")):
             try:
                 parsed = json.loads(dashboard_path.read_text(encoding="utf-8"))
                 dashboard_title = str(parsed.get("displayName") or parsed.get("name") or dashboard_path.stem)
+                primary_topic = str(parsed.get("primaryTopic") or "") or None
+                visual_contracts_raw = parsed.get("visualContracts") or []
+                description_text = str(parsed.get("description") or "Dashboard artifact detected. Pin report visuals into this dashboard to surface live metrics.")
             except Exception:
                 dashboard_title = dashboard_path.stem.replace("-", " ").title()
-            power_bi_assets.append(
-                {
-                    "title": f"Dashboard: {dashboard_title}",
-                    "description": "Dashboard artifact detected. After deployment, pin report visuals into this dashboard to surface live metrics.",
-                    "embedUrl": power_bi_group_url,
-                }
-            )
+                primary_topic = None
+                visual_contracts_raw = []
+                description_text = "Dashboard artifact detected. Pin report visuals into this dashboard to surface live metrics."
+
+            normalized_contracts: list[dict[str, Any]] = []
+            if isinstance(visual_contracts_raw, list):
+                for contract in visual_contracts_raw:
+                    if isinstance(contract, dict):
+                        normalized_contracts.append({
+                            "title": str(contract.get("title") or ""),
+                            "chartType": str(contract.get("chartType") or "bar"),
+                            "topic": str(contract.get("topic") or ""),
+                            "x": str(contract.get("x") or ""),
+                            "y": str(contract.get("y") or ""),
+                            "series": [str(item) for item in contract.get("series", []) if item is not None],
+                        })
+
+            full_title = f"Dashboard: {dashboard_title}"
+            existing = asset_index.get(full_title)
+            entry = existing or {
+                "title": full_title,
+                "description": description_text,
+                "kind": "dashboard",
+                "category": _category_for_stem(dashboard_path.stem),
+                "primaryTopic": primary_topic,
+                "embedUrl": power_bi_group_url,
+                "visualContracts": normalized_contracts,
+            }
+            entry["kind"] = "dashboard"
+            entry["description"] = description_text
+            if primary_topic:
+                entry["primaryTopic"] = primary_topic
+            if normalized_contracts:
+                entry["visualContracts"] = normalized_contracts
+            asset_index[full_title] = entry
 
     if ONTOLOGY_TRIPLES_FILE.exists():
-        power_bi_assets.append(
-            {
-                "title": "Report: Ontology Explorer Demo",
-                "description": "Demo-focused ontology relationship report over materialized ontology_triples data in Lakehouse.",
-                "embedUrl": power_bi_group_url,
-            }
-        )
+        title = "Report: Ontology Explorer Demo"
+        if title in asset_index:
+            asset_index[title]["description"] = "Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse."
+
+    power_bi_assets = list(asset_index.values())
 
     fallback: dict[str, list[dict[str, Any]]] = {
         "dataflowSteps": [

@@ -24,6 +24,8 @@ on:
       - src/assets/data/**
       - fabric/output/objects/**
       - fabric/output/dataset_manifest.json
+      - fabric/reports/**
+      - fabric/dashboards/**
 
 permissions:
   contents: read
@@ -96,7 +98,7 @@ jobs:
             else
               changed="$(git ls-tree -r --name-only HEAD || true)"
             fi
-            if printf '%s\n' "$changed" | grep -E '^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$))' >/dev/null 2>&1; then
+            if printf '%s\n' "$changed" | grep -E '^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$)|fabric/(reports|dashboards)/)' >/dev/null 2>&1; then
               decision="yes"
               reason="data-bearing files changed in this push"
             else
@@ -142,6 +144,14 @@ jobs:
               mkdir -p api-stage/fabric/output
               cp fabric/output/dataset_manifest.json api-stage/fabric/output/dataset_manifest.json
             } || true
+            if [ -d fabric/reports ]; then
+              mkdir -p api-stage/fabric
+              cp -R fabric/reports api-stage/fabric/reports
+            fi
+            if [ -d fabric/dashboards ]; then
+              mkdir -p api-stage/fabric
+              cp -R fabric/dashboards api-stage/fabric/dashboards
+            fi
           else
             echo "Skipping data payload (code-only deploy). Existing data files on the web app remain untouched."
           fi

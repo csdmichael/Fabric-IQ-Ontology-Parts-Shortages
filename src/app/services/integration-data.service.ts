@@ -221,10 +221,23 @@ export interface InsightPrediction {
   readonly impactDays: number;
 }
 
+export interface PowerBiVisualContract {
+  readonly title: string;
+  readonly chartType: string;
+  readonly topic: string;
+  readonly x?: string;
+  readonly y?: string;
+  readonly series?: ReadonlyArray<string>;
+}
+
 export interface PowerBiAsset {
   readonly title: string;
   readonly description: string;
   readonly embedUrl: string;
+  readonly kind?: 'report' | 'dashboard' | 'demo';
+  readonly category?: 'shortages-executive' | 'feedback-spm' | 'ontology' | string;
+  readonly primaryTopic?: string | null;
+  readonly visualContracts?: ReadonlyArray<PowerBiVisualContract>;
 }
 
 export interface IngestionVolumePoint {
@@ -689,19 +702,49 @@ export class IntegrationDataService {
     if (topic === 'powerBiAssets') {
       const fallback: ReadonlyArray<PowerBiAsset> = [
         {
-          title: 'Shortages Executive Report',
-          description: 'Executive shortage trend, severity split, and recovery-path visualization.',
-          embedUrl: 'https://app.powerbi.com/'
+          title: 'Report: Shortages Executive Report',
+          description: 'Executive-level Fabric report covering shortage rate, severity split, and recovery path performance for at-risk parts.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'report',
+          category: 'shortages-executive',
+          primaryTopic: 'predictionsInsights',
+          visualContracts: []
         },
         {
-          title: 'SPM Feedback and Resolution Dashboard',
-          description: 'Feedback closure, approval velocity, and path-outcome quality metrics.',
-          embedUrl: 'https://app.powerbi.com/'
+          title: 'Report: SPM Feedback and Resolution Report',
+          description: 'Operational Fabric report on supplier performance manager feedback, approval velocity, and resolution path quality.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'report',
+          category: 'feedback-spm',
+          primaryTopic: 'feedbackLearning',
+          visualContracts: []
         },
         {
-          title: 'Ontology Explorer Demo',
-          description: 'Ontology relationships and shortage context graph over materialized ontology triples.',
-          embedUrl: 'https://app.powerbi.com/'
+          title: 'Dashboard: Shortages Executive Dashboard',
+          description: 'Pinned executive dashboard with KPIs, plant exposure, and risk-by-part visuals over the part shortages semantic model.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'dashboard',
+          category: 'shortages-executive',
+          primaryTopic: 'predictionsInsights',
+          visualContracts: []
+        },
+        {
+          title: 'Dashboard: SPM Feedback and Resolution Dashboard',
+          description: 'Operational dashboard tracking SPM approvals, resolution outcomes, and feedback loop precision/recall trend.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'dashboard',
+          category: 'feedback-spm',
+          primaryTopic: 'feedbackLearning',
+          visualContracts: []
+        },
+        {
+          title: 'Report: Ontology Explorer Demo',
+          description: 'Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'report',
+          category: 'ontology',
+          primaryTopic: 'ontologyTriples',
+          visualContracts: []
         }
       ];
       return fallback as ReadonlyArray<T>;
