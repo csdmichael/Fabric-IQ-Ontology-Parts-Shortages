@@ -550,10 +550,20 @@ Core endpoint contracts:
 Core topics powering the experience:
 - `dataflowSteps`, `mlProblems`
 - `ingestionVolume`, `ingestionQuality`
-- `featureImportance`, `coefficientMatrix`
-- `trainingMetrics`, `predictionsInsights`
+- `featureImportance`, `coefficientMatrix`, `selectedFeatures`
+- `trainingMetrics`, `mlPerformance`, `mlEfficiency`, `predictionsInsights`
 - `agentStages`, `feedbackLearning`
 - `powerBiAssets`, `recentFeedback`
+
+Operations cockpit topics (new — see the Shortages Operations Cockpit page):
+- `shortageKpi` – 8 KPI tiles (open shortages, at-risk 24h, MTTR, supplier OTD, approval rate, action queue, AI value-capture, line-down avoidance) with delta, polarity, target, and format hints for client formatting.
+- `shortageSeverity` – distribution by severity tier with color and SLA hours.
+- `shortagesByPlant` – open / at-risk / resolved-7d per plant for stacked breakdown.
+- `shortageTrend` – 14-week rolling trend of open, at-risk, resolved, and forecast horizon.
+- `topAtRiskParts` – top at-risk parts with risk score, forecast rate, lead time, on-hand days, recommended path, and impact USD.
+- `supplierHealth` – per-supplier OTD, quality, open shortages, lead time, and `healthy|watch|critical` risk band.
+- `actionMixQueue` – queued/approved/rejected/success-rate per remediation Path (A/B/C/D).
+- `pipelineHealth` – IT-facing per-stage SLA, last run, status, latency, and freshness (e.g. ingestion, feature build, training, recommender scoring, agent orchestration).
 
 Contract design rules:
 - Version topic payloads without breaking existing consumers.
@@ -578,9 +588,19 @@ The UI is organized to mirror the solution flow from architecture context to ope
   - Each section follows README structure: objective, recommended algorithm, rationale, and comparison table of alternatives.
 
 ### Operational and analytics pages
+- **Shortages Operations Cockpit** *(new — business + IT)*: single-screen executive view of the shortages program.
+  - 8 KPI tiles (open shortages, at-risk 24h, MTTR, supplier OTD, approval rate, action queue, AI value capture USD, line-down avoidance) with delta arrows, polarity-aware color, and per-tile targets.
+  - 14-week trend line chart overlays open shortages, at-risk, resolved, and the next-period forecast.
+  - Severity donut + SLA legend, and stacked horizontal bar of open / at-risk / resolved per plant.
+  - Top at-risk parts table with sortable risk badges, formatted USD impact, and the recommended remediation path.
+  - Supplier OTD horizontal bar color-coded by `healthy|watch|critical` band, plus a roll-up of open shortages and lead time.
+  - AI Action Queue donut (Paths A/B/C/D) with success rate and average cycle time.
+  - IT-facing pipeline health table (stage, status, SLA, last run, latency, freshness) so reliability owners can spot a degraded stage at a glance.
+  - Charts are Chart.js with `ChangeDetectionStrategy.OnPush`; the page destroys + rebuilds canvas charts when data refreshes.
 - **Data ingestion**: source freshness, quality indicators, and ingestion-volume trend visibility.
-- **Feature engineering**: feature importance, coefficient/matrix views, and transformed feature diagnostics.
+- **Feature engineering** *(enhanced)*: bar chart of top feature importances, divergent teal/orange HTML heatmap of the coefficient matrix (rotated headers, value-bucketed cells, color legend), and a selected-features catalog table (definition, source, dtype, status). Header stats summarize features retained / dropped / total.
 - **Model training**: training metrics, threshold checks, and model readiness indicators.
+- **ML Performance & Efficiency** *(new)*: side-by-side per-problem ML evaluation with an ion-segment that switches between **Forecasting** (regression — actual-vs-predicted scatter with `y=x` ideal line, residual histogram, MAPE/RMSE/MAE/Bias), **Risk classification** (ROC curve with random baseline, confusion matrix HTML grid, ROC-AUC/PR-AUC/Precision/Recall/F1) and **Recommender** (top-K accuracy bar, recommendation path distribution, MAP@k/HitRate@k metrics). Each tab also shows a horizontal-bar efficiency chart (training time, p50/p95 inference latency, throughput, model size) and 7 KPI tiles (samples train/val, last trained UTC, etc.).
 - **Predictions and insights**: shortage risk ranking, impact indicators, and recommendation context.
 - **Agent orchestration**: execution stages, tool orchestration telemetry, and latency summaries.
 - **Visualization layer**: semantic model-driven charts and KPI views for cross-functional consumption.
@@ -698,6 +718,15 @@ Workflow execution guidance:
 - Treat stage failures as blockers for downstream stage execution.
 - Use `workflow_dispatch` inputs for controlled replay and targeted smoke checks.
 - Use workflow 08 only for demo/sandbox data seeding when you explicitly want to populate Lakehouse tables from generated mock CSVs.
+
+API deploy workflow speedups (workflow 04):
+- The API deploy now uses AAD-only `az webapp deploy --async false --track-status true --restart true --clean true --timeout 1800`, removing the previous Kudu basic-auth polling loop, manual webapp stop/start, and 120-iteration deployment-status fallback. This shortens the deploy critical path significantly and keeps the entire deploy on the same auth path as the rest of the pipeline.
+- Path filtering avoids reuploading the ~3 MB demo data payload on code-only changes. A `Decide whether to ship data payload` step runs `git diff HEAD~1 HEAD` against the regex `^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$))`. A `workflow_dispatch` input `include_data: auto|yes|no` lets operators force the behavior.
+- `actions/checkout@v4` is invoked with `fetch-depth: 2` so the diff step can compare the previous commit cheaply.
+- The archive step conditionally copies the data directories only when `INCLUDE_DATA=yes`. Code-only deploys ship the API in a ~14 KB zip; full-payload deploys ship in a ~2.9 MB zip.
+- A 2-attempt retry wraps the single deploy command; the health-check loop is bounded at 10 attempts of 10 seconds.
+
+> **Operator note for local hot-deploys:** if you stage only the `api/` folder into the zip, do NOT pass `--clean true`. `--clean true` wipes the existing wwwroot and removes the bundled `src/assets/data/`, `fabric/output/objects/`, and `fabric/output/dataset_manifest.json` directories the API resolves at runtime. For local hot-deploys, prefer the full proven layout (`api/`, `src/assets/data/`, `fabric/output/`) or drop `--clean true`.
 
 Fabric entity deployment coverage in workflow 03:
 - Ontology artifacts from [fabric/ontology](fabric/ontology) are published to OneLake deployment paths.
