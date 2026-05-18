@@ -1,0 +1,384 @@
+{
+  "schemaVersion": 1,
+  "dataSource": "SILK Prod",
+  "generatedFor": "Fabric IQ Ontology | Part Shortages Intelligence",
+  "primaryDomains": [
+    { "namespace": "ecc",     "domain": "SAP ECC",                 "sourceTableCount": 15 },
+    { "namespace": "scm",     "domain": "Supply Chain Reporting",  "sourceTableCount": 1  },
+    { "namespace": "mdm",     "domain": "Master Data Management",  "sourceTableCount": 1  },
+    { "namespace": "quality", "domain": "Quality",                 "sourceTableCount": 1  },
+    { "namespace": "eng",     "domain": "Engineering / IPLM",      "sourceTableCount": 2  }
+  ],
+  "tables": [
+    {
+      "tableName": "ecc.zspm_shortages",
+      "displayOrder": 1,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Shortage records — primary input that seeds the whole pipeline."
+    },
+    {
+      "tableName": "ecc.mdkp",
+      "displayOrder": 2,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "MRP run header (snapshot metadata for each planning run)."
+    },
+    {
+      "tableName": "ecc.mdtb",
+      "displayOrder": 3,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "MRP run line items — supply and demand elements."
+    },
+    {
+      "tableName": "ecc.zmmforecast",
+      "displayOrder": 4,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Material forecast / planned demand."
+    },
+    {
+      "tableName": "ecc.marc",
+      "displayOrder": 5,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Material plant master — per-plant material attributes."
+    },
+    {
+      "tableName": "ecc.mbew",
+      "displayOrder": 6,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Material valuation / standard cost data."
+    },
+    {
+      "tableName": "ecc.ekko",
+      "displayOrder": 7,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Purchase order headers."
+    },
+    {
+      "tableName": "ecc.resb",
+      "displayOrder": 8,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Reservations / dependent requirements (BOM allocations)."
+    },
+    {
+      "tableName": "ecc.vbap",
+      "displayOrder": 9,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Sales order line items — downstream customer demand."
+    },
+    {
+      "tableName": "ecc.zsupp_code_mstr",
+      "displayOrder": 10,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Supplier code master (Lam-internal supplier classification)."
+    },
+    {
+      "tableName": "ecc.zpp_lpr_mch_head",
+      "displayOrder": 11,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order header (machine / work-center routing)."
+    },
+    {
+      "tableName": "ecc.zpp_lpr_mch_detl",
+      "displayOrder": 12,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order detail rows."
+    },
+    {
+      "tableName": "ecc.zpp_lpr_mch_item",
+      "displayOrder": 13,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order item-level data."
+    },
+    {
+      "tableName": "ecc.zpp_lpr_pom",
+      "displayOrder": 14,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order operations (routing steps)."
+    },
+    {
+      "tableName": "ecc.zpp_lpr_product",
+      "displayOrder": 15,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Product master metadata used by production planning."
+    },
+    {
+      "tableName": "scm.rpt_purchase_orders",
+      "displayOrder": 16,
+      "domain": "Supply Chain Reporting",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Reporting view of POs with supplier comms, confirmed dates and qty — the \"communications\" the Triage Agent actually classifies."
+    },
+    {
+      "tableName": "mdm.supplier",
+      "displayOrder": 17,
+      "domain": "Master Data Management",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Supplier master (names, contacts, status, identifiers)."
+    },
+    {
+      "tableName": "quality.rpt_nci_legacy",
+      "displayOrder": 18,
+      "domain": "Quality",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Non-conformance incident reports from the legacy NCR system."
+    },
+    {
+      "tableName": "eng.zt_iplm_problem_report",
+      "displayOrder": 19,
+      "domain": "Engineering / IPLM",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Engineering problem reports — drives \"sub-tier issue\" routing."
+    },
+    {
+      "tableName": "eng.zt_iplm_part_pr",
+      "displayOrder": 20,
+      "domain": "Engineering / IPLM",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Part-to-problem-report linkage table."
+    },
+
+    {
+      "tableName": "ecc.afko",
+      "displayOrder": 101,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order header data from SAP ECC (AFKO)."
+    },
+    {
+      "tableName": "ecc.afpo",
+      "displayOrder": 102,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Production order item data from SAP ECC (AFPO)."
+    },
+    {
+      "tableName": "ecc.aufk",
+      "displayOrder": 103,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Order master data from SAP ECC (AUFK)."
+    },
+    {
+      "tableName": "ecc.b502",
+      "displayOrder": 104,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "SAP ECC classification data (B502)."
+    },
+    {
+      "tableName": "ecc.eord",
+      "displayOrder": 105,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Purchasing source list from SAP ECC (EORD)."
+    },
+    {
+      "tableName": "ecc.jest",
+      "displayOrder": 106,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Individual status of objects (JEST) from SAP ECC."
+    },
+    {
+      "tableName": "ecc.mard",
+      "displayOrder": 107,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Storage location data for materials (MARD) from SAP ECC."
+    },
+    {
+      "tableName": "ecc.t001w",
+      "displayOrder": 108,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Plant master data (T001W) from SAP ECC."
+    },
+    {
+      "tableName": "ecc.vbuk",
+      "displayOrder": 109,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Sales order header status (VBUK) from SAP ECC."
+    },
+    {
+      "tableName": "ecc.vekp",
+      "displayOrder": 110,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Handling unit header data (VEKP) from SAP ECC."
+    },
+    {
+      "tableName": "ecc.zmcmo_lifnr",
+      "displayOrder": 111,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC vendor master table (ZMCMO_LIFNR)."
+    },
+    {
+      "tableName": "ecc.zmmfg_plant",
+      "displayOrder": 112,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC manufacturing plant configuration table."
+    },
+    {
+      "tableName": "ecc.zmmrr_peg",
+      "displayOrder": 113,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC requirements-to-receipt pegging table."
+    },
+    {
+      "tableName": "ecc.zopen_order_com",
+      "displayOrder": 114,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC open order commitments extract."
+    },
+    {
+      "tableName": "ecc.zopen_order_po",
+      "displayOrder": 115,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC open purchase orders extract."
+    },
+    {
+      "tableName": "ecc.zspo_location",
+      "displayOrder": 116,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC storage/shipping point location data."
+    },
+    {
+      "tableName": "ecc.ztms_hu",
+      "displayOrder": 117,
+      "domain": "SAP ECC",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Custom SAP ECC TMS handling unit data."
+    },
+    {
+      "tableName": "mdm.functional_location",
+      "displayOrder": 120,
+      "domain": "Master Data Management",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Master data for functional locations used in plant and maintenance planning."
+    },
+    {
+      "tableName": "mdm.material",
+      "displayOrder": 121,
+      "domain": "Master Data Management",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Material master data: SKU descriptions, commodity codes, ABC classification, and lifecycle status."
+    },
+    {
+      "tableName": "eng.rpt_matbom_flat",
+      "displayOrder": 130,
+      "domain": "Engineering / IPLM",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Flattened Bill of Materials (BOM) report for engineering and sourcing analysis."
+    },
+    {
+      "tableName": "plan.vw_sobom_explosion",
+      "displayOrder": 140,
+      "domain": "Planning",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Sales order BOM explosion view for planning capacity and shortage risk projection."
+    },
+    {
+      "tableName": "quality.rpt_nce_legacy",
+      "displayOrder": 150,
+      "domain": "Quality",
+      "dataSource": "SILK Prod",
+      "category": "input",
+      "description": "Non-conformance events (legacy system) used for supplier quality risk enrichment."
+    },
+
+    {
+      "tableName": "ecc.zspm_shortages_feedback",
+      "displayOrder": 201,
+      "domain": "SAP ECC",
+      "dataSource": "Fabric IQ Pipeline",
+      "category": "output",
+      "description": "SPM human-in-the-loop feedback output: approvals, rejections, and corrections for ML-recommended paths."
+    },
+    {
+      "tableName": "cdm.rpt_mast_snap",
+      "displayOrder": 210,
+      "domain": "Curated Data Model",
+      "dataSource": "Fabric IQ Pipeline",
+      "category": "output",
+      "description": "Curated master data snapshot: analytics output joining material, supplier, and plant dimensions."
+    },
+    {
+      "tableName": "cdm.rpt_ww_inventory_onhand_snapshot",
+      "displayOrder": 211,
+      "domain": "Curated Data Model",
+      "dataSource": "Fabric IQ Pipeline",
+      "category": "output",
+      "description": "Curated worldwide inventory on-hand snapshot: analytics pipeline output for demand planning."
+    },
+    {
+      "tableName": "ontology_triples",
+      "displayOrder": 220,
+      "domain": "Fabric IQ Ontology",
+      "dataSource": "Fabric IQ Pipeline",
+      "category": "output",
+      "description": "Generated RDF-style ontology triples: output from the ontology build pipeline for AI agent reasoning."
+    }
+  ]
+}

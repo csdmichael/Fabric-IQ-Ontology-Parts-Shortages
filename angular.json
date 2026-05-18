@@ -22,7 +22,12 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "onelake-table-descriptions.json",
+                "input": "fabric/config",
+                "output": "/assets/config/"
+              }
             ],
             "styles": [
               "src/styles.scss"
@@ -71,7 +76,12 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "onelake-table-descriptions.json",
+                "input": "fabric/config",
+                "output": "/assets/config/"
+              }
             ],
             "styles": [
               "src/styles.scss"

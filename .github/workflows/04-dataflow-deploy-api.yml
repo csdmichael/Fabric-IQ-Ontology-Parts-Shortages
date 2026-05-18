@@ -26,6 +26,7 @@ on:
       - fabric/output/dataset_manifest.json
       - fabric/reports/**
       - fabric/dashboards/**
+      - fabric/config/onelake-table-descriptions.json
 
 permissions:
   contents: read
@@ -98,7 +99,7 @@ jobs:
             else
               changed="$(git ls-tree -r --name-only HEAD || true)"
             fi
-            if printf '%s\n' "$changed" | grep -E '^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$)|fabric/(reports|dashboards)/)' >/dev/null 2>&1; then
+            if printf '%s\n' "$changed" | grep -E '^(api/data/|src/assets/data/|fabric/output/(objects/|dataset_manifest\.json$)|fabric/(reports|dashboards)/|fabric/config/onelake-table-descriptions\.json$)' >/dev/null 2>&1; then
               decision="yes"
               reason="data-bearing files changed in this push"
             else
@@ -123,6 +124,13 @@ jobs:
           cp api/main.py            api-stage/main.py
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
+
+          # Always ship the canonical OneLake table description catalog (small JSON, single
+          # source of truth shared by the API endpoint and the UI page).
+          if [ -f fabric/config/onelake-table-descriptions.json ]; then
+            mkdir -p api-stage/fabric/config
+            cp fabric/config/onelake-table-descriptions.json api-stage/fabric/config/onelake-table-descriptions.json
+          fi
 
           if [ "${INCLUDE_DATA:-no}" = "yes" ]; then
             echo "Including data payload in API package."

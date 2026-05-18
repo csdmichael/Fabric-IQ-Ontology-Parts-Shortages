@@ -276,6 +276,8 @@ export interface OneLakeTableSummary {
   readonly columns: ReadonlyArray<string>;
   readonly updatedAtUtc: string;
   readonly tableCategory: OneLakeTableCategory;
+  readonly sourceDomain?: string;
+  readonly dataSource?: string;
 }
 
 export interface OneLakeTableRowsResponse {
@@ -369,6 +371,21 @@ interface OneLakeTableMeta {
   readonly sampleColumns: ReadonlyArray<string>;
 }
 
+interface OnelakeTableDescriptor {
+  readonly tableName: string;
+  readonly displayOrder?: number;
+  readonly domain?: string;
+  readonly dataSource?: string;
+  readonly category?: string;
+  readonly description?: string;
+}
+
+interface OnelakeTableCatalogConfig {
+  readonly schemaVersion?: number;
+  readonly dataSource?: string;
+  readonly tables?: ReadonlyArray<OnelakeTableDescriptor>;
+}
+
 // Output tables = tables where ML algorithms and analytics pipelines write their results.
 // All other tables are input tables sourced from ECC, MDM, SCM, ENG, PLAN, QUALITY systems.
 const OUTPUT_TABLE_NAMES: ReadonlySet<string> = new Set([
@@ -443,6 +460,7 @@ const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }
 export class IntegrationDataService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly configService: AppConfigService = inject(AppConfigService);
+  private onelakeCatalogPromise: Promise<ReadonlyMap<string, OnelakeTableDescriptor>> | null = null;
 
   async getShortageSignals(): Promise<ReadonlyArray<PartShortageSignal>> {
     const config = this.configService.runtimeConfig;
@@ -646,8 +664,9 @@ export class IntegrationDataService {
 
   async getOneLakeTables(): Promise<ReadonlyArray<OneLakeTableSummary>> {
     const config = this.configService.runtimeConfig;
+    const catalog = await this.loadOnelakeTableCatalog();
     if (!config.integrations.useApi) {
-      return this.getFallbackOneLakeTables();
+      return this.getFallbackOneLakeTables(catalog);
     }
 
     try {
@@ -655,11 +674,11 @@ export class IntegrationDataService {
         this.http.get<ReadonlyArray<OneLakeTableSummary>>(`${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')}`)
       );
       if (value && value.length > 0) {
-        return value.map((t) => this.annotateTableCategory(t));
+        return value.map((t) => this.overlayCatalog(this.annotateTableCategory(t), catalog));
       }
-      return this.getFallbackOneLakeTables();
+      return this.getFallbackOneLakeTables(catalog);
     } catch {
-      return this.getFallbackOneLakeTables();
+      return this.getFallbackOneLakeTables(catalog);
     }
   }
 
@@ -791,11 +810,52 @@ export class IntegrationDataService {
     return { ...table, tableCategory: cat as OneLakeTableCategory };
   }
 
-  private getFallbackOneLakeTables(): ReadonlyArray<OneLakeTableSummary> {
+  private overlayCatalog(
+    table: OneLakeTableSummary,
+    catalog: ReadonlyMap<string, OnelakeTableDescriptor>
+  ): OneLakeTableSummary {
+    const entry = catalog.get(table.tableName.trim().toLowerCase());
+    if (!entry) {
+      return table;
+    }
+    return {
+      ...table,
+      description: entry.description?.trim() || table.description,
+      tableCategory: (entry.category as OneLakeTableCategory) || table.tableCategory,
+      sourceDomain: entry.domain || table.sourceDomain,
+      dataSource: entry.dataSource || table.dataSource
+    };
+  }
+
+  private loadOnelakeTableCatalog(): Promise<ReadonlyMap<string, OnelakeTableDescriptor>> {
+    if (this.onelakeCatalogPromise) {
+      return this.onelakeCatalogPromise;
+    }
+    this.onelakeCatalogPromise = firstValueFrom(
+      this.http.get<OnelakeTableCatalogConfig>('assets/config/onelake-table-descriptions.json')
+    )
+      .then((cfg) => {
+        const map = new Map<string, OnelakeTableDescriptor>();
+        const tables = cfg?.tables ?? [];
+        for (const entry of tables) {
+          if (!entry?.tableName) {
+            continue;
+          }
+          map.set(entry.tableName.trim().toLowerCase(), entry);
+        }
+        return map as ReadonlyMap<string, OnelakeTableDescriptor>;
+      })
+      .catch(() => new Map<string, OnelakeTableDescriptor>() as ReadonlyMap<string, OnelakeTableDescriptor>);
+    return this.onelakeCatalogPromise;
+  }
+
+  private getFallbackOneLakeTables(
+    catalog?: ReadonlyMap<string, OnelakeTableDescriptor>
+  ): ReadonlyArray<OneLakeTableSummary> {
     const updatedAtUtc = new Date().toISOString();
     return ALL_ONELAKE_TABLES.map((meta) => {
       const rows = FALLBACK_ONELAKE_ROWS[meta.tableName];
-      return {
+      const base: OneLakeTableSummary = {
         tableName: meta.tableName,
         fileName: `${meta.tableName}.csv`,
         description: meta.description,
@@ -804,6 +864,7 @@ export class IntegrationDataService {
         updatedAtUtc,
         tableCategory: meta.tableCategory
       };
+      return catalog ? this.overlayCatalog(base, catalog) : base;
     });
   }
 

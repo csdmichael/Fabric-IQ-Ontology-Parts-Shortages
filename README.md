@@ -569,6 +569,55 @@ Example URLs in deployed environment:
 - Swagger UI: `https://fabriciq-shortages-api-b3.azurewebsites.net/docs`
 - OpenAPI JSON: `https://fabriciq-shortages-api-b3.azurewebsites.net/openapi.json`
 
+## OneLake Source Tables
+Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) that seed the Fabric IQ shortages pipeline. Descriptions are loaded from the single config file [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json) and consumed by:
+
+- the OneLake API: [api/main.py](api/main.py) -> `GET /onelake/tables` (per-table `description`, `sourceDomain`, `dataSource`)
+- the UI page: [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts) (rendered as cards with source-domain badges)
+- this README (manually curated to mirror the same file)
+
+### SAP ECC (15 tables)
+| # | Table | Description |
+|---|-------|-------------|
+| 1 | `ecc.zspm_shortages` | Shortage records — primary input that seeds the whole pipeline. |
+| 2 | `ecc.mdkp` | MRP run header (snapshot metadata for each planning run). |
+| 3 | `ecc.mdtb` | MRP run line items — supply and demand elements. |
+| 4 | `ecc.zmmforecast` | Material forecast / planned demand. |
+| 5 | `ecc.marc` | Material plant master — per-plant material attributes. |
+| 6 | `ecc.mbew` | Material valuation / standard cost data. |
+| 7 | `ecc.ekko` | Purchase order headers. |
+| 8 | `ecc.resb` | Reservations / dependent requirements (BOM allocations). |
+| 9 | `ecc.vbap` | Sales order line items — downstream customer demand. |
+| 10 | `ecc.zsupp_code_mstr` | Supplier code master (Lam-internal supplier classification). |
+| 11 | `ecc.zpp_lpr_mch_head` | Production order header (machine / work-center routing). |
+| 12 | `ecc.zpp_lpr_mch_detl` | Production order detail rows. |
+| 13 | `ecc.zpp_lpr_mch_item` | Production order item-level data. |
+| 14 | `ecc.zpp_lpr_pom` | Production order operations (routing steps). |
+| 15 | `ecc.zpp_lpr_product` | Product master metadata used by production planning. |
+
+### Supply Chain Reporting (1 table)
+| # | Table | Description |
+|---|-------|-------------|
+| 16 | `scm.rpt_purchase_orders` | Reporting view of POs with supplier comms, confirmed dates and qty — the "communications" the Triage Agent actually classifies. |
+
+### Master Data Management (1 table)
+| # | Table | Description |
+|---|-------|-------------|
+| 17 | `mdm.supplier` | Supplier master (names, contacts, status, identifiers). |
+
+### Quality (1 table)
+| # | Table | Description |
+|---|-------|-------------|
+| 18 | `quality.rpt_nci_legacy` | Non-conformance incident reports from the legacy NCR system. |
+
+### Engineering / IPLM (2 tables)
+| # | Table | Description |
+|---|-------|-------------|
+| 19 | `eng.zt_iplm_problem_report` | Engineering problem reports — drives "sub-tier issue" routing. |
+| 20 | `eng.zt_iplm_part_pr` | Part-to-problem-report linkage table. |
+
+> To update a description, edit only [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json). The API hot-reloads on file-mtime change; the UI picks it up at the next build via the Angular asset glob defined in [angular.json](angular.json).
+
 ## Data Contracts and Topic Model
 The UI and orchestration pages are topic-driven through API contracts.
 
@@ -662,6 +711,11 @@ Mitigations implemented:
 
 3. [fabric/config/deployment.target.json](fabric/config/deployment.target.json)
 - deployment-time environment mapping
+
+4. [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json)
+- canonical OneLake table catalog (per-table description, source domain, data source, category)
+- shared by the API (`/onelake/tables`) and the OneLake Tables UI page via Angular asset glob
+- single source of truth for the 20 source tables from `SILK Prod` plus derived/output tables
 
 Config-only onboarding policy:
 - onboard customer by updating config values and loading customer OneLake data

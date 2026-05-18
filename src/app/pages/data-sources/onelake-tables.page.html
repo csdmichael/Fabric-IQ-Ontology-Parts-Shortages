@@ -42,10 +42,16 @@
                   } @else {
                     <span class="cat-badge input-badge">Input</span>
                   }
+                  @if (table.sourceDomain) {
+                    <span class="cat-badge domain-badge">{{ table.sourceDomain }}</span>
+                  }
                 </div>
                 <p>{{ table.description }}</p>
                 <ion-chip color="primary">Rows: {{ table.rowCount }}</ion-chip>
                 <ion-chip color="secondary">Columns: {{ table.columns.length }}</ion-chip>
+                @if (table.dataSource) {
+                  <ion-chip color="tertiary">Source: {{ table.dataSource }}</ion-chip>
+                }
                 <p class="meta">Updated: {{ table.updatedAtUtc | date : 'medium' }}</p>
               </ion-card-content>
             </ion-card>
@@ -80,7 +86,16 @@
                 } @else {
                   <span class="cat-badge input-badge">Input</span>
                 }
+                @if (selectedTable.sourceDomain) {
+                  <span class="cat-badge domain-badge">{{ selectedTable.sourceDomain }}</span>
+                }
               </div>
+              @if (selectedTable.description) {
+                <p class="selected-table-description">{{ selectedTable.description }}</p>
+              }
+              @if (selectedTable.dataSource) {
+                <p class="selected-table-source"><strong>Source:</strong> {{ selectedTable.dataSource }}</p>
+              }
               <ion-button expand="block" fill="outline" (click)="goBackToCards()">Back to OneLake Tables</ion-button>
               <ion-button expand="block" [href]="getDownloadUrl()" target="_blank" rel="noopener noreferrer">Download CSV</ion-button>
 

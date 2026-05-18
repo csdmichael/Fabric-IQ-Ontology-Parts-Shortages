@@ -17,6 +17,7 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/05-dataflow-deploy-ui.yml
+      - fabric/config/onelake-table-descriptions.json
 
 permissions:
   contents: read

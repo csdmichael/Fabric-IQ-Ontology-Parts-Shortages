@@ -35,6 +35,7 @@ SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 ONELAKE_OBJECTS_DIR = ROOT / "fabric" / "output" / "objects"
 ONTOLOGY_TRIPLES_FILE = ONELAKE_OBJECTS_DIR / "ontology_triples.csv"
+ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
 
 TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "ecc": "Operational SAP ECC transactional records used for shortages and execution telemetry.",
@@ -45,6 +46,61 @@ TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "quality": "Quality events and defect streams used in shortage risk enrichment.",
     "plan": "Planning model extracts used for shortage scenario projection and scheduling.",
 }
+
+NAMESPACE_DOMAIN_HINTS: dict[str, str] = {
+    "ecc": "SAP ECC",
+    "mdm": "Master Data Management",
+    "cdm": "Curated Data Model",
+    "scm": "Supply Chain Reporting",
+    "eng": "Engineering / IPLM",
+    "quality": "Quality",
+    "plan": "Planning",
+}
+
+_ONELAKE_TABLE_CATALOG_CACHE: dict[str, dict[str, Any]] | None = None
+_ONELAKE_TABLE_CATALOG_MTIME: float | None = None
+
+
+def _load_onelake_table_catalog() -> dict[str, dict[str, Any]]:
+    """Load the canonical OneLake table description catalog.
+
+    The catalog is stored at fabric/config/onelake-table-descriptions.json and is
+    the single source of truth shared by the API and UI. The file is reloaded
+    automatically when its mtime changes.
+    """
+    global _ONELAKE_TABLE_CATALOG_CACHE, _ONELAKE_TABLE_CATALOG_MTIME
+
+    if not ONELAKE_DESCRIPTIONS_CONFIG.exists():
+        _ONELAKE_TABLE_CATALOG_CACHE = {}
+        _ONELAKE_TABLE_CATALOG_MTIME = None
+        return _ONELAKE_TABLE_CATALOG_CACHE
+
+    current_mtime = ONELAKE_DESCRIPTIONS_CONFIG.stat().st_mtime
+    if _ONELAKE_TABLE_CATALOG_CACHE is not None and _ONELAKE_TABLE_CATALOG_MTIME == current_mtime:
+        return _ONELAKE_TABLE_CATALOG_CACHE
+
+    try:
+        with ONELAKE_DESCRIPTIONS_CONFIG.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        _ONELAKE_TABLE_CATALOG_CACHE = {}
+        _ONELAKE_TABLE_CATALOG_MTIME = current_mtime
+        return _ONELAKE_TABLE_CATALOG_CACHE
+
+    tables = payload.get("tables") if isinstance(payload, dict) else None
+    catalog: dict[str, dict[str, Any]] = {}
+    if isinstance(tables, list):
+        for entry in tables:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("tableName", "")).strip().lower()
+            if not name:
+                continue
+            catalog[name] = entry
+
+    _ONELAKE_TABLE_CATALOG_CACHE = catalog
+    _ONELAKE_TABLE_CATALOG_MTIME = current_mtime
+    return catalog
 
 FALLBACK_ONELAKE_ROWS: dict[str, list[dict[str, str]]] = {
     "ecc.zspm_shortages": [
@@ -220,9 +276,55 @@ def _table_name_for_path(path: Path) -> str:
     return path.stem.strip().lower()
 
 
+def _table_namespace(table_name: str) -> str:
+    if "." in table_name:
+        return table_name.split(".", 1)[0].lower()
+    return table_name.split("_", 1)[0].lower()
+
+
 def _table_description(table_name: str) -> str:
-    prefix = table_name.split(".", 1)[0] if "." in table_name else table_name.split("_", 1)[0]
-    return TABLE_DESCRIPTION_HINTS.get(prefix.lower(), "OneLake table used by Fabric IQ analytics and agent workflows.")
+    normalized = table_name.strip().lower()
+    catalog = _load_onelake_table_catalog()
+    entry = catalog.get(normalized)
+    if entry:
+        description = str(entry.get("description", "")).strip()
+        if description:
+            return description
+    prefix = _table_namespace(normalized)
+    return TABLE_DESCRIPTION_HINTS.get(prefix, "OneLake table used by Fabric IQ analytics and agent workflows.")
+
+
+def _table_category(table_name: str) -> str:
+    normalized = table_name.strip().lower()
+    catalog = _load_onelake_table_catalog()
+    entry = catalog.get(normalized)
+    if entry:
+        category = str(entry.get("category", "")).strip().lower()
+        if category in ("input", "output"):
+            return category
+    return "output" if normalized in OUTPUT_TABLE_NAMES else "input"
+
+
+def _table_source_domain(table_name: str) -> str:
+    normalized = table_name.strip().lower()
+    catalog = _load_onelake_table_catalog()
+    entry = catalog.get(normalized)
+    if entry:
+        domain = str(entry.get("domain", "")).strip()
+        if domain:
+            return domain
+    return NAMESPACE_DOMAIN_HINTS.get(_table_namespace(normalized), "Fabric IQ Pipeline")
+
+
+def _table_data_source(table_name: str) -> str:
+    normalized = table_name.strip().lower()
+    catalog = _load_onelake_table_catalog()
+    entry = catalog.get(normalized)
+    if entry:
+        source = str(entry.get("dataSource", "")).strip()
+        if source:
+            return source
+    return "SILK Prod" if _table_category(normalized) == "input" else "Fabric IQ Pipeline"
 
 
 def _get_table_files() -> list[Path]:
@@ -391,6 +493,8 @@ class OneLakeTableSummary(BaseModel):
     columns: list[str]
     updatedAtUtc: str
     tableCategory: str = "input"
+    sourceDomain: str = ""
+    dataSource: str = ""
 
 
 class OneLakeTableRowsResponse(BaseModel):
@@ -975,7 +1079,9 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
                     rowCount=row_count,
                     columns=columns,
                     updatedAtUtc=updated_at,
-                    tableCategory="output" if table_name in OUTPUT_TABLE_NAMES else "input",
+                    tableCategory=_table_category(table_name),
+                    sourceDomain=_table_source_domain(table_name),
+                    dataSource=_table_data_source(table_name),
                 )
             )
         return summaries
@@ -991,7 +1097,9 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
                 rowCount=len(rows),
                 columns=list(rows[0].keys()) if rows else [],
                 updatedAtUtc=updated_at,
-                tableCategory="output" if table_name in OUTPUT_TABLE_NAMES else "input",
+                tableCategory=_table_category(table_name),
+                sourceDomain=_table_source_domain(table_name),
+                dataSource=_table_data_source(table_name),
             )
         )
     return summaries
