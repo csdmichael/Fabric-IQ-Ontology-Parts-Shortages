@@ -4,6 +4,10 @@ Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
 ![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
 
+![Fabric IQ Enterprise Numbered Dataflow](docs/enterprise-dataflow-numbered.png)
+
+Numbered enterprise dataflow (source to continuous learning) using Microsoft official Azure architecture icons for implementation-ready handoff.
+
 Core flow: OneLake source data -> feature processing -> multi-model AI pipeline -> Foundry agent layer (private endpoint + managed identity) -> SPM feedback loop -> continuous learning.
 
 ## Table of Contents

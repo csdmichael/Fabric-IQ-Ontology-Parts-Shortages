@@ -32,7 +32,6 @@ import {
   pieChartOutline,
   logoGithub,
   logoLinkedin,
-  mapOutline,
   peopleOutline,
   pulseOutline,
   serverOutline,
@@ -85,6 +84,13 @@ export class AppComponent {
       ]
     },
     {
+      title: 'Data Sources',
+      items: [
+        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' },
+        { label: 'Ontology Explorer', path: '/data-sources/ontology-explorer', icon: 'cube-outline' }
+      ]
+    },
+    {
       title: 'End-to-End Pipeline',
       items: [
         { label: 'Data Ingestion', path: '/data-ingestion', icon: 'server-outline' },
@@ -101,15 +107,7 @@ export class AppComponent {
       title: 'Reports and Dashboards',
       items: [
         { label: 'Power BI Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
-        { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' },
-        { label: 'Legacy Shortage Cockpit', path: '/dashboard', icon: 'map-outline' }
-      ]
-    },
-    {
-      title: 'Data Sources',
-      items: [
-        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' },
-        { label: 'Ontology Explorer', path: '/data-sources/ontology-explorer', icon: 'cube-outline' }
+        { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' }
       ]
     },
     {
@@ -138,7 +136,6 @@ export class AppComponent {
       'layers-outline': layersOutline,
       'logo-github': logoGithub,
       'logo-linkedin': logoLinkedin,
-      'map-outline': mapOutline,
       'people-outline': peopleOutline,
       'pulse-outline': pulseOutline,
       'pie-chart-outline': pieChartOutline,

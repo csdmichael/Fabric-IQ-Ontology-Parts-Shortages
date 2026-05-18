@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -53,6 +53,7 @@ import {
 })
 export class OntologyExplorerPage implements OnInit {
   private readonly integrationService = inject(IntegrationDataService);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   protected rows: ReadonlyArray<OntologyTripleRow> = [];
   protected page = 1;
@@ -71,19 +72,25 @@ export class OntologyExplorerPage implements OnInit {
 
   protected async loadBrowse(page = 1): Promise<void> {
     this.isBusy = true;
-    const payload: OntologyBrowseResponse | null = await this.integrationService.browseOntologyTriples(
-      page,
-      this.pageSize,
-      this.predicateFilter,
-      this.subjectFilter
-    );
-    this.isBusy = false;
+    let payload: OntologyBrowseResponse | null = null;
+    try {
+      payload = await this.integrationService.browseOntologyTriples(
+        page,
+        this.pageSize,
+        this.predicateFilter,
+        this.subjectFilter
+      );
+    } finally {
+      this.isBusy = false;
+      this.changeDetectorRef.markForCheck();
+    }
 
     if (!payload) {
       this.rows = [];
       this.page = 1;
       this.totalRows = 0;
       this.totalPages = 1;
+      this.changeDetectorRef.markForCheck();
       return;
     }
 
@@ -91,6 +98,7 @@ export class OntologyExplorerPage implements OnInit {
     this.page = payload.page;
     this.totalRows = payload.totalRows;
     this.totalPages = payload.totalPages;
+    this.changeDetectorRef.markForCheck();
   }
 
   protected async runSearch(): Promise<void> {
@@ -101,14 +109,19 @@ export class OntologyExplorerPage implements OnInit {
     }
 
     this.isBusy = true;
-    this.searchStats = await this.integrationService.searchOntologyTriples(this.searchText, 200);
-    this.isBusy = false;
+    try {
+      this.searchStats = await this.integrationService.searchOntologyTriples(this.searchText, 200);
+    } finally {
+      this.isBusy = false;
+      this.changeDetectorRef.markForCheck();
+    }
 
     if (this.searchStats) {
       this.rows = this.searchStats.rows;
       this.totalRows = this.searchStats.totalMatches;
       this.totalPages = 1;
       this.page = 1;
+      this.changeDetectorRef.markForCheck();
     }
   }
 

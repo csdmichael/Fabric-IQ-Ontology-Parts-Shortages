@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import {
   IonButton,
   IonCard,
@@ -50,6 +50,7 @@ import {
 export class OneLakeTablesPage implements OnInit {
   private readonly integrationService = inject(IntegrationDataService);
   private readonly toastController = inject(ToastController);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   protected tables: ReadonlyArray<OneLakeTableSummary> = [];
   protected selectedTable: OneLakeTableSummary | null = null;
@@ -64,8 +65,12 @@ export class OneLakeTablesPage implements OnInit {
 
   protected async loadTables(): Promise<void> {
     this.isBusy = true;
-    this.tables = await this.integrationService.getOneLakeTables();
-    this.isBusy = false;
+    try {
+      this.tables = await this.integrationService.getOneLakeTables();
+    } finally {
+      this.isBusy = false;
+      this.changeDetectorRef.markForCheck();
+    }
   }
 
   protected async openTable(table: OneLakeTableSummary): Promise<void> {
@@ -79,8 +84,12 @@ export class OneLakeTablesPage implements OnInit {
     }
 
     this.isBusy = true;
-    this.tableRows = await this.integrationService.getOneLakeTableRows(this.selectedTable.tableName, page, this.pageSize);
-    this.isBusy = false;
+    try {
+      this.tableRows = await this.integrationService.getOneLakeTableRows(this.selectedTable.tableName, page, this.pageSize);
+    } finally {
+      this.isBusy = false;
+      this.changeDetectorRef.markForCheck();
+    }
   }
 
   protected async previousPage(): Promise<void> {
@@ -100,6 +109,7 @@ export class OneLakeTablesPage implements OnInit {
   protected goBackToCards(): void {
     this.selectedTable = null;
     this.tableRows = null;
+    this.changeDetectorRef.markForCheck();
   }
 
   protected getDownloadUrl(): string {
@@ -121,8 +131,13 @@ export class OneLakeTablesPage implements OnInit {
     }
 
     this.isBusy = true;
-    const result = await this.integrationService.importOneLakeTableCsv(this.selectedTable.tableName, file, this.selectedUploadMode);
-    this.isBusy = false;
+    let result = null;
+    try {
+      result = await this.integrationService.importOneLakeTableCsv(this.selectedTable.tableName, file, this.selectedUploadMode);
+    } finally {
+      this.isBusy = false;
+      this.changeDetectorRef.markForCheck();
+    }
 
     if (!result) {
       await this.showToast('Import failed. Verify API availability and CSV schema.', 'danger');
@@ -137,6 +152,7 @@ export class OneLakeTablesPage implements OnInit {
     await this.loadTables();
     await this.loadRows(1);
     input.value = '';
+    this.changeDetectorRef.markForCheck();
   }
 
   private async showToast(message: string, color: 'success' | 'danger'): Promise<void> {

@@ -321,6 +321,45 @@ export interface OntologySearchResponse {
   readonly rows: ReadonlyArray<OntologyTripleRow>;
 }
 
+const FALLBACK_ONELAKE_ROWS: Readonly<Record<string, ReadonlyArray<Record<string, string>>>> = {
+  'ecc.zspm_shortages': [
+    { partNumber: 'MAT-AXL-4421', plant: 'P100', supplier: 'SUP-17', riskScore: '0.82', openDays: '12', severity: 'high' },
+    { partNumber: 'MAT-VLV-1098', plant: 'P200', supplier: 'SUP-08', riskScore: '0.78', openDays: '9', severity: 'medium' },
+    { partNumber: 'MAT-PMP-6015', plant: 'P100', supplier: 'SUP-22', riskScore: '0.93', openDays: '15', severity: 'critical' }
+  ],
+  'mdm.material': [
+    { materialId: 'MAT-AXL-4421', description: 'Axle Bearing Assembly', baseUom: 'EA', lifecycle: 'Active', ontologyClass: 'Part' },
+    { materialId: 'MAT-VLV-1098', description: 'Hydraulic Valve', baseUom: 'EA', lifecycle: 'Active', ontologyClass: 'Part' },
+    { materialId: 'MAT-PMP-6015', description: 'Pressure Pump', baseUom: 'EA', lifecycle: 'Active', ontologyClass: 'Part' }
+  ],
+  'ontology_triples': [
+    {
+      tripleId: 'triple-1001',
+      subject: 'material:MAT-AXL-4421',
+      predicate: 'rdf:type',
+      object: 'ontology:CriticalPart',
+      objectType: 'iri',
+      ontologyName: 'fabric_iq_ontology'
+    },
+    {
+      tripleId: 'triple-1002',
+      subject: 'supplier:SUP-17',
+      predicate: 'ontology:providesPart',
+      object: 'material:MAT-AXL-4421',
+      objectType: 'iri',
+      ontologyName: 'fabric_iq_ontology'
+    },
+    {
+      tripleId: 'triple-1003',
+      subject: 'plant:P100',
+      predicate: 'ontology:atRiskPart',
+      object: 'material:MAT-PMP-6015',
+      objectType: 'iri',
+      ontologyName: 'fabric_iq_ontology'
+    }
+  ]
+};
+
 @Injectable({
   providedIn: 'root'
 })
@@ -531,23 +570,26 @@ export class IntegrationDataService {
   async getOneLakeTables(): Promise<ReadonlyArray<OneLakeTableSummary>> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
-      return [];
+      return this.getFallbackOneLakeTables();
     }
 
     try {
       const value = await firstValueFrom(
         this.http.get<ReadonlyArray<OneLakeTableSummary>>(`${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')}`)
       );
-      return value ?? [];
+      if (value && value.length > 0) {
+        return value;
+      }
+      return this.getFallbackOneLakeTables();
     } catch {
-      return [];
+      return this.getFallbackOneLakeTables();
     }
   }
 
   async getOneLakeTableRows(tableName: string, page: number, pageSize: number): Promise<OneLakeTableRowsResponse | null> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
-      return null;
+      return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
     }
 
     const params: URLSearchParams = new URLSearchParams({
@@ -561,9 +603,12 @@ export class IntegrationDataService {
           `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/rows`)}?${params.toString()}`
         )
       );
-      return value ?? null;
+      if (value?.rows?.length) {
+        return value;
+      }
+      return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
     } catch {
-      return null;
+      return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
     }
   }
 
@@ -603,7 +648,7 @@ export class IntegrationDataService {
   ): Promise<OntologyBrowseResponse | null> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
-      return null;
+      return this.getFallbackOntologyBrowse(page, pageSize, predicate, subjectContains);
     }
 
     const params: URLSearchParams = new URLSearchParams({
@@ -623,16 +668,22 @@ export class IntegrationDataService {
           `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/ontology/browse')}?${params.toString()}`
         )
       );
-      return value ?? null;
+      if (value?.rows?.length) {
+        return value;
+      }
+      return this.getFallbackOntologyBrowse(page, pageSize, predicate, subjectContains);
     } catch {
-      return null;
+      return this.getFallbackOntologyBrowse(page, pageSize, predicate, subjectContains);
     }
   }
 
   async searchOntologyTriples(query: string, limit = 100): Promise<OntologySearchResponse | null> {
     const config = this.configService.runtimeConfig;
-    if (!config.integrations.useApi || !query.trim()) {
+    if (!query.trim()) {
       return null;
+    }
+    if (!config.integrations.useApi) {
+      return this.getFallbackOntologySearch(query, limit);
     }
 
     const params: URLSearchParams = new URLSearchParams({
@@ -646,10 +697,108 @@ export class IntegrationDataService {
           `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/ontology/search')}?${params.toString()}`
         )
       );
-      return value ?? null;
+      if (value?.rows?.length) {
+        return value;
+      }
+      return this.getFallbackOntologySearch(query, limit);
     } catch {
+      return this.getFallbackOntologySearch(query, limit);
+    }
+  }
+
+  private getFallbackOneLakeTables(): ReadonlyArray<OneLakeTableSummary> {
+    const updatedAtUtc = new Date().toISOString();
+    return Object.entries(FALLBACK_ONELAKE_ROWS).map(([tableName, rows]) => ({
+      tableName,
+      fileName: `${tableName}.csv`,
+      description: 'Fallback dataset shown because OneLake API metadata is currently unavailable.',
+      rowCount: rows.length,
+      columns: Object.keys(rows[0] ?? {}),
+      updatedAtUtc
+    }));
+  }
+
+  private getFallbackOneLakeTableRows(tableName: string, page: number, pageSize: number): OneLakeTableRowsResponse | null {
+    const key = tableName.trim().toLowerCase();
+    const rows = FALLBACK_ONELAKE_ROWS[key];
+    if (!rows) {
       return null;
     }
+    const safePageSize = Math.max(1, pageSize);
+    const totalRows = rows.length;
+    const totalPages = Math.max(1, Math.ceil(totalRows / safePageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const start = (safePage - 1) * safePageSize;
+    const pagedRows = rows.slice(start, start + safePageSize);
+    return {
+      tableName: key,
+      page: safePage,
+      pageSize: safePageSize,
+      totalRows,
+      totalPages,
+      columns: Object.keys(rows[0] ?? {}),
+      rows: pagedRows
+    };
+  }
+
+  private getFallbackOntologyRows(): ReadonlyArray<OntologyTripleRow> {
+    return (FALLBACK_ONELAKE_ROWS['ontology_triples'] ?? []).map((row) => ({
+      tripleId: String(row['tripleId'] ?? ''),
+      subject: String(row['subject'] ?? ''),
+      predicate: String(row['predicate'] ?? ''),
+      object: String(row['object'] ?? ''),
+      objectType: String(row['objectType'] ?? ''),
+      ontologyName: String(row['ontologyName'] ?? '')
+    }));
+  }
+
+  private getFallbackOntologyBrowse(
+    page: number,
+    pageSize: number,
+    predicate?: string,
+    subjectContains?: string
+  ): OntologyBrowseResponse {
+    const predicateValue = predicate?.trim().toLowerCase();
+    const subjectValue = subjectContains?.trim().toLowerCase();
+    let filtered = this.getFallbackOntologyRows();
+    if (predicateValue) {
+      filtered = filtered.filter((row) => row.predicate.toLowerCase() === predicateValue);
+    }
+    if (subjectValue) {
+      filtered = filtered.filter((row) => row.subject.toLowerCase().includes(subjectValue));
+    }
+    const safePageSize = Math.max(1, pageSize);
+    const totalRows = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalRows / safePageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const start = (safePage - 1) * safePageSize;
+    return {
+      page: safePage,
+      pageSize: safePageSize,
+      totalRows,
+      totalPages,
+      rows: filtered.slice(start, start + safePageSize)
+    };
+  }
+
+  private getFallbackOntologySearch(query: string, limit: number): OntologySearchResponse {
+    const q = query.trim().toLowerCase();
+    const safeLimit = Math.max(1, limit);
+    const matches = this.getFallbackOntologyRows().filter(
+      (row) =>
+        row.subject.toLowerCase().includes(q) ||
+        row.predicate.toLowerCase().includes(q) ||
+        row.object.toLowerCase().includes(q)
+    );
+    const rows = matches.slice(0, safeLimit);
+    return {
+      query: query.trim(),
+      totalMatches: matches.length,
+      uniqueSubjects: new Set(matches.map((row) => row.subject)).size,
+      uniquePredicates: new Set(matches.map((row) => row.predicate)).size,
+      uniqueObjects: new Set(matches.map((row) => row.object)).size,
+      rows
+    };
   }
 
   private resolveTopic(topicKey: string): string {
