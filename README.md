@@ -448,6 +448,16 @@ Useful training parameters:
 - Ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)
 - Semantic model artifact: [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json)
 
+Ontology deployment behavior:
+- The ontology is deployed as a OneLake file artifact under Files/deployment/ontology.
+- Fabric does not currently expose a native standalone Ontology item type in workspace items.
+- In this solution, ontology visibility in the workspace comes from:
+  - OneLake file path in the Lakehouse Files area.
+  - Semantic model usage of ontology-aligned business entities.
+
+Canonical OneLake path format:
+- https://onelake.dfs.fabric.microsoft.com/{workspaceId}/{lakehouseId}/Files/deployment/ontology/fabric_iq_ontology.ttl
+
 Semantic model coverage:
 - Facts: shortage events, shortage feedback
 - Dimensions: date, material, supplier, plant

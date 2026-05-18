@@ -22,6 +22,7 @@ PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 ONELAKE_OBJECTS_DIR = ROOT / "fabric" / "output" / "objects"
+ONTOLOGY_TRIPLES_FILE = ONELAKE_OBJECTS_DIR / "ontology_triples.csv"
 
 TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "ecc": "Operational SAP ECC transactional records used for shortages and execution telemetry.",
@@ -274,6 +275,18 @@ def _append_or_replace_table(*, table_path: Path, upload_content: bytes, mode: s
     }
 
 
+def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
+    if not ONTOLOGY_TRIPLES_FILE.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "Ontology triples artifact was not found. "
+                "Run deployment to generate fabric/output/objects/ontology_triples.csv."
+            ),
+        )
+    return _read_csv_rows(ONTOLOGY_TRIPLES_FILE)
+
+
 class PromptRequest(BaseModel):
     prompt: str = Field(min_length=1)
     sessionId: str | None = None
@@ -315,6 +328,32 @@ class OneLakeTableRowsResponse(BaseModel):
     totalPages: int
     columns: list[str]
     rows: list[dict[str, str]]
+
+
+class OntologyTripleRow(BaseModel):
+    tripleId: str
+    subject: str
+    predicate: str
+    object: str
+    objectType: str
+    ontologyName: str
+
+
+class OntologyBrowseResponse(BaseModel):
+    page: int
+    pageSize: int
+    totalRows: int
+    totalPages: int
+    rows: list[OntologyTripleRow]
+
+
+class OntologySearchResponse(BaseModel):
+    query: str
+    totalMatches: int
+    uniqueSubjects: int
+    uniquePredicates: int
+    uniqueObjects: int
+    rows: list[OntologyTripleRow]
 
 
 app = FastAPI(
@@ -442,6 +481,15 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
                 }
             )
 
+    if ONTOLOGY_TRIPLES_FILE.exists():
+        power_bi_assets.append(
+            {
+                "title": "Report: Ontology Explorer Demo",
+                "description": "Demo-focused ontology relationship report over materialized ontology_triples data in Lakehouse.",
+                "embedUrl": power_bi_group_url,
+            }
+        )
+
     fallback: dict[str, list[dict[str, Any]]] = {
         "dataflowSteps": [
             {"id": "01", "title": "Validate", "summary": "Validate code and config", "details": ["UI build", "Python compile", "Workflow lint"]},
@@ -565,6 +613,97 @@ async def import_onelake_table_csv(
         "mode": mode.strip().lower(),
         **stats,
     }
+
+
+@app.get("/ontology/browse", response_model=OntologyBrowseResponse)
+def browse_ontology_triples(
+    page: int = 1,
+    pageSize: int = 50,
+    predicate: str | None = None,
+    subjectContains: str | None = None,
+) -> OntologyBrowseResponse:
+    safe_page = max(1, page)
+    safe_page_size = min(500, max(10, pageSize))
+
+    _, rows = _read_ontology_triples()
+
+    filtered = rows
+    if predicate and predicate.strip():
+        p = predicate.strip().lower()
+        filtered = [row for row in filtered if str(row.get("predicate", "")).lower() == p]
+    if subjectContains and subjectContains.strip():
+        s = subjectContains.strip().lower()
+        filtered = [row for row in filtered if s in str(row.get("subject", "")).lower()]
+
+    total_rows = len(filtered)
+    total_pages = max(1, (total_rows + safe_page_size - 1) // safe_page_size)
+    if safe_page > total_pages:
+        safe_page = total_pages
+
+    start_index = (safe_page - 1) * safe_page_size
+    end_index = start_index + safe_page_size
+    page_rows = filtered[start_index:end_index]
+
+    response_rows = [
+        OntologyTripleRow(
+            tripleId=str(row.get("triple_id", "")),
+            subject=str(row.get("subject", "")),
+            predicate=str(row.get("predicate", "")),
+            object=str(row.get("object", "")),
+            objectType=str(row.get("object_type", "")),
+            ontologyName=str(row.get("ontology_name", "")),
+        )
+        for row in page_rows
+    ]
+
+    return OntologyBrowseResponse(
+        page=safe_page,
+        pageSize=safe_page_size,
+        totalRows=total_rows,
+        totalPages=total_pages,
+        rows=response_rows,
+    )
+
+
+@app.get("/ontology/search", response_model=OntologySearchResponse)
+def search_ontology_triples(q: str, limit: int = 100) -> OntologySearchResponse:
+    query = q.strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Query parameter 'q' is required.")
+
+    safe_limit = min(1000, max(1, limit))
+    _, rows = _read_ontology_triples()
+
+    lowered = query.lower()
+    matches = [
+        row
+        for row in rows
+        if lowered in str(row.get("subject", "")).lower()
+        or lowered in str(row.get("predicate", "")).lower()
+        or lowered in str(row.get("object", "")).lower()
+    ]
+
+    sliced = matches[:safe_limit]
+    response_rows = [
+        OntologyTripleRow(
+            tripleId=str(row.get("triple_id", "")),
+            subject=str(row.get("subject", "")),
+            predicate=str(row.get("predicate", "")),
+            object=str(row.get("object", "")),
+            objectType=str(row.get("object_type", "")),
+            ontologyName=str(row.get("ontology_name", "")),
+        )
+        for row in sliced
+    ]
+
+    return OntologySearchResponse(
+        query=query,
+        totalMatches=len(matches),
+        uniqueSubjects=len({str(row.get("subject", "")) for row in matches}),
+        uniquePredicates=len({str(row.get("predicate", "")) for row in matches}),
+        uniqueObjects=len({str(row.get("object", "")) for row in matches}),
+        rows=response_rows,
+    )
 
 
 @app.get("/lakehouse/query")

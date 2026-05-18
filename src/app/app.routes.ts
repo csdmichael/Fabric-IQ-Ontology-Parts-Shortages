@@ -62,6 +62,11 @@ export const routes: Routes = [
       import('./pages/data-sources/onelake-tables.page').then((module) => module.OneLakeTablesPage)
   },
   {
+    path: 'data-sources/ontology-explorer',
+    loadComponent: () =>
+      import('./pages/data-sources/ontology-explorer.page').then((module) => module.OntologyExplorerPage)
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./pages/dashboard/dashboard.page').then((module) => module.DashboardPage)

@@ -105,7 +105,8 @@ export class AppComponent {
     {
       title: 'Data Sources',
       items: [
-        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' }
+        { label: 'OneLake Tables', path: '/data-sources/onelake-tables', icon: 'layers-outline' },
+        { label: 'Ontology Explorer', path: '/data-sources/ontology-explorer', icon: 'cube-outline' }
       ]
     },
     {

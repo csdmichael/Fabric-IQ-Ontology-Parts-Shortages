@@ -1,0 +1,113 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Data Sources</p>
+          <h1>Ontology Explorer</h1>
+          <p>Browse and search ontology triples materialized in Lakehouse for relationship discovery and shortage-use-case storytelling.</p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Browse Filters</ion-card-title>
+            <ion-card-subtitle>Predicate and subject narrowing</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-item lines="none">
+              <ion-label position="stacked">Predicate Equals</ion-label>
+              <ion-input [(ngModel)]="predicateFilter" placeholder="http://.../rdf-syntax-ns#type"></ion-input>
+            </ion-item>
+
+            <ion-item lines="none">
+              <ion-label position="stacked">Subject Contains</ion-label>
+              <ion-input [(ngModel)]="subjectFilter" placeholder="material"></ion-input>
+            </ion-item>
+
+            <ion-button expand="block" (click)="applyFilters()" [disabled]="isBusy">Apply Filters</ion-button>
+          </ion-card-content>
+        </ion-card>
+
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Search</ion-card-title>
+            <ion-card-subtitle>Text search over subject, predicate, object</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-item lines="none">
+              <ion-label position="stacked">Query</ion-label>
+              <ion-input [(ngModel)]="searchText" placeholder="supplier"></ion-input>
+            </ion-item>
+            <div class="search-actions">
+              <ion-button (click)="runSearch()" [disabled]="isBusy">Search</ion-button>
+              <ion-button fill="outline" (click)="clearSearch()" [disabled]="isBusy">Clear</ion-button>
+            </div>
+
+            @if (searchStats) {
+              <div class="search-stats">
+                <ion-chip color="primary">Matches: {{ searchStats.totalMatches }}</ion-chip>
+                <ion-chip color="secondary">Subjects: {{ searchStats.uniqueSubjects }}</ion-chip>
+                <ion-chip color="secondary">Predicates: {{ searchStats.uniquePredicates }}</ion-chip>
+                <ion-chip color="secondary">Objects: {{ searchStats.uniqueObjects }}</ion-chip>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Ontology Triples</ion-card-title>
+            <ion-card-subtitle>
+              @if (searchStats) {
+                Search mode | Showing {{ rows.length }} of {{ totalRows }} matches
+              } @else {
+                Browse mode | Page {{ page }} of {{ totalPages }} | Total Rows: {{ totalRows }}
+              }
+            </ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            @if (rows.length) {
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Predicate</th>
+                      <th>Object</th>
+                      <th>Type</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of rows; track row.tripleId) {
+                      <tr>
+                        <td>{{ row.subject }}</td>
+                        <td>{{ row.predicate }}</td>
+                        <td>{{ row.object }}</td>
+                        <td>{{ row.objectType }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <ion-text color="warning">No ontology rows returned. Run deploy to generate ontology_triples.csv and verify API connectivity.</ion-text>
+            }
+
+            @if (!searchStats) {
+              <div class="pager">
+                <ion-button fill="outline" [disabled]="page <= 1 || isBusy" (click)="previousPage()">Previous</ion-button>
+                <ion-button fill="outline" [disabled]="page >= totalPages || isBusy" (click)="nextPage()">Next</ion-button>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

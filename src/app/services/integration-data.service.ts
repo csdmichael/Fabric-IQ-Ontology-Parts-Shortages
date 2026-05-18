@@ -124,6 +124,32 @@ export interface OneLakeTableImportResponse {
   readonly finalRowCount: number;
 }
 
+export interface OntologyTripleRow {
+  readonly tripleId: string;
+  readonly subject: string;
+  readonly predicate: string;
+  readonly object: string;
+  readonly objectType: string;
+  readonly ontologyName: string;
+}
+
+export interface OntologyBrowseResponse {
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalRows: number;
+  readonly totalPages: number;
+  readonly rows: ReadonlyArray<OntologyTripleRow>;
+}
+
+export interface OntologySearchResponse {
+  readonly query: string;
+  readonly totalMatches: number;
+  readonly uniqueSubjects: number;
+  readonly uniquePredicates: number;
+  readonly uniqueObjects: number;
+  readonly rows: ReadonlyArray<OntologyTripleRow>;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -354,6 +380,63 @@ export class IntegrationDataService {
     }
   }
 
+  async browseOntologyTriples(
+    page: number,
+    pageSize: number,
+    predicate?: string,
+    subjectContains?: string
+  ): Promise<OntologyBrowseResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+
+    const params: URLSearchParams = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+    if (predicate?.trim()) {
+      params.set('predicate', predicate.trim());
+    }
+    if (subjectContains?.trim()) {
+      params.set('subjectContains', subjectContains.trim());
+    }
+
+    try {
+      const value = await firstValueFrom(
+        this.http.get<OntologyBrowseResponse>(
+          `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/ontology/browse')}?${params.toString()}`
+        )
+      );
+      return value ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async searchOntologyTriples(query: string, limit = 100): Promise<OntologySearchResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi || !query.trim()) {
+      return null;
+    }
+
+    const params: URLSearchParams = new URLSearchParams({
+      q: query.trim(),
+      limit: String(limit)
+    });
+
+    try {
+      const value = await firstValueFrom(
+        this.http.get<OntologySearchResponse>(
+          `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/ontology/search')}?${params.toString()}`
+        )
+      );
+      return value ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   private resolveTopic(topicKey: string): string {
     const config = this.configService.runtimeConfig;
     return config.integrations.topics?.[topicKey as keyof NonNullable<typeof config.integrations.topics>] ?? topicKey;
@@ -411,6 +494,11 @@ export class IntegrationDataService {
         {
           title: 'SPM Feedback and Resolution Dashboard',
           description: 'Feedback closure, approval velocity, and path-outcome quality metrics.',
+          embedUrl: 'https://app.powerbi.com/'
+        },
+        {
+          title: 'Ontology Explorer Demo',
+          description: 'Ontology relationships and shortage context graph over materialized ontology triples.',
           embedUrl: 'https://app.powerbi.com/'
         }
       ];

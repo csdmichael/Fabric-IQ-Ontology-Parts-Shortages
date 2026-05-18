@@ -8,6 +8,7 @@ CREATE SCHEMA IF NOT EXISTS scm;
 CREATE SCHEMA IF NOT EXISTS eng;
 CREATE SCHEMA IF NOT EXISTS quality;
 CREATE SCHEMA IF NOT EXISTS plan;
+CREATE SCHEMA IF NOT EXISTS ontology;
 
 CREATE TABLE IF NOT EXISTS ecc.afko (
   order_id STRING,
@@ -124,4 +125,17 @@ CREATE TABLE IF NOT EXISTS ecc.zspm_shortages_feedback (
   comments STRING,
   approved_at TIMESTAMP,
   outcome_status STRING
+);
+
+CREATE TABLE IF NOT EXISTS ontology.ontology_triples (
+  triple_id STRING,
+  subject STRING,
+  predicate STRING,
+  object STRING,
+  object_type STRING,
+  subject_prefix STRING,
+  predicate_prefix STRING,
+  object_prefix STRING,
+  ontology_name STRING,
+  loaded_at_utc TIMESTAMP
 );

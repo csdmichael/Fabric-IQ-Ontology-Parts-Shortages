@@ -1158,6 +1158,23 @@ if ($runtime.training -and ($runtime.training.PSObject.Properties.Name -contains
 }
 
 $generatedObjectsDir = Join-Path $artifactRoot "output/objects"
+$ontologySourcePath = Join-Path $artifactRoot "ontology/fabric_iq_ontology.ttl"
+$ontologyTriplesCsvPath = Join-Path $generatedObjectsDir "ontology_triples.csv"
+
+Write-Host "Materializing ontology triples table artifact..." -ForegroundColor Cyan
+if ($dryRun) {
+    Write-Host "[WhatIf] Would run: python scripts/parse_ontology_to_table.py --ontology $ontologySourcePath --output $ontologyTriplesCsvPath --name fabric_iq_ontology" -ForegroundColor Yellow
+} else {
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        throw "Python is required to parse ontology to table CSV. Ensure Python 3 is available in PATH."
+    }
+
+    & python "scripts/parse_ontology_to_table.py" --ontology $ontologySourcePath --output $ontologyTriplesCsvPath --name "fabric_iq_ontology"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Ontology parse-to-table step failed with exit code $LASTEXITCODE"
+    }
+}
+
 if ($mockDataEnabled) {
     Write-Host "[NON-CUSTOMER/DEMO] Generating synthetic data objects for OneLake upload..." -ForegroundColor Cyan
     if ($dryRun) {
@@ -1191,10 +1208,7 @@ $semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-m
 $sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
 $reportFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "reports")
 $dashboardFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "dashboards")
-$objectFiles = @()
-if ($mockDataEnabled) {
-    $objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
-}
+$objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
 
 $oneLakeUploadFiles += $ontologyFiles
 $oneLakeUploadFiles += $semanticFiles
