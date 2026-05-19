@@ -268,7 +268,32 @@ export class AppComponent {
   }
 
   constructor(private readonly router: Router) {
-    addIcons({logoLinkedin,logoGithub,personCircleOutline,logOutOutline,'analyticsSharp':analyticsSharp,'analyticsOutline':analyticsOutline,'archiveOutline':archiveOutline,'barChartOutline':barChartOutline,'bulbOutline':bulbOutline,'chatbubblesOutline':chatbubblesOutline,'cloudOutline':cloudOutline,'cubeOutline':cubeOutline,'flaskOutline':flaskOutline,'gitNetworkOutline':gitNetworkOutline,'gridOutline':gridOutline,'homeOutline':homeOutline,'infiniteOutline':infiniteOutline,'layersOutline':layersOutline,'logoGithub':logoGithub,'logoLinkedin':logoLinkedin,'logOutOutline':logOutOutline,'peopleOutline':peopleOutline,'personCircleOutline':personCircleOutline,'pulseOutline':pulseOutline,'pieChartOutline':pieChartOutline,'serverOutline':serverOutline,'shieldCheckmarkOutline':shieldCheckmarkOutline,'sparklesOutline':sparklesOutline});
+    addIcons({
+      logoLinkedin,
+      logoGithub,
+      personCircleOutline,
+      logOutOutline,
+      analyticsSharp,
+      analyticsOutline,
+      archiveOutline,
+      barChartOutline,
+      bulbOutline,
+      chatbubblesOutline,
+      cloudOutline,
+      cubeOutline,
+      flaskOutline,
+      gitNetworkOutline,
+      gridOutline,
+      homeOutline,
+      infiniteOutline,
+      layersOutline,
+      peopleOutline,
+      pulseOutline,
+      pieChartOutline,
+      serverOutline,
+      shieldCheckmarkOutline,
+      sparklesOutline
+    });
 
     // Refresh the user's role + accessible sections whenever the auth state changes.
     effect(() => {

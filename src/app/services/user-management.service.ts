@@ -167,7 +167,7 @@ export class UserManagementService {
     }
     const token = this.authService.accessToken;
     if (token) {
-      headers.Authorization = `Bearer ${token}`;
+      headers['Authorization'] = `Bearer ${token}`;
     }
     const response = await fetch(`${base}${path}`, {
       method,

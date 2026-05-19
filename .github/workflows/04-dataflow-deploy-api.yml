@@ -121,7 +121,8 @@ jobs:
           mkdir -p api-dist api-stage
 
           # Flat application files at the wwwroot root (matches gunicorn 'main:app' startup).
-          cp api/main.py            api-stage/main.py
+          # Copy all top-level Python modules required by main.py imports.
+          cp api/*.py               api-stage/
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
 
