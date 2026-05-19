@@ -50,16 +50,16 @@ Update these files only:
 - azure.location:
 - foundry.projectEndpoint (optional):
 
-3. src/assets/config/app-config.json
+3. configs/app-config.json
 - endpoints.apiBaseUrl:
 - endpoints.uiBaseUrl:
 - tenant/environment display values:
 
-4. src/assets/config/profiles/dev.app-config.json
+4. configs/profiles/dev.app-config.json
 - apiBaseUrl:
 - uiBaseUrl:
 
-5. src/assets/config/profiles/prod.app-config.json
+5. configs/profiles/prod.app-config.json
 - apiBaseUrl:
 - uiBaseUrl:
 

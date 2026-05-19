@@ -8,7 +8,7 @@ on:
       - main
     paths:
       - src/**
-      - src/assets/config/**
+      - configs/**
       - scripts/sync_fabric_ui_config.py
       - ionic.config.json
       - tsconfig.app.json

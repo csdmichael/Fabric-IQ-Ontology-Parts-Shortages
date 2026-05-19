@@ -94,10 +94,10 @@ Status legend:
 | R4 | Use ontology context for business-aware AI recommendations | [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl), [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json) | Implemented | Ontology + semantic model artifacts are versioned and referenced by architecture/runtime config. |
 | R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
 | R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py) | Implemented | Weight definitions and recommendation score computation are present. |
-| R7 | Private endpoint + private DNS for Foundry and data plane | [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/assets/config/app-config.json](src/assets/config/app-config.json) | Implemented | Workflow validates private endpoint and DNS resources before deployment promotion. |
+| R7 | Private endpoint + private DNS for Foundry and data plane | [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [configs/app-config.json](configs/app-config.json) | Implemented | Workflow validates private endpoint and DNS resources before deployment promotion. |
 | R8 | Managed identity-based Foundry invocation | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [api/main.py](api/main.py) | Implemented | `POST /agents/chat` now performs runtime Foundry invocation with managed-identity token flow (and API-key fallback mode). |
-| R9 | UI remains public while data plane stays private | [src/assets/config/app-config.json](src/assets/config/app-config.json), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts) | Implemented | Public UI URL and private endpoint requirements are explicitly configured. |
-| R10 | Config-driven onboarding (no hardcoded tenant/runtime values) | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/assets/config/app-config.json](src/assets/config/app-config.json), [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) | Implemented | Runtime and environment values are externalized in config profiles and sync script. |
+| R9 | UI remains public while data plane stays private | [configs/app-config.json](configs/app-config.json), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts) | Implemented | Public URL and private endpoint requirements are explicitly configured. |
+| R10 | Config-driven onboarding (no hardcoded tenant/runtime values) | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [configs/app-config.json](configs/app-config.json), [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) | Implemented | Runtime and environment values are externalized in config profiles and sync script. |
 | R11 | 730-day lookback synthetic/object generation fallback | [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py), [fabric/config/runtime.config.json](fabric/config/runtime.config.json) | Implemented | Generator defaults to 730 days with data-quality and manifest outputs. |
 | R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | End-to-end pipelines, tunable CV/grid search, cache, and job parallelism are implemented. |
 | R13 | CI/CD staged numbered workflows with validation and smoke checks | [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml), [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml), [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Implemented | End-to-end sequence exists and is documented in deployment section. |
@@ -705,13 +705,13 @@ Mitigations implemented:
 - runtime targets for Fabric, networking, training, and Foundry agent layer
 - includes Foundry project endpoint, managed identity auth mode, private endpoint requirement, and public network disable flag
 
-2. [src/assets/config/app-config.json](src/assets/config/app-config.json)
+2. [configs/app-config.json](configs/app-config.json)
 - UI runtime contract
 - includes endpoint maps, topic maps, chat assistant endpoint, and Foundry metadata used by agent pages
 
-3. [src/assets/config/profiles/local.app-config.json](src/assets/config/profiles/local.app-config.json)
-4. [src/assets/config/profiles/dev.app-config.json](src/assets/config/profiles/dev.app-config.json)
-5. [src/assets/config/profiles/prod.app-config.json](src/assets/config/profiles/prod.app-config.json)
+3. [configs/profiles/local.app-config.json](configs/profiles/local.app-config.json)
+4. [configs/profiles/dev.app-config.json](configs/profiles/dev.app-config.json)
+5. [configs/profiles/prod.app-config.json](configs/profiles/prod.app-config.json)
 - environment profiles with base URL wiring for local and deployed API/UI targets
 - synchronized through [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py)
 
@@ -888,7 +888,7 @@ End-user authentication is enforced on the UI and the API for every non-public s
 - **API app registration:** `fabriciq-shortages-api` — appId `fe1bed75-357e-4e44-b6d7-475635fcc834`, identifier URI `api://fe1bed75-357e-4e44-b6d7-475635fcc834`, exposes delegated scope `access_as_user`.
 - **UI SPA app registration:** `fabriciq-shortages-ui-spa` — appId `a1559628-013d-4108-b635-ba0d02d88d30`, redirect URIs include `https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback`, `http://localhost:4200/auth/callback`, `http://localhost:8100/auth/callback`. Requests the API scope plus Microsoft Graph delegated permissions (`openid`, `profile`, `email`, `offline_access`).
 
-Both registrations are created (or reused) by [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1). The script is idempotent and updates [fabric/config/auth.config.json](fabric/config/auth.config.json) plus all four UI profiles in `src/assets/config/` and `src/assets/config/profiles/` after creation. Re-run with `-RotateClientSecret` to mint a fresh API client secret.
+Both registrations are created (or reused) by [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1). The script is idempotent and updates [fabric/config/auth.config.json](fabric/config/auth.config.json) plus all four UI profiles in `configs/` and `configs/profiles/` after creation. Re-run with `-RotateClientSecret` to mint a fresh API client secret.
 
 ### Token Model
 | Audience | Issuer | Signing | TTL | Purpose |
@@ -1082,9 +1082,9 @@ git checkout -b customer/<customer-name>-config
   - workspace.semanticModel (optional, only if customer already has compatible semantic model definitions)
   - azure subscription/resource group/location
   - foundry endpoint/auth settings if customer will use Foundry chat runtime
-- [src/assets/config/app-config.json](src/assets/config/app-config.json)
-- [src/assets/config/profiles/dev.app-config.json](src/assets/config/profiles/dev.app-config.json)
-- [src/assets/config/profiles/prod.app-config.json](src/assets/config/profiles/prod.app-config.json)
+- [configs/app-config.json](configs/app-config.json)
+- [configs/profiles/dev.app-config.json](configs/profiles/dev.app-config.json)
+- [configs/profiles/prod.app-config.json](configs/profiles/prod.app-config.json)
   - point UI/API endpoints to customer-hosted services
 
 ### Non-destructive deployment behavior
@@ -1148,7 +1148,7 @@ python -m compileall scripts
 ```
 
 2. Validate runtime config completeness.
-- Confirm endpoint/topic contracts in `src/assets/config/app-config.json`.
+- Confirm endpoint/topic contracts in `configs/app-config.json`.
 - Confirm Foundry private endpoint posture and managed identity mode.
 
 3. Run workflow sequence 01 -> 07.

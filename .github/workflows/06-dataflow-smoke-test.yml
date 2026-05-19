@@ -38,7 +38,7 @@ on:
     paths:
       - api/**
       - src/**
-      - src/assets/config/**
+      - configs/**
       - fabric/config/**
       - scripts/api_smoke_test.py
       - .github/workflows/06-dataflow-smoke-test.yml
@@ -69,7 +69,7 @@ jobs:
           import json
           from pathlib import Path
 
-          app_cfg = Path('src/assets/config/app-config.json')
+          app_cfg = Path('configs/app-config.json')
           runtime_cfg = Path('fabric/config/runtime.config.json')
           deploy_cfg = Path('fabric/config/deployment.target.json')
 
