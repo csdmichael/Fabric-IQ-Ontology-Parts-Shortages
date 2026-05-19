@@ -62,6 +62,9 @@ export class LoginPageComponent {
     const auth = this.auth.authConfig;
     return auth ? [...auth.internalDomains] : [];
   });
+  readonly internalDomainHints = computed<string[]>(() =>
+    this.internalDomains().map((domain) => `@${domain.toLowerCase()}`)
+  );
 
   constructor() {
     addIcons({ mailOutline, keyOutline, logoMicrosoft, refreshOutline });

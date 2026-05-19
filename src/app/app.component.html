@@ -1,83 +1,85 @@
 <ion-app>
-  <ion-menu contentId="main-content" menuId="main-menu" side="start">
-    <ion-header class="menu-header">
-      <div class="brand-wrap">
-        <div class="ms-mark" aria-hidden="true">
-          <span class="sq red"></span>
-          <span class="sq green"></span>
-          <span class="sq blue"></span>
-          <span class="sq yellow"></span>
+  @if (showAppChrome) {
+    <ion-menu contentId="main-content" menuId="main-menu" side="start">
+      <ion-header class="menu-header">
+        <div class="brand-wrap">
+          <div class="ms-mark" aria-hidden="true">
+            <span class="sq red"></span>
+            <span class="sq green"></span>
+            <span class="sq blue"></span>
+            <span class="sq yellow"></span>
+          </div>
+          <div>
+            <h1>{{ portalTitle }}</h1>
+            <p>{{ portalSubtitle }}</p>
+          </div>
         </div>
-        <div>
-          <h1>{{ portalTitle }}</h1>
-          <p>{{ portalSubtitle }}</p>
-        </div>
-      </div>
-    </ion-header>
+      </ion-header>
 
-    <ion-content>
-      @for (section of navSections; track section.title) {
-        <div class="menu-section">
-          <h2>{{ section.title }}</h2>
-          <ion-list lines="none">
-            @for (item of section.items; track item.label) {
-              <ion-item [routerLink]="item.path" routerLinkActive="active-item">
-                <ion-icon [name]="item.icon" slot="start"></ion-icon>
-                <ion-label>{{ item.label }}</ion-label>
-              </ion-item>
-            }
-          </ion-list>
-        </div>
-      }
-    </ion-content>
+      <ion-content>
+        @for (section of navSections; track section.title) {
+          <div class="menu-section">
+            <h2>{{ section.title }}</h2>
+            <ion-list lines="none">
+              @for (item of section.items; track item.label) {
+                <ion-item [routerLink]="item.path" routerLinkActive="active-item">
+                  <ion-icon [name]="item.icon" slot="start"></ion-icon>
+                  <ion-label>{{ item.label }}</ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          </div>
+        }
+      </ion-content>
 
-    <ion-footer class="menu-footer">
-      <div class="identity">
-        <p>Built by Michael Yaacoub at Microsoft</p>
-        <div class="links">
-          <a href="https://www.linkedin.com/in/michael-yaacoub-7a46436/" target="_blank" rel="noopener noreferrer">
-            <ion-icon name="logo-linkedin"></ion-icon>
-            LinkedIn
-          </a>
-          <a href="https://github.com/csdmichael" target="_blank" rel="noopener noreferrer">
-            <ion-icon name="logo-github"></ion-icon>
-            GitHub
-          </a>
+      <ion-footer class="menu-footer">
+        <div class="identity">
+          <p>Built by Michael Yaacoub at Microsoft</p>
+          <div class="links">
+            <a href="https://www.linkedin.com/in/michael-yaacoub-7a46436/" target="_blank" rel="noopener noreferrer">
+              <ion-icon name="logo-linkedin"></ion-icon>
+              LinkedIn
+            </a>
+            <a href="https://github.com/csdmichael" target="_blank" rel="noopener noreferrer">
+              <ion-icon name="logo-github"></ion-icon>
+              GitHub
+            </a>
+          </div>
         </div>
-      </div>
-    </ion-footer>
-  </ion-menu>
+      </ion-footer>
+    </ion-menu>
 
-  <ion-header class="top-header">
-    <ion-toolbar>
-      <ion-menu-button slot="start" menu="main-menu"></ion-menu-button>
-      <ion-title>{{ topHeaderTitle }}</ion-title>
-      @if (authEnabled) {
-        <div slot="end" class="auth-controls">
-          @if (isAuthenticated() && currentUser(); as user) {
-            <ion-chip color="primary" outline="true" class="user-chip" [title]="user.email">
-              <ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
-              <ion-label>{{ user.name || user.email }}</ion-label>
-            </ion-chip>
-            @if (userRoleLabel()) {
-              <ion-chip color="tertiary" outline="true" class="role-chip" [title]="'Directory role: ' + userRoleLabel()">
-                <ion-label>{{ userRoleLabel() }}</ion-label>
+    <ion-header class="top-header">
+      <ion-toolbar>
+        <ion-menu-button slot="start" menu="main-menu"></ion-menu-button>
+        <ion-title>{{ topHeaderTitle }}</ion-title>
+        @if (authEnabled) {
+          <div slot="end" class="auth-controls">
+            @if (isAuthenticated() && currentUser(); as user) {
+              <ion-chip color="primary" outline="true" class="user-chip" [title]="user.email">
+                <ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
+                <ion-label>{{ user.name || user.email }}</ion-label>
               </ion-chip>
+              @if (userRoleLabel()) {
+                <ion-chip color="tertiary" outline="true" class="role-chip" [title]="'Directory role: ' + userRoleLabel()">
+                  <ion-label>{{ userRoleLabel() }}</ion-label>
+                </ion-chip>
+              }
+              <ion-button fill="clear" size="small" (click)="onLogout()" aria-label="Sign out">
+                <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
+                Sign out
+              </ion-button>
+            } @else {
+              <ion-button fill="clear" size="small" (click)="onLogin()">
+                <ion-icon slot="start" name="person-circle-outline" aria-hidden="true"></ion-icon>
+                Sign in
+              </ion-button>
             }
-            <ion-button fill="clear" size="small" (click)="onLogout()" aria-label="Sign out">
-              <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
-              Sign out
-            </ion-button>
-          } @else {
-            <ion-button fill="clear" size="small" (click)="onLogin()">
-              <ion-icon slot="start" name="person-circle-outline" aria-hidden="true"></ion-icon>
-              Sign in
-            </ion-button>
-          }
-        </div>
-      }
-    </ion-toolbar>
-  </ion-header>
+          </div>
+        }
+      </ion-toolbar>
+    </ion-header>
+  }
 
   <ion-router-outlet id="main-content"></ion-router-outlet>
 </ion-app>
