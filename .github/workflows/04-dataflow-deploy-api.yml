@@ -126,15 +126,6 @@ jobs:
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
 
-          # Vendor Python dependencies into the package so deployment does not depend on
-          # remote Oryx build timing.
-          python -m pip install --upgrade pip
-          python -m pip install \
-            --disable-pip-version-check \
-            --no-cache-dir \
-            -r api/requirements.txt \
-            -t api-stage
-
           # Always ship the canonical OneLake table description catalog (small JSON, single
           # source of truth shared by the API endpoint and the UI page).
           if [ -f fabric/config/onelake-table-descriptions.json ]; then
@@ -242,7 +233,7 @@ jobs:
             --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker" >/dev/null
 
           # Only update app settings if they differ to avoid an extra worker restart that races with Kudu OneDeploy.
-          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=false ENABLE_ORYX_BUILD=false WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
+          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
           current_settings_json="$(az webapp config appsettings list --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
           needs_update="false"
           for kv in $desired_settings; do

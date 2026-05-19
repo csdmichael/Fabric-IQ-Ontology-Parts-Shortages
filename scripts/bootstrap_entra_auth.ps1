@@ -393,14 +393,29 @@ function New-JwtSigningKey {
 function Update-AuthConfigFile([pscustomobject] $apiApp, [pscustomobject] $uiApp) {
     Write-Section "Updating fabric/config/auth.config.json"
     $configPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'fabric/config/auth.config.json'
+    $domainConfigPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'configs/auth-domain.json'
     if (-not (Test-Path $configPath)) {
         throw "Cannot locate $configPath. Run this script from the repository root."
     }
     $config = Get-Content $configPath -Raw | ConvertFrom-Json
+    $internalDomains = @()
+    if (Test-Path $domainConfigPath) {
+        try {
+            $domainCfg = Get-Content $domainConfigPath -Raw | ConvertFrom-Json
+            if ($domainCfg.PSObject.Properties.Match('internalDomains').Count -and $domainCfg.internalDomains) {
+                $internalDomains = @($domainCfg.internalDomains | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            }
+        } catch {
+            Write-Host "Warning: failed to parse $domainConfigPath; using existing auth domains." -ForegroundColor DarkYellow
+        }
+    }
     $config.internal.uiClientId = $uiApp.AppId
     $config.internal.apiClientId = $apiApp.AppId
     $config.internal.apiAppIdUri = $apiApp.IdentifierUri
     $config.internal.tenantId = $TenantId
+    if ($internalDomains.Count -gt 0) {
+        $config.internalDomains = $internalDomains
+    }
     $config | ConvertTo-Json -Depth 10 | Set-Content -Path $configPath -Encoding UTF8
 
     foreach ($profile in @(
@@ -417,6 +432,9 @@ function Update-AuthConfigFile([pscustomobject] $apiApp, [pscustomobject] $uiApp
         $profileJson.auth.apiClientId = $apiApp.AppId
         $profileJson.auth.apiAppIdUri = $apiApp.IdentifierUri
         $profileJson.auth.tenantId    = $TenantId
+        if ($internalDomains.Count -gt 0) {
+            $profileJson.auth.internalDomains = $internalDomains
+        }
         if (-not $profileJson.auth.scopes -or $profileJson.auth.scopes.Count -eq 0) {
             $profileJson.auth.scopes = @($apiApp.ScopeFqn)
         }

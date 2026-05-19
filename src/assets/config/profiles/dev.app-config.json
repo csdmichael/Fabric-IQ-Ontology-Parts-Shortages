@@ -81,7 +81,7 @@
     "redirectUri": "https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback",
     "postLogoutRedirectUri": "https://fabriciq-shortages-ui-b3.azurewebsites.net/login",
     "internalDomains": [
-      "microsoft.com"
+      "MngEnvMCAP829495.onmicrosoft.com"
     ],
     "apiBaseUrl": "https://fabriciq-shortages-api-b3.azurewebsites.net",
     "otp": {

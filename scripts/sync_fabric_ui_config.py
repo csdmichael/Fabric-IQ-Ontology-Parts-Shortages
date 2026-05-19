@@ -7,6 +7,7 @@ from pathlib import Path
 RUNTIME_CONFIG_PATH = Path("fabric/config/runtime.config.json")
 UI_CONFIG_PATH = Path("src/assets/config/app-config.json")
 UI_PROFILE_DIR = Path("src/assets/config/profiles")
+AUTH_DOMAIN_CONFIG_PATH = Path("configs/auth-domain.json")
 
 
 def read_json(path: Path) -> dict:
@@ -92,6 +93,16 @@ def write_json(path: Path, payload: dict) -> None:
         handle.write("\n")
 
 
+def load_internal_domains_override() -> list[str]:
+    if not AUTH_DOMAIN_CONFIG_PATH.exists():
+        return []
+    payload = read_json(AUTH_DOMAIN_CONFIG_PATH)
+    domains = payload.get("internalDomains") if isinstance(payload, dict) else None
+    if not isinstance(domains, list):
+        return []
+    return [str(item).strip() for item in domains if str(item).strip()]
+
+
 def main() -> None:
     runtime = read_json(RUNTIME_CONFIG_PATH)
     ui = read_json(UI_CONFIG_PATH)
@@ -112,6 +123,9 @@ def main() -> None:
         scope_env = f"{auth_overrides['apiAppIdUri']}/access_as_user"
     if scope_env:
         auth_overrides["scopes"] = [scope_env]
+    domains = load_internal_domains_override()
+    if domains:
+        auth_overrides["internalDomains"] = domains
 
     synced_ui = apply_runtime_to_ui_payload(
         ui_payload=ui,
@@ -149,6 +163,8 @@ def main() -> None:
         print("Applied AUTH_ENTRA_UI_CLIENT_ID from environment.")
     if auth_overrides.get("apiClientId"):
         print("Applied AUTH_ENTRA_API_CLIENT_ID from environment.")
+    if domains:
+        print(f"Applied internal auth domains from {AUTH_DOMAIN_CONFIG_PATH}.")
 
 
 if __name__ == "__main__":

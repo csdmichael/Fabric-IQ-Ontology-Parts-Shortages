@@ -60,7 +60,7 @@ export class LoginPageComponent {
 
   readonly internalDomains = computed<string[]>(() => {
     const auth = this.auth.authConfig;
-    return auth ? [...auth.internalDomains] : ['microsoft.com'];
+    return auth ? [...auth.internalDomains] : [];
   });
 
   constructor() {

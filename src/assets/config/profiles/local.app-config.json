@@ -81,7 +81,7 @@
     "redirectUri": "http://localhost:4200/auth/callback",
     "postLogoutRedirectUri": "http://localhost:4200/login",
     "internalDomains": [
-      "microsoft.com"
+      "MngEnvMCAP829495.onmicrosoft.com"
     ],
     "apiBaseUrl": "http://localhost:8080",
     "otp": {

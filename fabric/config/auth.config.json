@@ -4,7 +4,7 @@
     "description":  "Authentication runtime configuration for Fabric IQ. Non-secret values only. Secrets must be supplied through environment variables that map to GitHub repository secrets â€” see scripts/bootstrap_entra_auth.ps1 and README section \u0027Authentication and Identity\u0027.",
     "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
     "internalDomains":  [
-                            "microsoft.com"
+                            "MngEnvMCAP829495.onmicrosoft.com"
                         ],
     "internal":  {
                      "provider":  "entra-id",
