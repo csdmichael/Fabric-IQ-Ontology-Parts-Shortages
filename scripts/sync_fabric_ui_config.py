@@ -9,6 +9,37 @@ UI_CONFIG_PATH = Path("configs/app-config.json")
 UI_PROFILE_DIR = Path("configs/profiles")
 AUTH_DOMAIN_CONFIG_PATH = Path("configs/auth-domain.json")
 
+# Values commonly used as placeholders in CI secrets or .env templates. When
+# any of these slip through into AUTH_ENTRA_* secrets they would otherwise be
+# baked into the deployed app-config.json and produce broken authority URLs
+# like https://login.microsoftonline.com/-  →  AADSTS900023 at sign-in.
+_AUTH_PLACEHOLDER_VALUES = {
+    "",
+    "-",
+    "--",
+    "<tenant-id>",
+    "<tenantid>",
+    "<your-tenant-id>",
+    "placeholder",
+    "todo",
+    "tbd",
+    "changeme",
+    "null",
+    "none",
+}
+
+
+def _clean_auth_env(name: str) -> str:
+    """Read an auth-related env var, treating common placeholders as empty.
+
+    Returning "" lets downstream code preserve the value already baked into the
+    static config files instead of overwriting it with an invalid placeholder.
+    """
+    raw = os.getenv(name, "").strip()
+    if raw.lower() in _AUTH_PLACEHOLDER_VALUES:
+        return ""
+    return raw
+
 
 def read_json(path: Path) -> dict:
     if not path.exists():
@@ -78,7 +109,15 @@ def apply_runtime_to_ui_payload(
     if auth_overrides:
         auth_block = ui_payload.setdefault("auth", {})
         for key, value in auth_overrides.items():
-            if value is None or value == "":
+            if value is None:
+                continue
+            if isinstance(value, str):
+                cleaned = value.strip()
+                if not cleaned or cleaned.lower() in _AUTH_PLACEHOLDER_VALUES:
+                    continue
+                auth_block[key] = cleaned
+                continue
+            if isinstance(value, list) and not value:
                 continue
             auth_block[key] = value
         if fabric_api_endpoint and not auth_block.get("apiBaseUrl"):
@@ -110,15 +149,15 @@ def main() -> None:
     ui_public_base_url = os.getenv("FABRIC_UI_BASE_URL", "").strip()
 
     auth_overrides = {
-        "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", "").strip(),
-        "uiClientId": os.getenv("AUTH_ENTRA_UI_CLIENT_ID", "").strip(),
-        "apiClientId": os.getenv("AUTH_ENTRA_API_CLIENT_ID", "").strip(),
-        "apiAppIdUri": os.getenv("AUTH_ENTRA_API_APP_ID_URI", "").strip(),
+        "tenantId": _clean_auth_env("AUTH_ENTRA_TENANT_ID"),
+        "uiClientId": _clean_auth_env("AUTH_ENTRA_UI_CLIENT_ID"),
+        "apiClientId": _clean_auth_env("AUTH_ENTRA_API_CLIENT_ID"),
+        "apiAppIdUri": _clean_auth_env("AUTH_ENTRA_API_APP_ID_URI"),
     }
     tenant_id = auth_overrides["tenantId"]
     if tenant_id:
         auth_overrides["authority"] = f"https://login.microsoftonline.com/{tenant_id}"
-    scope_env = os.getenv("AUTH_ENTRA_API_SCOPE", "").strip()
+    scope_env = _clean_auth_env("AUTH_ENTRA_API_SCOPE")
     if not scope_env and auth_overrides["apiAppIdUri"]:
         scope_env = f"{auth_overrides['apiAppIdUri']}/access_as_user"
     if scope_env:

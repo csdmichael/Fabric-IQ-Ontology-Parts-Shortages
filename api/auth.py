@@ -77,6 +77,42 @@ def _auth_config_path() -> Path:
     return _resolve_repo_root() / "fabric" / "config" / "auth.config.json"
 
 
+# Values commonly set as placeholders in CI secrets or App Service settings.
+# Treating them as empty prevents a stray AUTH_ENTRA_TENANT_ID="-" from being
+# baked into /auth/meta and producing https://login.microsoftonline.com/-/...
+# (AADSTS900023 at sign-in).
+_AUTH_PLACEHOLDER_VALUES = {
+    "",
+    "-",
+    "--",
+    "<tenant-id>",
+    "<tenantid>",
+    "<your-tenant-id>",
+    "placeholder",
+    "todo",
+    "tbd",
+    "changeme",
+    "null",
+    "none",
+}
+
+
+def _clean_auth_env(name: str, default: str = "") -> str:
+    """Read an auth env var, treating known placeholders as if unset.
+
+    When the env var is missing OR holds a placeholder (e.g. ``"-"``), the
+    cleaned ``default`` is returned instead, so callers preserve the value
+    they already had from a static config file.
+    """
+    raw = os.getenv(name, "").strip()
+    if raw and raw.lower() not in _AUTH_PLACEHOLDER_VALUES:
+        return raw
+    default = (default or "").strip()
+    if default.lower() in _AUTH_PLACEHOLDER_VALUES:
+        return ""
+    return default
+
+
 def _default_internal_domains() -> list[str]:
     domain_config_path = _resolve_repo_root() / "configs" / "auth-domain.json"
     try:
@@ -98,13 +134,13 @@ def load_auth_config() -> dict[str, Any]:
     if not path.exists():
         # Provide a usable default so unit tests / dev without the file still work.
         return {
-            "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", ""),
+            "tenantId": _clean_auth_env("AUTH_ENTRA_TENANT_ID"),
             "internalDomains": _default_internal_domains(),
             "internal": {
-                "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", ""),
+                "tenantId": _clean_auth_env("AUTH_ENTRA_TENANT_ID"),
                 "issuers": [],
-                "apiClientId": os.getenv("AUTH_ENTRA_API_CLIENT_ID", ""),
-                "apiAppIdUri": os.getenv("AUTH_ENTRA_API_APP_ID_URI", ""),
+                "apiClientId": _clean_auth_env("AUTH_ENTRA_API_CLIENT_ID"),
+                "apiAppIdUri": _clean_auth_env("AUTH_ENTRA_API_APP_ID_URI"),
                 "jwksUri": "",
             },
             "external": {
@@ -142,13 +178,15 @@ def load_auth_config() -> dict[str, Any]:
         # Allow env override of API client identifiers when the file ships with empty values.
         internal = data.setdefault("internal", {})
         if not internal.get("apiClientId"):
-            internal["apiClientId"] = os.getenv("AUTH_ENTRA_API_CLIENT_ID", "")
+            internal["apiClientId"] = _clean_auth_env("AUTH_ENTRA_API_CLIENT_ID")
         if not internal.get("uiClientId"):
-            internal["uiClientId"] = os.getenv("AUTH_ENTRA_UI_CLIENT_ID", "")
+            internal["uiClientId"] = _clean_auth_env("AUTH_ENTRA_UI_CLIENT_ID")
         if not internal.get("apiAppIdUri"):
-            internal["apiAppIdUri"] = os.getenv("AUTH_ENTRA_API_APP_ID_URI", "")
+            internal["apiAppIdUri"] = _clean_auth_env("AUTH_ENTRA_API_APP_ID_URI")
         if not data.get("tenantId"):
-            data["tenantId"] = os.getenv("AUTH_ENTRA_TENANT_ID", internal.get("tenantId", ""))
+            data["tenantId"] = _clean_auth_env(
+                "AUTH_ENTRA_TENANT_ID", internal.get("tenantId", "")
+            )
         domains = _default_internal_domains()
         if domains:
             data["internalDomains"] = domains
