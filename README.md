@@ -880,7 +880,7 @@ Least-privilege principles:
 ## Authentication and Identity
 End-user authentication is enforced on the UI and the API for every non-public surface. The system supports two parallel sign-in flows that resolve to a single unified `AuthUser` server-side principal:
 
-- **Internal users (Microsoft):** Microsoft Entra ID with Authorization Code Flow + PKCE on the SPA. Internal email domains are configurable; defaults to `microsoft.com`.
+- **Internal users (Microsoft):** Microsoft Entra ID with Authorization Code Flow + PKCE on the SPA. Internal email domains are configurable in `configs/auth-domain.json`; current default is `MngEnvMCAP829495.onmicrosoft.com`.
 - **External users (everyone else):** One-time passcode (6-digit) emailed via SMTP. The API mints a short-lived HS256 application JWT on successful verification.
 
 ### Tenant and App Registrations

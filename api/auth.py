@@ -2,7 +2,8 @@
 
 Implements two flows:
 
-1. Microsoft Entra ID for internal users (default domain: microsoft.com).
+1. Microsoft Entra ID for internal users (default domain configured in
+   configs/auth-domain.json).
    The UI obtains an access token via MSAL.js for the API's exposed scope and
    sends it as a Bearer token. The API validates the token signature against
    the tenant JWKS endpoint and accepts the request.
@@ -76,6 +77,19 @@ def _auth_config_path() -> Path:
     return _resolve_repo_root() / "fabric" / "config" / "auth.config.json"
 
 
+def _default_internal_domains() -> list[str]:
+    domain_config_path = _resolve_repo_root() / "configs" / "auth-domain.json"
+    try:
+        payload = json.loads(domain_config_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ["MngEnvMCAP829495.onmicrosoft.com"]
+    domains = payload.get("internalDomains") if isinstance(payload, dict) else None
+    if not isinstance(domains, list):
+        return ["MngEnvMCAP829495.onmicrosoft.com"]
+    cleaned = [str(item).strip() for item in domains if str(item).strip()]
+    return cleaned or ["MngEnvMCAP829495.onmicrosoft.com"]
+
+
 def load_auth_config() -> dict[str, Any]:
     """Load auth config with mtime-based hot reload."""
     global _AUTH_CONFIG_CACHE, _AUTH_CONFIG_MTIME
@@ -85,7 +99,7 @@ def load_auth_config() -> dict[str, Any]:
         # Provide a usable default so unit tests / dev without the file still work.
         return {
             "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", ""),
-            "internalDomains": ["microsoft.com"],
+            "internalDomains": _default_internal_domains(),
             "internal": {
                 "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", ""),
                 "issuers": [],
@@ -135,6 +149,9 @@ def load_auth_config() -> dict[str, Any]:
             internal["apiAppIdUri"] = os.getenv("AUTH_ENTRA_API_APP_ID_URI", "")
         if not data.get("tenantId"):
             data["tenantId"] = os.getenv("AUTH_ENTRA_TENANT_ID", internal.get("tenantId", ""))
+        domains = _default_internal_domains()
+        if domains:
+            data["internalDomains"] = domains
         _AUTH_CONFIG_CACHE = data
         _AUTH_CONFIG_MTIME = current_mtime
         return _AUTH_CONFIG_CACHE
