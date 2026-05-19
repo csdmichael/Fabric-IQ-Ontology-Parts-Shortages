@@ -17,12 +17,19 @@ Implements two flows:
 
 Configuration: fabric/config/auth.config.json (non-secret).
 Secrets (env vars):
-    AUTH_JWT_SIGNING_KEY   - HMAC key for signing external-user app JWTs
-    AUTH_SMTP_PASSWORD     - SMTP password / SendGrid API key (optional)
-    AUTH_OTP_DEV_BYPASS    - When set to "1" the bypass code "000000" is
-                             accepted for any email (DEV/DEMO ONLY).
-    AUTH_ALLOW_ANONYMOUS   - When set to "1" all endpoints accept unauth'd
-                             requests (DEV/DEMO ONLY).
+    AUTH_JWT_SIGNING_KEY        - HMAC key for signing external-user app JWTs
+    AUTH_ACS_CONNECTION_STRING  - Azure Communication Services connection string
+                                  (preferred email provider on Azure). When set,
+                                  OTP emails are sent via ACS Email.
+    AUTH_ACS_SENDER_ADDRESS     - "from" address on the ACS verified domain,
+                                  e.g. DoNotReply@<guid>.azurecomm.net.
+                                  Falls back to external.emailFrom from config.
+    AUTH_SMTP_PASSWORD          - SMTP password / SendGrid API key (fallback
+                                  when ACS is not configured).
+    AUTH_OTP_DEV_BYPASS         - When set to "1" the bypass code "000000" is
+                                  accepted for any email (DEV/DEMO ONLY).
+    AUTH_ALLOW_ANONYMOUS        - When set to "1" all endpoints accept unauth'd
+                                  requests (DEV/DEMO ONLY).
 """
 
 from __future__ import annotations
@@ -329,16 +336,82 @@ def _append_otp_log(email: str, code: str, expires_at: int) -> None:
     path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
 
 
+def _send_otp_via_acs(
+    email: str,
+    body_text: str,
+    subject: str,
+    connection_string: str,
+    sender_address: str,
+) -> str:
+    """Send OTP email via Azure Communication Services Email.
+
+    Preferred path on Azure App Service. The ACS resource and Email
+    Communication Service with a verified domain must exist; the
+    connection string is the ACS resource access key.
+
+    Raises HTTPException(502) on transport / service failure.
+    """
+    try:
+        from azure.communication.email import EmailClient  # type: ignore
+    except ImportError as exc:
+        logger.error(
+            "azure-communication-email package not installed: %s. "
+            "Add it to api/requirements.txt to use ACS email delivery.",
+            exc,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ACS Email SDK not installed on the API host.",
+        ) from exc
+
+    client = EmailClient.from_connection_string(connection_string)
+    message = {
+        "senderAddress": sender_address,
+        "recipients": {"to": [{"address": email}]},
+        "content": {
+            "subject": subject,
+            "plainText": body_text,
+        },
+    }
+    try:
+        poller = client.begin_send(message)
+        # begin_send returns an LROPoller; .result() blocks until the
+        # send operation reaches a terminal state (typically a few seconds).
+        result = poller.result()
+    except Exception as exc:
+        logger.error("ACS email send failed for %s: %s", email, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to deliver verification email via ACS.",
+        ) from exc
+
+    # The SDK returns a dict-like with a "status" of "Succeeded" on success.
+    send_status = ""
+    if isinstance(result, dict):
+        send_status = str(result.get("status", "")).lower()
+    else:
+        send_status = str(getattr(result, "status", "")).lower()
+    if send_status != "succeeded":
+        logger.error("ACS email returned non-success status %r for %s", send_status, email)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="ACS email submission did not complete successfully.",
+        )
+    logger.info("ACS email delivered to %s", email)
+    return "acs"
+
+
 def _send_otp_email(email: str, code: str, expires_at: int) -> str:
-    """Send OTP email. Returns the delivery channel used."""
+    """Send OTP email. Returns the delivery channel used.
+
+    Provider precedence:
+        1. Azure Communication Services Email (when AUTH_ACS_CONNECTION_STRING is set).
+           Preferred on Azure App Service; uses azure-communication-email SDK.
+        2. Generic SMTP (when AUTH_SMTP_HOST + AUTH_SMTP_PASSWORD are set).
+        3. Development fallback: append the plaintext code to api/data/otp-log.json.
+    """
     cfg = load_auth_config()
     ext = cfg.get("external", {})
-    smtp_cfg = ext.get("smtp", {}) or {}
-    host = (smtp_cfg.get("host") or os.getenv("AUTH_SMTP_HOST") or "").strip()
-    port = int(smtp_cfg.get("port") or os.getenv("AUTH_SMTP_PORT") or 587)
-    username = (smtp_cfg.get("username") or os.getenv("AUTH_SMTP_USERNAME") or "").strip()
-    password = os.getenv("AUTH_SMTP_PASSWORD", "").strip()
-    use_tls = bool(smtp_cfg.get("useTls", True))
     sender = (ext.get("emailFrom") or os.getenv("AUTH_SMTP_FROM") or "no-reply@fabriciq.local").strip()
     sender_name = (ext.get("emailFromName") or "Fabric IQ").strip()
     subject = (ext.get("emailSubject") or "Your Fabric IQ verification code").strip()
@@ -350,12 +423,28 @@ def _send_otp_email(email: str, code: str, expires_at: int) -> str:
         "If you did not request this code, you can safely ignore this email.\n"
     )
 
+    # 1. Azure Communication Services Email (preferred on Azure).
+    acs_conn = os.getenv("AUTH_ACS_CONNECTION_STRING", "").strip()
+    if acs_conn:
+        acs_sender = (os.getenv("AUTH_ACS_SENDER_ADDRESS", "").strip() or sender)
+        return _send_otp_via_acs(email, body_text, subject, acs_conn, acs_sender)
+
+    # 2. Generic SMTP fallback (smtplib).
+    smtp_cfg = ext.get("smtp", {}) or {}
+    host = (smtp_cfg.get("host") or os.getenv("AUTH_SMTP_HOST") or "").strip()
+    port = int(smtp_cfg.get("port") or os.getenv("AUTH_SMTP_PORT") or 587)
+    username = (smtp_cfg.get("username") or os.getenv("AUTH_SMTP_USERNAME") or "").strip()
+    password = os.getenv("AUTH_SMTP_PASSWORD", "").strip()
+    use_tls = bool(smtp_cfg.get("useTls", True))
+
     if not host or not password:
-        # Development fallback: log the code so demos work without SMTP.
+        # 3. Development fallback: log the code so demos work without SMTP / ACS.
         if ext.get("developmentFallback", {}).get("logCodesToFile", True):
             _append_otp_log(email, code, expires_at)
             logger.warning(
-                "SMTP not configured (host=%r, password set=%s). Logged OTP for %s to %s. DEV ONLY.",
+                "No email provider configured (acs=%s, smtp_host=%r, smtp_password=%s). "
+                "Logged OTP for %s to %s. DEV ONLY.",
+                bool(acs_conn),
                 host,
                 bool(password),
                 email,
