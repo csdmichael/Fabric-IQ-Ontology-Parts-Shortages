@@ -238,11 +238,16 @@ def put_user(
     return UserResponse(**_coerce_record(record))
 
 
+# NOTE: No `-> None` return annotation here. With `from __future__ import
+# annotations`, FastAPI 0.115+ resolves `-> None` to the truthy `NoneType`
+# class and treats it as a response_model, which then trips the
+# `is_body_allowed_for_status_code` assertion for status 204 and crashes the
+# entire ASGI worker on import (exit code 3, container 503 on App Service).
 @router.delete("/{email}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_user(
     email: str = Path(..., min_length=3),
     _admin: AuthUser = Depends(_require_admin),
-) -> None:
+):
     removed = delete_user(email)
     if not removed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
