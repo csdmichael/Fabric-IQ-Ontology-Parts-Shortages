@@ -1,0 +1,211 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { AppConfigService } from './app-config.service';
+import { AuthService } from './auth.service';
+
+export type UserRole = 'admin' | 'business_user' | 'it_user';
+
+export type SiteSection = 'business' | 'docs' | 'admin';
+
+export interface DirectoryUser {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string;
+  readonly role: UserRole;
+  readonly provider: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CurrentUserRole {
+  readonly email: string;
+  readonly name: string;
+  readonly role: UserRole;
+  readonly provider: string;
+  readonly isInternal: boolean;
+  readonly inDirectory: boolean;
+  readonly sections: ReadonlyArray<SiteSection>;
+}
+
+export interface UserCreatePayload {
+  readonly name: string;
+  readonly email: string;
+  readonly role: UserRole;
+  readonly provider?: string;
+}
+
+export interface UserUpdatePayload {
+  readonly name?: string;
+  readonly role?: UserRole;
+  readonly provider?: string;
+}
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Admin',
+  business_user: 'Business User',
+  it_user: 'IT User'
+};
+
+const SECTION_LABELS: Record<SiteSection, string> = {
+  business: 'Business & Operations',
+  docs: 'System Design & Documentation',
+  admin: 'IT / Admin Operations'
+};
+
+@Injectable({ providedIn: 'root' })
+export class UserManagementService {
+  private readonly authService = inject(AuthService);
+  private readonly configService = inject(AppConfigService);
+
+  private readonly currentRoleSignal = signal<CurrentUserRole | null>(null);
+  private readonly currentRoleLoading = signal<boolean>(false);
+  private readonly currentRoleError = signal<string | null>(null);
+
+  readonly currentRole = computed(() => this.currentRoleSignal());
+  readonly currentSections = computed<ReadonlyArray<SiteSection>>(
+    () => this.currentRoleSignal()?.sections ?? []
+  );
+  readonly isAdmin = computed<boolean>(() => this.currentRoleSignal()?.role === 'admin');
+  readonly isBusinessUser = computed<boolean>(
+    () => this.currentRoleSignal()?.role === 'business_user'
+  );
+  readonly isItUser = computed<boolean>(() => this.currentRoleSignal()?.role === 'it_user');
+  readonly isLoading = computed<boolean>(() => this.currentRoleLoading());
+  readonly lastError = computed<string | null>(() => this.currentRoleError());
+
+  getRoleLabel(role: UserRole | string | undefined): string {
+    if (!role) {
+      return 'Unknown';
+    }
+    return ROLE_LABELS[role as UserRole] ?? role;
+  }
+
+  getSectionLabel(section: SiteSection): string {
+    return SECTION_LABELS[section];
+  }
+
+  hasSection(section: SiteSection): boolean {
+    return this.currentSections().includes(section);
+  }
+
+  /** Force a refresh of the current user's role from the API. */
+  async refreshCurrentRole(): Promise<CurrentUserRole | null> {
+    if (!this.authService.isAuthenticated()) {
+      this.currentRoleSignal.set(null);
+      return null;
+    }
+    this.currentRoleLoading.set(true);
+    this.currentRoleError.set(null);
+    try {
+      const data = await this.request<CurrentUserRole>('GET', '/users/me');
+      this.currentRoleSignal.set(data);
+      return data;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.currentRoleError.set(message);
+      this.currentRoleSignal.set(null);
+      return null;
+    } finally {
+      this.currentRoleLoading.set(false);
+    }
+  }
+
+  clearCurrentRole(): void {
+    this.currentRoleSignal.set(null);
+    this.currentRoleError.set(null);
+  }
+
+  async listUsers(): Promise<ReadonlyArray<DirectoryUser>> {
+    return this.request<DirectoryUser[]>('GET', '/users');
+  }
+
+  async createUser(payload: UserCreatePayload): Promise<DirectoryUser> {
+    return this.request<DirectoryUser>('POST', '/users', payload);
+  }
+
+  async updateUser(email: string, payload: UserUpdatePayload): Promise<DirectoryUser> {
+    return this.request<DirectoryUser>('PUT', `/users/${encodeURIComponent(email)}`, payload);
+  }
+
+  async deleteUser(email: string): Promise<void> {
+    await this.request<null>('DELETE', `/users/${encodeURIComponent(email)}`, undefined, true);
+  }
+
+  async listAllowedRoles(): Promise<ReadonlyArray<UserRole>> {
+    return this.request<UserRole[]>('GET', '/users/roles');
+  }
+
+  async getStorageInfo(): Promise<{ backend: string; userCount: number; cosmosError: string | null }> {
+    return this.request<{ backend: string; userCount: number; cosmosError: string | null }>(
+      'GET',
+      '/users/storage-info'
+    );
+  }
+
+  async seedUsers(): Promise<{
+    backend: string;
+    createdCount: number;
+    skippedCount: number;
+    errorCount: number;
+    created: string[];
+    skipped: string[];
+    errors: ReadonlyArray<{ email: string; error: string }>;
+  }> {
+    return this.request('POST', '/users/seed');
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+    allowEmptyResponse = false
+  ): Promise<T> {
+    const base = this.requireApiBase();
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    const token = this.authService.accessToken;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (!response.ok) {
+      throw new Error(await this.extractError(response));
+    }
+    if (allowEmptyResponse || response.status === 204) {
+      return null as T;
+    }
+    return (await response.json()) as T;
+  }
+
+  private requireApiBase(): string {
+    const auth = this.configService.runtimeConfig.auth;
+    const explicit = (auth?.apiBaseUrl || '').trim();
+    if (explicit) {
+      return explicit.endsWith('/') ? explicit.slice(0, -1) : explicit;
+    }
+    const ai = this.configService.runtimeConfig.aiAgent;
+    if (ai?.endpoint) {
+      const trimmed = ai.endpoint.endsWith('/') ? ai.endpoint.slice(0, -1) : ai.endpoint;
+      return trimmed;
+    }
+    throw new Error('No API base URL configured for user management.');
+  }
+
+  private async extractError(response: Response): Promise<string> {
+    try {
+      const body = await response.json();
+      if (typeof body?.detail === 'string' && body.detail) {
+        return body.detail;
+      }
+    } catch {
+      // ignore
+    }
+    return `Request failed (${response.status} ${response.statusText}).`;
+  }
+}

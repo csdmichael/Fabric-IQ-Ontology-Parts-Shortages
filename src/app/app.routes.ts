@@ -1,5 +1,7 @@
 import { Route, Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
+import { requireSections } from './guards/role.guard';
+import { SiteSection } from './services/user-management.service';
 
 type PageKey =
   | 'home'
@@ -19,7 +21,8 @@ type PageKey =
   | 'prompts'
   | 'packaging'
   | 'fabric-data-agent'
-  | 'recommendation-copilot';
+  | 'recommendation-copilot'
+  | 'admin-users';
 
 const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
@@ -53,13 +56,15 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   'fabric-data-agent': () =>
     import('./pages/fabric-data-agent/fabric-data-agent.page').then((module) => module.FabricDataAgentPage),
   'recommendation-copilot': () =>
-    import('./pages/recommendation-copilot/recommendation-copilot.page').then((module) => module.RecommendationCopilotPage)
+    import('./pages/recommendation-copilot/recommendation-copilot.page').then((module) => module.RecommendationCopilotPage),
+  'admin-users': () =>
+    import('./pages/admin-users/admin-users.page').then((module) => module.AdminUsersPage)
 };
 
-const createRoute = (path: string, page: PageKey): Route => ({
+const createRoute = (path: string, page: PageKey, ...sections: SiteSection[]): Route => ({
   path,
   loadComponent: pageLoaders[page],
-  canActivate: [authGuard]
+  canActivate: sections.length > 0 ? [authGuard, requireSections(...sections)] : [authGuard]
 });
 
 export const routes: Routes = [
@@ -86,24 +91,25 @@ export const routes: Routes = [
     redirectTo: 'admin/data-ingestion',
     pathMatch: 'full'
   },
-  createRoute('shortages-cockpit', 'shortages-cockpit'),
-  createRoute('powerbi-reports', 'powerbi-reports'),
-  createRoute('ai-agents', 'ai-agents'),
-  createRoute('fabric-data-agent', 'fabric-data-agent'),
-  createRoute('recommendation-copilot', 'recommendation-copilot'),
-  createRoute('prompts', 'prompts'),
-  createRoute('docs/home', 'home'),
-  createRoute('docs/data-sources/onelake-tables', 'onelake-tables'),
-  createRoute('docs/data-sources/ontology-explorer', 'ontology-explorer'),
-  createRoute('admin/data-ingestion', 'data-ingestion'),
-  createRoute('admin/feature-engineering', 'feature-engineering'),
-  createRoute('admin/model-training', 'model-training'),
-  createRoute('admin/ml-performance', 'ml-performance'),
-  createRoute('admin/predictions-insights', 'predictions-insights'),
-  createRoute('admin/agent-orchestration', 'agent-orchestration'),
-  createRoute('admin/packaging', 'packaging'),
-  createRoute('admin/visualization-layer', 'visualization-layer'),
-  createRoute('admin/feedback-learning', 'feedback-learning'),
+  createRoute('shortages-cockpit', 'shortages-cockpit', 'business'),
+  createRoute('powerbi-reports', 'powerbi-reports', 'business'),
+  createRoute('ai-agents', 'ai-agents', 'business'),
+  createRoute('fabric-data-agent', 'fabric-data-agent', 'business'),
+  createRoute('recommendation-copilot', 'recommendation-copilot', 'business'),
+  createRoute('prompts', 'prompts', 'docs'),
+  createRoute('docs/home', 'home', 'docs'),
+  createRoute('docs/data-sources/onelake-tables', 'onelake-tables', 'docs'),
+  createRoute('docs/data-sources/ontology-explorer', 'ontology-explorer', 'docs'),
+  createRoute('admin/data-ingestion', 'data-ingestion', 'admin'),
+  createRoute('admin/feature-engineering', 'feature-engineering', 'admin'),
+  createRoute('admin/model-training', 'model-training', 'admin'),
+  createRoute('admin/ml-performance', 'ml-performance', 'admin'),
+  createRoute('admin/predictions-insights', 'predictions-insights', 'admin'),
+  createRoute('admin/agent-orchestration', 'agent-orchestration', 'admin'),
+  createRoute('admin/packaging', 'packaging', 'admin'),
+  createRoute('admin/visualization-layer', 'visualization-layer', 'admin'),
+  createRoute('admin/feedback-learning', 'feedback-learning', 'admin'),
+  createRoute('admin/users', 'admin-users', 'admin'),
   {
     path: 'home',
     redirectTo: 'docs/home',

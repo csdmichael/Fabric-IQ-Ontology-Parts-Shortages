@@ -59,6 +59,11 @@
               <ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
               <ion-label>{{ user.name || user.email }}</ion-label>
             </ion-chip>
+            @if (userRoleLabel()) {
+              <ion-chip color="tertiary" outline="true" class="role-chip" [title]="'Directory role: ' + userRoleLabel()">
+                <ion-label>{{ userRoleLabel() }}</ion-label>
+              </ion-chip>
+            }
             <ion-button fill="clear" size="small" (click)="onLogout()" aria-label="Sign out">
               <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
               Sign out

@@ -83,7 +83,7 @@
                  "internalDomains":  [
                                          "microsoft.com"
                                      ],
-                 "apiBaseUrl":  "https://fabriciq-shortages-api-b3.azurewebsites.net",
+                 "apiBaseUrl":  "/api",
                  "otp":  {
                              "codeLength":  6,
                              "ttlSeconds":  600,

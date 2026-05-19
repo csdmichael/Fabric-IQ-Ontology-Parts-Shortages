@@ -66,13 +66,40 @@ jobs:
 
       - name: Archive UI deploy package
         run: |
-          mkdir -p ui-dist
+          mkdir -p ui-dist/staging/browser
           test -f dist/fabric-iq-ontology-parts-shortages/browser/index.html
+
+          # Copy compiled SPA into staging/browser/. server.js loads it from
+          # this relative path (see server.js fallback list).
+          cp -R dist/fabric-iq-ontology-parts-shortages/browser/. ui-dist/staging/browser/
+
+          # Copy the Express host + a minimal package.json so Oryx (or our
+          # post-deploy npm install) only installs production runtime deps.
+          cp server.js ui-dist/staging/server.js
+          cat > ui-dist/staging/package.json << 'JSON'
+          {
+            "name": "fabric-iq-ui-host",
+            "version": "1.0.0",
+            "private": true,
+            "main": "server.js",
+            "scripts": {
+              "start": "node server.js"
+            },
+            "engines": {
+              "node": ">=20"
+            },
+            "dependencies": {
+              "express": "^4.21.2",
+              "http-proxy-middleware": "^3.0.3"
+            }
+          }
+          JSON
+
           python - << 'PY'
           from pathlib import Path
           import zipfile
 
-          src = Path('dist/fabric-iq-ontology-parts-shortages/browser')
+          src = Path('ui-dist/staging')
           dst = Path('ui-dist/ui-package.zip')
           dst.parent.mkdir(parents=True, exist_ok=True)
 
@@ -111,6 +138,8 @@ jobs:
       - name: Deploy to Azure Web App
         if: ${{ steps.deploy-ready.outputs.deploy == 'true' }}
         shell: bash
+        env:
+          API_PRIVATE_FQDN: ${{ secrets.API_PRIVATE_FQDN }}
         run: |
           set -euo pipefail
 
@@ -128,6 +157,23 @@ jobs:
           fi
 
           az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
+
+          # Configure the Node host: Oryx must install express + http-proxy-middleware.
+          az webapp config appsettings set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --settings \
+              SCM_DO_BUILD_DURING_DEPLOYMENT=true \
+              WEBSITE_NODE_DEFAULT_VERSION=~20 \
+              API_PRIVATE_FQDN="${API_PRIVATE_FQDN:-}" \
+            --only-show-errors >/dev/null
+
+          # Replace the previous pm2-serve startup with the Express host.
+          az webapp config set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --startup-file "node server.js" \
+            --only-show-errors >/dev/null
 
           az webapp deploy \
             --name "$APP_NAME" \

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   IonApp,
   IonButton,
@@ -47,6 +47,7 @@ import {
 
 import { AuthService } from './services/auth.service';
 import { AppConfigService } from './services/app-config.service';
+import { SiteSection, UserManagementService } from './services/user-management.service';
 
 interface NavSection {
   readonly title: string;
@@ -90,9 +91,18 @@ type SiteMode = 'business' | 'docs' | 'admin';
 export class AppComponent {
   private readonly authService = inject(AuthService);
   private readonly appConfigService = inject(AppConfigService);
+  private readonly userMgmtService = inject(UserManagementService);
 
   protected readonly currentUser = computed(() => this.authService.user());
   protected readonly isAuthenticated = computed(() => this.authService.isAuthenticated());
+  protected readonly currentRole = computed(() => this.userMgmtService.currentRole());
+  protected readonly userSections = computed<ReadonlyArray<SiteSection>>(
+    () => this.userMgmtService.currentSections()
+  );
+  protected readonly userRoleLabel = computed(() => {
+    const role = this.currentRole();
+    return role ? this.userMgmtService.getRoleLabel(role.role) : '';
+  });
   protected get authEnabled(): boolean {
     try {
       return this.appConfigService.runtimeConfig.auth?.enabled ?? false;
@@ -166,7 +176,8 @@ export class AppComponent {
         { label: 'Agent Orchestration', path: '/admin/agent-orchestration', icon: 'git-network-outline' },
         { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },
         { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
-        { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' }
+        { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' },
+        { label: 'Users', path: '/admin/users', icon: 'people-outline' }
       ]
     },
     {
@@ -180,14 +191,48 @@ export class AppComponent {
 
   protected get navSections(): ReadonlyArray<NavSection> {
     const siteMode = this.getSiteMode(this.router.url);
+    let sections: ReadonlyArray<NavSection>;
     if (siteMode === 'docs') {
-      return this.docsNavSections;
+      sections = this.docsNavSections;
+    } else if (siteMode === 'admin') {
+      sections = this.adminNavSections;
+    } else {
+      sections = this.businessNavSections;
     }
-    if (siteMode === 'admin') {
-      return this.adminNavSections;
-    }
-    return this.businessNavSections;
+    return this.filterNavByRole(sections);
   }
+
+  /**
+   * Hide the Portals links for sections the user has no access to. When auth
+   * is disabled OR the role lookup hasn't completed yet, show everything.
+   */
+  private filterNavByRole(sections: ReadonlyArray<NavSection>): ReadonlyArray<NavSection> {
+    if (!this.authEnabled) {
+      return sections;
+    }
+    const userSections = this.userSections();
+    if (userSections.length === 0) {
+      return sections;
+    }
+    return sections
+      .map((section) => {
+        if (section.title !== 'Portals') {
+          return section;
+        }
+        const items = section.items.filter((item) => {
+          const target = AppComponent.PORTAL_PATH_TO_SECTION[item.path];
+          return target ? userSections.includes(target) : true;
+        });
+        return { ...section, items } as NavSection;
+      })
+      .filter((section) => section.items.length > 0);
+  }
+
+  private static readonly PORTAL_PATH_TO_SECTION: Record<string, SiteSection> = {
+    '/shortages-cockpit': 'business',
+    '/docs/home': 'docs',
+    '/admin/data-ingestion': 'admin'
+  };
 
   protected get portalTitle(): string {
     const siteMode = this.getSiteMode(this.router.url);
@@ -224,6 +269,44 @@ export class AppComponent {
 
   constructor(private readonly router: Router) {
     addIcons({logoLinkedin,logoGithub,personCircleOutline,logOutOutline,'analyticsSharp':analyticsSharp,'analyticsOutline':analyticsOutline,'archiveOutline':archiveOutline,'barChartOutline':barChartOutline,'bulbOutline':bulbOutline,'chatbubblesOutline':chatbubblesOutline,'cloudOutline':cloudOutline,'cubeOutline':cubeOutline,'flaskOutline':flaskOutline,'gitNetworkOutline':gitNetworkOutline,'gridOutline':gridOutline,'homeOutline':homeOutline,'infiniteOutline':infiniteOutline,'layersOutline':layersOutline,'logoGithub':logoGithub,'logoLinkedin':logoLinkedin,'logOutOutline':logOutOutline,'peopleOutline':peopleOutline,'personCircleOutline':personCircleOutline,'pulseOutline':pulseOutline,'pieChartOutline':pieChartOutline,'serverOutline':serverOutline,'shieldCheckmarkOutline':shieldCheckmarkOutline,'sparklesOutline':sparklesOutline});
+
+    // Refresh the user's role + accessible sections whenever the auth state changes.
+    effect(() => {
+      const authed = this.authService.isAuthenticated();
+      if (authed) {
+        void this.userMgmtService.refreshCurrentRole();
+      } else {
+        this.userMgmtService.clearCurrentRole();
+      }
+    });
+
+    // If the user lands on a section they cannot access, bounce them to one they can.
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.enforceSectionAccess(event.urlAfterRedirects);
+      }
+    });
+  }
+
+  private enforceSectionAccess(url: string): void {
+    if (!this.authEnabled || !this.authService.isAuthenticated()) {
+      return;
+    }
+    const sections = this.userSections();
+    if (sections.length === 0) {
+      return; // role hasn't loaded yet — role guard will catch it lazily
+    }
+    const mode = this.getSiteMode(url);
+    if (sections.includes(mode)) {
+      return;
+    }
+    if (sections.includes('business')) {
+      void this.router.navigateByUrl('/shortages-cockpit');
+    } else if (sections.includes('docs')) {
+      void this.router.navigateByUrl('/docs/home');
+    } else if (sections.includes('admin')) {
+      void this.router.navigateByUrl('/admin/data-ingestion');
+    }
   }
 
   private getSiteMode(url: string): SiteMode {

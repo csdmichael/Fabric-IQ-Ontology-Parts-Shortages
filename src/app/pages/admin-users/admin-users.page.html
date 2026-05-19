@@ -1,0 +1,194 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">IT / Admin Operations</p>
+          <h1><ion-icon name="people-outline"></ion-icon> User Directory</h1>
+          <p>
+            Manage who can access the Fabric IQ portal and which sections they see.
+            Microsoft users sign in via Microsoft Entra ID; external users receive a
+            one-time code by email. All directory records are stored in Azure Cosmos
+            DB and reached over the private endpoint when configured.
+          </p>
+          <div class="header-stats">
+            <ion-badge color="primary">{{ userCount() }} users</ion-badge>
+            <ion-chip [color]="storageBackend() === 'cosmos' ? 'success' : 'warning'">
+              <ion-icon [name]="backendIcon()"></ion-icon>
+              <ion-label>{{ backendLabel() }}</ion-label>
+            </ion-chip>
+            <ion-button size="small" fill="outline" (click)="refresh()">
+              <ion-icon slot="start" name="refresh-outline"></ion-icon>
+              Refresh
+            </ion-button>
+            <ion-button size="small" fill="outline" (click)="runSeed()">
+              <ion-icon slot="start" name="shield-checkmark-outline"></ion-icon>
+              Re-run seed
+            </ion-button>
+          </div>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (errorMessage()) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card class="error-card">
+            <ion-card-content>
+              <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+              {{ errorMessage() }}
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+    @if (successMessage()) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card class="success-card">
+            <ion-card-content>
+              <ion-icon name="shield-checkmark-outline" color="success"></ion-icon>
+              {{ successMessage() }}
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12" sizeLg="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>
+              {{ editingEmail() ? 'Edit User' : 'Add User' }}
+            </ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ion-item lines="full">
+              <ion-label position="stacked">Full Name</ion-label>
+              <ion-input
+                [value]="draft().name"
+                (ionInput)="updateDraft('name', $any($event.target).value)"
+                placeholder="Jane Doe"
+                required></ion-input>
+            </ion-item>
+            <ion-item lines="full">
+              <ion-label position="stacked">Email</ion-label>
+              <ion-input
+                type="email"
+                [value]="draft().email"
+                (ionInput)="updateDraft('email', $any($event.target).value)"
+                placeholder="user@contoso.com"
+                [disabled]="!!editingEmail()"
+                required></ion-input>
+            </ion-item>
+            <ion-item lines="full">
+              <ion-label position="stacked">Role</ion-label>
+              <ion-select
+                [value]="draft().role"
+                (ionChange)="updateDraft('role', $any($event.detail.value))"
+                interface="popover">
+                @for (role of availableRoles; track role) {
+                  <ion-select-option [value]="role">{{ getRoleLabel(role) }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+            <ion-item lines="full">
+              <ion-label position="stacked">Sign-in Provider</ion-label>
+              <ion-select
+                [value]="draft().provider"
+                (ionChange)="updateDraft('provider', $any($event.detail.value))"
+                interface="popover">
+                @for (provider of providerOptions; track provider) {
+                  <ion-select-option [value]="provider">{{ provider }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+            <div class="form-actions">
+              <ion-button (click)="save()" [disabled]="loading()">
+                <ion-icon slot="start" name="save-outline"></ion-icon>
+                {{ editingEmail() ? 'Save changes' : 'Add user' }}
+              </ion-button>
+              @if (editingEmail()) {
+                <ion-button fill="outline" (click)="cancelEdit()">Cancel</ion-button>
+              } @else {
+                <ion-button fill="outline" (click)="beginCreate()">Reset</ion-button>
+              }
+              @if (loading()) {
+                <ion-spinner name="dots"></ion-spinner>
+              }
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeLg="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Users</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @if (loading() && users().length === 0) {
+              <div class="loading-row">
+                <ion-spinner name="crescent"></ion-spinner>
+                Loading directory...
+              </div>
+            }
+            @if (!loading() && users().length === 0) {
+              <p class="empty-state">
+                No users yet. Use the form on the left to add the first admin, or click
+                "Re-run seed" to provision the initial admin records.
+              </p>
+            }
+            <table class="users-table" *ngIf="users().length > 0">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Provider</th>
+                  <th>Updated</th>
+                  <th class="actions-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of users(); track trackUser($index, user)) {
+                  <tr [class.row-active]="isEditing(user.email)">
+                    <td>{{ user.name }}</td>
+                    <td>{{ user.email }}</td>
+                    <td>
+                      <ion-badge [color]="getRoleColor(user.role)">{{ getRoleLabel(user.role) }}</ion-badge>
+                    </td>
+                    <td>{{ user.provider }}</td>
+                    <td>{{ user.updatedAt }}</td>
+                    <td class="actions-col">
+                      <ion-button fill="clear" size="small" (click)="beginEdit(user)" title="Edit">
+                        <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
+                      </ion-button>
+                      <ion-button fill="clear" size="small" color="danger" (click)="remove(user)" title="Delete">
+                        <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+                      </ion-button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ion-card-content>
+        </ion-card>
+
+        <ion-card class="role-explainer">
+          <ion-card-header>
+            <ion-card-title>Role &harr; Section Mapping</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <ul>
+              <li><strong>Admin</strong> — full access to Business Operations, Documentation, and IT/Admin Operations.</li>
+              <li><strong>Business User</strong> — Business Operations only (Shortages Cockpit, Power BI Reports, AI Agents).</li>
+              <li><strong>IT User</strong> — Documentation + IT/Admin Operations (no Business pages).</li>
+            </ul>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

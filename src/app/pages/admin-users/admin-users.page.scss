@@ -1,0 +1,132 @@
+.stage-content {
+  --background: transparent;
+}
+
+.header-card {
+  margin-top: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: #0d5a5d;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.3rem 0;
+    font-size: clamp(1.4rem, 2.3vw, 2.1rem);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  p {
+    margin: 0;
+    color: #2f4f49;
+  }
+
+  .header-stats {
+    margin-top: 0.7rem;
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+ion-card {
+  --background: rgba(255, 255, 255, 0.9);
+}
+
+.error-card {
+  --background: rgba(252, 230, 230, 0.9);
+  border-left: 4px solid var(--ion-color-danger, #eb445a);
+  ion-card-content {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: #842029;
+  }
+}
+
+.success-card {
+  --background: rgba(225, 245, 230, 0.9);
+  border-left: 4px solid var(--ion-color-success, #2dd36f);
+  ion-card-content {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: #155724;
+  }
+}
+
+.form-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.loading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #496060;
+}
+
+.empty-state {
+  margin: 0;
+  color: #6b6b6b;
+  font-style: italic;
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+
+  th, td {
+    text-align: left;
+    padding: 0.55rem 0.6rem;
+    border-bottom: 1px solid rgba(60, 96, 96, 0.12);
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: rgba(13, 90, 93, 0.06);
+    color: #0d5a5d;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+
+  tbody tr.row-active {
+    background: rgba(13, 90, 93, 0.06);
+  }
+
+  .actions-col {
+    width: 110px;
+    text-align: right;
+  }
+
+  ion-badge {
+    --padding-start: 0.6rem;
+    --padding-end: 0.6rem;
+  }
+}
+
+.role-explainer {
+  margin-top: 1rem;
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    li {
+      margin: 0.35rem 0;
+      color: #2f4f49;
+    }
+  }
+}

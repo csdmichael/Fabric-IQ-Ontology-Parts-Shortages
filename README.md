@@ -27,13 +27,15 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 14. [Deployment and Workflows](#deployment-and-workflows)
 15. [Managed Identity and RBAC](#managed-identity-and-rbac)
 16. [Authentication and Identity](#authentication-and-identity)
-17. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-18. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-19. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
-20. [Execution Runbook](#execution-runbook)
-21. [Requirements Traceability Matrix](#requirements-traceability-matrix)
-22. [Repository Structure](#repository-structure)
-23. [License and Attribution](#license-and-attribution)
+17. [User Directory and Role-Based Access](#user-directory-and-role-based-access)
+18. [Private Networking](#private-networking)
+19. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+20. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+21. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
+22. [Execution Runbook](#execution-runbook)
+23. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+24. [Repository Structure](#repository-structure)
+25. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -104,6 +106,8 @@ Status legend:
 | R16 | AI agent pages accessible in navigation for business users | [src/app/app.component.ts](src/app/app.component.ts), [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts), [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts) | Partial | Fabric Data Agent and Recommendation Copilot pages exist as placeholder/under-construction pages. Full conversational UI and live agent integration pending. |
 | R17 | Separate business operations navigation from IT documentation navigation | [src/app/app.component.ts](src/app/app.component.ts) | Implemented | Navigation restructured into Business & Operations (top), AI Agents, and IT sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). |
 | R18 | End-user authentication: OTP-by-email for external users, Microsoft Entra ID for internal users | [api/auth.py](api/auth.py), [api/main.py](api/main.py), [fabric/config/auth.config.json](fabric/config/auth.config.json), [src/app/services/auth.service.ts](src/app/services/auth.service.ts), [src/app/services/auth.interceptor.ts](src/app/services/auth.interceptor.ts), [src/app/guards/auth.guard.ts](src/app/guards/auth.guard.ts), [src/app/pages/login/login.page.ts](src/app/pages/login/login.page.ts), [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1) | Implemented | All non-public API endpoints are guarded by `Depends(get_current_user)`; UI guards/interceptors enforce session; Entra app registrations + GitHub secrets are provisioned by the bootstrap script. |
+| R19 | Role-based user directory (Admin / Business User / IT User) backed by Cosmos DB, managed from the IT/Admin UI | [api/users_store.py](api/users_store.py), [api/users_api.py](api/users_api.py), [src/app/pages/admin-users/admin-users.page.ts](src/app/pages/admin-users/admin-users.page.ts), [src/app/services/user-management.service.ts](src/app/services/user-management.service.ts), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) | Implemented | Directory stored in Cosmos DB (file fallback for local dev); admin UI at `/admin/users` provides CRUD; role guards + nav filtering enforce section access (Admin: all; Business User: business only; IT User: docs + admin). |
+| R20 | API reachable only through the private VNet (UI proxies `/api/*` via App Service VNet Integration; Cosmos behind private endpoint) | [server.js](server.js), [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Implemented | UI runs a Node Express host that serves the SPA and proxies `/api/*` to the API over Regional VNet Integration; networking script provisions VNet integration, private endpoints for API + Cosmos, DNS zones, and optional public-network lockdown. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -945,6 +949,78 @@ After bootstrap, grant tenant admin consent on the UI app registration:
 ### Endpoint Protection
 - Public endpoints (no auth): `/health`, `/auth/meta`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/logout`.
 - All other endpoints require a valid token: `/data-agents/prompts`, `/shortages/signals`, `/shortages/feedback` (`POST`/`GET`), `/onelake/tables`, `/onelake/tables/{table_name}/rows`, `/onelake/tables/{table_name}/download`, `/onelake/tables/{table_name}/import`, `/ontology/browse`, `/ontology/search`, `/lakehouse/query`, `/agents/chat`, `/auth/me`.
+
+## User Directory and Role-Based Access
+The directory of authorized users is stored in Azure Cosmos DB (container `users` in database `fabriciq`, partition key `/email`). When Cosmos is unreachable (e.g., local dev) the API falls back to a JSON file at [api/data/users-store.json](api/data/users-store.json). The fallback is transparent — the `/users/storage-info` endpoint reports which backend is in use.
+
+### Roles and section access
+The portal is divided into three top-level sections. Each role grants access to a specific set of sections:
+
+| Role | Label | Sections | Pages |
+| --- | --- | --- | --- |
+| `admin` | Admin | Business + Documentation + IT/Admin | Full access to every page including User Management at `/admin/users`. |
+| `business_user` | Business User | Business only | Shortages Cockpit, Power BI Reports, AI Agents (Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Prompt Lab). |
+| `it_user` | IT User | Documentation + IT/Admin | System Design & Documentation pages and all IT/Admin operational pages. Cannot reach business pages. |
+
+Role enforcement runs at three layers:
+1. **API** — `_require_admin` dependency on every mutating `/users/*` route. The role of the calling user is derived from the directory via `/users/me`.
+2. **Route guard** — [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) (`requireSections(...sections)`) attached to every route in [src/app/app.routes.ts](src/app/app.routes.ts). Unauthorized navigation is redirected to a section the user CAN see.
+3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters the "Portals" cross-links so users only see links to sections they can enter.
+
+### Seed users
+On API startup the directory is seeded (idempotently) with three Admin records so the platform is never locked out before someone signs in:
+
+| Email | Provider | Role |
+| --- | --- | --- |
+| admin@MngEnvMCAP829495.onmicrosoft.com | entra-id | admin |
+| myaacoub@MngEnvMCAP829495.onmicrosoft.com | entra-id | admin |
+| Kenny.Bhatia@lamresearch.com | email-otp | admin |
+
+Operators can re-run the seed at any time from the UI ("Re-run seed" on `/admin/users`) or by `POST /users/seed`.
+
+### Bootstrap safety
+The admin guard contains a deliberate bootstrap exception: when the directory contains zero users, any authenticated caller may create the first record. This prevents the chicken-and-egg lockout if Cosmos is wiped or the seed is bypassed.
+
+## Private Networking
+After verification, the API is moved into a private VNet and Cosmos DB is fronted by a private endpoint. The UI continues to be reachable on the public internet, but its calls to the API are proxied through App Service Regional VNet Integration.
+
+### Topology
+
+```
+Browser ──HTTPS──> fabriciq-shortages-ui-b3.azurewebsites.net (public)
+                       │  static SPA from dist/.../browser
+                       │  Node Express host (server.js)
+                       └──/api/*──>  Regional VNet Integration
+                                    └──> snet-appservice (10.1.1.0/24)
+                                         └──> Private Endpoint for API
+                                              (snet-private-endpoints 10.1.2.0/24)
+                                              └──> fabriciq-shortages-api-b3
+                                                   (publicNetworkAccess=Disabled)
+                                                   │
+                                                   └──> Private Endpoint for Cosmos
+                                                        └──> cosmos-fabriciq-demo-01
+                                                             (publicNetworkAccess=Disabled)
+```
+
+### Components
+- **UI proxy** — [server.js](server.js) is a small Node.js + Express host that serves the compiled Angular SPA and proxies `/api/*` to the API. The browser never knows or needs the API hostname; all requests are same-origin to `/api`. UI app-config now sets `auth.apiBaseUrl=/api`.
+- **VNet integration** — Both the UI and API web apps are integrated into `vnet-salespoc-westus2 / snet-appservice` (delegated to `Microsoft.Web/serverFarms`). Requires the App Service Plan to be Standard (S1) or higher.
+- **Private endpoint for API** — Created in `snet-private-endpoints` with a DNS zone group attached to `privatelink.azurewebsites.net`. The UI's outbound traffic resolves the API to its private IP via the linked private DNS zone.
+- **Private endpoint for Cosmos** — Created in `snet-private-endpoints` with `privatelink.documents.azure.com` DNS zone. The API uses `DefaultAzureCredential` against `AUTH_COSMOS_ENDPOINT` (https://cosmos-fabriciq-demo-01.documents.azure.com:443/) so no connection string is required.
+- **Cosmos data-plane RBAC** — The API web app's system-assigned managed identity is granted the built-in "Cosmos DB Built-in Data Contributor" role at scope `dbs/fabriciq`.
+
+### Provisioning
+The script [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1) is fully idempotent and runs each of the above steps. It is written for Windows PowerShell 5.1 (no `-Depth` on `ConvertFrom-Json`).
+
+```powershell
+# Day-1: upgrade plan if needed, integrate VNets, create PEs, assign Cosmos role
+./scripts/setup_private_networking.ps1 -UpgradePlan -SetGitHubSecret
+
+# After verifying UI->API proxy works through the VNet, lock down public access
+./scripts/setup_private_networking.ps1 -DisablePublic
+```
+
+Workflows are aligned with this topology: `.github/workflows/05-dataflow-deploy-ui.yml` packages `server.js` + a minimal `package.json` next to the SPA, sets `WEBSITE_NODE_DEFAULT_VERSION=~20`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, and the startup file `node server.js`. `.github/workflows/04-dataflow-deploy-api.yml` pushes `AUTH_COSMOS_ENDPOINT`, `AUTH_COSMOS_DATABASE`, and `AUTH_COSMOS_CONTAINER` from GitHub secrets to the API's app settings.
 
 ## Observability, Reliability, and DR
 Operational telemetry recommendations:

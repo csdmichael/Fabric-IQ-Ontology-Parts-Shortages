@@ -18,6 +18,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from auth import AuthUser, get_current_user, router as auth_router
+from users_api import router as users_router
+from users_store import maybe_seed_on_startup
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -556,6 +558,12 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(users_router)
+
+# Idempotent seed of the initial admin directory entries. Safe to run on every
+# startup: existing records are not overwritten. Errors are swallowed so the
+# API stays available when Cosmos is mid-provision.
+maybe_seed_on_startup()
 
 
 @app.get("/health")

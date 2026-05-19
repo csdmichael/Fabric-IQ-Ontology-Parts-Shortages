@@ -1,0 +1,117 @@
+/**
+ * Fabric IQ UI host (Node.js / Express).
+ *
+ * Responsibilities:
+ *   1. Serve the compiled Angular SPA from dist/<app>/browser as static files.
+ *   2. Proxy /api/* to the backend FastAPI service. When the API is behind a
+ *      private endpoint, this proxy bridges the public-facing UI to the
+ *      private API via App Service Regional VNet Integration.
+ *   3. Fall back to index.html for unknown routes so Angular's client router
+ *      can handle deep links.
+ *
+ * Environment variables:
+ *   PORT                  Port to bind (App Service sets this automatically).
+ *   API_PRIVATE_FQDN      Full URL of the API (e.g. https://fabriciq-shortages-api-b3.privatelink.azurewebsites.net
+ *                         or https://fabriciq-shortages-api-b3.azurewebsites.net before private endpoint).
+ *   STATIC_DIR            Optional override for the static directory. Defaults
+ *                         to the standard Angular dist path.
+ *
+ * No Microsoft 365 secrets or Cosmos credentials are read here — this process
+ * only serves static files and forwards JSON requests.
+ */
+
+const path = require('path');
+const fs = require('fs');
+const express = require('express');
+const { createProxyMiddleware } = require('http-proxy-middleware');
+
+const PORT = parseInt(process.env.PORT || '8080', 10);
+const API_TARGET = process.env.API_PRIVATE_FQDN || process.env.API_BASE_URL || '';
+
+// Resolve the static directory. Search common locations so the same server.js
+// works both locally (after `npm run build`) and on Azure App Service (where
+// the build artifact is copied next to server.js).
+const candidateStaticDirs = [
+  process.env.STATIC_DIR,
+  path.join(__dirname, 'dist', 'fabric-iq-ontology-parts-shortages', 'browser'),
+  path.join(__dirname, 'browser'),
+  path.join(__dirname, 'wwwroot'),
+  path.join(__dirname, 'public')
+].filter(Boolean);
+
+let staticDir = null;
+for (const candidate of candidateStaticDirs) {
+  if (fs.existsSync(path.join(candidate, 'index.html'))) {
+    staticDir = candidate;
+    break;
+  }
+}
+
+if (!staticDir) {
+  console.error('[fabriciq-ui] No static directory with index.html found. Searched:', candidateStaticDirs);
+  process.exit(1);
+}
+
+console.log(`[fabriciq-ui] Serving static files from ${staticDir}`);
+if (API_TARGET) {
+  console.log(`[fabriciq-ui] Proxying /api/* to ${API_TARGET}`);
+} else {
+  console.warn('[fabriciq-ui] WARNING: API_PRIVATE_FQDN is not set. /api/* requests will return 502.');
+}
+
+const app = express();
+
+// Disable etag on dynamic responses so the proxy doesn't cache 401s/etc.
+app.set('etag', false);
+
+// Health probe used by App Service for warmup/liveness.
+app.get('/healthz', (_req, res) => {
+  res.json({ status: 'ok', apiConfigured: Boolean(API_TARGET) });
+});
+
+// Proxy /api/* to the backend. Strip the /api prefix so the backend sees the
+// real route (FastAPI router does NOT include /api itself).
+if (API_TARGET) {
+  app.use(
+    '/api',
+    createProxyMiddleware({
+      target: API_TARGET,
+      changeOrigin: true,
+      xfwd: true,
+      pathRewrite: { '^/api': '' },
+      proxyTimeout: 30000,
+      timeout: 30000,
+      onError(err, _req, res) {
+        console.error('[fabriciq-ui] proxy error:', err.message);
+        if (!res.headersSent) {
+          res.status(502).json({ error: 'api_unreachable', detail: err.message });
+        }
+      }
+    })
+  );
+}
+
+// Static files (immutable hashed assets get long cache; index.html is no-cache).
+app.use(
+  express.static(staticDir, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  })
+);
+
+// SPA fallback — every unknown GET returns index.html so the Angular router
+// can handle it client-side. Excludes /api which is matched above.
+app.get('*', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(staticDir, 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log(`[fabriciq-ui] Listening on port ${PORT}`);
+});

@@ -270,6 +270,9 @@ jobs:
             ["AUTH_SMTP_USERNAME"]="${{ secrets.AUTH_SMTP_USERNAME }}"
             ["AUTH_SMTP_PASSWORD"]="${{ secrets.AUTH_SMTP_PASSWORD }}"
             ["AUTH_SMTP_FROM"]="${{ secrets.AUTH_SMTP_FROM }}"
+            ["AUTH_COSMOS_ENDPOINT"]="${{ secrets.AUTH_COSMOS_ENDPOINT }}"
+            ["AUTH_COSMOS_DATABASE"]="${{ secrets.AUTH_COSMOS_DATABASE }}"
+            ["AUTH_COSMOS_CONTAINER"]="${{ secrets.AUTH_COSMOS_CONTAINER }}"
           )
           auth_args=()
           for key in "${!AUTH_SETTINGS[@]}"; do

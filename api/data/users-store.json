@@ -1,0 +1,29 @@
+[
+  {
+    "id": "37711dc61507464e9a3cdd0d85f1fcfb",
+    "email": "admin@mngenvmcap829495.onmicrosoft.com",
+    "name": "Admin (Demo Tenant)",
+    "role": "admin",
+    "provider": "entra-id",
+    "createdAt": "2026-05-19T00:47:48Z",
+    "updatedAt": "2026-05-19T00:47:48Z"
+  },
+  {
+    "id": "80ffabb1ead94489bf441d601f921c89",
+    "email": "myaacoub@mngenvmcap829495.onmicrosoft.com",
+    "name": "Michael Yaacoub",
+    "role": "admin",
+    "provider": "entra-id",
+    "createdAt": "2026-05-19T00:47:48Z",
+    "updatedAt": "2026-05-19T00:47:48Z"
+  },
+  {
+    "id": "5e39124a8805497099cf976658a13c61",
+    "email": "kenny.bhatia@lamresearch.com",
+    "name": "Kenny Bhatia (Lam Research)",
+    "role": "admin",
+    "provider": "email-otp",
+    "createdAt": "2026-05-19T00:47:48Z",
+    "updatedAt": "2026-05-19T00:47:48Z"
+  }
+]
