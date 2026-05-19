@@ -1,4 +1,5 @@
 import { Route, Routes } from '@angular/router';
+import { authGuard } from './guards/auth.guard';
 
 type PageKey =
   | 'home'
@@ -57,10 +58,19 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
 
 const createRoute = (path: string, page: PageKey): Route => ({
   path,
-  loadComponent: pageLoaders[page]
+  loadComponent: pageLoaders[page],
+  canActivate: [authGuard]
 });
 
 export const routes: Routes = [
+  {
+    path: 'login',
+    loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPageComponent)
+  },
+  {
+    path: 'auth/callback',
+    loadComponent: () => import('./pages/login/auth-callback.page').then((m) => m.AuthCallbackPageComponent)
+  },
   {
     path: '',
     redirectTo: 'shortages-cockpit',

@@ -26,13 +26,14 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 13. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
 14. [Deployment and Workflows](#deployment-and-workflows)
 15. [Managed Identity and RBAC](#managed-identity-and-rbac)
-16. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-17. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-18. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
-19. [Execution Runbook](#execution-runbook)
-20. [Requirements Traceability Matrix](#requirements-traceability-matrix)
-21. [Repository Structure](#repository-structure)
-22. [License and Attribution](#license-and-attribution)
+16. [Authentication and Identity](#authentication-and-identity)
+17. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+18. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+19. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
+20. [Execution Runbook](#execution-runbook)
+21. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+22. [Repository Structure](#repository-structure)
+23. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -102,6 +103,7 @@ Status legend:
 | R15 | Prompt lab and Foundry agent UX (load/edit/copy/execute/history) | [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts), [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json), [api/main.py](api/main.py) | Implemented | Prompt execute route is wired to live Foundry runtime (`POST /agents/chat`) with session/trace metadata in responses. |
 | R16 | AI agent pages accessible in navigation for business users | [src/app/app.component.ts](src/app/app.component.ts), [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts), [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts) | Partial | Fabric Data Agent and Recommendation Copilot pages exist as placeholder/under-construction pages. Full conversational UI and live agent integration pending. |
 | R17 | Separate business operations navigation from IT documentation navigation | [src/app/app.component.ts](src/app/app.component.ts) | Implemented | Navigation restructured into Business & Operations (top), AI Agents, and IT sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). |
+| R18 | End-user authentication: OTP-by-email for external users, Microsoft Entra ID for internal users | [api/auth.py](api/auth.py), [api/main.py](api/main.py), [fabric/config/auth.config.json](fabric/config/auth.config.json), [src/app/services/auth.service.ts](src/app/services/auth.service.ts), [src/app/services/auth.interceptor.ts](src/app/services/auth.interceptor.ts), [src/app/guards/auth.guard.ts](src/app/guards/auth.guard.ts), [src/app/pages/login/login.page.ts](src/app/pages/login/login.page.ts), [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1) | Implemented | All non-public API endpoints are guarded by `Depends(get_current_user)`; UI guards/interceptors enforce session; Entra app registrations + GitHub secrets are provisioned by the bootstrap script. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -870,6 +872,79 @@ Least-privilege principles:
 - Assign roles to managed identities only at required scope.
 - Avoid wildcard or overly broad subscription-level grants.
 - Review role assignment drift on a regular governance cadence.
+
+## Authentication and Identity
+End-user authentication is enforced on the UI and the API for every non-public surface. The system supports two parallel sign-in flows that resolve to a single unified `AuthUser` server-side principal:
+
+- **Internal users (Microsoft):** Microsoft Entra ID with Authorization Code Flow + PKCE on the SPA. Internal email domains are configurable; defaults to `microsoft.com`.
+- **External users (everyone else):** One-time passcode (6-digit) emailed via SMTP. The API mints a short-lived HS256 application JWT on successful verification.
+
+### Tenant and App Registrations
+- **Tenant:** `b158173c-91f6-4f99-b5e9-aa9bcb463863`
+- **API app registration:** `fabriciq-shortages-api` — appId `fe1bed75-357e-4e44-b6d7-475635fcc834`, identifier URI `api://fe1bed75-357e-4e44-b6d7-475635fcc834`, exposes delegated scope `access_as_user`.
+- **UI SPA app registration:** `fabriciq-shortages-ui-spa` — appId `a1559628-013d-4108-b635-ba0d02d88d30`, redirect URIs include `https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback`, `http://localhost:4200/auth/callback`, `http://localhost:8100/auth/callback`. Requests the API scope plus Microsoft Graph delegated permissions (`openid`, `profile`, `email`, `offline_access`).
+
+Both registrations are created (or reused) by [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1). The script is idempotent and updates [fabric/config/auth.config.json](fabric/config/auth.config.json) plus all four UI profiles in `src/assets/config/` and `src/assets/config/profiles/` after creation. Re-run with `-RotateClientSecret` to mint a fresh API client secret.
+
+### Token Model
+| Audience | Issuer | Signing | TTL | Purpose |
+|---|---|---|---|---|
+| `fabriciq-ui` | `fabriciq-api` (HS256) | `AUTH_JWT_SIGNING_KEY` (HMAC) | 28800s (8h) | OTP-issued application JWT for external users |
+| `api://<api-app-id>` | `https://login.microsoftonline.com/<tid>/v2.0` (RS256) | Microsoft Entra ID JWKS | Standard Entra | Access tokens issued by Entra for internal users |
+
+The API's `get_current_user` dependency inspects the `alg` claim, validates the token through the matching path, and returns a single `AuthUser` model regardless of source.
+
+### OTP Flow
+1. UI posts `{ email }` to `POST /auth/otp/request`. If the email matches an internal domain, the API responds with `{ "status": "redirect_to_entra" }`.
+2. API generates a 6-digit code, hashes it with `sha256(email|code|salt)`, writes to `api/data/otp-store.json` with 10-minute TTL, and emails the user.
+3. UI posts `{ email, code }` to `POST /auth/otp/verify`. API enforces max 5 attempts per code and max 5 codes per email per hour. On success, it mints the application JWT and returns it.
+4. UI persists the session under storage key `fabriciq.auth.session` and attaches `Authorization: Bearer <token>` on every subsequent API call through the functional interceptor.
+
+Development bypasses (intended for local development only — do not enable in production):
+- `AUTH_ALLOW_ANONYMOUS=1` — entirely disables the dependency check.
+- `AUTH_OTP_DEV_BYPASS=1` — accepts the hardcoded code `000000` for any email.
+When SMTP is not configured, the API falls back to writing OTP codes to `api/data/otp-log.json` and the UI surfaces a "development mode" banner on the login page.
+
+### Required GitHub Repository Secrets
+All non-secret configuration lives in `fabric/config/auth.config.json` and the Angular profiles. Secrets live exclusively in GitHub:
+
+| Secret | Purpose | Pushed by |
+|---|---|---|
+| `AUTH_JWT_SIGNING_KEY` | HS256 signing key for app JWTs | bootstrap script |
+| `AUTH_ENTRA_TENANT_ID` | Entra tenant ID | bootstrap script |
+| `AUTH_ENTRA_UI_CLIENT_ID` | UI SPA app registration appId | bootstrap script |
+| `AUTH_ENTRA_API_CLIENT_ID` | API app registration appId | bootstrap script |
+| `AUTH_ENTRA_API_CLIENT_SECRET` | API app client secret (used for Graph callouts) | bootstrap script |
+| `AUTH_ENTRA_API_APP_ID_URI` | `api://<api-app-id>` | bootstrap script |
+| `AUTH_ENTRA_API_SCOPE` | Full scope FQN `api://<api-app-id>/access_as_user` | bootstrap script |
+| `AUTH_SMTP_HOST` | SMTP server hostname | manual (or `-SmtpHost` flag) |
+| `AUTH_SMTP_PORT` | SMTP server port (default 587) | bootstrap script |
+| `AUTH_SMTP_USERNAME` | SMTP authentication user | manual (or `-SmtpUsername` flag) |
+| `AUTH_SMTP_FROM` | Email From header for OTP messages | bootstrap script |
+| `AUTH_SMTP_PASSWORD` | SMTP authentication password | manual (set via `gh secret set AUTH_SMTP_PASSWORD --body '***'`) |
+
+The API deploy workflow [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml) injects the AUTH_* secrets as App Service application settings during deployment. The UI deploy workflow [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) exposes the AUTH_ENTRA_* identifiers to [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) so the deployed `app-config.json` carries the same tenant + client IDs as the API.
+
+### Initial Setup (One-Time)
+Run from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bootstrap_entra_auth.ps1
+```
+
+Optional flags:
+- `-SmtpHost smtp.sendgrid.net -SmtpPort 587 -SmtpUsername apikey -SmtpFrom "fabriciq-noreply@example.com" -SmtpPasswordEnvVar SENDGRID_KEY` to publish the SMTP secrets in the same run.
+- `-RotateClientSecret` to force a fresh API client secret.
+- `-SkipSecretUpload` to update local config without touching GitHub secrets (useful for offline planning).
+
+After bootstrap, grant tenant admin consent on the UI app registration:
+1. Open the Entra portal under the target tenant.
+2. Navigate to **App registrations** → `fabriciq-shortages-ui-spa` → **API permissions**.
+3. Click **Grant admin consent for <tenant>**.
+
+### Endpoint Protection
+- Public endpoints (no auth): `/health`, `/auth/meta`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/logout`.
+- All other endpoints require a valid token: `/data-agents/prompts`, `/shortages/signals`, `/shortages/feedback` (`POST`/`GET`), `/onelake/tables`, `/onelake/tables/{table_name}/rows`, `/onelake/tables/{table_name}/download`, `/onelake/tables/{table_name}/import`, `/ontology/browse`, `/ontology/search`, `/lakehouse/query`, `/agents/chat`, `/auth/me`.
 
 ## Observability, Reliability, and DR
 Operational telemetry recommendations:

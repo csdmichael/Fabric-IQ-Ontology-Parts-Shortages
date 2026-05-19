@@ -1,0 +1,55 @@
+.login-page {
+  --background: var(--ion-color-light, #f4f5f8);
+}
+
+.login-card {
+  max-width: 480px;
+  margin: 4rem auto;
+  background: var(--ion-color-step-50, #ffffff);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+
+  &__header {
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 0.5rem;
+      line-height: 1.25;
+    }
+
+    p {
+      margin: 0 0 1.5rem;
+      color: var(--ion-color-medium, #92949c);
+      font-size: 0.9rem;
+    }
+  }
+
+  &__hint {
+    display: block;
+    margin: 0.75rem 0 1.25rem;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium, #92949c);
+  }
+
+  &__info {
+    display: block;
+    margin: 1rem 0;
+    font-size: 0.85rem;
+  }
+
+  &__error {
+    display: block;
+    margin: 0.5rem 0 1rem;
+    font-size: 0.85rem;
+  }
+
+  &__submit {
+    margin-top: 0.5rem;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.75rem;
+  }
+}

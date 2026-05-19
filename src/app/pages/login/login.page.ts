@@ -1,0 +1,153 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import {
+  IonContent,
+  IonHeader,
+  IonToolbar,
+  IonTitle,
+  IonNote,
+  IonButton,
+  IonItem,
+  IonLabel,
+  IonInput,
+  IonSpinner,
+  IonText,
+  IonIcon
+} from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { mailOutline, keyOutline, logoMicrosoft, refreshOutline } from 'ionicons/icons';
+
+import { AuthService } from '../../services/auth.service';
+
+type LoginStep = 'email' | 'otp';
+
+@Component({
+  selector: 'app-login-page',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonContent,
+    IonNote,
+    IonButton,
+    IonItem,
+    IonLabel,
+    IonInput,
+    IonSpinner,
+    IonText,
+    IonIcon
+  ],
+  templateUrl: './login.page.html',
+  styleUrls: ['./login.page.scss']
+})
+export class LoginPageComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly email = signal('');
+  readonly code = signal('');
+  readonly step = signal<LoginStep>('email');
+  readonly busy = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(null);
+  readonly otpExpiresIn = signal<number | null>(null);
+  readonly devChannelMessage = signal<string | null>(null);
+
+  readonly internalDomains = computed<string[]>(() => {
+    const auth = this.auth.authConfig;
+    return auth ? [...auth.internalDomains] : ['microsoft.com'];
+  });
+
+  constructor() {
+    addIcons({ mailOutline, keyOutline, logoMicrosoft, refreshOutline });
+  }
+
+  async onSubmitEmail(): Promise<void> {
+    const value = this.email().trim().toLowerCase();
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.devChannelMessage.set(null);
+    if (!value || !value.includes('@')) {
+      this.errorMessage.set('Enter a valid email address.');
+      return;
+    }
+    this.email.set(value);
+    this.busy.set(true);
+    try {
+      if (this.auth.isInternalEmail(value)) {
+        const returnUrl = this.auth.consumePostLoginReturnUrl();
+        this.auth.rememberReturnUrl(returnUrl);
+        await this.auth.beginEntraLogin(value, returnUrl);
+        return;
+      }
+      const result = await this.auth.requestOtp(value);
+      if (result.status === 'redirect_to_entra') {
+        const returnUrl = this.auth.consumePostLoginReturnUrl();
+        this.auth.rememberReturnUrl(returnUrl);
+        await this.auth.beginEntraLogin(value, returnUrl);
+        return;
+      }
+      this.step.set('otp');
+      this.infoMessage.set(
+        `We sent a one-time code to ${value}. The code expires in ${result.expiresInSeconds ?? 600} seconds.`
+      );
+      this.otpExpiresIn.set(result.expiresInSeconds ?? 600);
+      if (result.deliveryChannel && result.deliveryChannel !== 'email') {
+        this.devChannelMessage.set(
+          `Development mode: SMTP is not configured, so the OTP was written to api/data/otp-log.json (channel: ${result.deliveryChannel}).`
+        );
+      }
+    } catch (err) {
+      this.errorMessage.set(this.toMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async onSubmitOtp(): Promise<void> {
+    const code = this.code().trim();
+    this.errorMessage.set(null);
+    if (!code || code.length < 4) {
+      this.errorMessage.set('Enter the code you received by email.');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      await this.auth.verifyOtp(this.email(), code);
+      const returnUrl = this.auth.consumePostLoginReturnUrl();
+      await this.router.navigateByUrl(returnUrl || '/');
+    } catch (err) {
+      this.errorMessage.set(this.toMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async resendOtp(): Promise<void> {
+    this.code.set('');
+    await this.onSubmitEmail();
+  }
+
+  resetFlow(): void {
+    this.step.set('email');
+    this.code.set('');
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.devChannelMessage.set(null);
+  }
+
+  private toMessage(err: unknown): string {
+    if (err instanceof Error && err.message) {
+      return err.message;
+    }
+    if (typeof err === 'string') {
+      return err;
+    }
+    return 'Sign-in failed. Please try again.';
+  }
+}

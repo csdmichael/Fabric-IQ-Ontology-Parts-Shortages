@@ -52,6 +52,25 @@
     <ion-toolbar>
       <ion-menu-button slot="start" menu="main-menu"></ion-menu-button>
       <ion-title>{{ topHeaderTitle }}</ion-title>
+      @if (authEnabled) {
+        <div slot="end" class="auth-controls">
+          @if (isAuthenticated() && currentUser(); as user) {
+            <ion-chip color="primary" outline="true" class="user-chip" [title]="user.email">
+              <ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
+              <ion-label>{{ user.name || user.email }}</ion-label>
+            </ion-chip>
+            <ion-button fill="clear" size="small" (click)="onLogout()" aria-label="Sign out">
+              <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
+              Sign out
+            </ion-button>
+          } @else {
+            <ion-button fill="clear" size="small" (click)="onLogin()">
+              <ion-icon slot="start" name="person-circle-outline" aria-hidden="true"></ion-icon>
+              Sign in
+            </ion-button>
+          }
+        </div>
+      }
     </ion-toolbar>
   </ion-header>
 

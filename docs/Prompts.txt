@@ -160,6 +160,23 @@ PROMPT 25 - API DEPLOY WORKFLOW SPEEDUP
 PROMPT 26 - UI NAVIGATION BUSINESS/IT SEPARATION
 "Restructure navigation into separate subsites with the same base URL and app service: (1) Business Portal `/` — Shortages Cockpit, Power BI Reports, Power BI Dashboards, Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Agent Prompt Lab; (2) System Design and Documentation `/docs` — Home & Architecture, OneLake Tables, Ontology Explorer; (3) Admin Operations `/admin` — Data Ingestion, Feature Engineering, Model Training, ML Performance & Efficiency, Predictions & Insights, Agent Orchestration, Agent Packaging, Visualization Layer, Feedback & Learning. Reflect this in README UI section, Prompts.txt, and the mermaid UI Information Architecture diagram."
 
+PROMPT 27 - AUTHENTICATION (OTP + ENTRA ID)
+"Implement authentication in ui and api using OTP code sent via email for external users. For internal microsoft users, leverage microsoft Entra ID. Configure in configs folder all needed config except for secrets put them as github repo secrets. Create necessary app registrations needed in this tenant: b158173c-91f6-4f99-b5e9-aa9bcb463863 and configure appropriately including creating app secrets and github secrets. Update readme and prompts txt to reflect changes.
+
+Acceptance criteria:
+- Two Entra app registrations in tenant b158173c-91f6-4f99-b5e9-aa9bcb463863: an API app exposing a delegated `access_as_user` scope under identifier URI `api://<api-appId>`, and a UI SPA app with redirect URIs for production (https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback) and local dev (http://localhost:4200/auth/callback, http://localhost:8100/auth/callback) that requests the API scope plus Microsoft Graph openid/profile/email/offline_access.
+- The UI implements OAuth 2.0 Authorization Code Flow with PKCE (no MSAL) using crypto.subtle SHA-256, persists the session under `fabriciq.auth.session`, and exposes a header user chip plus sign-in/sign-out controls.
+- Functional Angular HTTP interceptor attaches `Authorization: Bearer <token>` to every API call, skipping public auth endpoints, and triggers logout on 401.
+- Functional Angular auth guard protects every non-public route and remembers the original return URL through login redirects.
+- The API mounts an `/auth` router with `POST /auth/otp/request`, `POST /auth/otp/verify`, `GET /auth/me`, `POST /auth/logout`, `GET /auth/meta` and a single `get_current_user` dependency that validates both HS256 app JWTs (for OTP users) and RS256 Entra ID tokens (via PyJWKClient + JWKS cache).
+- Internal-domain detection in both UI and API routes microsoft.com (configurable list) users to the Entra flow instead of the OTP path.
+- A generic SMTP transport is used (env-configurable via AUTH_SMTP_HOST, AUTH_SMTP_PORT, AUTH_SMTP_USERNAME, AUTH_SMTP_FROM, AUTH_SMTP_PASSWORD). When SMTP is not configured, the API falls back to writing OTP codes to api/data/otp-log.json and the UI surfaces a development-mode banner.
+- All non-public API endpoints (/data-agents/prompts, /shortages/signals, /shortages/feedback POST+GET, /onelake/tables, /onelake/tables/{name}/rows, /onelake/tables/{name}/download, /onelake/tables/{name}/import, /ontology/browse, /ontology/search, /lakehouse/query, /agents/chat) require a valid token; only /health and the /auth/* surfaces are public.
+- All non-secret configuration is in fabric/config/auth.config.json plus the four UI profiles in src/assets/config; secrets (AUTH_JWT_SIGNING_KEY, AUTH_ENTRA_*, AUTH_SMTP_*) live exclusively in GitHub repository secrets.
+- An idempotent bootstrap script scripts/bootstrap_entra_auth.ps1 creates the two app registrations, mints the API client secret, generates the HS256 signing key, updates all five JSON config files in place, and pushes every AUTH_* secret to GitHub via `gh secret set`. Re-running with -RotateClientSecret rotates only the client secret.
+- The API deploy workflow .github/workflows/04-dataflow-deploy-api.yml injects AUTH_* secrets as App Service application settings during deployment; the UI deploy workflow .github/workflows/05-dataflow-deploy-ui.yml exposes AUTH_ENTRA_* to sync_fabric_ui_config.py so the published app-config.json carries the same identifiers.
+- README documents the full Authentication and Identity section (tenant, app IDs, token model, OTP flow, GitHub secrets table, App Service env vars, dev bypasses) and adds Requirements Traceability row R18; Prompts.txt records this prompt for reproducibility."
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.

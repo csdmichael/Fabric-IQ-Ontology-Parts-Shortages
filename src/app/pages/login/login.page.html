@@ -1,0 +1,103 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Fabric IQ — Sign in</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding login-page">
+  <section class="login-card">
+    <header class="login-card__header">
+      <h1>Sign in to Fabric IQ Ontology &amp; Parts Shortages</h1>
+      <p>
+        Use your Microsoft work account for single sign-on, or request a one-time passcode if you
+        are an external collaborator.
+      </p>
+    </header>
+
+    @if (step() === 'email') {
+      <form (ngSubmit)="onSubmitEmail()" #emailForm="ngForm">
+        <ion-item lines="full">
+          <ion-icon slot="start" name="mail-outline" aria-hidden="true"></ion-icon>
+          <ion-label position="stacked">Work email</ion-label>
+          <ion-input
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            required
+            [value]="email()"
+            (ionInput)="email.set($any($event.target).value)"
+            placeholder="you@company.com"
+          ></ion-input>
+        </ion-item>
+
+        <ion-note class="login-card__hint">
+          Microsoft employees ({{ internalDomains().join(', ') }}) will be redirected to Microsoft
+          Entra ID for single sign-on.
+        </ion-note>
+
+        @if (errorMessage()) {
+          <ion-text color="danger" class="login-card__error">{{ errorMessage() }}</ion-text>
+        }
+
+        <ion-button
+          type="submit"
+          expand="block"
+          [disabled]="busy()"
+          class="login-card__submit"
+        >
+          @if (busy()) {
+            <ion-spinner name="dots" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="logo-microsoft" aria-hidden="true"></ion-icon>
+          }
+          Continue
+        </ion-button>
+      </form>
+    } @else {
+      <form (ngSubmit)="onSubmitOtp()" #otpForm="ngForm">
+        @if (infoMessage()) {
+          <ion-note class="login-card__info">{{ infoMessage() }}</ion-note>
+        }
+
+        @if (devChannelMessage()) {
+          <ion-note color="warning" class="login-card__info">{{ devChannelMessage() }}</ion-note>
+        }
+
+        <ion-item lines="full">
+          <ion-icon slot="start" name="key-outline" aria-hidden="true"></ion-icon>
+          <ion-label position="stacked">One-time passcode</ion-label>
+          <ion-input
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="8"
+            [value]="code()"
+            (ionInput)="code.set($any($event.target).value)"
+            placeholder="123456"
+          ></ion-input>
+        </ion-item>
+
+        @if (errorMessage()) {
+          <ion-text color="danger" class="login-card__error">{{ errorMessage() }}</ion-text>
+        }
+
+        <ion-button type="submit" expand="block" [disabled]="busy()" class="login-card__submit">
+          @if (busy()) {
+            <ion-spinner name="dots" slot="start"></ion-spinner>
+          }
+          Verify and sign in
+        </ion-button>
+
+        <div class="login-card__actions">
+          <ion-button fill="clear" size="small" (click)="resendOtp()" [disabled]="busy()">
+            <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>
+            Resend code
+          </ion-button>
+          <ion-button fill="clear" size="small" (click)="resetFlow()" [disabled]="busy()">
+            Use a different email
+          </ion-button>
+        </div>
+      </form>
+    }
+  </section>
+</ion-content>

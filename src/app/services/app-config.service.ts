@@ -74,6 +74,28 @@ export interface RuntimeConfig {
     readonly filterTable?: string;
     readonly filterColumn?: string;
   };
+  readonly auth?: AuthRuntimeConfig;
+}
+
+export interface AuthRuntimeConfig {
+  readonly enabled: boolean;
+  readonly tenantId: string;
+  readonly authority: string;
+  readonly uiClientId: string;
+  readonly apiClientId: string;
+  readonly apiAppIdUri: string;
+  readonly scopes: ReadonlyArray<string>;
+  readonly redirectUri: string;
+  readonly postLogoutRedirectUri: string;
+  readonly internalDomains: ReadonlyArray<string>;
+  readonly apiBaseUrl: string;
+  readonly otp?: {
+    readonly codeLength?: number;
+    readonly ttlSeconds?: number;
+    readonly maxAttempts?: number;
+  };
+  readonly storageKey?: string;
+  readonly userKey?: string;
 }
 
 @Injectable({

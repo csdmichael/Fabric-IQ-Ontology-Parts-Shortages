@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   IonApp,
+  IonButton,
+  IonChip,
   IonContent,
   IonFooter,
   IonHeader,
@@ -34,12 +36,17 @@ import {
   pieChartOutline,
   logoGithub,
   logoLinkedin,
+  logOutOutline,
   peopleOutline,
+  personCircleOutline,
   pulseOutline,
   serverOutline,
   shieldCheckmarkOutline,
   sparklesOutline
 } from 'ionicons/icons';
+
+import { AuthService } from './services/auth.service';
+import { AppConfigService } from './services/app-config.service';
 
 interface NavSection {
   readonly title: string;
@@ -72,13 +79,36 @@ type SiteMode = 'business' | 'docs' | 'admin';
     IonIcon,
     IonRouterOutlet,
     IonMenuButton,
-    IonFooter
+    IonFooter,
+    IonChip,
+    IonButton
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent {
+  private readonly authService = inject(AuthService);
+  private readonly appConfigService = inject(AppConfigService);
+
+  protected readonly currentUser = computed(() => this.authService.user());
+  protected readonly isAuthenticated = computed(() => this.authService.isAuthenticated());
+  protected get authEnabled(): boolean {
+    try {
+      return this.appConfigService.runtimeConfig.auth?.enabled ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  protected onLogout(): void {
+    this.authService.logout();
+  }
+
+  protected onLogin(): void {
+    void this.router.navigate(['/login']);
+  }
+
   private readonly businessNavSections: ReadonlyArray<NavSection> = [
     {
       title: 'Business & Operations',
@@ -193,30 +223,7 @@ export class AppComponent {
   }
 
   constructor(private readonly router: Router) {
-    addIcons({
-      'analytics-sharp': analyticsSharp,
-      'analytics-outline': analyticsOutline,
-      'archive-outline': archiveOutline,
-      'bar-chart-outline': barChartOutline,
-      'bulb-outline': bulbOutline,
-      'chatbubbles-outline': chatbubblesOutline,
-      'cloud-outline': cloudOutline,
-      'cube-outline': cubeOutline,
-      'flask-outline': flaskOutline,
-      'git-network-outline': gitNetworkOutline,
-      'grid-outline': gridOutline,
-      'home-outline': homeOutline,
-      'infinite-outline': infiniteOutline,
-      'layers-outline': layersOutline,
-      'logo-github': logoGithub,
-      'logo-linkedin': logoLinkedin,
-      'people-outline': peopleOutline,
-      'pulse-outline': pulseOutline,
-      'pie-chart-outline': pieChartOutline,
-      'server-outline': serverOutline,
-      'shield-checkmark-outline': shieldCheckmarkOutline,
-      'sparkles-outline': sparklesOutline
-    });
+    addIcons({logoLinkedin,logoGithub,personCircleOutline,logOutOutline,'analyticsSharp':analyticsSharp,'analyticsOutline':analyticsOutline,'archiveOutline':archiveOutline,'barChartOutline':barChartOutline,'bulbOutline':bulbOutline,'chatbubblesOutline':chatbubblesOutline,'cloudOutline':cloudOutline,'cubeOutline':cubeOutline,'flaskOutline':flaskOutline,'gitNetworkOutline':gitNetworkOutline,'gridOutline':gridOutline,'homeOutline':homeOutline,'infiniteOutline':infiniteOutline,'layersOutline':layersOutline,'logoGithub':logoGithub,'logoLinkedin':logoLinkedin,'logOutOutline':logOutOutline,'peopleOutline':peopleOutline,'personCircleOutline':personCircleOutline,'pulseOutline':pulseOutline,'pieChartOutline':pieChartOutline,'serverOutline':serverOutline,'shieldCheckmarkOutline':shieldCheckmarkOutline,'sparklesOutline':sparklesOutline});
   }
 
   private getSiteMode(url: string): SiteMode {

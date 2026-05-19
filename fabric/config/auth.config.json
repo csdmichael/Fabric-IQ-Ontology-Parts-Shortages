@@ -1,0 +1,74 @@
+﻿{
+    "$schema":  "./auth.config.schema.json",
+    "version":  "1.0.0",
+    "description":  "Authentication runtime configuration for Fabric IQ. Non-secret values only. Secrets must be supplied through environment variables that map to GitHub repository secrets â€” see scripts/bootstrap_entra_auth.ps1 and README section \u0027Authentication and Identity\u0027.",
+    "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+    "internalDomains":  [
+                            "microsoft.com"
+                        ],
+    "internal":  {
+                     "provider":  "entra-id",
+                     "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+                     "authority":  "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863",
+                     "jwksUri":  "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863/discovery/v2.0/keys",
+                     "issuers":  [
+                                     "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863/v2.0",
+                                     "https://sts.windows.net/b158173c-91f6-4f99-b5e9-aa9bcb463863/"
+                                 ],
+                     "uiAppRegistrationName":  "fabriciq-shortages-ui-spa",
+                     "apiAppRegistrationName":  "fabriciq-shortages-api",
+                     "uiClientId":  "a1559628-013d-4108-b635-ba0d02d88d30",
+                     "apiClientId":  "fe1bed75-357e-4e44-b6d7-475635fcc834",
+                     "apiAppIdUri":  "api://fe1bed75-357e-4e44-b6d7-475635fcc834",
+                     "apiScopeName":  "access_as_user",
+                     "scopes":  [
+
+                                ],
+                     "redirectUris":  [
+                                          "https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback",
+                                          "http://localhost:4200/auth/callback",
+                                          "http://localhost:8100/auth/callback"
+                                      ],
+                     "postLogoutRedirectUris":  [
+                                                    "https://fabriciq-shortages-ui-b3.azurewebsites.net/login",
+                                                    "http://localhost:4200/login",
+                                                    "http://localhost:8100/login"
+                                                ]
+                 },
+    "external":  {
+                     "provider":  "email-otp",
+                     "otpLength":  6,
+                     "otpTtlSeconds":  600,
+                     "maxAttemptsPerCode":  5,
+                     "maxCodesPerEmailPerHour":  5,
+                     "sessionTtlSeconds":  28800,
+                     "emailFrom":  "no-reply@fabriciq.example.com",
+                     "emailFromName":  "Fabric IQ",
+                     "emailSubject":  "Your Fabric IQ verification code",
+                     "smtp":  {
+                                  "host":  "",
+                                  "port":  587,
+                                  "useTls":  true,
+                                  "username":  ""
+                              },
+                     "secretEnvVars":  {
+                                           "smtpPassword":  "AUTH_SMTP_PASSWORD"
+                                       },
+                     "developmentFallback":  {
+                                                 "logCodesToFile":  true,
+                                                 "logFilePath":  "api/data/otp-log.json",
+                                                 "note":  "When SMTP host/password are not configured, OTP codes are written to this file with TTL so demos can succeed. Disable in production by configuring SMTP."
+                                             }
+                 },
+    "jwt":  {
+                "issuer":  "https://fabriciq-shortages-api-b3.azurewebsites.net",
+                "audience":  "fabriciq-ui",
+                "algorithm":  "HS256",
+                "accessTokenTtlSeconds":  28800,
+                "secretEnvVar":  "AUTH_JWT_SIGNING_KEY"
+            },
+    "session":  {
+                    "storageKey":  "fabriciq.auth.session",
+                    "userKey":  "fabriciq.auth.user"
+                }
+}

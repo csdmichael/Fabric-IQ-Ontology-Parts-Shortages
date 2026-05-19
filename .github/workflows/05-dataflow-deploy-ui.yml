@@ -45,6 +45,11 @@ jobs:
         env:
           FABRIC_API_ENDPOINT: ${{ secrets.FABRIC_API_ENDPOINT }}
           FABRIC_UI_BASE_URL: ${{ secrets.FABRIC_UI_BASE_URL }}
+          AUTH_ENTRA_TENANT_ID: ${{ secrets.AUTH_ENTRA_TENANT_ID }}
+          AUTH_ENTRA_UI_CLIENT_ID: ${{ secrets.AUTH_ENTRA_UI_CLIENT_ID }}
+          AUTH_ENTRA_API_CLIENT_ID: ${{ secrets.AUTH_ENTRA_API_CLIENT_ID }}
+          AUTH_ENTRA_API_APP_ID_URI: ${{ secrets.AUTH_ENTRA_API_APP_ID_URI }}
+          AUTH_ENTRA_API_SCOPE: ${{ secrets.AUTH_ENTRA_API_SCOPE }}
         run: python scripts/sync_fabric_ui_config.py
 
       - name: Install dependencies

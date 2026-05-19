@@ -12,10 +12,12 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+from auth import AuthUser, get_current_user, router as auth_router
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -553,6 +555,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -560,26 +564,30 @@ def health() -> dict[str, str]:
 
 
 @app.get("/data-agents/prompts")
-def get_prompts() -> list[dict[str, Any]]:
+def get_prompts(_user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
     if not PROMPTS_FILE.exists():
         raise HTTPException(status_code=404, detail="Prompt dataset not found.")
     return json.loads(PROMPTS_FILE.read_text(encoding="utf-8"))
 
 
 @app.get("/shortages/signals")
-def get_shortage_signals() -> list[dict[str, Any]]:
+def get_shortage_signals(_user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
     return _safe_read_json(SHORTAGES_FILE, [])
 
 
 @app.post("/shortages/feedback")
-def submit_shortage_feedback(payload: FeedbackEntry) -> dict[str, str]:
+def submit_shortage_feedback(
+    payload: FeedbackEntry,
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, str]:
     entries = _get_feedback_entries()
+    approved_by = payload.approvedBy or user.email or user.name
     row = {
         "feedbackId": str(uuid4()),
         "partNumber": payload.partNumber,
         "approvedPath": payload.approvedPath,
         "comments": payload.comments,
-        "approvedBy": payload.approvedBy,
+        "approvedBy": approved_by,
         "approvedAtUtc": payload.approvedAtUtc,
         "createdAtUtc": _utc_now_iso(),
     }
@@ -589,7 +597,10 @@ def submit_shortage_feedback(payload: FeedbackEntry) -> dict[str, str]:
 
 
 @app.get("/shortages/feedback")
-def get_shortage_feedback(partNumber: str | None = None) -> list[dict[str, Any]]:
+def get_shortage_feedback(
+    partNumber: str | None = None,
+    _user: AuthUser = Depends(get_current_user),
+) -> list[dict[str, Any]]:
     entries = _get_feedback_entries()
     if not partNumber:
         return entries[:200]
@@ -1063,7 +1074,7 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
 
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
-def list_onelake_tables() -> list[OneLakeTableSummary]:
+def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[OneLakeTableSummary]:
     summaries: list[OneLakeTableSummary] = []
     table_files = _get_table_files()
     if table_files:
@@ -1106,7 +1117,12 @@ def list_onelake_tables() -> list[OneLakeTableSummary]:
 
 
 @app.get("/onelake/tables/{table_name}/rows", response_model=OneLakeTableRowsResponse)
-def get_onelake_table_rows(table_name: str, page: int = 1, pageSize: int = 25) -> OneLakeTableRowsResponse:
+def get_onelake_table_rows(
+    table_name: str,
+    page: int = 1,
+    pageSize: int = 25,
+    _user: AuthUser = Depends(get_current_user),
+) -> OneLakeTableRowsResponse:
     safe_page = max(1, page)
     safe_page_size = min(200, max(5, pageSize))
     rows: list[dict[str, str]]
@@ -1145,7 +1161,10 @@ def get_onelake_table_rows(table_name: str, page: int = 1, pageSize: int = 25) -
 
 
 @app.get("/onelake/tables/{table_name}/download")
-def download_onelake_table(table_name: str) -> FileResponse:
+def download_onelake_table(
+    table_name: str,
+    _user: AuthUser = Depends(get_current_user),
+) -> FileResponse:
     table_path = _resolve_table_file(table_name)
     return FileResponse(path=table_path, media_type="text/csv", filename=table_path.name)
 
@@ -1155,6 +1174,7 @@ async def import_onelake_table_csv(
     table_name: str,
     file: UploadFile = File(...),
     mode: str = Form("append"),
+    _user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only CSV files are supported for import.")
@@ -1176,6 +1196,7 @@ def browse_ontology_triples(
     pageSize: int = 50,
     predicate: str | None = None,
     subjectContains: str | None = None,
+    _user: AuthUser = Depends(get_current_user),
 ) -> OntologyBrowseResponse:
     safe_page = max(1, page)
     safe_page_size = min(500, max(10, pageSize))
@@ -1221,7 +1242,11 @@ def browse_ontology_triples(
 
 
 @app.get("/ontology/search", response_model=OntologySearchResponse)
-def search_ontology_triples(q: str, limit: int = 100) -> OntologySearchResponse:
+def search_ontology_triples(
+    q: str,
+    limit: int = 100,
+    _user: AuthUser = Depends(get_current_user),
+) -> OntologySearchResponse:
     query = q.strip()
     if not query:
         raise HTTPException(status_code=400, detail="Query parameter 'q' is required.")
@@ -1262,14 +1287,21 @@ def search_ontology_triples(q: str, limit: int = 100) -> OntologySearchResponse:
 
 
 @app.get("/lakehouse/query")
-def query_lakehouse_topic(topic: str, partNumber: str | None = None) -> list[dict[str, Any]]:
+def query_lakehouse_topic(
+    topic: str,
+    partNumber: str | None = None,
+    _user: AuthUser = Depends(get_current_user),
+) -> list[dict[str, Any]]:
     if not topic.strip():
         raise HTTPException(status_code=400, detail="Query parameter 'topic' is required.")
     return _lakehouse_topic_payload(topic=topic.strip(), part_number=partNumber.strip() if partNumber else None)
 
 
 @app.post("/agents/chat", response_model=PromptResponse)
-def execute_prompt(payload: PromptRequest) -> PromptResponse:
+def execute_prompt(
+    payload: PromptRequest,
+    _user: AuthUser = Depends(get_current_user),
+) -> PromptResponse:
     session_id = payload.sessionId or str(uuid4())
     trace_id = str(uuid4())
 

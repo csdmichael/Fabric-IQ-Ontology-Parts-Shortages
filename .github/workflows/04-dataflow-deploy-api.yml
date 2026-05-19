@@ -254,6 +254,40 @@ jobs:
             echo "App settings already current; skipping update."
           fi
 
+          # --- Authentication app settings ----------------------------------------------
+          # Push auth-related settings as a single batch so the API can validate Entra/OTP
+          # tokens. Only keys with non-empty values are pushed so partial bootstrap states
+          # (e.g. SMTP not yet provisioned) do not overwrite existing values with empty strings.
+          declare -A AUTH_SETTINGS=(
+            ["AUTH_JWT_SIGNING_KEY"]="${{ secrets.AUTH_JWT_SIGNING_KEY }}"
+            ["AUTH_ENTRA_TENANT_ID"]="${{ secrets.AUTH_ENTRA_TENANT_ID }}"
+            ["AUTH_ENTRA_API_CLIENT_ID"]="${{ secrets.AUTH_ENTRA_API_CLIENT_ID }}"
+            ["AUTH_ENTRA_API_CLIENT_SECRET"]="${{ secrets.AUTH_ENTRA_API_CLIENT_SECRET }}"
+            ["AUTH_ENTRA_API_APP_ID_URI"]="${{ secrets.AUTH_ENTRA_API_APP_ID_URI }}"
+            ["AUTH_ENTRA_UI_CLIENT_ID"]="${{ secrets.AUTH_ENTRA_UI_CLIENT_ID }}"
+            ["AUTH_SMTP_HOST"]="${{ secrets.AUTH_SMTP_HOST }}"
+            ["AUTH_SMTP_PORT"]="${{ secrets.AUTH_SMTP_PORT }}"
+            ["AUTH_SMTP_USERNAME"]="${{ secrets.AUTH_SMTP_USERNAME }}"
+            ["AUTH_SMTP_PASSWORD"]="${{ secrets.AUTH_SMTP_PASSWORD }}"
+            ["AUTH_SMTP_FROM"]="${{ secrets.AUTH_SMTP_FROM }}"
+          )
+          auth_args=()
+          for key in "${!AUTH_SETTINGS[@]}"; do
+            val="${AUTH_SETTINGS[$key]}"
+            if [ -n "$val" ]; then
+              auth_args+=("${key}=${val}")
+            fi
+          done
+          if [ ${#auth_args[@]} -gt 0 ]; then
+            echo "Applying ${#auth_args[@]} auth app settings to $APP_NAME."
+            az webapp config appsettings set \
+              --name "$APP_NAME" \
+              --resource-group "$RG_NAME" \
+              --settings "${auth_args[@]}" >/dev/null
+          else
+            echo "No AUTH_* secrets configured; API will run with anonymous bypass disabled."
+          fi
+
           # Single AAD-authenticated deploy. The CLI tracks status itself when --async false
           # is paired with --track-status true, so we no longer need manual SCM/Kudu polling
           # (basic-auth on SCM is disabled on this app anyway). One retry on transient errors.

@@ -32,6 +32,7 @@ def apply_runtime_to_ui_payload(
     runtime_payload: dict,
     fabric_api_endpoint: str,
     ui_public_base_url: str,
+    auth_overrides: dict | None = None,
 ) -> dict:
     runtime_workspace = ensure_object(runtime_payload, "workspace", "runtime")
     runtime_azure = ensure_object(runtime_payload, "azure", "runtime")
@@ -71,6 +72,15 @@ def apply_runtime_to_ui_payload(
         endpoints["chatAssistant"] = f"{api_base}/agents/chat"
         endpoints["lakehouseQuery"] = f"{api_base}/lakehouse/query"
 
+    if auth_overrides:
+        auth_block = ui_payload.setdefault("auth", {})
+        for key, value in auth_overrides.items():
+            if value is None or value == "":
+                continue
+            auth_block[key] = value
+        if fabric_api_endpoint and not auth_block.get("apiBaseUrl"):
+            auth_block["apiBaseUrl"] = _trim_trailing_slash(fabric_api_endpoint)
+
     return ui_payload
 
 
@@ -86,11 +96,27 @@ def main() -> None:
     fabric_api_endpoint = os.getenv("FABRIC_API_ENDPOINT", "").strip()
     ui_public_base_url = os.getenv("FABRIC_UI_BASE_URL", "").strip()
 
+    auth_overrides = {
+        "tenantId": os.getenv("AUTH_ENTRA_TENANT_ID", "").strip(),
+        "uiClientId": os.getenv("AUTH_ENTRA_UI_CLIENT_ID", "").strip(),
+        "apiClientId": os.getenv("AUTH_ENTRA_API_CLIENT_ID", "").strip(),
+        "apiAppIdUri": os.getenv("AUTH_ENTRA_API_APP_ID_URI", "").strip(),
+    }
+    tenant_id = auth_overrides["tenantId"]
+    if tenant_id:
+        auth_overrides["authority"] = f"https://login.microsoftonline.com/{tenant_id}"
+    scope_env = os.getenv("AUTH_ENTRA_API_SCOPE", "").strip()
+    if not scope_env and auth_overrides["apiAppIdUri"]:
+        scope_env = f"{auth_overrides['apiAppIdUri']}/access_as_user"
+    if scope_env:
+        auth_overrides["scopes"] = [scope_env]
+
     synced_ui = apply_runtime_to_ui_payload(
         ui_payload=ui,
         runtime_payload=runtime,
         fabric_api_endpoint=fabric_api_endpoint,
         ui_public_base_url=ui_public_base_url,
+        auth_overrides=auth_overrides,
     )
     write_json(UI_CONFIG_PATH, synced_ui)
 
@@ -103,6 +129,7 @@ def main() -> None:
                 runtime_payload=runtime,
                 fabric_api_endpoint=fabric_api_endpoint,
                 ui_public_base_url=ui_public_base_url,
+                auth_overrides=auth_overrides,
             )
             write_json(profile_path, synced_profile)
             profile_updates += 1
@@ -116,6 +143,10 @@ def main() -> None:
         print("Applied FABRIC_API_ENDPOINT from environment.")
     if ui_public_base_url:
         print("Applied FABRIC_UI_BASE_URL from environment.")
+    if auth_overrides.get("uiClientId"):
+        print("Applied AUTH_ENTRA_UI_CLIENT_ID from environment.")
+    if auth_overrides.get("apiClientId"):
+        print("Applied AUTH_ENTRA_API_CLIENT_ID from environment.")
 
 
 if __name__ == "__main__":
