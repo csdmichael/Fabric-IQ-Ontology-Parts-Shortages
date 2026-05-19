@@ -91,12 +91,26 @@ if (API_TARGET) {
   );
 }
 
-// Static files (immutable hashed assets get long cache; index.html is no-cache).
+// Static files. Angular emits hashed bundles (e.g. main-XYRYUUVL.js) that are
+// safe to cache long-term. Files whose filename is NOT content-hashed — most
+// importantly assets/config/*.json, which can change without their filename
+// changing — must NOT be cached as `immutable`, or a stale runtime config
+// will be served to browsers/CDNs for up to a year (the symptom that caused
+// the bad tenantId="-" to persist after redeploy).
 app.use(
   express.static(staticDir, {
     index: false,
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('index.html')) {
+      const normalized = filePath.replace(/\\/g, '/');
+      const isHtml = normalized.endsWith('index.html');
+      const isRuntimeConfig = normalized.includes('/assets/config/') && normalized.endsWith('.json');
+      // Treat any non-hashed asset (e.g. favicon, manifest, JSON config) as
+      // mutable. Angular CLI hashed bundles have an 8+ char hash before the
+      // extension: `name-AB12CD34.ext`.
+      const hashedAssetPattern = /-[A-Z0-9]{8,}\.[a-z0-9]+$/i;
+      const isImmutableHashedAsset = hashedAssetPattern.test(normalized);
+
+      if (isHtml || isRuntimeConfig || !isImmutableHashedAsset) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       } else {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
