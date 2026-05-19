@@ -12,7 +12,9 @@ UI_PROFILE_DIR = Path("src/assets/config/profiles")
 def read_json(path: Path) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"Configuration file not found: {path}")
-    with path.open("r", encoding="utf-8") as handle:
+    # Use utf-8-sig to transparently strip a UTF-8 BOM if present (e.g. files
+    # produced/edited on Windows by PowerShell's Out-File / Set-Content).
+    with path.open("r", encoding="utf-8-sig") as handle:
         return json.load(handle)
 
 
