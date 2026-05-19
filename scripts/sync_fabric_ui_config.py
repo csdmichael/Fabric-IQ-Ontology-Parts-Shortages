@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 
 RUNTIME_CONFIG_PATH = Path("fabric/config/runtime.config.json")
-UI_CONFIG_PATH = Path("src/assets/config/app-config.json")
-UI_PROFILE_DIR = Path("src/assets/config/profiles")
+UI_CONFIG_PATH = Path("configs/app-config.json")
+UI_PROFILE_DIR = Path("configs/profiles")
 AUTH_DOMAIN_CONFIG_PATH = Path("configs/auth-domain.json")
 
 

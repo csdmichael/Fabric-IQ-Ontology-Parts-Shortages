@@ -111,9 +111,8 @@ export class AppComponent {
     }
   }
 
-  protected get showAppChrome(): boolean {
-    return !this.isAuthRoute(this.router.url);
-  }
+  private readonly _currentUrl = signal(this.router.url);
+  protected readonly showAppChrome = computed(() => !this.isAuthRoute(this._currentUrl()));
 
   protected onLogout(): void {
     this.authService.logout();
@@ -312,6 +311,7 @@ export class AppComponent {
     // If the user lands on a section they cannot access, bounce them to one they can.
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
+        this._currentUrl.set(event.urlAfterRedirects);
         this.enforceSectionAccess(event.urlAfterRedirects);
       }
     });

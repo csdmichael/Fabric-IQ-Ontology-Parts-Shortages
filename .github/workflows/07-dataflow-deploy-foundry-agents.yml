@@ -14,7 +14,7 @@ on:
     paths:
       - fabric/config/runtime.config.json
       - fabric/config/deployment.target.json
-      - src/assets/config/app-config.json
+      - configs/app-config.json
       - .github/workflows/07-dataflow-deploy-foundry-agents.yml
 
 permissions:

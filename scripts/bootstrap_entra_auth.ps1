@@ -419,10 +419,10 @@ function Update-AuthConfigFile([pscustomobject] $apiApp, [pscustomobject] $uiApp
     $config | ConvertTo-Json -Depth 10 | Set-Content -Path $configPath -Encoding UTF8
 
     foreach ($profile in @(
-        'src/assets/config/app-config.json',
-        'src/assets/config/profiles/prod.app-config.json',
-        'src/assets/config/profiles/dev.app-config.json',
-        'src/assets/config/profiles/local.app-config.json'
+        'configs/app-config.json',
+        'configs/profiles/prod.app-config.json',
+        'configs/profiles/dev.app-config.json',
+        'configs/profiles/local.app-config.json'
     )) {
         $profilePath = Join-Path -Path (Resolve-Path '.').Path -ChildPath $profile
         if (-not (Test-Path $profilePath)) { continue }

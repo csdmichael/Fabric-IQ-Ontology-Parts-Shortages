@@ -27,6 +27,16 @@
                 "glob": "onelake-table-descriptions.json",
                 "input": "fabric/config",
                 "output": "/assets/config/"
+              },
+              {
+                "glob": "app-config.json",
+                "input": "configs",
+                "output": "/assets/config/"
+              },
+              {
+                "glob": "**/*.json",
+                "input": "configs/profiles",
+                "output": "/assets/config/profiles/"
               }
             ],
             "styles": [
@@ -81,6 +91,16 @@
                 "glob": "onelake-table-descriptions.json",
                 "input": "fabric/config",
                 "output": "/assets/config/"
+              },
+              {
+                "glob": "app-config.json",
+                "input": "configs",
+                "output": "/assets/config/"
+              },
+              {
+                "glob": "**/*.json",
+                "input": "configs/profiles",
+                "output": "/assets/config/profiles/"
               }
             ],
             "styles": [
