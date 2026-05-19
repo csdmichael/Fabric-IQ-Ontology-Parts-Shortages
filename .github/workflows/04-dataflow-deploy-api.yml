@@ -126,6 +126,15 @@ jobs:
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
 
+          # Vendor Python dependencies into the package so deployment does not depend on
+          # remote Oryx build timing.
+          python -m pip install --upgrade pip
+          python -m pip install \
+            --disable-pip-version-check \
+            --no-cache-dir \
+            -r api/requirements.txt \
+            -t api-stage
+
           # Always ship the canonical OneLake table description catalog (small JSON, single
           # source of truth shared by the API endpoint and the UI page).
           if [ -f fabric/config/onelake-table-descriptions.json ]; then
@@ -233,7 +242,7 @@ jobs:
             --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker" >/dev/null
 
           # Only update app settings if they differ to avoid an extra worker restart that races with Kudu OneDeploy.
-          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
+          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=false ENABLE_ORYX_BUILD=false WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
           current_settings_json="$(az webapp config appsettings list --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
           needs_update="false"
           for kv in $desired_settings; do
@@ -292,9 +301,8 @@ jobs:
             echo "No AUTH_* secrets configured; API will run with anonymous bypass disabled."
           fi
 
-          # Single AAD-authenticated deploy. The CLI tracks status itself when --async false
-          # is paired with --track-status true, so we no longer need manual SCM/Kudu polling
-          # (basic-auth on SCM is disabled on this app anyway). One retry on transient errors.
+          # Single AAD-authenticated deploy with vendored dependencies. Avoid Kudu status
+          # tracking/clean deploy paths that can hit transient gateway timeouts.
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
@@ -305,9 +313,8 @@ jobs:
               --src-path "$PACKAGE_PATH" \
               --type zip \
               --async false \
-              --track-status true \
               --restart true \
-              --clean true \
+              --clean false \
               --timeout 1800; then
               echo "OneDeploy completed successfully on attempt $attempt."
               deploy_ok="true"
