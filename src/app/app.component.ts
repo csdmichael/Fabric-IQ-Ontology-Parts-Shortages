@@ -111,6 +111,10 @@ export class AppComponent {
     }
   }
 
+  protected get showAppChrome(): boolean {
+    return !this.isAuthRoute(this.router.url);
+  }
+
   protected onLogout(): void {
     this.authService.logout();
   }
@@ -342,5 +346,9 @@ export class AppComponent {
       return 'admin';
     }
     return 'business';
+  }
+
+  private isAuthRoute(url: string): boolean {
+    return url.startsWith('/login') || url.startsWith('/auth/callback');
   }
 }
