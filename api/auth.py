@@ -140,15 +140,33 @@ def load_auth_config() -> dict[str, Any]:
     path = _auth_config_path()
     if not path.exists():
         # Provide a usable default so unit tests / dev without the file still work.
+        tenant_id = _clean_auth_env("AUTH_ENTRA_TENANT_ID")
+        authority = _clean_auth_env("AUTH_ENTRA_AUTHORITY")
+        if not authority and tenant_id:
+            authority = f"https://login.microsoftonline.com/{tenant_id}"
+        jwks_uri = ""
+        issuers: list[str] = []
+        if tenant_id:
+            jwks_uri = f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys"
+            issuers = [
+                f"https://login.microsoftonline.com/{tenant_id}/v2.0",
+                f"https://sts.windows.net/{tenant_id}/",
+            ]
         return {
-            "tenantId": _clean_auth_env("AUTH_ENTRA_TENANT_ID"),
+            "tenantId": tenant_id,
             "internalDomains": _default_internal_domains(),
             "internal": {
-                "tenantId": _clean_auth_env("AUTH_ENTRA_TENANT_ID"),
-                "issuers": [],
+                "tenantId": tenant_id,
+                "authority": authority,
+                "issuers": issuers,
+                "uiClientId": _clean_auth_env("AUTH_ENTRA_UI_CLIENT_ID"),
                 "apiClientId": _clean_auth_env("AUTH_ENTRA_API_CLIENT_ID"),
                 "apiAppIdUri": _clean_auth_env("AUTH_ENTRA_API_APP_ID_URI"),
-                "jwksUri": "",
+                "apiScopeName": "access_as_user",
+                "scopes": [],
+                "jwksUri": jwks_uri,
+                "redirectUris": [],
+                "postLogoutRedirectUris": [],
             },
             "external": {
                 "otpLength": 6,
@@ -178,7 +196,7 @@ def load_auth_config() -> dict[str, Any]:
         if _AUTH_CONFIG_CACHE is not None and _AUTH_CONFIG_MTIME == current_mtime:
             return _AUTH_CONFIG_CACHE
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Failed to read auth config %s: %s", path, exc)
             return _AUTH_CONFIG_CACHE or {}
@@ -190,10 +208,16 @@ def load_auth_config() -> dict[str, Any]:
             internal["uiClientId"] = _clean_auth_env("AUTH_ENTRA_UI_CLIENT_ID")
         if not internal.get("apiAppIdUri"):
             internal["apiAppIdUri"] = _clean_auth_env("AUTH_ENTRA_API_APP_ID_URI")
+        if not internal.get("authority"):
+            internal["authority"] = _clean_auth_env("AUTH_ENTRA_AUTHORITY")
         if not data.get("tenantId"):
             data["tenantId"] = _clean_auth_env(
                 "AUTH_ENTRA_TENANT_ID", internal.get("tenantId", "")
             )
+        # Derive authority from tenantId if still missing (covers env-only deploys).
+        tid = data.get("tenantId") or internal.get("tenantId")
+        if not internal.get("authority") and tid:
+            internal["authority"] = f"https://login.microsoftonline.com/{tid}"
         domains = _default_internal_domains()
         if domains:
             data["internalDomains"] = domains

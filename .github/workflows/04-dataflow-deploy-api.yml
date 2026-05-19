@@ -27,6 +27,7 @@ on:
       - fabric/reports/**
       - fabric/dashboards/**
       - fabric/config/onelake-table-descriptions.json
+      - fabric/config/auth.config.json
 
 permissions:
   contents: read
@@ -131,6 +132,14 @@ jobs:
           if [ -f fabric/config/onelake-table-descriptions.json ]; then
             mkdir -p api-stage/fabric/config
             cp fabric/config/onelake-table-descriptions.json api-stage/fabric/config/onelake-table-descriptions.json
+          fi
+
+          # Always ship the canonical Entra/OTP runtime auth config so /auth/meta returns
+          # populated uiClientId / authority / redirectUris instead of relying on the
+          # env-var fallback which only knows tenantId / apiClientId / apiAppIdUri.
+          if [ -f fabric/config/auth.config.json ]; then
+            mkdir -p api-stage/fabric/config
+            cp fabric/config/auth.config.json api-stage/fabric/config/auth.config.json
           fi
 
           if [ "${INCLUDE_DATA:-no}" = "yes" ]; then
@@ -294,6 +303,31 @@ jobs:
 
           # Single AAD-authenticated deploy with vendored dependencies. Avoid Kudu status
           # tracking/clean deploy paths that can hit transient gateway timeouts.
+          #
+          # NOTE: `az webapp deploy --async false` polls Kudu for both deployment success
+          # AND post-deploy site warmup. The warmup polling has been observed to time out
+          # ("Site failed to start. Time: 620(s)") even when:
+          #   * the Kudu OneDeploy operation itself succeeded (status 4)
+          #   * the gunicorn worker booted and reports "Application startup complete"
+          #   * /health returns 200 immediately after
+          # Treat such cases as success by inspecting the latest Kudu deployment record
+          # after the CLI returns non-zero. Only fail if Kudu also reports the deployment
+          # as failed.
+          deployment_succeeded() {
+            local status
+            status="$(az webapp deployment list-publishing-credentials \
+              --name "$APP_NAME" --resource-group "$RG_NAME" --query publishingUserName -o tsv 2>/dev/null || true)"
+            # Use ARM-bearer-authenticated REST call rather than the publishing creds (which
+            # require basicAuth, often disabled on hardened sites).
+            local token
+            token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
+            local body
+            body="$(curl -sS --max-time 20 -H "Authorization: Bearer ${token}" \
+              "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
+            # Kudu returns status:4 for success, 3 for failure.
+            echo "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('ok' if d and d[0].get('status')==4 else 'fail')"
+          }
+
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
@@ -311,7 +345,14 @@ jobs:
               deploy_ok="true"
               break
             fi
-            echo "Deploy attempt $attempt failed."
+            echo "Deploy CLI returned non-zero on attempt $attempt."
+            kudu_status="$(deployment_succeeded || echo fail)"
+            if [ "$kudu_status" = "ok" ]; then
+              echo "Kudu OneDeploy record reports success; CLI warmup timeout is being treated as cosmetic. Continuing to health probe."
+              deploy_ok="true"
+              break
+            fi
+            echo "Kudu deployment also reports failure."
             if [ "$attempt" -lt "$max_attempts" ]; then
               echo "Retrying in 20s..."
               sleep 20
@@ -333,7 +374,8 @@ jobs:
           APP_NAME="${{ secrets.AZURE_API_WEBAPP_NAME }}"
           HEALTH_URL="https://${APP_NAME}.azurewebsites.net/health"
 
-          for i in {1..10}; do
+          # Allow up to ~5 min for the container to finish warmup (Oryx extract + worker boot).
+          for i in {1..30}; do
             status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$HEALTH_URL" || true)"
             if [ "$status" = "200" ]; then
               echo "API health check passed on attempt $i."
