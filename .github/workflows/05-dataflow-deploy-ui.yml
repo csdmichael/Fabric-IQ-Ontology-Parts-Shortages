@@ -175,8 +175,33 @@ jobs:
             --startup-file "node server.js" \
             --only-show-errors >/dev/null
 
-          az webapp deploy \
-            --name "$APP_NAME" \
-            --resource-group "$RG_NAME" \
-            --src-path "$PACKAGE_PATH" \
-            --type zip
+          max_attempts=2
+          deploy_ok="false"
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "Deploy attempt $attempt/$max_attempts (AAD bearer)"
+            if az webapp deploy \
+              --name "$APP_NAME" \
+              --resource-group "$RG_NAME" \
+              --src-path "$PACKAGE_PATH" \
+              --type zip \
+              --async false \
+              --track-status true \
+              --restart true \
+              --clean true \
+              --timeout 1800; then
+              echo "OneDeploy completed successfully on attempt $attempt."
+              deploy_ok="true"
+              break
+            fi
+            echo "Deploy attempt $attempt failed."
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Retrying in 20s..."
+              sleep 20
+            fi
+          done
+
+          if [ "$deploy_ok" != "true" ]; then
+            echo "Deployment failed after $max_attempts attempts."
+            exit 1
+          fi
+          echo "Deployment succeeded."
