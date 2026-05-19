@@ -1,106 +1,106 @@
-﻿{
-    "environment":  "dev",
-    "azure":  {
-                  "subscriptionId":  "86b37969-9445-49cf-b03f-d8866235171c",
-                  "resourceGroup":  "ai-myaacoub",
-                  "location":  "eastus"
-              },
-    "network":  {
-                    "privateVnetName":  "vnet-fabric-data-plane",
-                    "privateDnsZone":  "privatelink.fabric.microsoft.com",
-                    "privateDnsZones":  [
-                                            "privatelink.fabric.microsoft.com",
-                                            "privatelink.services.ai.azure.com"
-                                        ],
-                    "privateEndpointResourceIds":  [
-                                                       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-lakehouse",
-                                                       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
-                                                       "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
-                                                   ],
-                    "uiPublicBaseUrl":  "https://fabriciq-shortages-ui-b3.azurewebsites.net"
-                },
-    "fabric":  {
-                   "workspaceId":  "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-                   "lakehouseName":  "lh_part_shortages",
-                   "warehouseName":  "wh_part_shortages",
-                   "semanticModelName":  "sm_part_shortages",
-                   "ontologyModelPath":  "fabric/ontology/fabric_iq_ontology.ttl"
-               },
-    "integrations":  {
-                         "provider":  "fabric",
-                         "useApi":  true,
-                         "endpoints":  {
-                                           "shortageSignals":  "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/signals",
-                                           "shortageFeedback":  "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/feedback",
-                                           "dataAgentPrompts":  "https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts",
-                                           "chatAssistant":  "https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat",
-                                           "lakehouseQuery":  "https://fabriciq-shortages-api-b3.azurewebsites.net/lakehouse/query"
-                                       },
-                         "topics":  {
-                                        "dataflowSteps":  "dataflowSteps",
-                                        "mlProblems":  "mlProblems",
-                                        "ingestionVolume":  "ingestionVolume",
-                                        "ingestionQuality":  "ingestionQuality",
-                                        "featureImportance":  "featureImportance",
-                                        "coefficientMatrix":  "coefficientMatrix",
-                                        "selectedFeatures":  "selectedFeatures",
-                                        "trainingMetrics":  "trainingMetrics",
-                                        "mlPerformance":  "mlPerformance",
-                                        "mlEfficiency":  "mlEfficiency",
-                                        "predictionsInsights":  "predictionsInsights",
-                                        "agentStages":  "agentStages",
-                                        "feedbackLearning":  "feedbackLearning",
-                                        "powerBiAssets":  "powerBiAssets",
-                                        "recentFeedback":  "recentFeedback",
-                                        "shortageKpi":  "shortageKpi",
-                                        "shortageSeverity":  "shortageSeverity",
-                                        "shortagesByPlant":  "shortagesByPlant",
-                                        "shortageTrend":  "shortageTrend",
-                                        "topAtRiskParts":  "topAtRiskParts",
-                                        "supplierHealth":  "supplierHealth",
-                                        "actionMixQueue":  "actionMixQueue",
-                                        "pipelineHealth":  "pipelineHealth"
-                                    },
-                         "fallbackAssets":  {
-                                                "shortageSignals":  "assets/data/sample-shortages.json",
-                                                "dataAgentPrompts":  "assets/data/fabric-agent-prompts.json"
-                                            }
-                     },
-    "aiAgent":  {
-                    "endpoint":  "https://fabriciq-shortages-api-b3.azurewebsites.net",
-                    "foundryProjectEndpoint":  "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
-                    "modelDeployment":  "gpt-4.1-shortages",
-                    "confidenceTarget":  0.95,
-                    "authMode":  "managed-identity",
-                    "privateEndpointRequired":  true,
-                    "publicNetworkAccessEnabled":  false
-                },
-    "powerBi":  {
-                    "filterTable":  "shortages",
-                    "filterColumn":  "partNumber"
-                },
-    "auth":  {
-                 "enabled":  true,
-                 "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
-                 "authority":  "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863",
-                 "uiClientId":  "a1559628-013d-4108-b635-ba0d02d88d30",
-                 "apiClientId":  "fe1bed75-357e-4e44-b6d7-475635fcc834",
-                 "apiAppIdUri":  "api://fe1bed75-357e-4e44-b6d7-475635fcc834",
-                 "scopes":  [
-                                "api://fe1bed75-357e-4e44-b6d7-475635fcc834/access_as_user"
-                            ],
-                 "redirectUri":  "https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback",
-                 "postLogoutRedirectUri":  "https://fabriciq-shortages-ui-b3.azurewebsites.net/login",
-                 "internalDomains":  [
-                                         "microsoft.com"
-                                     ],
-                 "apiBaseUrl":  "/api",
-                 "otp":  {
-                             "codeLength":  6,
-                             "ttlSeconds":  600,
-                             "maxAttempts":  5
-                         },
-                 "storageKey":  "fabriciq.auth.session",
-                 "userKey":  "fabriciq.auth.user"
-             }
+{
+  "environment": "dev",
+  "azure": {
+    "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
+    "resourceGroup": "ai-myaacoub",
+    "location": "eastus"
+  },
+  "network": {
+    "privateVnetName": "vnet-fabric-data-plane",
+    "privateDnsZone": "privatelink.fabric.microsoft.com",
+    "privateDnsZones": [
+      "privatelink.fabric.microsoft.com",
+      "privatelink.services.ai.azure.com"
+    ],
+    "privateEndpointResourceIds": [
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-lakehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-fabric-warehouse",
+      "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
+    ],
+    "uiPublicBaseUrl": "https://fabriciq-shortages-ui-b3.azurewebsites.net"
+  },
+  "fabric": {
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "lakehouseName": "lh_part_shortages",
+    "warehouseName": "wh_part_shortages",
+    "semanticModelName": "sm_part_shortages",
+    "ontologyModelPath": "fabric/ontology/fabric_iq_ontology.ttl"
+  },
+  "integrations": {
+    "provider": "fabric",
+    "useApi": true,
+    "endpoints": {
+      "shortageSignals": "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/signals",
+      "shortageFeedback": "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/feedback",
+      "dataAgentPrompts": "https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts",
+      "chatAssistant": "https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat",
+      "lakehouseQuery": "https://fabriciq-shortages-api-b3.azurewebsites.net/lakehouse/query"
+    },
+    "topics": {
+      "dataflowSteps": "dataflowSteps",
+      "mlProblems": "mlProblems",
+      "ingestionVolume": "ingestionVolume",
+      "ingestionQuality": "ingestionQuality",
+      "featureImportance": "featureImportance",
+      "coefficientMatrix": "coefficientMatrix",
+      "selectedFeatures": "selectedFeatures",
+      "trainingMetrics": "trainingMetrics",
+      "mlPerformance": "mlPerformance",
+      "mlEfficiency": "mlEfficiency",
+      "predictionsInsights": "predictionsInsights",
+      "agentStages": "agentStages",
+      "feedbackLearning": "feedbackLearning",
+      "powerBiAssets": "powerBiAssets",
+      "recentFeedback": "recentFeedback",
+      "shortageKpi": "shortageKpi",
+      "shortageSeverity": "shortageSeverity",
+      "shortagesByPlant": "shortagesByPlant",
+      "shortageTrend": "shortageTrend",
+      "topAtRiskParts": "topAtRiskParts",
+      "supplierHealth": "supplierHealth",
+      "actionMixQueue": "actionMixQueue",
+      "pipelineHealth": "pipelineHealth"
+    },
+    "fallbackAssets": {
+      "shortageSignals": "assets/data/sample-shortages.json",
+      "dataAgentPrompts": "assets/data/fabric-agent-prompts.json"
+    }
+  },
+  "aiAgent": {
+    "endpoint": "https://fabriciq-shortages-api-b3.azurewebsites.net",
+    "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+    "modelDeployment": "gpt-4.1-shortages",
+    "confidenceTarget": 0.95,
+    "authMode": "managed-identity",
+    "privateEndpointRequired": true,
+    "publicNetworkAccessEnabled": false
+  },
+  "powerBi": {
+    "filterTable": "shortages",
+    "filterColumn": "partNumber"
+  },
+  "auth": {
+    "enabled": true,
+    "tenantId": "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+    "authority": "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863",
+    "uiClientId": "a1559628-013d-4108-b635-ba0d02d88d30",
+    "apiClientId": "fe1bed75-357e-4e44-b6d7-475635fcc834",
+    "apiAppIdUri": "api://fe1bed75-357e-4e44-b6d7-475635fcc834",
+    "scopes": [
+      "api://fe1bed75-357e-4e44-b6d7-475635fcc834/access_as_user"
+    ],
+    "redirectUri": "https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback",
+    "postLogoutRedirectUri": "https://fabriciq-shortages-ui-b3.azurewebsites.net/login",
+    "internalDomains": [
+      "microsoft.com"
+    ],
+    "apiBaseUrl": "/api",
+    "otp": {
+      "codeLength": 6,
+      "ttlSeconds": 600,
+      "maxAttempts": 5
+    },
+    "storageKey": "fabriciq.auth.session",
+    "userKey": "fabriciq.auth.user"
+  }
 }
