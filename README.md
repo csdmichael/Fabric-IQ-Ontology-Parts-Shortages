@@ -968,13 +968,8 @@ Role enforcement runs at three layers:
 3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters the "Portals" cross-links so users only see links to sections they can enter.
 
 ### Seed users
-On API startup the directory is seeded (idempotently) with three Admin records so the platform is never locked out before someone signs in:
-
-| Email | Provider | Role |
-| --- | --- | --- |
-| admin@MngEnvMCAP829495.onmicrosoft.com | entra-id | admin |
-| myaacoub@MngEnvMCAP829495.onmicrosoft.com | entra-id | admin |
-| Kenny.Bhatia@lamresearch.com | email-otp | admin |
+On API startup the directory is seeded (idempotently) with three Admin records so the platform is never locked out before someone signs in.
+The seeded entries include admin accounts for both supported identity providers (Entra ID and email OTP), without documenting specific user identities in this README.
 
 Operators can re-run the seed at any time from the UI ("Re-run seed" on `/admin/users`) or by `POST /users/seed`.
 
