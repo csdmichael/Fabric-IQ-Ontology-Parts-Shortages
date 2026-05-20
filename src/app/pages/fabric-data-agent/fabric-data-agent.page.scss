@@ -54,6 +54,15 @@
   }
 }
 
+.direct-link-row {
+  margin-top: 0.85rem;
+
+  ion-button {
+    --border-radius: 999px;
+    font-weight: 700;
+  }
+}
+
 .capability-card {
   height: 100%;
 

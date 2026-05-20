@@ -207,6 +207,13 @@ Add an Admin health/status panel that displays Foundry reachability, model deplo
 
 Add one-click promote/demote actions in `/admin/users` to migrate users safely between `admin` and `app_owner`, with backend enforcement to prevent demoting the last remaining app owner. Persist every migration to an audit log and expose it in the Admin UI." 
 
+PROMPT 31 - FABRIC DATA AGENT SKILL LINK + CREATE-IF-MISSING PROVISIONING
+"Integrate the Fabric Data Agent with both Foundry chat routing and a direct Power BI AI Skill launch path. Add runtime config key `aiAgent.fabricDataAgentDeepLink` and set it to `https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/aiskills/2ec6cb5e-2f5c-44e7-9c0d-a113cb372741?experience=power-bi`. On `/fabric-data-agent`, render an Open Fabric AI Skill button (new tab) when configured, while keeping live Foundry chat active with `tool: fabric-data-agent`.
+
+Update `scripts/provision_foundry_agents.ps1` so workflow 10 provisions agents only when missing: probe each target agent first and skip mutation if it already exists; only upsert missing ones. Ensure workflow failures still surface on real provisioning errors.
+
+Increase in-page sample prompt sets so each live agent page exposes more than 10 quick prompts. Update README and this prompt catalog with the new integration behavior and deployment semantics." 
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.

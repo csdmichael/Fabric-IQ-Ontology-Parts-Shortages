@@ -45,6 +45,48 @@ $agentSpecs = @(
 $apiVersions = @('2025-01-01-preview', '2024-10-01-preview', '2024-05-01-preview')
 $methods = @('PUT', 'PATCH', 'POST')
 
+function Get-AgentExists {
+  param(
+    [string]$AgentName,
+    [string]$Token
+  )
+
+  foreach ($apiVersion in $apiVersions) {
+    $uri = "$normalizedEndpoint/agents/$AgentName?api-version=$apiVersion"
+    try {
+      Invoke-WebRequest \
+        -Method GET \
+        -Uri $uri \
+        -Headers @{ Authorization = "Bearer $Token" } \
+        -TimeoutSec 25 | Out-Null
+
+      return @{
+        exists = $true
+        apiVersion = $apiVersion
+        uri = $uri
+      }
+    }
+    catch {
+      $statusCode = if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+        [int]$_.Exception.Response.StatusCode
+      }
+      else {
+        -1
+      }
+
+      if ($statusCode -eq 404) {
+        continue
+      }
+    }
+  }
+
+  return @{
+    exists = $false
+    apiVersion = ''
+    uri = "$normalizedEndpoint/agents/$AgentName"
+  }
+}
+
 function Get-AccessToken {
   param([string]$Resource)
 
@@ -144,9 +186,25 @@ $summary = [ordered]@{
 
 $failed = 0
 foreach ($agent in $agentSpecs) {
+  $existing = Get-AgentExists -AgentName $agent.Name -Token $token
+  if ($existing.exists) {
+    $summary.results += [ordered]@{
+      name = $agent.Name
+      action = 'exists'
+      success = $true
+      method = 'GET'
+      apiVersion = $existing.apiVersion
+      uri = $existing.uri
+      statusCode = 200
+      errors = @()
+    }
+    continue
+  }
+
   $result = Try-UpsertAgent -Agent $agent -Token $token
   $summary.results += [ordered]@{
     name = $agent.Name
+    action = 'upsert'
     success = $result.success
     method = $result.method
     apiVersion = $result.apiVersion

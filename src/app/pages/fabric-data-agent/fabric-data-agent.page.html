@@ -23,6 +23,13 @@
             Use the live chat console below to query OneLake data. You can also push prompts from the
             <strong>Agent Prompt Lab</strong> directly into the floating chat assistant.
           </p>
+          @if (fabricDataAgentDeepLink) {
+            <div class="direct-link-row">
+              <ion-button fill="outline" color="primary" [href]="fabricDataAgentDeepLink" target="_blank" rel="noopener noreferrer">
+                Open Fabric AI Skill
+              </ion-button>
+            </div>
+          }
         </section>
       </ion-col>
     </ion-row>

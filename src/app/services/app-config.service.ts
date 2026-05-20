@@ -65,6 +65,7 @@ export interface RuntimeConfig {
   readonly aiAgent: {
     readonly endpoint: string;
     readonly foundryProjectEndpoint: string;
+    readonly fabricDataAgentDeepLink?: string;
     readonly modelDeployment: string;
     readonly confidenceTarget: number;
     readonly authMode: 'managed-identity' | 'api-key';

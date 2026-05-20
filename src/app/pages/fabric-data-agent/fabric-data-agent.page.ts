@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
   IonBadge,
+  IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -12,8 +13,9 @@ import {
   IonRow
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline, cloudOutline, constructOutline, layersOutline, searchOutline, sparklesOutline } from 'ionicons/icons';
+import { chevronDownOutline, cloudOutline, layersOutline, searchOutline, sparklesOutline } from 'ionicons/icons';
 import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
+import { AppConfigService } from '../../services/app-config.service';
 
 interface PlannedCapability {
   readonly title: string;
@@ -29,6 +31,7 @@ interface PlannedCapability {
     IonGrid,
     IonRow,
     IonCol,
+    IonButton,
     IonCard,
     IonCardHeader,
     IonCardTitle,
@@ -42,11 +45,24 @@ interface PlannedCapability {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FabricDataAgentPage {
+  private readonly configService = inject(AppConfigService);
+
+  protected readonly fabricDataAgentDeepLink: string =
+    this.configService.runtimeConfig.aiAgent.fabricDataAgentDeepLink ?? '';
+
   protected readonly chatSuggestions: ReadonlyArray<string> = [
     'List the top 5 open shortages by impact and root cause.',
     'Which suppliers have the most at-risk parts this week?',
     'Summarize today\'s shortage queue for the morning standup.',
-    'Show inventory shortfall for plant P100 vs P200 over the last 14 days.'
+    'Show inventory shortfall for plant P100 vs P200 over the last 14 days.',
+    'Pull the 10 highest risk shortages and include their latest lead-time trend.',
+    'Which shortage parts are linked to single-source suppliers this month?',
+    'Draft a one-page data-grounded shortage briefing for tomorrow\'s exec call.',
+    'Compare open shortages this week versus last week by plant and supplier.',
+    'Show shortage parts with on-hand cover below 3 days and no approved action.',
+    'List shortages where demand jumped but inbound supply slipped this week.',
+    'Generate SQL to inspect top shortage drivers in wh_part_shortages.',
+    'Identify parts with recurring shortages across the last 8 weeks.'
   ];
 
   /** Track which capability card indices are expanded. All collapsed by default. */
@@ -96,7 +112,6 @@ export class FabricDataAgentPage {
     addIcons({
       'chevron-down-outline': chevronDownOutline,
       'cloud-outline': cloudOutline,
-      'construct-outline': constructOutline,
       'layers-outline': layersOutline,
       'search-outline': searchOutline,
       'sparkles-outline': sparklesOutline

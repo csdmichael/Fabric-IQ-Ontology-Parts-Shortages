@@ -512,6 +512,9 @@ Semantic model coverage:
 Foundry project endpoint (live):
 - `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default`
 
+Fabric Data Agent direct skill URL (Power BI AI Skills):
+- `https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/aiskills/2ec6cb5e-2f5c-44e7-9c0d-a113cb372741?experience=power-bi`
+
 This endpoint targets the Azure AI Foundry account **`002-ai-poc-private`** in resource group **`ai-myaacoub`** (subscription `02b3a05e-eb19-4ed3-a8fa-d8a98ec1c4ec`, region `eastus2`), accessed via private endpoint **`ai-eus2-ple`** in VNet **`vnet-eus2-001`**. The previous endpoint host `002-ai-poc-mha2.services.ai.azure.com` has been retired; all UI/API/workflow configuration now points to `002-ai-poc-private.services.ai.azure.com`.
 
 Design:
@@ -524,7 +527,7 @@ Design:
 
 | Agent | Tool Key | Status | UI Page | Description |
 |---|---|---|---|---|
-| Fabric Data Agent | `fabric-data-agent` | ✅ Live | `/fabric-data-agent` | Natural language OneLake queries, shortage summarization, ontology-aware briefings |
+| Fabric Data Agent | `fabric-data-agent` | ✅ Live | `/fabric-data-agent` | Natural language OneLake queries, shortage summarization, ontology-aware briefings. Includes direct launch link to the Power BI AI Skill. |
 | Recommendation Copilot | `chat-assistant` | ✅ Live (preview) | `/recommendation-copilot` | AI-ranked mitigation actions, conversational SPM approval workflow, feedback loop |
 | Foundry Orchestration Agent | `foundry-orchestrator` | ✅ Live | `/ai-agents` | Multi-step shortage response, escalation drafting, mitigation path comparison |
 | Shortage Assistant (Floating Chat) | `chat-assistant` | ✅ Live | All business pages (bottom-right) | Global Q&A companion for shortage operators |
@@ -556,7 +559,7 @@ The business operations subsite hosts three production agent surfaces plus a flo
 
 ### Surfaces
 
-1. **Fabric Data Agent** (`/fabric-data-agent`) — live chat console for natural-language access to Microsoft Fabric OneLake. Uses `tool: "fabric-data-agent"`. Suggested prompts include top shortages by impact, supplier risk this week, and plant-level inventory shortfalls.
+1. **Fabric Data Agent** (`/fabric-data-agent`) — live chat console for natural-language access to Microsoft Fabric OneLake. Uses `tool: "fabric-data-agent"`. The page now includes 12 quick-start prompts and a direct **Open Fabric AI Skill** link that opens the managed Power BI AI Skill URL in a new tab.
 2. **Foundry Orchestration Agent** (`/ai-agents`) — live chat console for multi-step shortage response coordination, escalation drafting, and mitigation path comparison. Uses `tool: "foundry-orchestrator"`.
 3. **Agent Prompt Lab** (`/prompts`) — 50 curated shortage intelligence prompts organized into 4 categories (Source Data, Reports/Dashboards, Prediction/Prescriptive, Feedback/Continuous Learning). Each prompt card now exposes **Load**, **Copy**, and **Try in Chat** buttons. **Try in Chat** opens the floating chat assistant, sets the prompt, and auto-sends.
 4. **Floating Chat Assistant** — a persistent launcher in the bottom-right corner of every business-operations screen (only rendered when `siteMode === 'business'`). Click to expand into a 420×640 panel that supports tool switching (Shortage Assistant / Fabric Data Agent / Foundry Orchestrator), chat history (25 turns), copy-response, and per-turn thumbs up / thumbs down feedback with an optional comment.
@@ -628,7 +631,7 @@ Direct REST provisioning workflow (MCP-bypass):
 - Script: [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1)
 - Workflow: [.github/workflows/10-dataflow-provision-foundry-agents-rest.yml](.github/workflows/10-dataflow-provision-foundry-agents-rest.yml)
 - Target agents: `fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`
-- Behavior: acquires AAD token via Azure CLI and calls the Foundry project REST endpoint directly, trying PUT/PATCH/POST and multiple preview API versions to maximize compatibility.
+- Behavior: idempotent create-if-missing provisioning. The script first probes each agent and skips mutation when it already exists; if missing, it acquires an AAD token via Azure CLI and upserts over REST (PUT/PATCH/POST across multiple preview API versions) for maximum compatibility.
 
 Admin health/status endpoint:
 - `GET /agents/status` (admin-protected) returns:
