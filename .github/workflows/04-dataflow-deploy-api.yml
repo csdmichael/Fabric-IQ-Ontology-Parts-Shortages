@@ -301,6 +301,25 @@ jobs:
             echo "No AUTH_* secrets configured; API will run with anonymous bypass disabled."
           fi
 
+          # --- AI agent (Foundry) app settings ------------------------------------------
+          # Push Foundry endpoint + model deployment so the API can route /agents/chat
+          # to the configured project. Defaults match the private POC project endpoint.
+          FOUNDRY_PROJECT_ENDPOINT_VAL="${{ vars.FOUNDRY_PROJECT_ENDPOINT }}"
+          if [ -z "$FOUNDRY_PROJECT_ENDPOINT_VAL" ]; then
+            FOUNDRY_PROJECT_ENDPOINT_VAL="https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default"
+          fi
+          FOUNDRY_MODEL_DEPLOYMENT_VAL="${{ vars.FOUNDRY_MODEL_DEPLOYMENT }}"
+          if [ -z "$FOUNDRY_MODEL_DEPLOYMENT_VAL" ]; then
+            FOUNDRY_MODEL_DEPLOYMENT_VAL="gpt-4.1-shortages"
+          fi
+          echo "Applying Foundry app settings (endpoint + deployment) to $APP_NAME."
+          az webapp config appsettings set \
+            --name "$APP_NAME" \
+            --resource-group "$RG_NAME" \
+            --settings \
+              "FOUNDRY_PROJECT_ENDPOINT=${FOUNDRY_PROJECT_ENDPOINT_VAL}" \
+              "FOUNDRY_MODEL_DEPLOYMENT=${FOUNDRY_MODEL_DEPLOYMENT_VAL}" >/dev/null
+
           # Single AAD-authenticated deploy with vendored dependencies. Avoid Kudu status
           # tracking/clean deploy paths that can hit transient gateway timeouts.
           #

@@ -1,0 +1,103 @@
+<section class="acc-root">
+  <header class="acc-header">
+    <h3>
+      <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
+      {{ title }}
+    </h3>
+    <ion-button size="small" fill="outline" (click)="clearHistory()" [disabled]="turns().length === 0">
+      <ion-icon name="trash-outline" slot="start" aria-hidden="true"></ion-icon>
+      Clear
+    </ion-button>
+  </header>
+
+  @if (suggestions.length > 0) {
+    <div class="acc-suggestions">
+      <span class="acc-suggestion-label">Try:</span>
+      @for (suggestion of suggestions; track suggestion) {
+        <button type="button" class="acc-suggestion-chip" (click)="useSuggestion(suggestion)">
+          {{ suggestion }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="acc-history" aria-live="polite">
+    @if (turns().length === 0) {
+      <div class="acc-empty">{{ emptyHint }}</div>
+    } @else {
+      @for (turn of turns(); track turn.id) {
+        <article class="acc-turn">
+          <div class="acc-bubble acc-bubble-user">
+            <p>{{ turn.prompt }}</p>
+            <small>{{ turn.timestamp | date: 'short' }}</small>
+          </div>
+          <div class="acc-bubble acc-bubble-agent">
+            <div class="acc-agent-meta">
+              <ion-badge color="primary">{{ tool }}</ion-badge>
+              @if (turn.source === 'fallback') {
+                <ion-badge color="warning">fallback</ion-badge>
+              }
+            </div>
+            <p>{{ turn.response }}</p>
+            <div class="acc-agent-actions">
+              <ion-button size="small" fill="clear" (click)="copyResponse(turn)" title="Copy response">
+                <ion-icon name="copy-outline" slot="icon-only" aria-hidden="true"></ion-icon>
+              </ion-button>
+              <ion-button
+                size="small"
+                fill="clear"
+                [class.acc-active-up]="turn.feedback === 'up'"
+                [disabled]="turn.feedbackSubmitted"
+                (click)="setFeedback(turn, 'up')"
+                title="Thumbs up"
+              >
+                <ion-icon name="thumbs-up-outline" slot="icon-only" aria-hidden="true"></ion-icon>
+              </ion-button>
+              <ion-button
+                size="small"
+                fill="clear"
+                [class.acc-active-down]="turn.feedback === 'down'"
+                [disabled]="turn.feedbackSubmitted"
+                (click)="setFeedback(turn, 'down')"
+                title="Thumbs down"
+              >
+                <ion-icon name="thumbs-down-outline" slot="icon-only" aria-hidden="true"></ion-icon>
+              </ion-button>
+              @if (turn.feedbackSubmitted) {
+                <ion-chip color="success" outline="true">
+                  <ion-label>Feedback recorded</ion-label>
+                </ion-chip>
+              }
+            </div>
+            @if (turn.feedbackOpen) {
+              <div class="acc-feedback-form">
+                <ion-textarea
+                  autoGrow="true"
+                  placeholder="Optional: tell us why so the agent can improve."
+                  [value]="turn.feedbackComment"
+                  (ionInput)="onCommentChange(turn, $any($event.target).value)"
+                ></ion-textarea>
+                <div class="acc-feedback-actions">
+                  <ion-button size="small" fill="outline" (click)="cancelFeedback(turn)">Cancel</ion-button>
+                  <ion-button size="small" color="primary" (click)="submitFeedback(turn)">Submit</ion-button>
+                </div>
+              </div>
+            }
+          </div>
+        </article>
+      }
+    }
+  </div>
+
+  <form class="acc-input-row" (ngSubmit)="sendCurrent()">
+    <ion-textarea
+      autoGrow="true"
+      [placeholder]="placeholder"
+      [value]="draft()"
+      (ionInput)="onDraftChange($any($event.target).value)"
+    ></ion-textarea>
+    <ion-button color="primary" type="submit" [disabled]="sending() || !draft().trim()">
+      <ion-icon name="send-outline" slot="icon-only" aria-hidden="true"></ion-icon>
+    </ion-button>
+  </form>
+</section>

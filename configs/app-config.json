@@ -34,7 +34,8 @@
       "shortageFeedback": "/api/shortages/feedback",
       "dataAgentPrompts": "/api/data-agents/prompts",
       "chatAssistant": "/api/agents/chat",
-      "lakehouseQuery": "/api/lakehouse/query"
+      "lakehouseQuery": "/api/lakehouse/query",
+      "agentFeedback": "/api/agents/feedback"
     },
     "topics": {
       "dataflowSteps": "dataflowSteps",

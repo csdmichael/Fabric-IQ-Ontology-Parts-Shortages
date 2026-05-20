@@ -256,3 +256,192 @@ PROMPT QUALITY CHECKLIST
 - Prompt references expected artifacts/pages/files
 - Prompt includes validation expectation (build/test/lint/smoke)
 - Prompt avoids hardcoded tenant/resource secrets
+
+
+==============================================================================
+AI AGENTS â€” ENDPOINTS, PROMPTS, AND FEEDBACK LOOP (BUSINESS OPERATIONS SUBSITE)
+==============================================================================
+
+Last updated: 2026-05-19
+
+Backing Foundry endpoint:
+  https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default
+
+Model deployment (default): gpt-4.1-shortages
+Auth mode: managed identity (Cognitive Services OpenAI User role required)
+Network path: private endpoint only; public access disabled
+
+------------------------------------------------------------------------------
+AGENT SURFACES
+------------------------------------------------------------------------------
+
+1. Fabric Data Agent
+   - Route: /fabric-data-agent
+   - Tool key: fabric-data-agent
+   - System prompt persona: Microsoft Fabric OneLake data assistant grounded
+     in Fabric IQ ontology (suppliers, shortages, plants P100/P200, parts).
+
+2. Foundry Orchestration Agent
+   - Route: /ai-agents
+   - Tool key: foundry-orchestrator
+   - System prompt persona: multi-step shortage response coordinator with
+     awareness of mitigation paths A/B/C/D and escalation chains.
+
+3. Shortage Assistant (Floating Chat)
+   - Renders bottom-right on every business-operations page.
+   - Tool key: chat-assistant (default; selectable to either of the above).
+   - Pushed-prompt source: Agent Prompt Lab "Try in Chat" button.
+
+4. Agent Prompt Lab
+   - Route: /prompts
+   - 50 curated prompts in 4 categories.
+   - Per-prompt actions: Load (into editor), Copy (clipboard),
+     Try in Chat (auto-send via floating chat).
+
+------------------------------------------------------------------------------
+API CONTRACT
+------------------------------------------------------------------------------
+
+POST /api/agents/chat
+  Request body:
+    {
+      "prompt": "...",
+      "sessionId": "optional-uuid",
+      "provider": "foundry",
+      "modelDeployment": "gpt-4.1-shortages",
+      "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+      "authMode": "managed_identity",
+      "tool": "fabric-data-agent" | "foundry-orchestrator" | "chat-assistant"
+    }
+  Response body:
+    {
+      "response": "...",
+      "sessionId": "uuid",
+      "traceId": "trace-id",
+      "tool": "...",
+      "source": "api" | "fallback"
+    }
+
+POST /api/agents/feedback
+  Request body:
+    {
+      "rating": "up" | "down",
+      "prompt": "...",
+      "response": "...",
+      "tool": "...",
+      "sessionId": "uuid",
+      "traceId": "trace-id",
+      "comments": "Optional",
+      "surface": "fabric-data-agent-page" | "foundry-orchestration-page" | "floating-chat" | "agent-lab"
+    }
+  Storage: api/data/agent-feedback-store.json (capped at 2000 rows)
+
+GET /api/agents/feedback?tool=...&rating=...
+  Returns last 200 matching entries.
+
+------------------------------------------------------------------------------
+50 CURATED SHORTAGE INTELLIGENCE PROMPTS
+------------------------------------------------------------------------------
+
+These prompts are loaded into the Agent Prompt Lab from:
+  src/assets/data/fabric-agent-prompts.json
+
+Categories: Source Data (12), Reports/Dashboards (12),
+            Prediction/Prescriptive (13), Feedback/Continuous Learning (13).
+
+Refer to the JSON file for the authoritative, machine-readable list. Each
+prompt can be sent verbatim to /api/agents/chat with any tool key. The
+recommended default routing is:
+
+  - Source Data prompts          -> tool: fabric-data-agent
+  - Reports/Dashboards prompts   -> tool: fabric-data-agent
+  - Prediction/Prescriptive      -> tool: foundry-orchestrator
+  - Feedback/Continuous Learning -> tool: chat-assistant
+
+------------------------------------------------------------------------------
+DEPLOY AUTOMATION
+------------------------------------------------------------------------------
+
+Workflow: .github/workflows/04-dataflow-deploy-api.yml
+On every run the workflow pushes these App Settings to the API web app:
+
+  FOUNDRY_PROJECT_ENDPOINT
+    Source: GitHub Actions variable FOUNDRY_PROJECT_ENDPOINT (optional)
+    Default: https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default
+
+  FOUNDRY_MODEL_DEPLOYMENT
+    Source: GitHub Actions variable FOUNDRY_MODEL_DEPLOYMENT (optional)
+    Default: gpt-4.1-shortages
+
+The API web app's system-assigned managed identity must hold the
+"Cognitive Services OpenAI User" role on the Foundry resource. Without it,
+/api/agents/chat returns a graceful fallback message with source="fallback".
+
+
+================================================================================
+PROMPT FB1 — Split Shortages Cockpit and Power BI pages into focused subpages
+================================================================================
+
+Goal:
+The single Shortages Cockpit and the single Power BI Reports & Dashboards page
+were getting too heavy (KPIs, charts, tables, telemetry on one screen with lots
+of vertical scroll). Split each into smaller, focused, value-driven pages:
+
+Business & Operations group (new):
+- /shortages-cockpit            -> Overview only: KPIs, severity mix, 13-week trend
+- /shortages-top-at-risk        -> Top at-risk parts table + risk-band KPIs + impact chart
+- /shortages-action-queue       -> AI action path mix donut + throughput bar + per-path table
+- /shortages-by-plant           -> Open/At-risk/Resolved per plant + exposure share donut + table
+- /shortages-supplier-health    -> OTD per supplier (colored by risk) + risk-band mix + scorecard
+
+Power BI group (new):
+- /powerbi-reports              -> Power BI / Fabric REPORTS cards only (inline previews)
+- /powerbi-dashboards           -> Power BI / Fabric DASHBOARDS cards only (inline previews)
+- /powerbi-predictions          -> Predictions feed table + top-10 impact bar + recommendation mix
+- /powerbi-feedback             -> Weekly precision / recall / approval line chart + table
+
+Implementation requirements:
+- All routes guarded by section "business".
+- Each new page is Angular standalone, OnPush change detection, lazy-loaded.
+- Charts use chart.js with destroy() in ngOnDestroy().
+- Reuse IntegrationDataService methods already present (no new API calls).
+- New shortages pages share styling via src/app/pages/_shared/shortages-shared.scss
+  (KPI strip, glass-card header, chart-wrap sizes, table-scroll, etc.).
+- Each page has cross-links to its sibling pages in the same group.
+- Left menu (app.component.ts businessNavSections) is restructured into 4 groups:
+  Business & Operations, Power BI, AI Agents, Portals.
+
+================================================================================
+PROMPT FB2 — Switch Foundry endpoint to 002-ai-poc-private (private endpoint)
+================================================================================
+
+Background:
+The previous Foundry account host was 002-ai-poc-mha2.services.ai.azure.com,
+which has been retired. The live private endpoint Foundry account is now:
+
+  Account name:   002-ai-poc-private
+  Endpoint host:  https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default
+  Resource group: ai-myaacoub
+  Subscription:   02b3a05e-eb19-4ed3-a8fa-d8a98ec1c4ec
+  Region:         eastus2
+  VNet:           vnet-eus2-001
+  Private endpoint resource: ai-eus2-ple (privateEndpoints in ai-myaacoub)
+
+Goal:
+Update all UI / API / workflow configuration to point at 002-ai-poc-private and
+remove every remaining reference to 002-ai-poc-mha2 in:
+
+  - configs/app-config.json
+  - configs/profiles/local.app-config.json
+  - configs/profiles/dev.app-config.json
+  - configs/profiles/prod.app-config.json
+  - fabric/config/runtime.config.json
+  - .github/workflows/04-deploy-shortages-app.yml (PROJECT_ENDPOINT echo + FOUNDRY_PROJECT_ENDPOINT app setting)
+  - README.md (Live endpoints table, Configuration sections, Agents Layer notes)
+  - docs/Prompts.txt
+
+After deploying workflow 04 with the new endpoint, the API web app must still hold
+"Cognitive Services OpenAI User" on the Foundry account; otherwise /api/agents/chat
+returns the graceful fallback (source=fallback). The managed identity is already
+in place because the previous account used the same UAMI.
+

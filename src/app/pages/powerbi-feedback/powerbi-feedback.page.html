@@ -1,0 +1,108 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Power BI Layer · Feedback loop</p>
+          <h1>Feedback Learning Cycle</h1>
+          <p>How AI recommendations are improving over time: weekly precision, recall, and SBM approval rate from the human-in-the-loop feedback pipeline.</p>
+          <p class="cross-links">
+            <a routerLink="/powerbi-reports">Reports</a>
+            <a routerLink="/powerbi-dashboards">Dashboards</a>
+            <a routerLink="/powerbi-predictions">Predictions feed</a>
+          </p>
+          <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (loadError) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card color="danger">
+            <ion-card-content>{{ loadError }}</ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="kpi-strip">
+          <article class="kpi-card good">
+            <p class="kpi-label">Latest precision</p>
+            <p class="kpi-value">{{ percent(latestPrecision) }}</p>
+            <p class="kpi-meta-text">Last reporting week</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">Latest recall</p>
+            <p class="kpi-value">{{ percent(latestRecall) }}</p>
+            <p class="kpi-meta-text">Last reporting week</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">Approved %</p>
+            <p class="kpi-value">{{ percent(latestApproved) }}</p>
+            <p class="kpi-meta-text">SBM approvals</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">Weeks tracked</p>
+            <p class="kpi-value">{{ cycles.length }}</p>
+            <p class="kpi-meta-text">Trend: {{ precisionTrend }}</p>
+          </article>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Weekly precision · recall · approval</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap large">
+              <canvas #feedbackCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Per-week detail</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Week</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>Approved %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of cycles; track trackByWeek($index, row)) {
+                    <tr>
+                      <td><strong>{{ row.week }}</strong></td>
+                      <td class="num">{{ percent(row.precision) }}</td>
+                      <td class="num">{{ percent(row.recall) }}</td>
+                      <td class="num">{{ percent(row.approvedRate) }}</td>
+                    </tr>
+                  }
+                  @if (cycles.length === 0 && !loadError) {
+                    <tr><td colspan="4">No feedback cycle data yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

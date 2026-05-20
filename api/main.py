@@ -37,6 +37,7 @@ else:
 PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
+AGENT_FEEDBACK_STORE = ROOT / "api" / "data" / "agent-feedback-store.json"
 ONELAKE_OBJECTS_DIR = ROOT / "fabric" / "output" / "objects"
 ONTOLOGY_TRIPLES_FILE = ONELAKE_OBJECTS_DIR / "ontology_triples.csv"
 ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
@@ -203,12 +204,18 @@ def _invoke_foundry_chat(
     model_deployment: str,
     prompt: str,
     auth_mode: str,
+    system_prompt: str | None = None,
 ) -> dict[str, Any]:
     endpoint = _normalize_project_endpoint(project_endpoint)
 
+    messages: list[dict[str, str]] = []
+    if system_prompt and system_prompt.strip():
+        messages.append({"role": "system", "content": system_prompt.strip()})
+    messages.append({"role": "user", "content": prompt})
+
     request_body = {
         "model": model_deployment,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": messages,
         "temperature": 0.2,
     }
 
@@ -262,6 +269,47 @@ def _extract_chat_response(payload: dict[str, Any]) -> str:
                 if isinstance(content, str) and content.strip():
                     return content
     return "Foundry response did not include choices.message.content"
+
+
+# Per-tool system prompts. The UI sends `tool` on /agents/chat so the same
+# Foundry deployment can answer as different specialized agents (Fabric Data
+# Agent, Foundry Orchestration Agent, generic chat assistant).
+TOOL_SYSTEM_PROMPTS: dict[str, str] = {
+    "fabric-data-agent": (
+        "You are the Fabric Data Agent for the Fabric IQ Parts Shortages workspace. "
+        "Translate plain-business-language questions into reasoning that maps to OneLake "
+        "tables (ecc.zspm_shortages, mdm.supplier, ecc.marc, ecc.mard, ecc.zopen_order_po, "
+        "ecc.zmmrr_peg, cdm.rpt_ww_inventory_onhand_snapshot, scm.rpt_purchase_orders, "
+        "ontology_triples). When the question implies a SQL pattern, also produce a short, "
+        "read-only SQL snippet targeting the Fabric warehouse `wh_part_shortages`. "
+        "Cite the table names you used. Be concise and factual."
+    ),
+    "foundry-orchestrator": (
+        "You are the Foundry Orchestration Agent for shortages mitigation. Reason about "
+        "Path A (alternate supplier), Path B (expedite), Path C (substitute), and Path D "
+        "(reschedule). Surface a recommended path, an estimated time-to-impact, a "
+        "confidence score (0-1), and the key features influencing the recommendation. "
+        "Reference plants (P100, P200), the supplier health table, and the shortage "
+        "risk score where relevant. Keep responses tight and decision-ready."
+    ),
+    "chat-assistant": (
+        "You are the Fabric IQ shortage assistant for business operators. Answer plainly, "
+        "ground every claim in the Fabric IQ shortages domain (parts, suppliers, plants, "
+        "shortages, mitigation paths), and end with a one-line next action when possible."
+    ),
+}
+
+
+def _resolve_system_prompt(tool: str | None) -> str | None:
+    if not tool:
+        return TOOL_SYSTEM_PROMPTS["chat-assistant"]
+    key = tool.strip().lower()
+    return TOOL_SYSTEM_PROMPTS.get(key, TOOL_SYSTEM_PROMPTS["chat-assistant"])
+
+
+def _get_agent_feedback_entries() -> list[dict[str, Any]]:
+    value = _safe_read_json(AGENT_FEEDBACK_STORE, [])
+    return value if isinstance(value, list) else []
 
 
 def _allowed_cors_origins() -> list[str]:
@@ -463,6 +511,7 @@ class PromptRequest(BaseModel):
     modelDeployment: str | None = None
     projectEndpoint: str | None = None
     authMode: str | None = "managed-identity"
+    tool: str | None = None  # e.g. "fabric-data-agent" | "foundry-orchestrator" | "chat-assistant"
 
 
 class PromptResponse(BaseModel):
@@ -470,6 +519,7 @@ class PromptResponse(BaseModel):
     sessionId: str
     traceId: str
     timestamp: str
+    tool: str | None = None
 
 
 class FeedbackEntry(BaseModel):
@@ -478,6 +528,17 @@ class FeedbackEntry(BaseModel):
     comments: str = ""
     approvedBy: str = Field(min_length=1)
     approvedAtUtc: str = Field(min_length=1)
+
+
+class AgentFeedbackEntry(BaseModel):
+    rating: str = Field(min_length=1)  # "up" | "down"
+    prompt: str = Field(min_length=1)
+    response: str = Field(min_length=1)
+    tool: str | None = None  # e.g. fabric-data-agent | foundry-orchestrator | chat-assistant
+    sessionId: str | None = None
+    traceId: str | None = None
+    comments: str = ""
+    surface: str | None = None  # e.g. floating-chat | agent-lab | foundry-page | fabric-page
 
 
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
@@ -1316,6 +1377,8 @@ def execute_prompt(
     project_endpoint = payload.projectEndpoint or os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")
     model_deployment = payload.modelDeployment or os.getenv("FOUNDRY_MODEL_DEPLOYMENT", "")
     auth_mode = payload.authMode or "managed-identity"
+    tool = (payload.tool or "chat-assistant").strip().lower() or "chat-assistant"
+    system_prompt = _resolve_system_prompt(tool)
 
     if not project_endpoint.strip() or not model_deployment.strip():
         response_text = (
@@ -1327,6 +1390,7 @@ def execute_prompt(
             sessionId=session_id,
             traceId=trace_id,
             timestamp=_utc_now_iso(),
+            tool=tool,
         )
 
     try:
@@ -1335,6 +1399,7 @@ def execute_prompt(
             model_deployment=model_deployment,
             prompt=payload.prompt,
             auth_mode=auth_mode,
+            system_prompt=system_prompt,
         )
         response_text = _extract_chat_response(runtime_payload)
     except Exception as exc:
@@ -1348,4 +1413,54 @@ def execute_prompt(
         sessionId=session_id,
         traceId=trace_id,
         timestamp=_utc_now_iso(),
+        tool=tool,
     )
+
+
+@app.post("/agents/feedback")
+def submit_agent_feedback(
+    payload: AgentFeedbackEntry,
+    user: AuthUser = Depends(get_current_user),
+) -> dict[str, str]:
+    rating = payload.rating.strip().lower()
+    if rating not in {"up", "down"}:
+        raise HTTPException(status_code=400, detail="rating must be 'up' or 'down'.")
+
+    entries = _get_agent_feedback_entries()
+    feedback_id = str(uuid4())
+    submitted_by = user.email or user.name or "anonymous"
+    row = {
+        "feedbackId": feedback_id,
+        "rating": rating,
+        "prompt": payload.prompt,
+        "response": payload.response,
+        "tool": (payload.tool or "chat-assistant").strip().lower() or "chat-assistant",
+        "sessionId": payload.sessionId or "",
+        "traceId": payload.traceId or "",
+        "comments": payload.comments or "",
+        "surface": (payload.surface or "").strip().lower(),
+        "submittedBy": submitted_by,
+        "submittedAtUtc": _utc_now_iso(),
+    }
+    entries.insert(0, row)
+    # Cap the local store at 2000 entries — feedback is mirrored downstream.
+    if len(entries) > 2000:
+        entries = entries[:2000]
+    _safe_write_json(AGENT_FEEDBACK_STORE, entries)
+    return {"status": "accepted", "feedbackId": feedback_id}
+
+
+@app.get("/agents/feedback")
+def list_agent_feedback(
+    tool: str | None = None,
+    rating: str | None = None,
+    _user: AuthUser = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    entries = _get_agent_feedback_entries()
+    if tool:
+        target_tool = tool.strip().lower()
+        entries = [e for e in entries if str(e.get("tool", "")).strip().lower() == target_tool]
+    if rating:
+        target_rating = rating.strip().lower()
+        entries = [e for e in entries if str(e.get("rating", "")).strip().lower() == target_rating]
+    return entries[:200]

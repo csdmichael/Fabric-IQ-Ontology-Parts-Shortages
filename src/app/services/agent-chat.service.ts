@@ -1,0 +1,119 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { AppConfigService } from './app-config.service';
+import { AgentTool } from './chat-bus.service';
+
+export interface AgentChatRequest {
+  readonly prompt: string;
+  readonly tool: AgentTool;
+  readonly sessionId?: string;
+}
+
+export interface AgentChatResponse {
+  readonly response: string;
+  readonly sessionId: string;
+  readonly traceId: string;
+  readonly timestamp: string;
+  readonly tool?: AgentTool;
+  /** "api" when Foundry returned content, "fallback" when the service degraded. */
+  readonly source: 'api' | 'fallback';
+}
+
+export type AgentFeedbackRating = 'up' | 'down';
+
+export interface AgentFeedbackRequest {
+  readonly rating: AgentFeedbackRating;
+  readonly prompt: string;
+  readonly response: string;
+  readonly tool: AgentTool;
+  readonly sessionId?: string;
+  readonly traceId?: string;
+  readonly comments?: string;
+  readonly surface?: string;
+}
+
+interface BackendChatResponse {
+  readonly response?: string;
+  readonly sessionId?: string;
+  readonly traceId?: string;
+  readonly timestamp?: string;
+  readonly tool?: string;
+}
+
+/**
+ * Wraps the FastAPI /agents/chat + /agents/feedback endpoints. The auth
+ * interceptor attaches the Bearer token because both endpoints start with "/".
+ */
+@Injectable({ providedIn: 'root' })
+export class AgentChatService {
+  private readonly http = inject(HttpClient);
+  private readonly configService = inject(AppConfigService);
+
+  async sendPrompt(request: AgentChatRequest): Promise<AgentChatResponse> {
+    const config = this.configService.runtimeConfig;
+    const timestamp = new Date().toISOString();
+
+    if (!config.integrations.useApi) {
+      return {
+        response: 'API mode is disabled. Enable integrations.useApi in app-config.json to call the Foundry agent.',
+        sessionId: request.sessionId ?? '',
+        traceId: '',
+        timestamp,
+        tool: request.tool,
+        source: 'fallback'
+      };
+    }
+
+    const endpoint = config.integrations.endpoints.chatAssistant;
+    try {
+      const result = await firstValueFrom(
+        this.http.post<BackendChatResponse>(endpoint, {
+          prompt: request.prompt,
+          sessionId: request.sessionId,
+          provider: 'foundry',
+          modelDeployment: config.aiAgent.modelDeployment,
+          projectEndpoint: config.aiAgent.foundryProjectEndpoint,
+          authMode: config.aiAgent.authMode,
+          tool: request.tool
+        })
+      );
+
+      return {
+        response: result?.response ?? 'No response returned by the assistant endpoint.',
+        sessionId: result?.sessionId ?? request.sessionId ?? '',
+        traceId: result?.traceId ?? '',
+        timestamp: result?.timestamp ?? timestamp,
+        tool: (result?.tool as AgentTool | undefined) ?? request.tool,
+        source: 'api'
+      };
+    } catch {
+      return {
+        response:
+          'The Foundry agent endpoint is unavailable. Verify the API health, managed identity role assignment, ' +
+          'and Foundry project private endpoint connectivity.',
+        sessionId: request.sessionId ?? '',
+        traceId: '',
+        timestamp,
+        tool: request.tool,
+        source: 'fallback'
+      };
+    }
+  }
+
+  async submitFeedback(payload: AgentFeedbackRequest): Promise<boolean> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return false;
+    }
+    const endpoint =
+      config.integrations.endpoints.agentFeedback ??
+      `${(config.integrations.endpoints.chatAssistant ?? '/api/agents/chat').replace(/\/chat$/, '')}/feedback`;
+    try {
+      await firstValueFrom(this.http.post(endpoint, payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

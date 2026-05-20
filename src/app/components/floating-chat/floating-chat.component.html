@@ -1,0 +1,120 @@
+<div class="fc-root" [class.fc-open]="open()">
+  @if (!open()) {
+    <button class="fc-launcher" type="button" aria-label="Open shortage assistant" (click)="toggleOpen()">
+      <ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>
+      <span class="fc-launcher-label">Ask Shortage Assistant</span>
+    </button>
+  } @else {
+    <section class="fc-panel" role="dialog" aria-label="Shortage assistant chat">
+      <header class="fc-header">
+        <div class="fc-title">
+          <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
+          <span>Shortage Assistant</span>
+        </div>
+        <div class="fc-header-actions">
+          <button type="button" class="fc-icon-btn" (click)="clearHistory()" title="Clear chat">
+            <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+          </button>
+          <button type="button" class="fc-icon-btn" (click)="close()" title="Close">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </header>
+
+      <div class="fc-tool-row">
+        <ion-label class="fc-tool-label">Agent</ion-label>
+        <select class="fc-tool-select" [value]="selectedTool()" (change)="onToolChange($any($event.target).value)">
+          @for (option of toolOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="fc-history" aria-live="polite">
+        @if (turns().length === 0) {
+          <div class="fc-empty">
+            <p>Hi! I'm your Fabric IQ shortage assistant.</p>
+            <p>
+              Ask about open shortages, supplier risk, or mitigation paths. You can also push prompts from the
+              <strong>Agent Prompt Lab</strong>.
+            </p>
+          </div>
+        } @else {
+          @for (turn of turns(); track turn.id) {
+            <article class="fc-turn">
+              <div class="fc-bubble fc-bubble-user">
+                <p>{{ turn.prompt }}</p>
+                <small>{{ turn.timestamp | date: 'short' }}</small>
+              </div>
+              <div class="fc-bubble fc-bubble-agent">
+                <div class="fc-agent-meta">
+                  <ion-badge color="primary">{{ turn.tool }}</ion-badge>
+                  @if (turn.source === 'fallback') {
+                    <ion-badge color="warning">fallback</ion-badge>
+                  }
+                </div>
+                <p>{{ turn.response }}</p>
+                <div class="fc-agent-actions">
+                  <button type="button" class="fc-icon-btn" (click)="copyResponse(turn)" title="Copy response">
+                    <ion-icon name="copy-outline" aria-hidden="true"></ion-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="fc-icon-btn"
+                    [class.fc-active-up]="turn.feedback === 'up'"
+                    (click)="setFeedback(turn, 'up')"
+                    title="Thumbs up"
+                    [disabled]="turn.feedbackSubmitted"
+                  >
+                    <ion-icon name="thumbs-up-outline" aria-hidden="true"></ion-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="fc-icon-btn"
+                    [class.fc-active-down]="turn.feedback === 'down'"
+                    (click)="setFeedback(turn, 'down')"
+                    title="Thumbs down"
+                    [disabled]="turn.feedbackSubmitted"
+                  >
+                    <ion-icon name="thumbs-down-outline" aria-hidden="true"></ion-icon>
+                  </button>
+                  @if (turn.feedbackSubmitted) {
+                    <ion-chip color="success" outline="true">
+                      <ion-label>Feedback recorded</ion-label>
+                    </ion-chip>
+                  }
+                </div>
+                @if (turn.feedbackOpen) {
+                  <div class="fc-feedback-form">
+                    <ion-textarea
+                      autoGrow="true"
+                      placeholder="Optional: tell us why so the agent can improve."
+                      [value]="turn.feedbackComment"
+                      (ionInput)="onCommentChange(turn, $any($event.target).value)"
+                    ></ion-textarea>
+                    <div class="fc-feedback-actions">
+                      <ion-button size="small" fill="outline" (click)="cancelFeedback(turn)">Cancel</ion-button>
+                      <ion-button size="small" color="primary" (click)="submitFeedback(turn)">Submit</ion-button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        }
+      </div>
+
+      <form class="fc-input-row" (ngSubmit)="sendCurrent()">
+        <ion-textarea
+          autoGrow="true"
+          placeholder="Type a question…"
+          [value]="draft()"
+          (ionInput)="onDraftChange($any($event.target).value)"
+        ></ion-textarea>
+        <ion-button color="primary" type="submit" [disabled]="sending() || !draft().trim()">
+          <ion-icon name="send-outline" slot="icon-only" aria-hidden="true"></ion-icon>
+        </ion-button>
+      </form>
+    </section>
+  }
+</div>

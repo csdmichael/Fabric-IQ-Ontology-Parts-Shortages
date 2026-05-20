@@ -4,19 +4,31 @@
       <ion-col size="12">
         <section class="glass-card placeholder-notice">
           <div class="placeholder-badge-row">
-            <ion-badge color="warning">
-              <ion-icon name="construct-outline"></ion-icon>
-              Integration Under Construction
+            <ion-badge color="success">
+              <ion-icon name="sparkles-outline"></ion-icon>
+              Live
             </ion-badge>
-            <ion-badge color="medium">Partial — Config &amp; Architecture Visible</ion-badge>
+            <ion-badge color="medium">Private endpoint · Managed identity</ion-badge>
           </div>
           <p class="construction-note">
-            The Foundry Orchestration Agent infrastructure (private endpoint, managed identity, RBAC) is configured and
-            deployed. Full conversational UI integration — including live agent chat, real-time orchestration telemetry,
-            and in-page decision support — will be wired to this page in a future release.
-            Use the <strong>Agent Prompt Lab</strong> to execute prompts against the live Foundry endpoint today.
+            The Foundry Orchestration Agent routes shortage reasoning through Azure AI Foundry over a private endpoint
+            with managed identity. Use the live chat console below to coordinate multi-step responses, draft escalations,
+            or compare mitigation paths. The same agent backs the floating chat assistant across business operations.
           </p>
         </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <app-agent-chat-console
+          tool="foundry-orchestrator"
+          surface="foundry-orchestration-page"
+          title="Foundry Orchestration Agent — Live Chat"
+          placeholder="Coordinate a shortage response, draft an escalation, or compare mitigation paths…"
+          emptyHint="Use this console to orchestrate multi-step shortage responses with Azure AI Foundry."
+          [suggestions]="chatSuggestions"
+        ></app-agent-chat-console>
       </ion-col>
     </ion-row>
 

@@ -3,13 +3,15 @@
     <ion-row>
       <ion-col size="12">
         <section class="glass-card header-card">
-          <p class="eyebrow">Power BI Layer</p>
-          <h1>Reports and Dashboards</h1>
+          <p class="eyebrow">Power BI Layer · Reports</p>
+          <h1>Fabric Reports</h1>
           <p>
-            Catalog of Fabric reports and dashboards published from <code>fabric/reports/</code> and
-            <code>fabric/dashboards/</code>. Each card renders a live inline preview built from the same
-            semantic model that the Fabric report visual binds to. Use <strong>Open in Power BI</strong> to
-            launch the full report in the Fabric workspace.
+            Catalog of Power BI / Fabric REPORTS published from <code>fabric/reports/</code>. Each card renders a live inline preview from the same semantic model. Use <strong>Open in Power BI</strong> for the full report in the Fabric workspace.
+          </p>
+          <p class="cross-links">
+            <a routerLink="/powerbi-dashboards">Dashboards</a>
+            <a routerLink="/powerbi-predictions">Predictions feed</a>
+            <a routerLink="/powerbi-feedback">Feedback &amp; learning</a>
           </p>
           @if (selectedPart) {
             <p class="filter-note">Active Part Filter: {{ selectedPart }}</p>
@@ -29,152 +31,78 @@
       </ion-row>
     }
 
-    @for (group of assetGroups; track group.label) {
-      <ion-row>
-        <ion-col size="12">
-          <section class="group-heading">
-            <h2>{{ group.label }}</h2>
-            <ion-chip color="primary" outline="true">{{ group.assets.length }} items</ion-chip>
-          </section>
-        </ion-col>
-      </ion-row>
+    <ion-row>
+      <ion-col size="12">
+        <section class="group-heading">
+          <h2>Fabric Reports</h2>
+          <ion-chip color="primary" outline="true">{{ assets.length }} items</ion-chip>
+        </section>
+      </ion-col>
+    </ion-row>
 
-      <ion-row>
-        @for (asset of group.assets; track asset.title; let i = $index) {
-          <ion-col size="12" sizeXl="6">
-            <ion-card class="asset-card">
-              <ion-card-header>
-                <ion-card-subtitle>{{ group.kind === 'dashboard' ? 'Fabric Dashboard' : 'Fabric Report' }} | {{ asset.category ?? 'general' }}</ion-card-subtitle>
-                <ion-card-title>{{ asset.title }}</ion-card-title>
-              </ion-card-header>
-              <ion-card-content>
-                <p class="asset-description">{{ asset.description }}</p>
+    <ion-row>
+      @for (asset of assets; track trackByAsset($index, asset)) {
+        <ion-col size="12" sizeXl="6">
+          <ion-card class="asset-card">
+            <ion-card-header>
+              <ion-card-subtitle>Fabric Report · {{ asset.category ?? 'general' }}</ion-card-subtitle>
+              <ion-card-title>{{ asset.title }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="asset-description">{{ asset.description }}</p>
 
-                <div class="metric-strip">
-                  @for (chip of metricChips(asset); track chip.label) {
-                    <div class="metric-chip">
-                      <span class="metric-label">{{ chip.label }}</span>
-                      <span class="metric-value">{{ chip.value }}</span>
-                    </div>
-                  }
-                </div>
-
-                <div class="preview-shell">
-                  <div class="preview-header">
-                    <span class="preview-eyebrow">{{ previewTitle(asset) }}</span>
-                    <ion-badge color="medium" mode="ios">Inline preview</ion-badge>
-                  </div>
-                  <div class="canvas-wrap">
-                    <canvas #assetCanvas></canvas>
-                  </div>
-                </div>
-
-                @if (asset.visualContracts && asset.visualContracts.length > 0) {
-                  <div class="visual-contracts">
-                    <h4>Visuals in this dashboard</h4>
-                    <ul>
-                      @for (vc of asset.visualContracts; track vc.title) {
-                        <li>
-                          <strong>{{ vc.title }}</strong>
-                          <span class="vc-meta">{{ vc.chartType }} | topic: {{ vc.topic || 'n/a' }}</span>
-                        </li>
-                      }
-                    </ul>
+              <div class="metric-strip">
+                @for (chip of metricChips(asset); track chip.label) {
+                  <div class="metric-chip">
+                    <span class="metric-label">{{ chip.label }}</span>
+                    <span class="metric-value">{{ chip.value }}</span>
                   </div>
                 }
+              </div>
 
-                <ion-button expand="block" fill="solid" [href]="openReportUrl(asset)" target="_blank" rel="noopener noreferrer">
-                  Open in Power BI / Fabric
-                </ion-button>
-              </ion-card-content>
-            </ion-card>
-          </ion-col>
-        }
-      </ion-row>
-    }
+              <div class="preview-shell">
+                <div class="preview-header">
+                  <span class="preview-eyebrow">{{ previewTitle(asset) }}</span>
+                  <ion-badge color="medium" mode="ios">Inline preview</ion-badge>
+                </div>
+                <div class="canvas-wrap">
+                  <canvas #assetCanvas></canvas>
+                </div>
+              </div>
 
-    @if (assetGroups.length === 0) {
+              @if (asset.visualContracts && asset.visualContracts.length > 0) {
+                <div class="visual-contracts">
+                  <h4>Visuals in this report</h4>
+                  <ul>
+                    @for (vc of asset.visualContracts; track vc.title) {
+                      <li>
+                        <strong>{{ vc.title }}</strong>
+                        <span class="vc-meta">{{ vc.chartType }} · topic: {{ vc.topic || 'n/a' }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              <ion-button expand="block" fill="solid" [href]="openReportUrl(asset)" target="_blank" rel="noopener noreferrer">
+                Open in Power BI / Fabric
+              </ion-button>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      }
+    </ion-row>
+
+    @if (assets.length === 0 && !loadError) {
       <ion-row>
         <ion-col size="12">
           <ion-card>
             <ion-card-content>
-              No Fabric reports or dashboards detected. Ensure the API has been deployed with the data payload (workflow 04 with include_data=yes).
+              No Fabric reports detected. Ensure the API has been deployed with the data payload (workflow 04 with include_data=yes).
             </ion-card-content>
           </ion-card>
         </ion-col>
       </ion-row>
     }
-
-    <ion-row>
-      <ion-col size="12" sizeXl="7">
-        <ion-card class="summary-card">
-          <ion-card-header>
-            <ion-card-subtitle>Predictions feed</ion-card-subtitle>
-            <ion-card-title>Top at-risk predictions</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <table class="summary-table">
-              <thead>
-                <tr>
-                  <th>Part</th>
-                  <th>Risk</th>
-                  <th>Forecast</th>
-                  <th>Recommendation</th>
-                  <th>Impact (days)</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of predictions.slice(0, 8); track item.partNumber) {
-                  <tr>
-                    <td><strong>{{ item.partNumber }}</strong></td>
-                    <td>{{ item.risk | number : '1.2-2' }}</td>
-                    <td>{{ item.forecastRate | number : '1.2-2' }}</td>
-                    <td>{{ item.recommendation }}</td>
-                    <td>{{ item.impactDays }}</td>
-                  </tr>
-                }
-                @if (predictions.length === 0) {
-                  <tr><td colspan="5">No predictions returned.</td></tr>
-                }
-              </tbody>
-            </table>
-          </ion-card-content>
-        </ion-card>
-      </ion-col>
-
-      <ion-col size="12" sizeXl="5">
-        <ion-card class="summary-card">
-          <ion-card-header>
-            <ion-card-subtitle>Feedback loop</ion-card-subtitle>
-            <ion-card-title>Recent precision and recall</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <table class="summary-table">
-              <thead>
-                <tr>
-                  <th>Week</th>
-                  <th>Precision</th>
-                  <th>Recall</th>
-                  <th>Approved %</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (point of feedbackPoints; track point.week) {
-                  <tr>
-                    <td><strong>{{ point.week }}</strong></td>
-                    <td>{{ point.precision | percent : '1.0-0' }}</td>
-                    <td>{{ point.recall | percent : '1.0-0' }}</td>
-                    <td>{{ point.approvedRate | percent : '1.0-0' }}</td>
-                  </tr>
-                }
-                @if (feedbackPoints.length === 0) {
-                  <tr><td colspan="4">No feedback cycle data returned.</td></tr>
-                }
-              </tbody>
-            </table>
-          </ion-card-content>
-        </ion-card>
-      </ion-col>
-    </ion-row>
   </ion-grid>
 </ion-content>

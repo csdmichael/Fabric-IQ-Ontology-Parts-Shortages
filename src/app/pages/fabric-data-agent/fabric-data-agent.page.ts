@@ -13,6 +13,7 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { cloudOutline, constructOutline, layersOutline, searchOutline, sparklesOutline } from 'ionicons/icons';
+import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
 
 interface PlannedCapability {
   readonly title: string;
@@ -33,13 +34,21 @@ interface PlannedCapability {
     IonCardTitle,
     IonCardContent,
     IonBadge,
-    IonIcon
+    IonIcon,
+    AgentChatConsoleComponent
   ],
   templateUrl: './fabric-data-agent.page.html',
   styleUrl: './fabric-data-agent.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FabricDataAgentPage {
+  protected readonly chatSuggestions: ReadonlyArray<string> = [
+    'List the top 5 open shortages by impact and root cause.',
+    'Which suppliers have the most at-risk parts this week?',
+    'Summarize today\'s shortage queue for the morning standup.',
+    'Show inventory shortfall for plant P100 vs P200 over the last 14 days.'
+  ];
+
   protected readonly plannedCapabilities: ReadonlyArray<PlannedCapability> = [
     {
       title: 'Natural Language OneLake Queries',

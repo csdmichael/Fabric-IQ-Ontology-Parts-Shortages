@@ -1,0 +1,137 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Shortages · Supplier scorecard</p>
+          <h1>Supplier Health (OTD &amp; Risk)</h1>
+          <p>On-time delivery, quality score, lead time, and open shortage count per supplier. Use this view to drive supplier business reviews and source-of-supply decisions.</p>
+          <p class="cross-links">
+            <a routerLink="/shortages-cockpit">Cockpit overview</a>
+            <a routerLink="/shortages-top-at-risk">Top at-risk</a>
+            <a routerLink="/shortages-action-queue">AI Action Queue</a>
+            <a routerLink="/shortages-by-plant">By plant</a>
+          </p>
+          <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (loadError) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card color="danger">
+            <ion-card-content>{{ loadError }}</ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="kpi-strip">
+          <article class="kpi-card">
+            <p class="kpi-label">Suppliers tracked</p>
+            <p class="kpi-value">{{ suppliers.length }}</p>
+            <p class="kpi-meta-text">In scorecard</p>
+          </article>
+          <article class="kpi-card bad">
+            <p class="kpi-label">Critical</p>
+            <p class="kpi-value">{{ criticalCount }}</p>
+            <p class="kpi-meta-text">Needs SBM action</p>
+          </article>
+          <article class="kpi-card warn">
+            <p class="kpi-label">Watch</p>
+            <p class="kpi-value">{{ watchCount }}</p>
+            <p class="kpi-meta-text">Monitor closely</p>
+          </article>
+          <article class="kpi-card good">
+            <p class="kpi-label">Healthy</p>
+            <p class="kpi-value">{{ healthyCount }}</p>
+            <p class="kpi-meta-text">Performing on plan</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">Avg OTD</p>
+            <p class="kpi-value">{{ (avgOtd * 100).toFixed(1) }}%</p>
+            <p class="kpi-meta-text">Across all suppliers</p>
+          </article>
+          <article class="kpi-card bad">
+            <p class="kpi-label">Open shortages</p>
+            <p class="kpi-value">{{ totalOpenShortages }}</p>
+            <p class="kpi-meta-text">Supplier-attributable</p>
+          </article>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>OTD per supplier</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap large">
+              <canvas #supplierCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Risk-band mix</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #riskMixCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Supplier detail</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Supplier</th>
+                    <th>OTD</th>
+                    <th>Quality</th>
+                    <th>Lead time</th>
+                    <th>Open</th>
+                    <th>Risk</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of suppliers; track trackBySupplier($index, row)) {
+                    <tr>
+                      <td><strong>{{ row.supplier }}</strong></td>
+                      <td class="num">{{ (row.otd * 100).toFixed(1) }}%</td>
+                      <td class="num">{{ (row.qualityScore * 100).toFixed(0) }}%</td>
+                      <td class="num">{{ row.leadTimeDays }}d</td>
+                      <td class="num">{{ row.openShortages }}</td>
+                      <td>
+                        <ion-badge [color]="riskBandTone(row.riskBand)">{{ row.riskBand }}</ion-badge>
+                      </td>
+                    </tr>
+                  }
+                  @if (suppliers.length === 0 && !loadError) {
+                    <tr><td colspan="6">No supplier data loaded yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

@@ -21,6 +21,7 @@ import {
   IonTextarea
 } from '@ionic/angular/standalone';
 import { AppConfigService } from '../../services/app-config.service';
+import { ChatBusService } from '../../services/chat-bus.service';
 import {
   ChatAssistantExecution,
   IntegrationDataService,
@@ -58,6 +59,7 @@ import {
 export class PromptsPage implements OnInit {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly configService: AppConfigService = inject(AppConfigService);
+  private readonly chatBus: ChatBusService = inject(ChatBusService);
 
   protected categories: ReadonlyArray<PromptCategory> = [];
   protected selectedPrompt = '';
@@ -80,6 +82,28 @@ export class PromptsPage implements OnInit {
 
   protected loadPrompt(prompt: string): void {
     this.selectedPrompt = prompt;
+  }
+
+  protected async copyPrompt(prompt: string): Promise<void> {
+    if (!prompt.trim()) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  protected runInChat(prompt: string): void {
+    if (!prompt.trim()) {
+      return;
+    }
+    this.chatBus.pushPrompt(prompt, {
+      tool: 'chat-assistant',
+      autoSend: true,
+      source: 'agent-lab'
+    });
   }
 
   protected async copySelectedPrompt(): Promise<void> {

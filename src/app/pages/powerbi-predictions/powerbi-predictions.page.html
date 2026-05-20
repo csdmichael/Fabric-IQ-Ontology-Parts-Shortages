@@ -1,0 +1,122 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Power BI Layer · Predictions</p>
+          <h1>Predictions &amp; Recommendations</h1>
+          <p>Forward-looking predictions from the risk model: per-part shortage risk, forecast rate, recommended action path, and days of impact.</p>
+          <p class="cross-links">
+            <a routerLink="/powerbi-reports">Reports</a>
+            <a routerLink="/powerbi-dashboards">Dashboards</a>
+            <a routerLink="/powerbi-feedback">Feedback &amp; learning</a>
+          </p>
+          <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (loadError) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card color="danger">
+            <ion-card-content>{{ loadError }}</ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="kpi-strip">
+          <article class="kpi-card">
+            <p class="kpi-label">Predictions</p>
+            <p class="kpi-value">{{ predictions.length }}</p>
+            <p class="kpi-meta-text">In active feed</p>
+          </article>
+          <article class="kpi-card bad">
+            <p class="kpi-label">High risk (≥80%)</p>
+            <p class="kpi-value">{{ highRiskCount }}</p>
+            <p class="kpi-meta-text">Immediate attention</p>
+          </article>
+          <article class="kpi-card warn">
+            <p class="kpi-label">Avg impact</p>
+            <p class="kpi-value">{{ avgImpactDays.toFixed(1) }}d</p>
+            <p class="kpi-meta-text">Days at risk</p>
+          </article>
+          <article class="kpi-card good">
+            <p class="kpi-label">Recommendation types</p>
+            <p class="kpi-value">{{ distinctRecommendations }}</p>
+            <p class="kpi-meta-text">Distinct paths</p>
+          </article>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Top-10 by impact (days)</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #impactCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" sizeXl="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Recommendation mix</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap medium">
+              <canvas #recCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Predictions feed</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    <th>Risk</th>
+                    <th>Forecast rate</th>
+                    <th>Recommendation</th>
+                    <th>Impact</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of predictions; track trackByPrediction($index, row)) {
+                    <tr>
+                      <td><strong>{{ row.partNumber }}</strong></td>
+                      <td><ion-badge [color]="riskTone(row.risk)">{{ percent(row.risk) }}</ion-badge></td>
+                      <td class="num">{{ percent(row.forecastRate) }}</td>
+                      <td>{{ row.recommendation }}</td>
+                      <td class="num">{{ row.impactDays }}d</td>
+                    </tr>
+                  }
+                  @if (predictions.length === 0 && !loadError) {
+                    <tr><td colspan="5">No predictions loaded yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

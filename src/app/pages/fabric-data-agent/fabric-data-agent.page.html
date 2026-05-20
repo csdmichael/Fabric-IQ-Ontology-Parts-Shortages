@@ -4,26 +4,39 @@
       <ion-col size="12">
         <section class="glass-card placeholder-hero">
           <div class="placeholder-badge-row">
-            <ion-badge color="warning">
-              <ion-icon name="construct-outline"></ion-icon>
-              Under Construction
+            <ion-badge color="success">
+              <ion-icon name="sparkles-outline"></ion-icon>
+              Live
             </ion-badge>
-            <ion-badge color="medium">Placeholder</ion-badge>
+            <ion-badge color="medium">Foundry-backed</ion-badge>
           </div>
           <h1>
             <ion-icon name="cloud-outline"></ion-icon>
             Fabric Data Agent
           </h1>
           <p class="lead">
-            The Fabric Data Agent provides natural language access to Microsoft Fabric OneLake data for
-            shortage operations, supply chain intelligence, and data-grounded decision support.
-            This agent will be integrated and fully implemented in a future release.
+            Natural language access to Microsoft Fabric OneLake data for shortage operations, supply chain
+            intelligence, and data-grounded decision support. Conversations are routed to Microsoft Foundry
+            via private endpoint and grounded with the Fabric IQ ontology system prompt.
           </p>
           <p class="construction-note">
-            This page is a placeholder. Controls, chat interface, and live data connections will
-            appear here once the Fabric Data Agent is deployed and wired to the UI.
+            Use the live chat console below to query OneLake data. You can also push prompts from the
+            <strong>Agent Prompt Lab</strong> directly into the floating chat assistant.
           </p>
         </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <app-agent-chat-console
+          tool="fabric-data-agent"
+          surface="fabric-data-agent-page"
+          title="Fabric Data Agent — Live Chat"
+          placeholder="Ask the Fabric Data Agent about shortages, suppliers, or inventory…"
+          emptyHint="Start a conversation grounded in Fabric OneLake data. Try one of the suggestions below."
+          [suggestions]="chatSuggestions"
+        ></app-agent-chat-console>
       </ion-col>
     </ion-row>
 

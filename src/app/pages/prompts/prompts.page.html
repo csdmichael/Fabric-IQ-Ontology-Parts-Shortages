@@ -59,6 +59,8 @@
                     <p>{{ prompt }}</p>
                     <div class="actions">
                       <ion-button size="small" fill="outline" (click)="loadPrompt(prompt)">Load</ion-button>
+                      <ion-button size="small" fill="outline" color="medium" (click)="copyPrompt(prompt)">Copy</ion-button>
+                      <ion-button size="small" color="primary" (click)="runInChat(prompt)">Try in Chat</ion-button>
                     </div>
                   </article>
                 }

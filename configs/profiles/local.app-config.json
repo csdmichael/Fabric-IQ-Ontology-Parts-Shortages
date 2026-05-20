@@ -34,7 +34,8 @@
       "shortageFeedback": "http://localhost:8080/shortages/feedback",
       "dataAgentPrompts": "http://localhost:8080/data-agents/prompts",
       "chatAssistant": "http://localhost:8080/agents/chat",
-      "lakehouseQuery": "http://localhost:8080/lakehouse/query"
+      "lakehouseQuery": "http://localhost:8080/lakehouse/query",
+      "agentFeedback": "http://localhost:8080/agents/feedback"
     },
     "topics": {
       "dataflowSteps": "dataflowSteps",

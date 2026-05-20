@@ -509,8 +509,10 @@ Semantic model coverage:
 - KPIs: total shortages, critical shortages, average probability, SPM approval rate, recommendation success rate
 
 ## AI Agents Layer (Foundry)
-Foundry project endpoint:
+Foundry project endpoint (live):
 - `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default`
+
+This endpoint targets the Azure AI Foundry account **`002-ai-poc-private`** in resource group **`ai-myaacoub`** (subscription `02b3a05e-eb19-4ed3-a8fa-d8a98ec1c4ec`, region `eastus2`), accessed via private endpoint **`ai-eus2-ple`** in VNet **`vnet-eus2-001`**. The previous endpoint host `002-ai-poc-mha2.services.ai.azure.com` has been retired; all UI/API/workflow configuration now points to `002-ai-poc-private.services.ai.azure.com`.
 
 Design:
 - Authentication mode: managed identity
@@ -520,28 +522,103 @@ Design:
 
 ### Agent Inventory
 
-| Agent | Status | UI Page | Description |
-|---|---|---|---|
-| Fabric Data Agent | 🚧 Under Construction | `/fabric-data-agent` | Natural language OneLake queries, shortage summarization, ontology-aware briefings |
-| Recommendation Copilot | 🚧 Under Construction | `/recommendation-copilot` | AI-ranked mitigation actions, conversational SPM approval workflow, feedback loop |
-| Foundry Orchestration Agent | Partial — infra ready | `/ai-agents` | Azure AI Foundry private endpoint runtime, managed identity RBAC; prompt execution live via Prompt Lab |
+| Agent | Tool Key | Status | UI Page | Description |
+|---|---|---|---|---|
+| Fabric Data Agent | `fabric-data-agent` | ✅ Live | `/fabric-data-agent` | Natural language OneLake queries, shortage summarization, ontology-aware briefings |
+| Recommendation Copilot | `chat-assistant` | 🚧 Under Construction | `/recommendation-copilot` | AI-ranked mitigation actions, conversational SPM approval workflow, feedback loop |
+| Foundry Orchestration Agent | `foundry-orchestrator` | ✅ Live | `/ai-agents` | Multi-step shortage response, escalation drafting, mitigation path comparison |
+| Shortage Assistant (Floating Chat) | `chat-assistant` | ✅ Live | All business pages (bottom-right) | Global Q&A companion for shortage operators |
 
 UI integration:
 - Foundry overview page: [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts)
-- Fabric Data Agent placeholder: [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts)
+- Fabric Data Agent page (live console): [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts)
 - Recommendation Copilot placeholder: [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts)
-- Prompt lab page (50 prompts, copy/edit/execute/history): [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts)
+- Prompt lab page (50 prompts, copy/edit/execute/history, push-to-chat): [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts)
 - Prompt dataset: [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json)
+- Reusable inline chat console: [src/app/components/agent-chat-console/agent-chat-console.component.ts](src/app/components/agent-chat-console/agent-chat-console.component.ts)
+- Floating chat assistant: [src/app/components/floating-chat/floating-chat.component.ts](src/app/components/floating-chat/floating-chat.component.ts)
+- Agent chat client service: [src/app/services/agent-chat.service.ts](src/app/services/agent-chat.service.ts)
+- Cross-component chat bus: [src/app/services/chat-bus.service.ts](src/app/services/chat-bus.service.ts)
 
 Agent interaction model:
-- Prompt lab supports load, edit, copy, execute, and execution history.
-- API call includes prompt, optional session identifier, model metadata, and auth mode.
-- Response contract includes assistant output with optional session and trace identifiers.
+- Prompt lab supports load, edit, copy, execute, history — and now **Try in Chat** (pushes the prompt into the floating chat assistant and auto-sends).
+- API call includes prompt, optional session identifier, model metadata, auth mode, and a `tool` key that selects the system prompt persona.
+- Response contract includes assistant output with optional session and trace identifiers and the `tool` echo.
 
 Private endpoint policy for Foundry:
 - Foundry traffic is routed through private endpoint and private DNS resolution.
 - Public network access to Foundry is disabled in runtime posture.
 - Deployment checks validate Foundry private endpoint and DNS resource presence before promotion.
+
+## AI Agents in Business Operations
+
+The business operations subsite hosts three production agent surfaces plus a floating chat companion. All three are backed by a single Azure AI Foundry deployment; each surface steers the model with a domain-specific system prompt selected by the `tool` key in `POST /api/agents/chat`.
+
+### Surfaces
+
+1. **Fabric Data Agent** (`/fabric-data-agent`) — live chat console for natural-language access to Microsoft Fabric OneLake. Uses `tool: "fabric-data-agent"`. Suggested prompts include top shortages by impact, supplier risk this week, and plant-level inventory shortfalls.
+2. **Foundry Orchestration Agent** (`/ai-agents`) — live chat console for multi-step shortage response coordination, escalation drafting, and mitigation path comparison. Uses `tool: "foundry-orchestrator"`.
+3. **Agent Prompt Lab** (`/prompts`) — 50 curated shortage intelligence prompts organized into 4 categories (Source Data, Reports/Dashboards, Prediction/Prescriptive, Feedback/Continuous Learning). Each prompt card now exposes **Load**, **Copy**, and **Try in Chat** buttons. **Try in Chat** opens the floating chat assistant, sets the prompt, and auto-sends.
+4. **Floating Chat Assistant** — a persistent launcher in the bottom-right corner of every business-operations screen (only rendered when `siteMode === 'business'`). Click to expand into a 420×640 panel that supports tool switching (Shortage Assistant / Fabric Data Agent / Foundry Orchestrator), chat history (25 turns), copy-response, and per-turn thumbs up / thumbs down feedback with an optional comment.
+
+### Feedback Loop
+
+Every agent response — in either the inline consoles or the floating chat — has a thumbs up / thumbs down control. Choosing one reveals an optional comment box; submitting calls `POST /api/agents/feedback` which appends a row to `api/data/agent-feedback-store.json` (capped at 2000 rows). Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=…&rating=…` for analysis or fine-tuning datasets.
+
+### API Contract
+
+`POST /api/agents/chat`
+
+```jsonc
+// request
+{
+  "prompt": "List the top 5 open shortages by impact and root cause.",
+  "sessionId": "optional-uuid",
+  "provider": "foundry",
+  "modelDeployment": "gpt-4.1-shortages",
+  "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+  "authMode": "managed_identity",
+  "tool": "fabric-data-agent"   // optional; defaults to "chat-assistant"
+}
+
+// response
+{
+  "response": "…assistant text…",
+  "sessionId": "uuid",
+  "traceId": "trace-id",
+  "tool": "fabric-data-agent",
+  "source": "api"               // or "fallback" if Foundry call failed
+}
+```
+
+`POST /api/agents/feedback`
+
+```jsonc
+// request
+{
+  "rating": "up" | "down",
+  "prompt": "…",
+  "response": "…",
+  "tool": "fabric-data-agent",
+  "sessionId": "uuid",
+  "traceId": "trace-id",
+  "comments": "Optional reviewer comment",
+  "surface": "fabric-data-agent-page" | "floating-chat" | "agent-lab"
+}
+
+// response — 200 OK; persisted to api/data/agent-feedback-store.json
+```
+
+### Deploy Automation
+
+The API deploy workflow ([.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml)) now pushes the Foundry endpoint and model deployment as App Settings on every run:
+
+| Setting | Source | Default |
+|---|---|---|
+| `FOUNDRY_PROJECT_ENDPOINT` | GitHub Actions variable (optional) | `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default` |
+| `FOUNDRY_MODEL_DEPLOYMENT` | GitHub Actions variable (optional) | `gpt-4.1-shortages` |
+
+RBAC requirement — the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
 
 ## Service URLs and Swagger
 Current service endpoints (from runtime config):
@@ -665,13 +742,24 @@ Contract design rules:
 The UI is separated into three subsites under the same application service and base domain, each with its own left-side menu.
 
 ### Business Portal (`/`)
-- **Shortages Operations Cockpit**
-- **Power BI Reports**
-- **Power BI Dashboards**
-- **Fabric Data Agent** *(placeholder)*
-- **Recommendation Copilot** *(placeholder)*
-- **Foundry Orchestration Agent**
-- **Agent Prompt Lab (50 prompts)**
+The Business & Operations subsite is split into priority-driven views so SBMs and planners do not need to vertically scroll a single mega-dashboard. Each page has cross-links to its siblings in the same group.
+
+- **Business & Operations**
+  - **Shortages Cockpit (overview)** — `/shortages-cockpit` — KPI strip, severity mix, 13-week trend
+  - **Top At-Risk Parts** — `/shortages-top-at-risk` — Critical / Watch / Monitor bands, top-10 by USD impact, full parts detail table
+  - **AI Action Queue** — `/shortages-action-queue` — Path distribution (expedite, substitute, transfer, escalate), 7-day throughput, success rate per path
+  - **Shortages by Plant** — `/shortages-by-plant` — Open / At-risk / Resolved per plant, exposure share donut, per-plant table
+  - **Supplier Health** — `/shortages-supplier-health` — OTD by supplier (colored by risk band), risk-band mix, supplier scorecard table
+- **Power BI**
+  - **Fabric Reports** — `/powerbi-reports` — Power BI / Fabric REPORTS only (inline previews + Open in Fabric)
+  - **Fabric Dashboards** — `/powerbi-dashboards` — Power BI / Fabric DASHBOARDS only
+  - **Predictions & Recommendations** — `/powerbi-predictions` — Predictions feed table, top-10 by impact, recommendation mix
+  - **Feedback Learning** — `/powerbi-feedback` — Weekly precision / recall / approval line chart and detail table
+- **AI Agents**
+  - **Fabric Data Agent** *(placeholder)*
+  - **Recommendation Copilot** *(placeholder)*
+  - **Foundry Orchestration Agent**
+  - **Agent Prompt Lab (50 prompts)**
 
 ### System Design and Documentation Portal (`/docs`)
 - **Home & Architecture** (architecture, solution dataflow, and machine learning algorithm tabs)

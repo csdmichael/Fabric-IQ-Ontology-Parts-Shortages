@@ -6,6 +6,10 @@ import { SiteSection } from './services/user-management.service';
 type PageKey =
   | 'home'
   | 'shortages-cockpit'
+  | 'shortages-top-at-risk'
+  | 'shortages-action-queue'
+  | 'shortages-by-plant'
+  | 'shortages-supplier-health'
   | 'data-ingestion'
   | 'feature-engineering'
   | 'model-training'
@@ -16,6 +20,9 @@ type PageKey =
   | 'visualization-layer'
   | 'feedback-learning'
   | 'powerbi-reports'
+  | 'powerbi-dashboards'
+  | 'powerbi-predictions'
+  | 'powerbi-feedback'
   | 'onelake-tables'
   | 'ontology-explorer'
   | 'prompts'
@@ -28,6 +35,14 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
   'shortages-cockpit': () =>
     import('./pages/shortages-cockpit/shortages-cockpit.page').then((module) => module.ShortagesCockpitPage),
+  'shortages-top-at-risk': () =>
+    import('./pages/shortages-top-at-risk/shortages-top-at-risk.page').then((module) => module.ShortagesTopAtRiskPage),
+  'shortages-action-queue': () =>
+    import('./pages/shortages-action-queue/shortages-action-queue.page').then((module) => module.ShortagesActionQueuePage),
+  'shortages-by-plant': () =>
+    import('./pages/shortages-by-plant/shortages-by-plant.page').then((module) => module.ShortagesByPlantPage),
+  'shortages-supplier-health': () =>
+    import('./pages/shortages-supplier-health/shortages-supplier-health.page').then((module) => module.ShortagesSupplierHealthPage),
   'data-ingestion': () =>
     import('./pages/data-ingestion/data-ingestion.page').then((module) => module.DataIngestionPage),
   'feature-engineering': () =>
@@ -47,6 +62,12 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
     import('./pages/feedback-learning/feedback-learning.page').then((module) => module.FeedbackLearningPage),
   'powerbi-reports': () =>
     import('./pages/powerbi-reports/powerbi-reports.page').then((module) => module.PowerBiReportsPage),
+  'powerbi-dashboards': () =>
+    import('./pages/powerbi-dashboards/powerbi-dashboards.page').then((module) => module.PowerBiDashboardsPage),
+  'powerbi-predictions': () =>
+    import('./pages/powerbi-predictions/powerbi-predictions.page').then((module) => module.PowerBiPredictionsPage),
+  'powerbi-feedback': () =>
+    import('./pages/powerbi-feedback/powerbi-feedback.page').then((module) => module.PowerBiFeedbackPage),
   'onelake-tables': () =>
     import('./pages/data-sources/onelake-tables.page').then((module) => module.OneLakeTablesPage),
   'ontology-explorer': () =>
@@ -92,7 +113,14 @@ export const routes: Routes = [
     pathMatch: 'full'
   },
   createRoute('shortages-cockpit', 'shortages-cockpit', 'business'),
+  createRoute('shortages-top-at-risk', 'shortages-top-at-risk', 'business'),
+  createRoute('shortages-action-queue', 'shortages-action-queue', 'business'),
+  createRoute('shortages-by-plant', 'shortages-by-plant', 'business'),
+  createRoute('shortages-supplier-health', 'shortages-supplier-health', 'business'),
   createRoute('powerbi-reports', 'powerbi-reports', 'business'),
+  createRoute('powerbi-dashboards', 'powerbi-dashboards', 'business'),
+  createRoute('powerbi-predictions', 'powerbi-predictions', 'business'),
+  createRoute('powerbi-feedback', 'powerbi-feedback', 'business'),
   createRoute('ai-agents', 'ai-agents', 'business'),
   createRoute('fabric-data-agent', 'fabric-data-agent', 'business'),
   createRoute('recommendation-copilot', 'recommendation-copilot', 'business'),

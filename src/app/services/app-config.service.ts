@@ -30,6 +30,7 @@ export interface RuntimeConfig {
       readonly dataAgentPrompts: string;
       readonly chatAssistant: string;
       readonly lakehouseQuery: string;
+      readonly agentFeedback?: string;
     };
     readonly topics?: {
       readonly dataflowSteps?: string;

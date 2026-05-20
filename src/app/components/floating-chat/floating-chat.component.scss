@@ -1,0 +1,291 @@
+:host {
+  display: contents;
+}
+
+.fc-root {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.fc-launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #1f6feb, #6f3df0);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(31, 111, 235, 0.45);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+
+  ion-icon {
+    font-size: 20px;
+  }
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 18px 38px rgba(31, 111, 235, 0.55);
+  }
+}
+
+.fc-launcher-label {
+  white-space: nowrap;
+}
+
+.fc-panel {
+  width: min(420px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 120px));
+  background: var(--ion-background-color, #fff);
+  color: var(--ion-text-color, #1c1c1c);
+  border-radius: 18px;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #1f6feb, #6f3df0);
+  color: #fff;
+}
+
+.fc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+
+  ion-icon {
+    font-size: 20px;
+  }
+}
+
+.fc-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fc-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  ion-icon {
+    font-size: 18px;
+  }
+
+  &.fc-active-up {
+    color: #2ecc71;
+  }
+
+  &.fc-active-down {
+    color: #e74c3c;
+  }
+}
+
+.fc-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(31, 111, 235, 0.05);
+}
+
+.fc-tool-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.fc-tool-select {
+  flex: 1;
+  background: var(--ion-background-color, #fff);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.fc-history {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.fc-empty {
+  padding: 20px;
+  text-align: center;
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+
+  p {
+    margin: 4px 0;
+  }
+}
+
+.fc-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-bubble {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  word-wrap: break-word;
+
+  p {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    opacity: 0.65;
+  }
+}
+
+.fc-bubble-user {
+  align-self: flex-end;
+  max-width: 92%;
+  background: #1f6feb;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.fc-bubble-agent {
+  align-self: flex-start;
+  max-width: 96%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom-left-radius: 4px;
+}
+
+.fc-agent-meta {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+
+  ion-badge {
+    font-size: 10px;
+  }
+}
+
+.fc-agent-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.fc-feedback-form {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  ion-textarea {
+    --background: rgba(0, 0, 0, 0.04);
+    --padding-start: 8px;
+    --padding-end: 8px;
+    border-radius: 8px;
+  }
+}
+
+.fc-feedback-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.fc-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: var(--ion-background-color, #fff);
+
+  ion-textarea {
+    flex: 1;
+    --background: rgba(0, 0, 0, 0.04);
+    --padding-start: 10px;
+    --padding-end: 10px;
+    border-radius: 10px;
+  }
+
+  ion-button {
+    --padding-start: 10px;
+    --padding-end: 10px;
+    height: 40px;
+  }
+}
+
+// Dark theme polish: match Ionic dark vars when in dark mode.
+@media (prefers-color-scheme: dark) {
+  .fc-bubble-agent {
+    background: rgba(40, 40, 50, 0.96);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #eaeaea;
+  }
+
+  .fc-history {
+    background: rgba(0, 0, 0, 0.18);
+  }
+
+  .fc-tool-select {
+    background: rgba(40, 40, 50, 0.96);
+    color: #eaeaea;
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+}

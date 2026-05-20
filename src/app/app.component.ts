@@ -48,6 +48,7 @@ import {
 import { AuthService } from './services/auth.service';
 import { AppConfigService } from './services/app-config.service';
 import { SiteSection, UserManagementService } from './services/user-management.service';
+import { FloatingChatComponent } from './components/floating-chat/floating-chat.component';
 
 interface NavSection {
   readonly title: string;
@@ -82,7 +83,8 @@ type SiteMode = 'business' | 'docs' | 'admin';
     IonMenuButton,
     IonFooter,
     IonChip,
-    IonButton
+    IonButton,
+    FloatingChatComponent
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
@@ -113,6 +115,9 @@ export class AppComponent {
 
   private readonly _currentUrl = signal(this.router.url);
   protected readonly showAppChrome = computed(() => !this.isAuthRoute(this._currentUrl()));
+  protected readonly showFloatingChat = computed(
+    () => this.showAppChrome() && this.getSiteMode(this._currentUrl()) === 'business'
+  );
 
   protected onLogout(): void {
     this.authService.logout();
@@ -126,9 +131,20 @@ export class AppComponent {
     {
       title: 'Business & Operations',
       items: [
-        { label: 'Shortages Cockpit', path: '/shortages-cockpit', icon: 'pulse-outline' },
-        { label: 'Power BI Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
-        { label: 'Power BI Dashboards', path: '/powerbi-reports', icon: 'analytics-sharp' }
+        { label: 'Shortages Cockpit (overview)', path: '/shortages-cockpit', icon: 'pulse-outline' },
+        { label: 'Top At-Risk Parts', path: '/shortages-top-at-risk', icon: 'warning-outline' },
+        { label: 'AI Action Queue', path: '/shortages-action-queue', icon: 'flash-outline' },
+        { label: 'Shortages by Plant', path: '/shortages-by-plant', icon: 'business-outline' },
+        { label: 'Supplier Health', path: '/shortages-supplier-health', icon: 'people-outline' }
+      ]
+    },
+    {
+      title: 'Power BI',
+      items: [
+        { label: 'Fabric Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
+        { label: 'Fabric Dashboards', path: '/powerbi-dashboards', icon: 'analytics-sharp' },
+        { label: 'Predictions & Recommendations', path: '/powerbi-predictions', icon: 'bulb-outline' },
+        { label: 'Feedback Learning', path: '/powerbi-feedback', icon: 'infinite-outline' }
       ]
     },
     {
