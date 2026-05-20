@@ -159,15 +159,15 @@ export class AuthService {
   async beginEntraLogin(email: string | null, returnUrl: string): Promise<void> {
     const auth = this.requireAuthConfig();
     let meta: AuthMetaResponse | null = null;
-    let uiClientId = auth.uiClientId;
-    let authority = auth.authority;
-    let scopes = [...auth.scopes];
+    let uiClientId = this.cleanAuthValue(auth.uiClientId);
+    let authority = this.cleanAuthValue(auth.authority);
+    let scopes = this.cleanAuthScopes(auth.scopes);
     try {
       meta = await this.getAuthMeta();
-      uiClientId = uiClientId || meta.uiClientId;
-      authority = authority || meta.authority;
+      uiClientId = uiClientId || this.cleanAuthValue(meta.uiClientId);
+      authority = authority || this.cleanAuthValue(meta.authority);
       if (!scopes.length) {
-        scopes = [...meta.scopes];
+        scopes = this.cleanAuthScopes(meta.scopes);
       }
     } catch {
       // Meta is best-effort; rely on config values when API is unreachable.
@@ -220,18 +220,23 @@ export class AuthService {
     }
     sessionStorage.removeItem(PKCE_STORAGE_KEY);
 
-    let uiClientId = auth.uiClientId;
-    let authority = auth.authority;
-    let scopes = [...auth.scopes];
+    let uiClientId = this.cleanAuthValue(auth.uiClientId);
+    let authority = this.cleanAuthValue(auth.authority);
+    let scopes = this.cleanAuthScopes(auth.scopes);
     try {
       const meta = await this.getAuthMeta();
-      uiClientId = uiClientId || meta.uiClientId;
-      authority = authority || meta.authority;
+      uiClientId = uiClientId || this.cleanAuthValue(meta.uiClientId);
+      authority = authority || this.cleanAuthValue(meta.authority);
       if (!scopes.length) {
-        scopes = [...meta.scopes];
+        scopes = this.cleanAuthScopes(meta.scopes);
       }
     } catch {
       // ignore — fall back to config
+    }
+    if (!uiClientId || !authority || scopes.length === 0) {
+      throw new Error(
+        'Microsoft Entra ID sign-in is not yet configured. Run scripts/bootstrap_entra_auth.ps1 to create the app registrations and populate auth config.'
+      );
     }
 
     const body = new URLSearchParams({
@@ -372,6 +377,32 @@ export class AuthService {
 
   private trimSlash(value: string): string {
     return value.endsWith('/') ? value.slice(0, -1) : value;
+  }
+
+  /**
+   * Treat placeholder/sentinel auth values (empty, "-", "placeholder", etc.) as unset
+   * so callers fall back to /auth/meta instead of building broken Entra URLs.
+   */
+  private cleanAuthValue(value: string | null | undefined): string {
+    if (value === null || value === undefined) {
+      return '';
+    }
+    const trimmed = String(value).trim();
+    if (!trimmed) {
+      return '';
+    }
+    const placeholders = new Set(['-', '--', 'none', 'null', 'undefined', 'placeholder', 'tbd', 'todo']);
+    if (placeholders.has(trimmed.toLowerCase())) {
+      return '';
+    }
+    return trimmed;
+  }
+
+  private cleanAuthScopes(scopes: ReadonlyArray<string> | null | undefined): string[] {
+    if (!scopes || !scopes.length) {
+      return [];
+    }
+    return scopes.map((s) => this.cleanAuthValue(s)).filter((s) => s.length > 0);
   }
 
   private nowSeconds(): number {
