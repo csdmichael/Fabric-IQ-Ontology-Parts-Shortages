@@ -118,6 +118,12 @@ jobs:
           uvicorn api.main:app --host 127.0.0.1 --port 8080 > /tmp/fabric-iq-api.log 2>&1 &
           API_PID=$!
 
+          dump_log() {
+            echo "=== uvicorn /tmp/fabric-iq-api.log ==="
+            cat /tmp/fabric-iq-api.log || true
+            echo "=== end log ==="
+          }
+
           cleanup() {
             if ps -p "$API_PID" > /dev/null 2>&1; then
               kill "$API_PID"
@@ -125,7 +131,10 @@ jobs:
           }
           trap cleanup EXIT
 
-          python scripts/api_smoke_test.py --base-url http://127.0.0.1:8080
+          if ! python scripts/api_smoke_test.py --base-url http://127.0.0.1:8080; then
+            dump_log
+            exit 1
+          fi
 
       - name: Resolve deployed integration endpoints
         id: deployed-endpoints

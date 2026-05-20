@@ -333,17 +333,26 @@ jobs:
           # after the CLI returns non-zero. Only fail if Kudu also reports the deployment
           # as failed.
           deployment_succeeded() {
-            local status
-            status="$(az webapp deployment list-publishing-credentials \
-              --name "$APP_NAME" --resource-group "$RG_NAME" --query publishingUserName -o tsv 2>/dev/null || true)"
             # Use ARM-bearer-authenticated REST call rather than the publishing creds (which
             # require basicAuth, often disabled on hardened sites).
             local token
             token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
-            local body
-            body="$(curl -sS --max-time 20 -H "Authorization: Bearer ${token}" \
-              "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
-            # Kudu returns status:4 for success, 3 for failure.
+            # Retry the Kudu deployments list — the SCM gateway can return 504 or HTML
+            # during the same overload window that caused the CLI to time out.
+            local body=""
+            local probe_attempt
+            for probe_attempt in 1 2 3 4 5 6; do
+              body="$(curl -sS --max-time 30 -H "Authorization: Bearer ${token}" \
+                "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
+              # Quick check: body starts with '[' and contains "status"
+              if printf '%s' "$body" | head -c 1 | grep -q '\['; then
+                break
+              fi
+              echo "Kudu deployments probe attempt ${probe_attempt} returned non-JSON; retrying in 15s..."
+              sleep 15
+            done
+            # Kudu returns status:4 for success, 3 for failure. If we never got valid
+            # JSON, treat as "unknown" -> failure (caller's `|| echo fail` will kick in).
             echo "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('ok' if d and d[0].get('status')==4 else 'fail')"
           }
 
