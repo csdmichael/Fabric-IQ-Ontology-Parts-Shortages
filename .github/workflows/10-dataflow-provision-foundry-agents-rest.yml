@@ -104,7 +104,7 @@ jobs:
           for role in "${roles[@]}"; do
             for target_scope in "${scopes[@]}"; do
               echo "Ensuring role '${role}' on scope '${target_scope}'..."
-              az role assignment create \
+              timeout 30s az role assignment create \
                 --assignee "${principal_client_id}" \
                 --assignee-principal-type ServicePrincipal \
                 --role "${role}" \
