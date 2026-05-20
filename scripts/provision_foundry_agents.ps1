@@ -52,7 +52,7 @@ function Get-AgentExists {
   )
 
   foreach ($apiVersion in $apiVersions) {
-    $uri = "$normalizedEndpoint/agents/$AgentName?api-version=$apiVersion"
+    $uri = "$normalizedEndpoint/agents/${AgentName}?api-version=$apiVersion"
     try {
       Invoke-WebRequest \
         -Method GET \
