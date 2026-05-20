@@ -761,6 +761,33 @@ The Business & Operations subsite is split into priority-driven views so SBMs an
   - **Foundry Orchestration Agent**
   - **Agent Prompt Lab (50 prompts)**
 
+#### MVP Objectives & Persona Coverage
+
+The Business Portal was scoped against the three Lam-defined MVP objectives:
+
+1. **Shortage severity prediction** for all active shortages 8 weeks to launch with a likelihood-to-persist through to launch — lets Lam teams focus only on high-risk shortages.
+2. **Resolution-likelihood prediction** per shortage-clearing event (expedite, substitute, transfer, escalate, alternate source) — lets Lam teams pick the path most likely to clear each shortage.
+3. **Agentic actioning** — a set of agents that can automate or assist the chosen mitigation path.
+
+The four Lam personas observed today are: **Factory Support**, **SBM / Procurement**, **Network Planners**, **Order Fulfillment**, plus **Operations Leadership** consuming roll-ups.
+
+| Page | Primary persona(s) | MVP objective served | Replaces / removes |
+| --- | --- | --- | --- |
+| Shortages Cockpit (overview) | All 5 roles | Unified shortage signal across all three MVPs | Daily MAST/HTL spreadsheet roll-up |
+| Top At-Risk Parts | Factory Support, SBM | **MVP-1** Severity prediction (8-wk to launch, likelihood-to-persist) | Hand-marked Excel triage in HTL |
+| AI Action Queue | SBM, Network Planners, Order Fulfillment | **MVP-2** Resolution likelihood per clearing event + **MVP-3** Agent automation | Verbal HTL decisions on which path to try |
+| Shortages by Plant | Network Planners, Factory Support | **MVP-1** Severity prediction at plant scope | Plant-by-plant Kinaxis triage outside HTL |
+| Supplier Health | SBM / Procurement | **MVP-2** Resolution likelihood (supplier-side path) | One-off supplier outreach + dashboard checks |
+| Fabric Reports | Order Fulfillment, Analysts | All three (tabular / paginated detail) | Manual report stitching |
+| Fabric Dashboards | Operations Leadership, SBM | **MVP-1** + **MVP-2** (visual roll-ups) | Static PowerPoint for Friday exec review |
+| Predictions & Recommendations | Network Planners, SBM, ML team | **MVP-1** + **MVP-2** combined feed | Spreadsheet-based prioritization |
+| Feedback Learning | ML / Data Science, Leadership | Continuous learning loop on all three MVPs | No closed loop today |
+| Fabric Data Agent | All roles | **MVP-3** NL queries on OneLake | Ad-hoc analyst SQL requests |
+| Recommendation Copilot | SBM, Factory Support | **MVP-3** Conversational mitigation approval | Email/chat approval threads |
+| Foundry Orchestration Agent | All roles | **MVP-3** Multi-step automated execution | Manual ticket creation per mitigation step |
+
+Every Business Portal page renders this context inline (the **"For:"** chips and MVP objective tags directly under the page title) so the operator never has to consult external docs to understand who the report is for or which MVP goal it serves.
+
 ### System Design and Documentation Portal (`/docs`)
 - **Home & Architecture** (architecture, solution dataflow, and machine learning algorithm tabs)
 - **OneLake Tables** (technical data catalog and drill-through)

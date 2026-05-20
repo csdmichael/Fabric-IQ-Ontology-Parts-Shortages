@@ -379,7 +379,7 @@ The API web app's system-assigned managed identity must hold the
 
 
 ================================================================================
-PROMPT FB1 — Split Shortages Cockpit and Power BI pages into focused subpages
+PROMPT FB1 ï¿½ Split Shortages Cockpit and Power BI pages into focused subpages
 ================================================================================
 
 Goal:
@@ -412,7 +412,7 @@ Implementation requirements:
   Business & Operations, Power BI, AI Agents, Portals.
 
 ================================================================================
-PROMPT FB2 — Switch Foundry endpoint to 002-ai-poc-private (private endpoint)
+PROMPT FB2 ï¿½ Switch Foundry endpoint to 002-ai-poc-private (private endpoint)
 ================================================================================
 
 Background:
@@ -445,3 +445,26 @@ After deploying workflow 04 with the new endpoint, the API web app must still ho
 returns the graceful fallback (source=fallback). The managed identity is already
 in place because the previous account used the same UAMI.
 
+
+
+-----
+PROMPT FB3
+Review attached PPT for different user personnas, mvp requirements. Make sure that the business operations subsite has reports & agents to achieve the mvp objectives which are:
+  - Shortage severity prediction for all active shortages 8 weeks to launch with a likelihood to persist week 1 to Launch â€” Helps Lam teams to focus their efforts on only high-risk shortages.
+  - Predict likelihood of resolving open shortages with one or combination of multiple shortage clearing events (expedite, substitute, transfer, escalate, alternate source) â€” Helps Lam teams to focus on targeted efforts that has higher likelihood of resolving each shortage.
+  - Create a set of agents that can automate actioning on the shortage resolutions.
+In each report, explain its use, which user personna it helps. Also update readme and prompts txt accordingly.
+
+WHAT THE AGENT DID
+  - Added a `.persona-card` SCSS block to `src/app/pages/_shared/shortages-shared.scss` (persona chips + MVP-objective tags + one-line "use" description).
+  - Added an inline persona card to every Business Portal page header (5 shortages pages + 4 powerbi pages = 9 pages total). Each card lists the persona(s) the page helps and the MVP objective(s) it serves.
+  - Persona-to-MVP mapping used (4 Lam personas + leadership):
+      * Factory Support
+      * SBM / Procurement
+      * Network Planners
+      * Order Fulfillment
+      * Operations Leadership
+  - README.md gained a new "MVP Objectives & Persona Coverage" sub-section under Business Portal with the full persona/MVP matrix table (12 rows).
+  - The three MVP objectives are surfaced verbatim in the README to make the trace from PPT requirement -> deployed report explicit.
+  - No new data plumbing; all pages reuse the existing IntegrationDataService methods.
+-----
