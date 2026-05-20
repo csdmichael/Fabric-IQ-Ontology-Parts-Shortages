@@ -86,15 +86,34 @@ jobs:
             exit 1
           fi
 
-          echo "Ensuring Cognitive Services OpenAI User role assignment on Foundry project scope..."
-          az role assignment create \
-            --assignee-object-id "${principal_object_id}" \
-            --assignee-principal-type ServicePrincipal \
-            --role "Cognitive Services OpenAI User" \
-            --scope "${scope}" >/dev/null || true
+          parent_scope="${scope}"
+          if [[ "${scope}" == *"/projects/"* ]]; then
+            parent_scope="${scope%%/projects/*}"
+          fi
+
+          scopes=("${scope}")
+          if [ -n "${parent_scope}" ] && [ "${parent_scope}" != "${scope}" ]; then
+            scopes+=("${parent_scope}")
+          fi
+
+          roles=(
+            "Cognitive Services OpenAI User"
+            "Cognitive Services User"
+          )
+
+          for role in "${roles[@]}"; do
+            for target_scope in "${scopes[@]}"; do
+              echo "Ensuring role '${role}' on scope '${target_scope}'..."
+              az role assignment create \
+                --assignee-object-id "${principal_object_id}" \
+                --assignee-principal-type ServicePrincipal \
+                --role "${role}" \
+                --scope "${target_scope}" >/dev/null || true
+            done
+          done
 
           # Role assignments can take a short time to propagate to data plane authorization.
-          sleep 20
+          sleep 30
 
       - name: Provision Foundry agents via direct REST
         shell: pwsh
