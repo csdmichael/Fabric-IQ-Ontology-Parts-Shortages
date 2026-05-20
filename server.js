@@ -26,7 +26,33 @@ const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
-const API_TARGET = process.env.API_PRIVATE_FQDN || process.env.API_BASE_URL || '';
+
+// Resolve the proxy target and validate it. We have repeatedly hit cases where
+// CI accidentally sets API_PRIVATE_FQDN to the literal string "-" (used as a
+// placeholder when the GitHub secret is unset) or to a bare hostname without a
+// scheme. http-proxy-middleware crashes deep in requires-port with a cryptic
+// "Cannot read properties of null (reading 'split')" when the target lacks a
+// valid http(s)://host. Treat such values as "no proxy configured" so the SPA
+// still loads and we surface a clean 502 instead of a 500 stack trace.
+function resolveApiTarget() {
+  const raw = (process.env.API_PRIVATE_FQDN || process.env.API_BASE_URL || '').trim();
+  if (!raw || raw === '-' || raw === 'null' || raw === 'undefined') {
+    return '';
+  }
+  try {
+    const u = new URL(raw);
+    if (!/^https?:$/.test(u.protocol) || !u.host) {
+      console.warn(`[fabriciq-ui] WARNING: API target "${raw}" has no usable host/scheme — ignoring.`);
+      return '';
+    }
+    return raw.replace(/\/$/, '');
+  } catch (err) {
+    console.warn(`[fabriciq-ui] WARNING: API target "${raw}" is not a valid URL (${err.message}) — ignoring.`);
+    return '';
+  }
+}
+
+const API_TARGET = resolveApiTarget();
 
 // Resolve the static directory. Search common locations so the same server.js
 // works both locally (after `npm run build`) and on Azure App Service (where

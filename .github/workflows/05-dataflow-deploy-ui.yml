@@ -163,12 +163,22 @@ jobs:
           # GitHub secret is unset or empty (server.js skips registering /api/* proxy when this
           # is empty, which makes the SPA fallback serve index.html for every /api/* GET and
           # breaks the role guard's GET /api/users/me — symptom: post-Entra redirect to /login).
+          # Treat "-", "null", and "undefined" as unset; these placeholder values crash
+          # http-proxy-middleware with "Cannot read properties of null (reading 'split')"
+          # when interpreted as a URL.
           settings_args=(SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITE_NODE_DEFAULT_VERSION=~20)
-          if [ -n "${API_PRIVATE_FQDN:-}" ]; then
-            settings_args+=("API_PRIVATE_FQDN=${API_PRIVATE_FQDN}")
-          else
-            echo "::warning::API_PRIVATE_FQDN secret is empty/unset — leaving existing App Service value untouched."
-          fi
+          api_fqdn="${API_PRIVATE_FQDN:-}"
+          case "$api_fqdn" in
+            ""|"-"|"null"|"undefined")
+              echo "::warning::API_PRIVATE_FQDN secret is empty/placeholder ('${api_fqdn}') — leaving existing App Service value untouched."
+              ;;
+            http://*|https://*)
+              settings_args+=("API_PRIVATE_FQDN=${api_fqdn}")
+              ;;
+            *)
+              echo "::warning::API_PRIVATE_FQDN secret '${api_fqdn}' is missing scheme (http(s)://) — leaving existing App Service value untouched."
+              ;;
+          esac
           az webapp config appsettings set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
