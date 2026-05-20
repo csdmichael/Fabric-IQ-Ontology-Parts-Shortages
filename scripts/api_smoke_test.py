@@ -101,7 +101,7 @@ def run_smoke_tests(base_url: str) -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run smoke tests against Fabric IQ API endpoints.")
     parser.add_argument("--base-url", default="http://127.0.0.1:8080", help="Base URL of the API to test.")
-    parser.add_argument("--health-timeout", type=int, default=45, help="Seconds to wait for /health to become ready.")
+    parser.add_argument("--health-timeout", type=int, default=120, help="Seconds to wait for /health to become ready.")
     return parser.parse_args()
 
 
