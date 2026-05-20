@@ -40,6 +40,44 @@ export interface UserUpdatePayload {
   readonly provider?: string;
 }
 
+export interface RoleMigrationPayload {
+  readonly targetRole: Extract<UserRole, 'app_owner' | 'admin'>;
+  readonly reason?: string;
+}
+
+export interface RoleMigrationResult {
+  readonly email: string;
+  readonly previousRole: UserRole;
+  readonly newRole: UserRole;
+  readonly auditId: string;
+  readonly changedBy: string;
+  readonly changedAtUtc: string;
+}
+
+export interface RoleAuditEntry {
+  readonly auditId: string;
+  readonly email: string;
+  readonly name: string;
+  readonly previousRole: UserRole;
+  readonly newRole: UserRole;
+  readonly reason: string;
+  readonly changedBy: string;
+  readonly changedAtUtc: string;
+}
+
+export interface AgentConnectivityStatus {
+  readonly checkedAtUtc: string;
+  readonly foundryProjectEndpoint: string;
+  readonly modelDeployment: string;
+  readonly authMode: string;
+  readonly foundryReachable: boolean;
+  readonly endpointStatusCode?: number | null;
+  readonly modelDeploymentConfigured: boolean;
+  readonly authModeValid: boolean;
+  readonly authCredentialConfigured: boolean;
+  readonly issues: ReadonlyArray<string>;
+}
+
 const ROLE_LABELS: Record<UserRole, string> = {
   app_owner: 'App Owner',
   admin: 'Admin',
@@ -155,6 +193,23 @@ export class UserManagementService {
     errors: ReadonlyArray<{ email: string; error: string }>;
   }> {
     return this.request('POST', '/users/seed');
+  }
+
+  async migrateRole(email: string, payload: RoleMigrationPayload): Promise<RoleMigrationResult> {
+    return this.request<RoleMigrationResult>(
+      'POST',
+      `/users/${encodeURIComponent(email)}/migrate-role`,
+      payload
+    );
+  }
+
+  async listRoleAudit(limit = 100): Promise<ReadonlyArray<RoleAuditEntry>> {
+    const safeLimit = Math.max(1, Math.min(500, limit));
+    return this.request<RoleAuditEntry[]>('GET', `/users/role-audit?limit=${safeLimit}`);
+  }
+
+  async getAgentConnectivityStatus(): Promise<AgentConnectivityStatus> {
+    return this.request<AgentConnectivityStatus>('GET', '/agents/status');
   }
 
   private async request<T>(

@@ -57,7 +57,7 @@ export class ShortagesActionQueuePage implements OnInit, AfterViewInit, OnDestro
   protected actionMix: ReadonlyArray<ActionMixQueueRow> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('actionCanvas') private actionCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('throughputCanvas') private throughputCanvas?: ElementRef<HTMLCanvasElement>;
 

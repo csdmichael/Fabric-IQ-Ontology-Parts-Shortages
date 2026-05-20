@@ -1,0 +1,87 @@
+name: 10 - Dataflow Provision Foundry Agents (REST)
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_endpoint:
+        description: Foundry project endpoint (optional override)
+        required: false
+        type: string
+      model_deployment:
+        description: Foundry model deployment name (optional override)
+        required: false
+        type: string
+      what_if_only:
+        description: Preview only (no REST mutations)
+        required: false
+        default: false
+        type: boolean
+      fail_on_error:
+        description: Fail workflow if any agent provisioning call fails
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches:
+      - main
+    paths:
+      - scripts/provision_foundry_agents.ps1
+      - .github/workflows/10-dataflow-provision-foundry-agents-rest.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  provision-foundry-agents-rest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve Foundry parameters
+        id: resolve
+        shell: pwsh
+        run: |
+          $projectEndpoint = '${{ inputs.project_endpoint }}'
+          if ([string]::IsNullOrWhiteSpace($projectEndpoint)) {
+            $projectEndpoint = '${{ vars.FOUNDRY_PROJECT_ENDPOINT }}'
+          }
+          if ([string]::IsNullOrWhiteSpace($projectEndpoint)) {
+            $projectEndpoint = 'https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default'
+          }
+
+          $modelDeployment = '${{ inputs.model_deployment }}'
+          if ([string]::IsNullOrWhiteSpace($modelDeployment)) {
+            $modelDeployment = '${{ vars.FOUNDRY_MODEL_DEPLOYMENT }}'
+          }
+          if ([string]::IsNullOrWhiteSpace($modelDeployment)) {
+            $modelDeployment = 'gpt-4.1-shortages'
+          }
+
+          "projectEndpoint=$projectEndpoint" >> $env:GITHUB_OUTPUT
+          "modelDeployment=$modelDeployment" >> $env:GITHUB_OUTPUT
+
+      - name: Provision Foundry agents via direct REST
+        shell: pwsh
+        run: |
+          $arguments = @(
+            '-ProjectEndpoint', '${{ steps.resolve.outputs.projectEndpoint }}',
+            '-ModelDeployment', '${{ steps.resolve.outputs.modelDeployment }}'
+          )
+
+          if ('${{ inputs.what_if_only }}' -eq 'true') {
+            $arguments += '-WhatIfOnly'
+          }
+          if ('${{ inputs.fail_on_error }}' -eq 'true') {
+            $arguments += '-FailOnError'
+          }
+
+          & ./scripts/provision_foundry_agents.ps1 @arguments

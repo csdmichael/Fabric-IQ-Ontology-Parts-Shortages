@@ -28,8 +28,14 @@ a role via the Admin → Users page.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import threading
+from datetime import UTC, datetime
+from pathlib import Path as SysPath
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, EmailStr, Field
@@ -101,6 +107,31 @@ class SeedSummary(BaseModel):
     timestamp: str
 
 
+class RoleMigrationRequest(BaseModel):
+    targetRole: str = Field(..., description="Target role: app_owner or admin")
+    reason: str | None = Field(default=None, max_length=400)
+
+
+class RoleMigrationResponse(BaseModel):
+    email: str
+    previousRole: str
+    newRole: str
+    auditId: str
+    changedBy: str
+    changedAtUtc: str
+
+
+class RoleAuditEntry(BaseModel):
+    auditId: str
+    email: str
+    name: str
+    previousRole: str
+    newRole: str
+    reason: str
+    changedBy: str
+    changedAtUtc: str
+
+
 # ---------------------------------------------------------------------------
 # Role helpers
 # ---------------------------------------------------------------------------
@@ -118,6 +149,46 @@ SECTIONS_BY_ROLE: dict[str, list[str]] = {
 
 def role_sections(role: str) -> list[str]:
     return list(SECTIONS_BY_ROLE.get(role, []))
+
+
+_ROLE_AUDIT_LOCK = threading.Lock()
+
+
+def _resolve_repo_root() -> SysPath:
+    here = SysPath(__file__).resolve()
+    env_root = os.getenv("FABRICIQ_DATA_ROOT", "").strip()
+    if env_root:
+        return SysPath(env_root).resolve()
+    if here.parent.name == "api":
+        return here.parents[1]
+    return here.parent
+
+
+def _role_audit_store_path() -> SysPath:
+    return _resolve_repo_root() / "api" / "data" / "users-role-audit-log.json"
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _read_role_audit() -> list[dict[str, Any]]:
+    path = _role_audit_store_path()
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return [item for item in data if isinstance(item, dict)]
+    except (OSError, json.JSONDecodeError):
+        return []
+    return []
+
+
+def _write_role_audit(entries: list[dict[str, Any]]) -> None:
+    path = _role_audit_store_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
 
 
 def _require_admin(user: AuthUser = Depends(get_current_user)) -> AuthUser:
@@ -281,6 +352,81 @@ def remove_user(
 def seed_users(_owner: AuthUser = Depends(_require_app_owner)) -> SeedSummary:
     summary = ensure_seed_users()
     return SeedSummary(**summary)
+
+
+@router.post("/{email}/migrate-role", response_model=RoleMigrationResponse)
+def migrate_role(
+    body: RoleMigrationRequest,
+    email: str = Path(..., min_length=3),
+    owner: AuthUser = Depends(_require_app_owner),
+) -> RoleMigrationResponse:
+    target = body.targetRole.strip().lower().replace("-", "_")
+    if target not in {"app_owner", "admin"}:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "targetRole must be 'app_owner' or 'admin'.")
+
+    existing = get_user_by_email(email)
+    if existing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
+
+    current_role = str(existing.get("role", "")).strip().lower()
+    if current_role not in {"app_owner", "admin"}:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Role migration is only supported between app_owner and admin.",
+        )
+    if current_role == target:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"User is already '{target}'.")
+
+    if current_role == "app_owner" and target == "admin":
+        app_owner_count = sum(
+            1 for item in list_users() if str(item.get("role", "")).strip().lower() == "app_owner"
+        )
+        if app_owner_count <= 1:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Cannot demote the last remaining app owner.",
+            )
+
+    updated = update_user(email=email, role=target)
+    if updated is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
+
+    changed_at = _utc_now_iso()
+    audit_row = {
+        "auditId": uuid4().hex,
+        "email": str(updated.get("email", "")).lower(),
+        "name": str(updated.get("name", "")),
+        "previousRole": current_role,
+        "newRole": target,
+        "reason": (body.reason or f"One-click migration by {owner.email}").strip(),
+        "changedBy": owner.email,
+        "changedAtUtc": changed_at,
+    }
+    with _ROLE_AUDIT_LOCK:
+        entries = _read_role_audit()
+        entries.insert(0, audit_row)
+        if len(entries) > 5000:
+            entries = entries[:5000]
+        _write_role_audit(entries)
+
+    return RoleMigrationResponse(
+        email=audit_row["email"],
+        previousRole=audit_row["previousRole"],
+        newRole=audit_row["newRole"],
+        auditId=audit_row["auditId"],
+        changedBy=audit_row["changedBy"],
+        changedAtUtc=audit_row["changedAtUtc"],
+    )
+
+
+@router.get("/role-audit", response_model=list[RoleAuditEntry])
+def get_role_audit(
+    limit: int = 100,
+    _owner: AuthUser = Depends(_require_app_owner),
+) -> list[RoleAuditEntry]:
+    safe_limit = min(500, max(1, limit))
+    entries = _read_role_audit()[:safe_limit]
+    return [RoleAuditEntry(**entry) for entry in entries]
 
 
 # ---------------------------------------------------------------------------

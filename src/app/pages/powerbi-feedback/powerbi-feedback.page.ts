@@ -55,7 +55,7 @@ export class PowerBiFeedbackPage implements OnInit, AfterViewInit, OnDestroy {
   protected cycles: ReadonlyArray<FeedbackCyclePoint> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('feedbackCanvas') private feedbackCanvas?: ElementRef<HTMLCanvasElement>;
 
   private chartRegistry: Chart[] = [];

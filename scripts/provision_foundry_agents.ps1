@@ -1,0 +1,167 @@
+param(
+  [Parameter(Mandatory = $false)]
+  [string]$ProjectEndpoint = $env:FOUNDRY_PROJECT_ENDPOINT,
+
+  [Parameter(Mandatory = $false)]
+  [string]$ModelDeployment = $env:FOUNDRY_MODEL_DEPLOYMENT,
+
+  [Parameter(Mandatory = $false)]
+  [switch]$WhatIfOnly,
+
+  [Parameter(Mandatory = $false)]
+  [switch]$FailOnError
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($ProjectEndpoint)) {
+  throw 'ProjectEndpoint is required. Pass -ProjectEndpoint or set FOUNDRY_PROJECT_ENDPOINT.'
+}
+if ([string]::IsNullOrWhiteSpace($ModelDeployment)) {
+  throw 'ModelDeployment is required. Pass -ModelDeployment or set FOUNDRY_MODEL_DEPLOYMENT.'
+}
+
+$normalizedEndpoint = $ProjectEndpoint.Trim().TrimEnd('/')
+
+$agentSpecs = @(
+  @{
+    Name = 'fabric-data-agent'
+    Description = 'Natural language OneLake query and shortage summarization agent.'
+    Instructions = 'You are the Fabric Data Agent for parts shortages. Explain findings in business language and include the OneLake tables used.'
+  },
+  @{
+    Name = 'foundry-orchestrator'
+    Description = 'Mitigation orchestration and escalation drafting agent.'
+    Instructions = 'You are the Foundry Orchestration Agent. Compare mitigation paths, recommend an action, and provide concise rationale with risk notes.'
+  },
+  @{
+    Name = 'chat-assistant'
+    Description = 'General shortage operations assistant.'
+    Instructions = 'You are the Fabric IQ shortage assistant. Keep answers concise, practical, and grounded in shortage operations context.'
+  }
+)
+
+$apiVersions = @('2025-01-01-preview', '2024-10-01-preview', '2024-05-01-preview')
+$methods = @('PUT', 'PATCH', 'POST')
+
+function Get-AccessToken {
+  param([string]$Resource)
+
+  $tokenRaw = az account get-access-token --resource $Resource --query accessToken -o tsv 2>$null
+  if ([string]::IsNullOrWhiteSpace($tokenRaw)) {
+    return $null
+  }
+  return $tokenRaw.Trim()
+}
+
+function Try-UpsertAgent {
+  param(
+    [hashtable]$Agent,
+    [string]$Token
+  )
+
+  $body = @{
+    name = $Agent.Name
+    description = $Agent.Description
+    instructions = $Agent.Instructions
+    model = @{
+      deploymentName = $ModelDeployment
+    }
+    tools = @()
+  } | ConvertTo-Json -Depth 10
+
+  $errors = New-Object System.Collections.Generic.List[string]
+  foreach ($apiVersion in $apiVersions) {
+    $uri = "$normalizedEndpoint/agents/$($Agent.Name)?api-version=$apiVersion"
+    foreach ($method in $methods) {
+      if ($WhatIfOnly) {
+        return @{
+          success = $true
+          method = $method
+          apiVersion = $apiVersion
+          uri = $uri
+          statusCode = 0
+          raw = 'WhatIfOnly'
+          errors = @()
+        }
+      }
+      try {
+        $response = Invoke-WebRequest `
+          -Method $method `
+          -Uri $uri `
+          -Headers @{ Authorization = "Bearer $Token"; 'Content-Type' = 'application/json' } `
+          -Body $body `
+          -TimeoutSec 45
+
+        return @{
+          success = $true
+          method = $method
+          apiVersion = $apiVersion
+          uri = $uri
+          statusCode = [int]$response.StatusCode
+          raw = $response.Content
+          errors = @()
+        }
+      }
+      catch {
+        $statusCode = if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+          [int]$_.Exception.Response.StatusCode
+        } else {
+          -1
+        }
+        $errors.Add("$method $uri => $statusCode :: $($_.Exception.Message)")
+      }
+    }
+  }
+
+  return @{
+    success = $false
+    method = ''
+    apiVersion = ''
+    uri = "$normalizedEndpoint/agents/$($Agent.Name)"
+    statusCode = -1
+    raw = ''
+    errors = $errors
+  }
+}
+
+$token = Get-AccessToken -Resource 'https://ai.azure.com/'
+if ([string]::IsNullOrWhiteSpace($token)) {
+  $token = Get-AccessToken -Resource 'https://cognitiveservices.azure.com/'
+}
+if ([string]::IsNullOrWhiteSpace($token)) {
+  throw 'Unable to acquire AAD token for Foundry. Run az login and ensure subscription access.'
+}
+
+$summary = [ordered]@{
+  projectEndpoint = $normalizedEndpoint
+  modelDeployment = $ModelDeployment
+  timestampUtc = [DateTime]::UtcNow.ToString('o')
+  whatIfOnly = [bool]$WhatIfOnly
+  results = @()
+}
+
+$failed = 0
+foreach ($agent in $agentSpecs) {
+  $result = Try-UpsertAgent -Agent $agent -Token $token
+  $summary.results += [ordered]@{
+    name = $agent.Name
+    success = $result.success
+    method = $result.method
+    apiVersion = $result.apiVersion
+    uri = $result.uri
+    statusCode = $result.statusCode
+    errors = $result.errors
+  }
+  if (-not $result.success) {
+    $failed += 1
+  }
+}
+
+$summaryJson = $summary | ConvertTo-Json -Depth 10
+Write-Host $summaryJson
+
+if ($failed -gt 0 -and $FailOnError) {
+  throw "Failed to provision $failed Foundry agent(s)."
+}

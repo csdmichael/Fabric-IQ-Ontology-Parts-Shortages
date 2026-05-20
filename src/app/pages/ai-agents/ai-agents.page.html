@@ -55,32 +55,42 @@
 
     <ion-row>
       <ion-col size="12" sizeLg="6">
-        <ion-card>
+        <ion-card class="collapsible-card">
           <ion-card-header>
-            <ion-card-title>Private Networking Scope</ion-card-title>
+            <div class="card-toggle-header" (click)="networkingExpanded = !networkingExpanded">
+              <ion-card-title>Private Networking Scope</ion-card-title>
+              <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="networkingExpanded" aria-hidden="true"></ion-icon>
+            </div>
           </ion-card-header>
-          <ion-card-content>
-            <ul>
-              @for (endpointId of config.network.privateEndpointResourceIds; track endpointId) {
-                <li>{{ endpointId }}</li>
-              }
-            </ul>
-          </ion-card-content>
+          @if (networkingExpanded) {
+            <ion-card-content>
+              <ul>
+                @for (endpointId of config.network.privateEndpointResourceIds; track endpointId) {
+                  <li>{{ endpointId }}</li>
+                }
+              </ul>
+            </ion-card-content>
+          }
         </ion-card>
       </ion-col>
 
       <ion-col size="12" sizeLg="6">
-        <ion-card>
+        <ion-card class="collapsible-card">
           <ion-card-header>
-            <ion-card-title>Managed Identity RBAC</ion-card-title>
+            <div class="card-toggle-header" (click)="rbacExpanded = !rbacExpanded">
+              <ion-card-title>Managed Identity RBAC</ion-card-title>
+              <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="rbacExpanded" aria-hidden="true"></ion-icon>
+            </div>
           </ion-card-header>
-          <ion-card-content>
-            <ul>
-              @for (item of rbacRoles; track item.role) {
-                <li><strong>{{ item.role }}</strong>: {{ item.scope }}</li>
-              }
-            </ul>
-          </ion-card-content>
+          @if (rbacExpanded) {
+            <ion-card-content>
+              <ul>
+                @for (item of rbacRoles; track item.role) {
+                  <li><strong>{{ item.role }}</strong>: {{ item.scope }}</li>
+                }
+              </ul>
+            </ion-card-content>
+          }
         </ion-card>
       </ion-col>
     </ion-row>

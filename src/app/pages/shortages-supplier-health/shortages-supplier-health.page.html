@@ -12,7 +12,8 @@
               <span class="persona-chip">SBM / Procurement</span>
               <span class="mvp-chip">MVP · Resolution-likelihood (supplier-side path)</span>
             </div>
-            <p class="persona-use">Removes the need for one-off supplier outreach to check status. SBMs see live OTD, risk band, and open-shortage exposure ordered by risk so they know exactly which suppliers to engage first and which clearing path is realistic supplier-side.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Removes the need for one-off supplier outreach to check status. SBMs see live OTD, risk band, and open-shortage exposure ordered by risk so they know exactly which suppliers to engage first and which clearing path is realistic supplier-side.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/shortages-cockpit">Cockpit overview</a>

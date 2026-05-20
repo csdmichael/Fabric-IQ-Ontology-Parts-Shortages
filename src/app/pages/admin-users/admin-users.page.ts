@@ -25,18 +25,24 @@ import { addIcons } from 'ionicons';
 import {
   addCircleOutline,
   alertCircleOutline,
+  checkmarkCircleOutline,
+  closeCircleOutline,
   cloudOfflineOutline,
   cloudOutline,
   pencilOutline,
   peopleOutline,
+  pulseOutline,
   refreshOutline,
   saveOutline,
   shieldCheckmarkOutline,
+  swapVerticalOutline,
   trashOutline
 } from 'ionicons/icons';
 
 import {
+  AgentConnectivityStatus,
   DirectoryUser,
+  RoleAuditEntry,
   UserCreatePayload,
   UserManagementService,
   UserRole,
@@ -95,6 +101,10 @@ export class AdminUsersPage implements OnInit {
   protected readonly successMessage = signal<string | null>(null);
   protected readonly storageBackend = signal<string>('unknown');
   protected readonly userCount = computed(() => this.users().length);
+  protected readonly roleAudit = signal<ReadonlyArray<RoleAuditEntry>>([]);
+  protected readonly roleAuditLoading = signal<boolean>(false);
+  protected readonly agentStatus = signal<AgentConnectivityStatus | null>(null);
+  protected readonly agentStatusLoading = signal<boolean>(false);
   protected readonly draft = signal<DraftUser>({ ...DEFAULT_DRAFT });
   protected readonly editingEmail = signal<string | null>(null);
   protected readonly availableRoles: ReadonlyArray<UserRole> = [
@@ -109,13 +119,17 @@ export class AdminUsersPage implements OnInit {
     addIcons({
       addCircleOutline,
       alertCircleOutline,
+      checkmarkCircleOutline,
+      closeCircleOutline,
       cloudOfflineOutline,
       cloudOutline,
       pencilOutline,
       peopleOutline,
+      pulseOutline,
       refreshOutline,
       saveOutline,
       shieldCheckmarkOutline,
+      swapVerticalOutline,
       trashOutline
     });
   }
@@ -134,6 +148,7 @@ export class AdminUsersPage implements OnInit {
       ]);
       this.users.set(users);
       this.storageBackend.set(storage.backend);
+      await Promise.all([this.loadRoleAudit(), this.loadAgentStatus()]);
     } catch (err) {
       this.errorMessage.set(this.toMessage(err));
     } finally {
@@ -272,6 +287,55 @@ export class AdminUsersPage implements OnInit {
     }
   }
 
+  protected canQuickMigrate(user: DirectoryUser): boolean {
+    return user.role === 'app_owner' || user.role === 'admin';
+  }
+
+  protected quickMigrateLabel(user: DirectoryUser): string {
+    if (user.role === 'admin') {
+      return 'Promote to App Owner';
+    }
+    if (user.role === 'app_owner') {
+      return 'Demote to Admin';
+    }
+    return 'Migrate role';
+  }
+
+  protected async quickMigrate(user: DirectoryUser): Promise<void> {
+    if (!this.canQuickMigrate(user)) {
+      return;
+    }
+    const targetRole: UserRole = user.role === 'admin' ? 'app_owner' : 'admin';
+    const confirmed = window.confirm(
+      `${this.quickMigrateLabel(user)} for ${user.email}? This action will be written to the audit log.`
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      const result = await this.userService.migrateRole(user.email, {
+        targetRole: targetRole as 'app_owner' | 'admin',
+        reason: `One-click migration from admin users page (${user.role} -> ${targetRole})`
+      });
+      this.successMessage.set(
+        `Role migrated for ${result.email}: ${this.getRoleLabel(result.previousRole)} -> ${this.getRoleLabel(result.newRole)}.`
+      );
+      await this.refresh();
+    } catch (err) {
+      this.errorMessage.set(this.toMessage(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected agentStatusColor(value: boolean): string {
+    return value ? 'success' : 'danger';
+  }
+
   protected trackUser(_index: number, user: DirectoryUser): string {
     return user.id || user.email;
   }
@@ -289,6 +353,30 @@ export class AdminUsersPage implements OnInit {
       return 'Local file fallback (api/data/users-store.json)';
     }
     return 'Unknown';
+  }
+
+  private async loadRoleAudit(): Promise<void> {
+    this.roleAuditLoading.set(true);
+    try {
+      const audit = await this.userService.listRoleAudit(30);
+      this.roleAudit.set(audit);
+    } catch {
+      this.roleAudit.set([]);
+    } finally {
+      this.roleAuditLoading.set(false);
+    }
+  }
+
+  private async loadAgentStatus(): Promise<void> {
+    this.agentStatusLoading.set(true);
+    try {
+      const status = await this.userService.getAgentConnectivityStatus();
+      this.agentStatus.set(status);
+    } catch {
+      this.agentStatus.set(null);
+    } finally {
+      this.agentStatusLoading.set(false);
+    }
   }
 
   private toMessage(err: unknown): string {

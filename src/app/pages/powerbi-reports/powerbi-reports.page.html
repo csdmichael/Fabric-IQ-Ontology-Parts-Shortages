@@ -16,7 +16,8 @@
               <span class="persona-chip">Operations Analysts</span>
               <span class="mvp-chip">MVP · All three objectives (tabular detail)</span>
             </div>
-            <p class="persona-use">The tabular detail layer used by Order Fulfillment and analyst teams &mdash; paginated reports, exports, and row-level evidence backing every prediction and clearing-event recommendation in the cockpit.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">The tabular detail layer used by Order Fulfillment and analyst teams &mdash; paginated reports, exports, and row-level evidence backing every prediction and clearing-event recommendation in the cockpit.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/powerbi-dashboards">Dashboards</a>

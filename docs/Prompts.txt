@@ -200,6 +200,13 @@ Resolve AI agent UI failures by wiring Recommendation Copilot to the same live c
 
 Update README and Prompts.txt with the new role matrix, seed policy, users-maintenance restriction, OneLake path/canonical catalog behavior, and current Foundry agent provisioning status." 
 
+PROMPT 30 - DIRECT FOUNDRY REST PROVISIONING + ADMIN HEALTH + SAFE ROLE MIGRATION
+"Add a direct CLI/REST provisioning workflow that bypasses MCP endpoint validation and upserts three Foundry agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) against the configured Foundry project endpoint. Implement a script (`scripts/provision_foundry_agents.ps1`) that acquires an AAD token with Azure CLI and calls the Foundry project REST endpoint using PUT/PATCH/POST fallback across preview API versions. Add a GitHub workflow to invoke this script via OIDC.
+
+Add an Admin health/status panel that displays Foundry reachability, model deployment configured state, and auth mode validity. Implement API endpoint `GET /agents/status` (admin-protected) and surface issues/timestamp in `/admin/users`.
+
+Add one-click promote/demote actions in `/admin/users` to migrate users safely between `admin` and `app_owner`, with backend enforcement to prevent demoting the last remaining app owner. Persist every migration to an audit log and expose it in the Admin UI." 
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
@@ -476,4 +483,56 @@ WHAT THE AGENT DID
   - README.md gained a new "MVP Objectives & Persona Coverage" sub-section under Business Portal with the full persona/MVP matrix table (12 rows).
   - The three MVP objectives are surfaced verbatim in the README to make the trace from PPT requirement -> deployed report explicit.
   - No new data plumbing; all pages reuse the existing IntegrationDataService methods.
+-----
+
+================================================================================
+PROMPT FB4 — Mobile layout, chart prominence, show-more descriptions, collapsible cards
+================================================================================
+
+Goal:
+Improve the mobile experience and visual hierarchy across the Business Operations zone
+and AI agent pages so that data surfaces dominate the screen.
+
+Changes:
+1. MOBILE HEADER OVERLAP FIX (src/app/app.component.scss)
+   - On screens ≤ 600 px the ion-title is now padded (padding-inline-end: 120 px) and
+     truncated with text-overflow: ellipsis so it never overlaps the auth action slot.
+   - The user-chip and role-chip are hidden at ≤ 600 px; only the sign-in/sign-out
+     icon button remains visible, keeping the toolbar clean on phones.
+
+2. BIGGER CHARTS, TABLES, CHAT AREAS (shortages-shared.scss + agent-chat-console.component.scss)
+   - Chart min-heights increased: small → 260 px / 220 px mobile, medium → 380 px / 300 px
+     mobile, large → 500 px / 380 px mobile. Charts now take the majority of viewport
+     height on data pages.
+   - Table scroll max-height raised to 80 vh (60 vh on mobile).
+   - Agent chat console min-height raised to 520 px (420 px mobile); history area raised
+     to 60 vh max-height (50 vh mobile), giving chat-heavy pages (Foundry Orchestration
+     Agent, Fabric Data Agent) a full-screen feel.
+
+3. SHOW-MORE / SHOW-LESS ON PERSONA DESCRIPTIONS (9 business portal pages)
+   - The .persona-use paragraph is CSS-clamped to 2 lines by default (-webkit-line-clamp: 2).
+   - A "Show more / Show less" toggle button (class .desc-toggle) is placed inline below
+     the text. Clicking adds/removes the .expanded class which lifts the clamp.
+   - Each of the 9 page TypeScript files gains a `protected descExpanded = false` property
+     bound to the template toggle.
+   - Affected pages: shortages-cockpit, shortages-top-at-risk, shortages-action-queue,
+     shortages-by-plant, shortages-supplier-health, powerbi-reports, powerbi-dashboards,
+     powerbi-predictions, powerbi-feedback.
+
+4. EXPAND / COLLAPSE ION-CARDS FOR IMPLEMENTATION FLOW AND EXPLANATION SECTIONS
+   (fabric-data-agent, recommendation-copilot, ai-agents pages)
+   - Capability cards (plannedCapabilities @for loops) are collapsed by default — only
+     the title + chevron icon are visible. Clicking the card header toggles the card body.
+   - Integration Roadmap / Integration Plan glass-card sections are collapsed by default.
+   - State is managed via a Set<number> (expandedCards) and boolean flags per page TS class.
+   - A chevron-down-outline icon rotates 180° when the card is open (.open class).
+   - ai-agents page: "Private Networking Scope" and "Managed Identity RBAC" ion-cards are
+     now collapsible (networkingExpanded / rbacExpanded flags).
+   - CSS (.card-toggle-header, .toggle-chevron) defined in each affected page SCSS and in
+     shortages-shared.scss for reference.
+
+Implementation notes:
+- No new Angular modules or third-party libraries added.
+- All changes are template-binding and CSS only; no API or data contract changes.
+- Change detection strategies are unchanged (OnPush pages remain OnPush).
 -----

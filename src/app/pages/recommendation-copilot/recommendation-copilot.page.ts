@@ -12,8 +12,8 @@ import {
   IonRow
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { bulbOutline, chatbubblesOutline, constructOutline, gitNetworkOutline, sparklesOutline } from 'ionicons/icons';
 import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
+import { bulbOutline, chatbubblesOutline, chevronDownOutline, constructOutline, gitNetworkOutline, sparklesOutline } from 'ionicons/icons';
 
 interface PlannedCapability {
   readonly title: string;
@@ -76,10 +76,27 @@ export class RecommendationCopilotPage {
     }
   ];
 
+  /** Track which capability card indices are expanded. All collapsed by default. */
+  protected expandedCards = new Set<number>();
+  protected roadmapExpanded = false;
+
+  toggleCard(index: number): void {
+    if (this.expandedCards.has(index)) {
+      this.expandedCards.delete(index);
+    } else {
+      this.expandedCards.add(index);
+    }
+  }
+
+  isCardExpanded(index: number): boolean {
+    return this.expandedCards.has(index);
+  }
+
   constructor() {
     addIcons({
       'bulb-outline': bulbOutline,
       'chatbubbles-outline': chatbubblesOutline,
+      'chevron-down-outline': chevronDownOutline,
       'construct-outline': constructOutline,
       'git-network-outline': gitNetworkOutline,
       'sparkles-outline': sparklesOutline

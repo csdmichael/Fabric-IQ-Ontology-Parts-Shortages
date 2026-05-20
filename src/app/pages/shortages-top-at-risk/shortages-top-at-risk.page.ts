@@ -57,7 +57,7 @@ export class ShortagesTopAtRiskPage implements OnInit, AfterViewInit, OnDestroy 
   protected topAtRisk: ReadonlyArray<TopAtRiskPart> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('riskDistCanvas') private riskDistCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('impactCanvas') private impactCanvas?: ElementRef<HTMLCanvasElement>;
 

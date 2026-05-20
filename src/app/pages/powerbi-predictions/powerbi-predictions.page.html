@@ -15,7 +15,8 @@
               <span class="mvp-chip">MVP · Severity prediction</span>
               <span class="mvp-chip">MVP · Resolution likelihood</span>
             </div>
-            <p class="persona-use">Combines both MVP objectives in one feed: every active part gets a risk score for the 8-week launch window AND the specific clearing event most likely to resolve it. Drives the daily HTL prioritization queue.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Combines both MVP objectives in one feed: every active part gets a risk score for the 8-week launch window AND the specific clearing event most likely to resolve it. Drives the daily HTL prioritization queue.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/powerbi-reports">Reports</a>

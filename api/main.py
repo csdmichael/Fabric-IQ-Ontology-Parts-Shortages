@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from auth import AuthUser, get_current_user, router as auth_router
-from users_api import router as users_router
+from users_api import require_admin, router as users_router
 from users_store import maybe_seed_on_startup
 
 # ROOT resolution:
@@ -325,6 +325,21 @@ def _resolve_system_prompt(tool: str | None) -> str | None:
     return TOOL_SYSTEM_PROMPTS.get(key, TOOL_SYSTEM_PROMPTS["chat-assistant"])
 
 
+def _probe_foundry_endpoint(endpoint: str) -> tuple[bool, int | None, str | None]:
+    normalized = endpoint.strip().rstrip("/")
+    if not normalized:
+        return False, None, "Endpoint is empty"
+    try:
+        req = Request(normalized, method="GET")
+        with urlopen(req, timeout=6) as response:
+            return True, int(getattr(response, "status", 200)), None
+    except HTTPError as exc:
+        # HTTP errors still confirm network and DNS reachability.
+        return True, int(exc.code), None
+    except (URLError, TimeoutError) as exc:
+        return False, None, str(exc)
+
+
 def _get_agent_feedback_entries() -> list[dict[str, Any]]:
     value = _safe_read_json(AGENT_FEEDBACK_STORE, [])
     return value if isinstance(value, list) else []
@@ -542,6 +557,19 @@ class PromptResponse(BaseModel):
     traceId: str
     timestamp: str
     tool: str | None = None
+
+
+class AgentConnectivityStatus(BaseModel):
+    checkedAtUtc: str
+    foundryProjectEndpoint: str
+    modelDeployment: str
+    authMode: str
+    foundryReachable: bool
+    endpointStatusCode: int | None = None
+    modelDeploymentConfigured: bool
+    authModeValid: bool
+    authCredentialConfigured: bool
+    issues: list[str]
 
 
 class FeedbackEntry(BaseModel):
@@ -1486,3 +1514,51 @@ def list_agent_feedback(
         target_rating = rating.strip().lower()
         entries = [e for e in entries if str(e.get("rating", "")).strip().lower() == target_rating]
     return entries[:200]
+
+
+@app.get("/agents/status", response_model=AgentConnectivityStatus)
+def get_agent_status(_admin: AuthUser = Depends(require_admin)) -> AgentConnectivityStatus:
+    endpoint = str(os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")).strip()
+    model_deployment = str(os.getenv("FOUNDRY_MODEL_DEPLOYMENT", "")).strip()
+    auth_mode_raw = str(os.getenv("FOUNDRY_AUTH_MODE", "managed-identity")).strip().lower()
+    auth_mode = auth_mode_raw or "managed-identity"
+
+    model_configured = bool(model_deployment)
+    auth_mode_valid = auth_mode in {"managed-identity", "api-key"}
+    auth_credential_configured = False
+    issues: list[str] = []
+
+    if auth_mode == "managed-identity":
+        try:
+            token = _fetch_managed_identity_token()
+            auth_credential_configured = bool(token)
+        except Exception as exc:
+            issues.append(f"Managed identity token fetch failed: {exc}")
+    elif auth_mode == "api-key":
+        auth_credential_configured = bool(str(os.getenv("AZURE_FOUNDRY_API_KEY", "")).strip())
+        if not auth_credential_configured:
+            issues.append("AZURE_FOUNDRY_API_KEY is not configured")
+    else:
+        issues.append("Unsupported auth mode. Use managed-identity or api-key")
+
+    reachable, status_code, reachability_error = _probe_foundry_endpoint(endpoint)
+    if not endpoint:
+        issues.append("FOUNDRY_PROJECT_ENDPOINT is not configured")
+    elif not reachable and reachability_error:
+        issues.append(f"Foundry endpoint unreachable: {reachability_error}")
+
+    if not model_configured:
+        issues.append("FOUNDRY_MODEL_DEPLOYMENT is not configured")
+
+    return AgentConnectivityStatus(
+        checkedAtUtc=_utc_now_iso(),
+        foundryProjectEndpoint=endpoint,
+        modelDeployment=model_deployment,
+        authMode=auth_mode,
+        foundryReachable=reachable,
+        endpointStatusCode=status_code,
+        modelDeploymentConfigured=model_configured,
+        authModeValid=auth_mode_valid,
+        authCredentialConfigured=auth_credential_configured,
+        issues=issues,
+    )

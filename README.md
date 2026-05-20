@@ -624,6 +624,19 @@ Foundry provisioning note:
 - Hosted prompt-agent creation is automated when the Foundry project endpoint follows `https://{account}.services.ai.azure.com/api/projects/{project}` and the account name satisfies Azure naming rules (starts with a letter).
 - If endpoint validation rejects the configured endpoint string, UI agent pages still operate through the `/agents/chat` fallback path with explicit diagnostic messaging so operators do not see unhandled runtime errors.
 
+Direct REST provisioning workflow (MCP-bypass):
+- Script: [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1)
+- Workflow: [.github/workflows/10-dataflow-provision-foundry-agents-rest.yml](.github/workflows/10-dataflow-provision-foundry-agents-rest.yml)
+- Target agents: `fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`
+- Behavior: acquires AAD token via Azure CLI and calls the Foundry project REST endpoint directly, trying PUT/PATCH/POST and multiple preview API versions to maximize compatibility.
+
+Admin health/status endpoint:
+- `GET /agents/status` (admin-protected) returns:
+  - Foundry endpoint reachability
+  - model deployment configured status
+  - auth mode validity and credential readiness
+  - issue list and timestamp
+
 ## Service URLs and Swagger
 Current service endpoints (from runtime config):
 
@@ -1090,6 +1103,12 @@ Role enforcement runs at three layers:
 1. **API** — `_require_app_owner` dependency on all `/users` maintenance routes. The role of the calling user is derived from the directory via `/users/me`.
 2. **Route guard** — [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) (`requireSections(...sections)`) attached to every route in [src/app/app.routes.ts](src/app/app.routes.ts). Unauthorized navigation is redirected to a section the user CAN see.
 3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters all navigation entries using section requirements. The Users menu is only shown to `app_owner`.
+
+One-click role migration and audit:
+- `/admin/users` now provides one-click promote/demote actions between `admin` and `app_owner`.
+- API endpoint: `POST /users/{email}/migrate-role` (`targetRole: app_owner|admin`) writes audit rows to [api/data/users-role-audit-log.json](api/data/users-role-audit-log.json).
+- API endpoint: `GET /users/role-audit` returns recent role migration entries for Admin review.
+- Safety guard: demotion of the last remaining `app_owner` is blocked server-side.
 
 ### Seed users
 On API startup the directory is seeded (idempotently) with baseline records so the platform is never locked out before someone signs in.
