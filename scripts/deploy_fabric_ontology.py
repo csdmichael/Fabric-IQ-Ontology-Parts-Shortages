@@ -88,15 +88,22 @@ def _fabric_token() -> str:
     env_tok = os.environ.get("FABRIC_ACCESS_TOKEN")
     if env_tok:
         return env_tok.strip()
-    # On Windows `az` is `az.cmd` and not a real .exe, so shell=True is required.
-    use_shell = os.name == "nt"
     try:
         out = subprocess.check_output(
-            "az account get-access-token "
-            '--resource "https://api.fabric.microsoft.com" '
-            "--query accessToken -o tsv",
-            shell=use_shell,
+            [
+                "az",
+                "account",
+                "get-access-token",
+                "--resource",
+                "https://api.fabric.microsoft.com",
+                "--query",
+                "accessToken",
+                "-o",
+                "tsv",
+            ],
         )
+    except FileNotFoundError as exc:  # pragma: no cover - cli only
+        raise SystemExit("Azure CLI 'az' was not found in PATH") from exc
     except subprocess.CalledProcessError as exc:  # pragma: no cover - cli only
         raise SystemExit(f"az cli token request failed: {exc}") from exc
     return out.decode("utf-8").strip()
