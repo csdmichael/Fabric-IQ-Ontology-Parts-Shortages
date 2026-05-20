@@ -89,6 +89,14 @@ jobs:
         run: |
           ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -LoaderNotebookName "${{ inputs.loader_notebook_name }}"
 
+      - name: Refresh Azure login before Warehouse sync (OIDC)
+        if: ${{ inputs.sync_warehouse == true }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
       - name: Sync Lakehouse tables into Warehouse (what-if)
         if: ${{ inputs.what_if == true && inputs.sync_warehouse == true }}
         shell: pwsh
