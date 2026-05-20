@@ -69,6 +69,33 @@ jobs:
           "projectEndpoint=$projectEndpoint" >> $env:GITHUB_OUTPUT
           "modelDeployment=$modelDeployment" >> $env:GITHUB_OUTPUT
 
+      - name: Ensure workflow principal has Foundry runtime role
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          scope="${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}"
+          if [ -z "${scope}" ]; then
+            echo "Missing required secret AZURE_FOUNDRY_PROJECT_RESOURCE_ID for Foundry RBAC scope."
+            exit 1
+          fi
+
+          principal_object_id="$(az ad sp show --id "${{ secrets.AZURE_CLIENT_ID }}" --query id -o tsv)"
+          if [ -z "${principal_object_id}" ]; then
+            echo "Unable to resolve object id for service principal client-id ${{ secrets.AZURE_CLIENT_ID }}"
+            exit 1
+          fi
+
+          echo "Ensuring Cognitive Services OpenAI User role assignment on Foundry project scope..."
+          az role assignment create \
+            --assignee-object-id "${principal_object_id}" \
+            --assignee-principal-type ServicePrincipal \
+            --role "Cognitive Services OpenAI User" \
+            --scope "${scope}" >/dev/null || true
+
+          # Role assignments can take a short time to propagate to data plane authorization.
+          sleep 20
+
       - name: Provision Foundry agents via direct REST
         shell: pwsh
         run: |
