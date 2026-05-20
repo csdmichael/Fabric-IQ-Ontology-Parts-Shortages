@@ -13,7 +13,8 @@
               <span class="persona-chip">Operations Leadership</span>
               <span class="mvp-chip">MVP · Continuous learning loop</span>
             </div>
-            <p class="persona-use">Closes the loop on all three MVP objectives — proves the severity model, the clearing-event recommender, and the agent layer are all getting better with every SBM approval or rejection.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Closes the loop on all three MVP objectives — proves the severity model, the clearing-event recommender, and the agent layer are all getting better with every SBM approval or rejection.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/powerbi-reports">Reports</a>

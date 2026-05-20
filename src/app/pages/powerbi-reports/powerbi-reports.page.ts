@@ -76,6 +76,7 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
   protected actionMix: ReadonlyArray<ActionMixQueueRow> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
+  protected descExpanded = false;
 
   @ViewChildren('assetCanvas') private canvases?: QueryList<ElementRef<HTMLCanvasElement>>;
   private chartRegistry: Chart[] = [];

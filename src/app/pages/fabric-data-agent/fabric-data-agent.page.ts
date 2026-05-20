@@ -12,7 +12,7 @@ import {
   IonRow
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { cloudOutline, constructOutline, layersOutline, searchOutline, sparklesOutline } from 'ionicons/icons';
+import { chevronDownOutline, cloudOutline, constructOutline, layersOutline, searchOutline, sparklesOutline } from 'ionicons/icons';
 import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
 
 interface PlannedCapability {
@@ -49,6 +49,22 @@ export class FabricDataAgentPage {
     'Show inventory shortfall for plant P100 vs P200 over the last 14 days.'
   ];
 
+  /** Track which capability card indices are expanded. All collapsed by default. */
+  protected expandedCards = new Set<number>();
+  protected roadmapExpanded = false;
+
+  toggleCard(index: number): void {
+    if (this.expandedCards.has(index)) {
+      this.expandedCards.delete(index);
+    } else {
+      this.expandedCards.add(index);
+    }
+  }
+
+  isCardExpanded(index: number): boolean {
+    return this.expandedCards.has(index);
+  }
+
   protected readonly plannedCapabilities: ReadonlyArray<PlannedCapability> = [
     {
       title: 'Natural Language OneLake Queries',
@@ -78,6 +94,7 @@ export class FabricDataAgentPage {
 
   constructor() {
     addIcons({
+      'chevron-down-outline': chevronDownOutline,
       'cloud-outline': cloudOutline,
       'construct-outline': constructOutline,
       'layers-outline': layersOutline,

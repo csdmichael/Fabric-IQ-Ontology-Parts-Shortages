@@ -15,7 +15,8 @@
               <span class="mvp-chip">MVP · Resolution-likelihood per clearing event</span>
               <span class="mvp-chip">MVP · Agent automation</span>
             </div>
-            <p class="persona-use">Tells operators which clearing event (expedite, substitute, transfer, escalate, alternate source) has the highest historical success per shortage profile, then lets the orchestrator agent queue and execute the best-fit path automatically. Replaces verbal HTL decisions with measured, repeatable choices.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Tells operators which clearing event (expedite, substitute, transfer, escalate, alternate source) has the highest historical success per shortage profile, then lets the orchestrator agent queue and execute the best-fit path automatically. Replaces verbal HTL decisions with measured, repeatable choices.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/shortages-cockpit">Cockpit overview</a>

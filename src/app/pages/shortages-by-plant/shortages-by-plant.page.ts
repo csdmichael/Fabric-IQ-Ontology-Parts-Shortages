@@ -55,7 +55,7 @@ export class ShortagesByPlantPage implements OnInit, AfterViewInit, OnDestroy {
   protected plantRows: ReadonlyArray<ShortageByPlant> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('plantCanvas') private plantCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('exposureCanvas') private exposureCanvas?: ElementRef<HTMLCanvasElement>;
 

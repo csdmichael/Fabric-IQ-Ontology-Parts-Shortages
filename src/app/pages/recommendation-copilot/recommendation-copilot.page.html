@@ -30,18 +30,23 @@
     </ion-row>
 
     <ion-row>
-      @for (cap of plannedCapabilities; track cap.title) {
+      @for (cap of plannedCapabilities; track cap.title; let i = $index) {
         <ion-col size="12" sizeMd="6">
-          <ion-card class="capability-card">
+          <ion-card class="capability-card collapsible-card">
             <ion-card-header>
-              <ion-card-title>
-                <ion-icon [name]="cap.icon"></ion-icon>
-                {{ cap.title }}
-              </ion-card-title>
+              <div class="card-toggle-header" (click)="toggleCard(i)">
+                <ion-card-title>
+                  <ion-icon [name]="cap.icon"></ion-icon>
+                  {{ cap.title }}
+                </ion-card-title>
+                <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="isCardExpanded(i)" aria-hidden="true"></ion-icon>
+              </div>
             </ion-card-header>
-            <ion-card-content>
-              {{ cap.description }}
-            </ion-card-content>
+            @if (isCardExpanded(i)) {
+              <ion-card-content>
+                {{ cap.description }}
+              </ion-card-content>
+            }
           </ion-card>
         </ion-col>
       }
@@ -50,18 +55,23 @@
     <ion-row>
       <ion-col size="12">
         <section class="glass-card integration-plan">
-          <h2>Integration Roadmap</h2>
-          <ol>
-            <li><strong>Phase 1:</strong> Wire prescriptive recommendation model output (Paths A–D with composite scores) to the copilot presentation layer.</li>
-            <li><strong>Phase 2:</strong> Integrate Azure AI Foundry for conversational enrichment — explain model rationale, surface feature importance, and answer SPM questions.</li>
-            <li><strong>Phase 3:</strong> Implement in-page approval and rejection workflow with structured rationale capture and direct feedback API submission.</li>
-            <li><strong>Phase 4:</strong> Close the loop — approval outcomes trigger retraining signal ingestion and model performance updates visible in the ML Performance page.</li>
-          </ol>
-          <p>
-            Related pages: <strong>Predictions &amp; Insights</strong> for live risk scores,
-            <strong>Foundry Orchestration Agent</strong> for private endpoint connectivity details,
-            <strong>Feedback &amp; Learning</strong> for the continuous improvement cycle.
-          </p>
+          <div class="card-toggle-header" (click)="roadmapExpanded = !roadmapExpanded" style="cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;gap:0.5rem">
+            <h2 style="margin:0">Integration Roadmap</h2>
+            <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="roadmapExpanded" aria-hidden="true"></ion-icon>
+          </div>
+          @if (roadmapExpanded) {
+            <ol>
+              <li><strong>Phase 1:</strong> Wire prescriptive recommendation model output (Paths A–D with composite scores) to the copilot presentation layer.</li>
+              <li><strong>Phase 2:</strong> Integrate Azure AI Foundry for conversational enrichment — explain model rationale, surface feature importance, and answer SPM questions.</li>
+              <li><strong>Phase 3:</strong> Implement in-page approval and rejection workflow with structured rationale capture and direct feedback API submission.</li>
+              <li><strong>Phase 4:</strong> Close the loop — approval outcomes trigger retraining signal ingestion and model performance updates visible in the ML Performance page.</li>
+            </ol>
+            <p>
+              Related pages: <strong>Predictions &amp; Insights</strong> for live risk scores,
+              <strong>Foundry Orchestration Agent</strong> for private endpoint connectivity details,
+              <strong>Feedback &amp; Learning</strong> for the continuous improvement cycle.
+            </p>
+          }
         </section>
       </ion-col>
     </ion-row>

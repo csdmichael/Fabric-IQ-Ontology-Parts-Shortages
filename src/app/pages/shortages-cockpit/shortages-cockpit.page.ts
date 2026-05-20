@@ -51,6 +51,7 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
   protected trendRows: ReadonlyArray<ShortageTrendPoint> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
+  protected descExpanded = false;
 
   @ViewChild('severityCanvas') private severityCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('trendCanvas') private trendCanvas?: ElementRef<HTMLCanvasElement>;

@@ -16,7 +16,8 @@
               <span class="persona-chip">Operations Leadership</span>
               <span class="mvp-chip">MVP · Unified shortage signal</span>
             </div>
-            <p class="persona-use">Single executive pulse across all shortage signals — replaces the daily MAST/HTL spreadsheet roll-up so every role starts the day from the same baseline before drilling into their focused report.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Single executive pulse across all shortage signals — replaces the daily MAST/HTL spreadsheet roll-up so every role starts the day from the same baseline before drilling into their focused report.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/shortages-top-at-risk">Top at-risk parts</a>
