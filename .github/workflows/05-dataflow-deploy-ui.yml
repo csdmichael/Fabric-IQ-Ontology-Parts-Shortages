@@ -175,6 +175,20 @@ jobs:
             --startup-file "node server.js" \
             --only-show-errors >/dev/null
 
+          # `az webapp deploy --async false` can falsely report "Site failed to start"
+          # even after the Kudu OneDeploy operation completes (status==4) and the Node
+          # host begins serving traffic. Mirror the API workflow: after a non-zero CLI
+          # exit, inspect the latest Kudu deployment record via ARM-bearer REST and
+          # treat status==4 as success so a cosmetic warmup-polling timeout does not
+          # fail the workflow.
+          deployment_succeeded() {
+            local token body
+            token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
+            body="$(curl -sS --max-time 20 -H "Authorization: Bearer ${token}" \
+              "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
+            echo "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('ok' if d and d[0].get('status')==4 else 'fail')"
+          }
+
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
@@ -193,7 +207,14 @@ jobs:
               deploy_ok="true"
               break
             fi
-            echo "Deploy attempt $attempt failed."
+            echo "Deploy CLI returned non-zero on attempt $attempt."
+            kudu_status="$(deployment_succeeded || echo fail)"
+            if [ "$kudu_status" = "ok" ]; then
+              echo "Kudu OneDeploy record reports success; CLI warmup timeout is being treated as cosmetic. Continuing to health probe."
+              deploy_ok="true"
+              break
+            fi
+            echo "Kudu deployment also reports failure."
             if [ "$attempt" -lt "$max_attempts" ]; then
               echo "Retrying in 20s..."
               sleep 20

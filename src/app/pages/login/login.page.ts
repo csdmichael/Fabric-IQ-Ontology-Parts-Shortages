@@ -100,9 +100,9 @@ export class LoginPageComponent {
         `We sent a one-time code to ${value}. The code expires in ${result.expiresInSeconds ?? 600} seconds.`
       );
       this.otpExpiresIn.set(result.expiresInSeconds ?? 600);
-      if (result.deliveryChannel && result.deliveryChannel !== 'email') {
+      if (result.deliveryChannel === 'dev-log') {
         this.devChannelMessage.set(
-          `Development mode: SMTP is not configured, so the OTP was written to api/data/otp-log.json (channel: ${result.deliveryChannel}).`
+          'Development mode: email delivery is not configured, so the OTP was written to api/data/otp-log.json.'
         );
       }
     } catch (err) {
