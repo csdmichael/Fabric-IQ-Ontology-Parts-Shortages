@@ -45,6 +45,26 @@ $agentSpecs = @(
 $apiVersions = @('2025-01-01-preview', '2024-10-01-preview', '2024-05-01-preview')
 $methods = @('PUT', 'PATCH', 'POST')
 
+function Get-HttpStatusCode {
+  param([object]$Exception)
+
+  if (-not $Exception) {
+    return -1
+  }
+
+  $responseProp = $Exception.PSObject.Properties['Response']
+  if (-not $responseProp -or -not $responseProp.Value) {
+    return -1
+  }
+
+  $statusCodeProp = $responseProp.Value.PSObject.Properties['StatusCode']
+  if (-not $statusCodeProp -or -not $statusCodeProp.Value) {
+    return -1
+  }
+
+  return [int]$statusCodeProp.Value
+}
+
 function Get-AgentExists {
   param(
     [string]$AgentName,
@@ -54,10 +74,10 @@ function Get-AgentExists {
   foreach ($apiVersion in $apiVersions) {
     $uri = "$normalizedEndpoint/agents/${AgentName}?api-version=$apiVersion"
     try {
-      Invoke-WebRequest \
-        -Method GET \
-        -Uri $uri \
-        -Headers @{ Authorization = "Bearer $Token" } \
+      Invoke-WebRequest `
+        -Method GET `
+        -Uri $uri `
+        -Headers @{ Authorization = "Bearer $Token" } `
         -TimeoutSec 25 | Out-Null
 
       return @{
@@ -67,12 +87,7 @@ function Get-AgentExists {
       }
     }
     catch {
-      $statusCode = if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
-        [int]$_.Exception.Response.StatusCode
-      }
-      else {
-        -1
-      }
+      $statusCode = Get-HttpStatusCode -Exception $_.Exception
 
       if ($statusCode -eq 404) {
         continue
@@ -147,11 +162,7 @@ function Try-UpsertAgent {
         }
       }
       catch {
-        $statusCode = if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
-          [int]$_.Exception.Response.StatusCode
-        } else {
-          -1
-        }
+        $statusCode = Get-HttpStatusCode -Exception $_.Exception
         $errors.Add("$method $uri => $statusCode :: $($_.Exception.Message)")
       }
     }
