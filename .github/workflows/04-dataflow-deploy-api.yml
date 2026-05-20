@@ -312,13 +312,15 @@ jobs:
           if [ -z "$FOUNDRY_MODEL_DEPLOYMENT_VAL" ]; then
             FOUNDRY_MODEL_DEPLOYMENT_VAL="gpt-4.1-shortages"
           fi
+          FOUNDRY_INFERENCE_ENDPOINT_VAL="${{ vars.FOUNDRY_INFERENCE_ENDPOINT }}"
           echo "Applying Foundry app settings (endpoint + deployment) to $APP_NAME."
           az webapp config appsettings set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --settings \
               "FOUNDRY_PROJECT_ENDPOINT=${FOUNDRY_PROJECT_ENDPOINT_VAL}" \
-              "FOUNDRY_MODEL_DEPLOYMENT=${FOUNDRY_MODEL_DEPLOYMENT_VAL}" >/dev/null
+              "FOUNDRY_MODEL_DEPLOYMENT=${FOUNDRY_MODEL_DEPLOYMENT_VAL}" \
+              "FOUNDRY_INFERENCE_ENDPOINT=${FOUNDRY_INFERENCE_ENDPOINT_VAL}" >/dev/null
 
           # Single AAD-authenticated deploy with vendored dependencies. Avoid Kudu status
           # tracking/clean deploy paths that can hit transient gateway timeouts.

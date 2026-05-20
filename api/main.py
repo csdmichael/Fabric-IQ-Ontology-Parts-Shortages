@@ -222,6 +222,7 @@ def _invoke_foundry_chat(
     model_deployment: str,
     prompt: str,
     auth_mode: str,
+    inference_endpoint: str | None = None,
     system_prompt: str | None = None,
 ) -> dict[str, Any]:
     endpoint = _normalize_project_endpoint(project_endpoint)
@@ -243,7 +244,7 @@ def _invoke_foundry_chat(
     ]
 
     auth_header: dict[str, str] = {}
-    normalized_auth_mode = auth_mode.strip().lower()
+    normalized_auth_mode = auth_mode.strip().lower().replace("_", "-")
     if normalized_auth_mode == "managed-identity":
         auth_header["Authorization"] = f"Bearer {_fetch_managed_identity_token()}"
     else:
@@ -252,24 +253,43 @@ def _invoke_foundry_chat(
             raise RuntimeError("AZURE_FOUNDRY_API_KEY is required when authMode is not managed-identity")
         auth_header["api-key"] = api_key
 
-    last_error: Exception | None = None
-    for suffix in paths_to_try:
-        url = f"{endpoint}{suffix}"
-        payload_bytes = json.dumps(request_body).encode("utf-8")
-        req = Request(
-            url,
-            data=payload_bytes,
-            headers={
-                "Content-Type": "application/json",
-                **auth_header,
-            },
-            method="POST",
-        )
+    base_endpoints: list[str] = [endpoint]
+    if inference_endpoint and inference_endpoint.strip():
         try:
-            with urlopen(req, timeout=20) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-            last_error = exc
+            normalized_inference = _normalize_project_endpoint(inference_endpoint)
+            if normalized_inference not in base_endpoints:
+                base_endpoints.append(normalized_inference)
+        except ValueError:
+            # Ignore invalid optional override and continue with primary endpoint.
+            pass
+
+    last_error: Exception | None = None
+    for base in base_endpoints:
+        endpoint_paths = list(paths_to_try)
+        if "/api/projects/" not in base:
+            endpoint_paths.extend(
+                [
+                    f"/openai/deployments/{model_deployment}/chat/completions?api-version=2024-10-21",
+                    f"/openai/deployments/{model_deployment}/chat/completions?api-version=2024-05-01-preview",
+                ]
+            )
+        for suffix in endpoint_paths:
+            url = f"{base}{suffix}"
+            payload_bytes = json.dumps(request_body).encode("utf-8")
+            req = Request(
+                url,
+                data=payload_bytes,
+                headers={
+                    "Content-Type": "application/json",
+                    **auth_header,
+                },
+                method="POST",
+            )
+            try:
+                with urlopen(req, timeout=20) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+                last_error = exc
 
     if last_error:
         raise RuntimeError(f"Foundry invocation failed: {last_error}")
@@ -1425,6 +1445,7 @@ def execute_prompt(
     trace_id = str(uuid4())
 
     project_endpoint = payload.projectEndpoint or os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")
+    inference_endpoint = os.getenv("FOUNDRY_INFERENCE_ENDPOINT", "")
     model_deployment = payload.modelDeployment or os.getenv("FOUNDRY_MODEL_DEPLOYMENT", "")
     auth_mode = payload.authMode or "managed-identity"
     tool = (payload.tool or "chat-assistant").strip().lower() or "chat-assistant"
@@ -1449,13 +1470,16 @@ def execute_prompt(
             model_deployment=model_deployment,
             prompt=payload.prompt,
             auth_mode=auth_mode,
+            inference_endpoint=inference_endpoint,
             system_prompt=system_prompt,
         )
         response_text = _extract_chat_response(runtime_payload)
     except Exception as exc:
         response_text = (
             "Foundry runtime invocation failed. Verify private endpoint reachability, managed identity role assignment, "
-            f"and deployment/model configuration. Details: {exc}"
+            "and deployment/model configuration. If private endpoint routing is not available from the API host, "
+            "configure FOUNDRY_INFERENCE_ENDPOINT to a reachable inference base URL. "
+            f"Details: {exc}"
         )
 
     return PromptResponse(
