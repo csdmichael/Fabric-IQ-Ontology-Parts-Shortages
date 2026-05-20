@@ -80,9 +80,9 @@ jobs:
             exit 1
           fi
 
-          principal_object_id="$(az ad sp show --id "${{ secrets.AZURE_CLIENT_ID }}" --query id -o tsv)"
-          if [ -z "${principal_object_id}" ]; then
-            echo "Unable to resolve object id for service principal client-id ${{ secrets.AZURE_CLIENT_ID }}"
+          principal_client_id="${{ secrets.AZURE_CLIENT_ID }}"
+          if [ -z "${principal_client_id}" ]; then
+            echo "Missing AZURE_CLIENT_ID secret for workflow service principal."
             exit 1
           fi
 
@@ -105,7 +105,7 @@ jobs:
             for target_scope in "${scopes[@]}"; do
               echo "Ensuring role '${role}' on scope '${target_scope}'..."
               az role assignment create \
-                --assignee-object-id "${principal_object_id}" \
+                --assignee "${principal_client_id}" \
                 --assignee-principal-type ServicePrincipal \
                 --role "${role}" \
                 --scope "${target_scope}" >/dev/null || true
