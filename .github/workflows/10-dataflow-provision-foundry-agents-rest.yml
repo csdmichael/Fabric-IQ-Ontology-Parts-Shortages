@@ -80,7 +80,14 @@ jobs:
           if ('${{ inputs.what_if_only }}' -eq 'true') {
             $scriptArgs['WhatIfOnly'] = $true
           }
-          if ('${{ inputs.fail_on_error }}' -eq 'true') {
+
+          # Always fail on provisioning errors by default (including push triggers).
+          # Allow explicit opt-out only for manual workflow_dispatch runs.
+          $failOnError = $true
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.fail_on_error }}' -eq 'false') {
+            $failOnError = $false
+          }
+          if ($failOnError) {
             $scriptArgs['FailOnError'] = $true
           }
 
