@@ -72,16 +72,16 @@ jobs:
       - name: Provision Foundry agents via direct REST
         shell: pwsh
         run: |
-          $arguments = @(
-            '-ProjectEndpoint', '${{ steps.resolve.outputs.projectEndpoint }}',
-            '-ModelDeployment', '${{ steps.resolve.outputs.modelDeployment }}'
-          )
+          $scriptArgs = @{
+            ProjectEndpoint = '${{ steps.resolve.outputs.projectEndpoint }}'
+            ModelDeployment = '${{ steps.resolve.outputs.modelDeployment }}'
+          }
 
           if ('${{ inputs.what_if_only }}' -eq 'true') {
-            $arguments += '-WhatIfOnly'
+            $scriptArgs['WhatIfOnly'] = $true
           }
           if ('${{ inputs.fail_on_error }}' -eq 'true') {
-            $arguments += '-FailOnError'
+            $scriptArgs['FailOnError'] = $true
           }
 
-          & ./scripts/provision_foundry_agents.ps1 @arguments
+          & ./scripts/provision_foundry_agents.ps1 @scriptArgs
