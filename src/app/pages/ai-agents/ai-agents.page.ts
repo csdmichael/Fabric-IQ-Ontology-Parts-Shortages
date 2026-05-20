@@ -13,7 +13,7 @@ import {
   IonRow
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { constructOutline, sparklesOutline } from 'ionicons/icons';
+import { chevronDownOutline, constructOutline, sparklesOutline } from 'ionicons/icons';
 import { AppConfigService } from '../../services/app-config.service';
 import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
 
@@ -65,8 +65,13 @@ export class AiAgentsPage {
     }
   ];
 
+  /** Expand/collapse state for the secondary explanatory cards. Collapsed by default. */
+  protected networkingExpanded = false;
+  protected rbacExpanded = false;
+
   constructor() {
     addIcons({
+      'chevron-down-outline': chevronDownOutline,
       'construct-outline': constructOutline,
       'sparkles-outline': sparklesOutline
     });

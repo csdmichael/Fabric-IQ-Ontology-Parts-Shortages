@@ -57,7 +57,7 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
   protected suppliers: ReadonlyArray<SupplierHealthRow> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('supplierCanvas') private supplierCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('riskMixCanvas') private riskMixCanvas?: ElementRef<HTMLCanvasElement>;
 

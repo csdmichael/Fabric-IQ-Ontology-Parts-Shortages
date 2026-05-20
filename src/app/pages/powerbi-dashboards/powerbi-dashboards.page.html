@@ -13,7 +13,8 @@
               <span class="persona-chip">SBM / Procurement</span>
               <span class="mvp-chip">MVP · Severity prediction (visual roll-ups)</span>
             </div>
-            <p class="persona-use">The visual layer used in the Friday executive review with senior GOps leaders — plant exposure, severity mix, and ontology-driven roll-ups in a single view.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">The visual layer used in the Friday executive review with senior GOps leaders — plant exposure, severity mix, and ontology-driven roll-ups in a single view.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/powerbi-reports">Reports</a>

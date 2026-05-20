@@ -41,18 +41,23 @@
     </ion-row>
 
     <ion-row>
-      @for (cap of plannedCapabilities; track cap.title) {
+      @for (cap of plannedCapabilities; track cap.title; let i = $index) {
         <ion-col size="12" sizeMd="6">
-          <ion-card class="capability-card">
+          <ion-card class="capability-card collapsible-card">
             <ion-card-header>
-              <ion-card-title>
-                <ion-icon [name]="cap.icon"></ion-icon>
-                {{ cap.title }}
-              </ion-card-title>
+              <div class="card-toggle-header" (click)="toggleCard(i)">
+                <ion-card-title>
+                  <ion-icon [name]="cap.icon"></ion-icon>
+                  {{ cap.title }}
+                </ion-card-title>
+                <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="isCardExpanded(i)" aria-hidden="true"></ion-icon>
+              </div>
             </ion-card-header>
-            <ion-card-content>
-              {{ cap.description }}
-            </ion-card-content>
+            @if (isCardExpanded(i)) {
+              <ion-card-content>
+                {{ cap.description }}
+              </ion-card-content>
+            }
           </ion-card>
         </ion-col>
       }
@@ -61,17 +66,22 @@
     <ion-row>
       <ion-col size="12">
         <section class="glass-card integration-plan">
-          <h2>Integration Roadmap</h2>
-          <ol>
-            <li><strong>Phase 1:</strong> Connect agent to Fabric OneLake via private endpoint and managed identity authentication.</li>
-            <li><strong>Phase 2:</strong> Wire natural language query interface to curated shortage tables and semantic model measures.</li>
-            <li><strong>Phase 3:</strong> Enable ontology-grounded context injection for richer, more accurate answers.</li>
-            <li><strong>Phase 4:</strong> Surface chat interface in this page with prompt history, session continuity, and export options.</li>
-          </ol>
-          <p>
-            Use the <strong>Agent Prompt Lab</strong> page to explore the 50 curated shortage intelligence prompts
-            that will drive this agent once integrated.
-          </p>
+          <div class="card-toggle-header" (click)="roadmapExpanded = !roadmapExpanded" style="cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;gap:0.5rem">
+            <h2 style="margin:0">Integration Roadmap</h2>
+            <ion-icon name="chevron-down-outline" class="toggle-chevron" [class.open]="roadmapExpanded" aria-hidden="true"></ion-icon>
+          </div>
+          @if (roadmapExpanded) {
+            <ol>
+              <li><strong>Phase 1:</strong> Connect agent to Fabric OneLake via private endpoint and managed identity authentication.</li>
+              <li><strong>Phase 2:</strong> Wire natural language query interface to curated shortage tables and semantic model measures.</li>
+              <li><strong>Phase 3:</strong> Enable ontology-grounded context injection for richer, more accurate answers.</li>
+              <li><strong>Phase 4:</strong> Surface chat interface in this page with prompt history, session continuity, and export options.</li>
+            </ol>
+            <p>
+              Use the <strong>Agent Prompt Lab</strong> page to explore the 50 curated shortage intelligence prompts
+              that will drive this agent once integrated.
+            </p>
+          }
         </section>
       </ion-col>
     </ion-row>

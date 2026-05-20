@@ -79,15 +79,24 @@ ion-card {
   }
 }
 
+// Charts are the primary data surface — give them generous height so they
+// dominate the screen on all viewports, especially mobile.
 .chart-wrap {
   position: relative;
   width: 100%;
 
-  &.small  { min-height: 220px; }
-  &.medium { min-height: 320px; }
-  &.large  { min-height: 420px; }
+  &.small  { min-height: 260px; }
+  &.medium { min-height: 380px; }
+  &.large  { min-height: 500px; }
+
+  @media (max-width: 600px) {
+    &.small  { min-height: 220px; }
+    &.medium { min-height: 300px; }
+    &.large  { min-height: 380px; }
+  }
 }
 
+// Data tables — taller scroll area so they take more of the screen.
 table {
   width: 100%;
   border-collapse: collapse;
@@ -118,7 +127,11 @@ table {
 
 .table-scroll {
   overflow-x: auto;
-  max-height: 70vh;
+  max-height: 80vh;
+
+  @media (max-width: 600px) {
+    max-height: 60vh;
+  }
 }
 
 .parts-table {
@@ -206,10 +219,65 @@ table {
     }
   }
 
+  // Description is clamped to 2 lines by default; expand on click via .expanded class.
   .persona-use {
     margin: 0;
     color: #2f4f49;
     font-size: 0.85rem;
     line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+
+    &.expanded {
+      display: block;
+      overflow: visible;
+      -webkit-line-clamp: unset;
+    }
+  }
+
+  // Inline "Show more / Show less" toggle link.
+  .desc-toggle {
+    all: unset;
+    cursor: pointer;
+    color: #0e7879;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(14, 120, 121, 0.4);
+    align-self: flex-start;
+
+    &:hover {
+      color: #095052;
+    }
+  }
+}
+
+// Collapsible explanation/implementation ion-cards (less important on mobile).
+// Add .collapsible-card class to the ion-card and .card-toggle to the header area.
+.collapsible-card {
+  .card-toggle-header {
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+
+    &:hover ion-card-title {
+      color: #0e7879;
+    }
+
+    .toggle-chevron {
+      flex-shrink: 0;
+      font-size: 1.1rem;
+      color: #4f6864;
+      transition: transform 200ms ease;
+
+      &.open {
+        transform: rotate(180deg);
+      }
+    }
   }
 }

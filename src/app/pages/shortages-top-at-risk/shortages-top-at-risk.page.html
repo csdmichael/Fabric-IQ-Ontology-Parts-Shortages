@@ -13,7 +13,8 @@
               <span class="persona-chip">SBM / Procurement</span>
               <span class="mvp-chip">MVP · Severity prediction (8wk-to-launch &amp; likelihood-to-persist)</span>
             </div>
-            <p class="persona-use">Replaces the hand-marked MAST Excel triage step in the daily HTL meeting. Ranks active shortages 8 weeks to launch by risk-to-persist so Factory Support and SBMs only spend cycles on genuinely critical cases.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Replaces the hand-marked MAST Excel triage step in the daily HTL meeting. Ranks active shortages 8 weeks to launch by risk-to-persist so Factory Support and SBMs only spend cycles on genuinely critical cases.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/shortages-cockpit">Cockpit overview</a>

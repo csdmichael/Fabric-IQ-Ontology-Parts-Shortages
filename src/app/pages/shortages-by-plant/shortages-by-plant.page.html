@@ -13,7 +13,8 @@
               <span class="persona-chip">Factory Support</span>
               <span class="mvp-chip">MVP · Severity prediction (per plant)</span>
             </div>
-            <p class="persona-use">Aligns the twice-weekly Kinaxis shortage workflow with cross-functional HTL coordination &mdash; surfaces which plant is most exposed so Network Planners and Factory Support land plant-specific resolutions instead of network-wide triage.</p>
+            <p class="persona-use" [class.expanded]="descExpanded">Aligns the twice-weekly Kinaxis shortage workflow with cross-functional HTL coordination &mdash; surfaces which plant is most exposed so Network Planners and Factory Support land plant-specific resolutions instead of network-wide triage.</p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">{{ descExpanded ? 'Show less' : 'Show more' }}</button>
           </div>
           <p class="cross-links">
             <a routerLink="/shortages-cockpit">Cockpit overview</a>

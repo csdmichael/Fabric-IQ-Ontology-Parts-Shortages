@@ -10,7 +10,12 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
   padding: 16px;
-  min-height: 360px;
+  min-height: 520px;
+
+  @media (max-width: 600px) {
+    min-height: 420px;
+    padding: 12px;
+  }
 }
 
 .acc-header {
@@ -65,8 +70,8 @@
 
 .acc-history {
   flex: 1;
-  min-height: 200px;
-  max-height: 420px;
+  min-height: 280px;
+  max-height: 60vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column-reverse;
@@ -74,6 +79,11 @@
   padding: 12px;
   background: rgba(0, 0, 0, 0.03);
   border-radius: 12px;
+
+  @media (max-width: 600px) {
+    min-height: 220px;
+    max-height: 50vh;
+  }
 }
 
 .acc-empty {

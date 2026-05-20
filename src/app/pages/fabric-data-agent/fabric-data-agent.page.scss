@@ -66,6 +66,32 @@
   }
 }
 
+// Collapsible card toggle header
+.card-toggle-header {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+
+  &:hover ion-card-title {
+    color: #005052;
+  }
+
+  .toggle-chevron {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+    color: #4f6864;
+    transition: transform 200ms ease;
+
+    &.open {
+      transform: rotate(180deg);
+    }
+  }
+}
+
 .integration-plan {
   h2 {
     margin: 0 0 0.75rem;

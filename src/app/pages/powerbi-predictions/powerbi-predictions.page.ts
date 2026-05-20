@@ -57,7 +57,7 @@ export class PowerBiPredictionsPage implements OnInit, AfterViewInit, OnDestroy 
   protected predictions: ReadonlyArray<InsightPrediction> = [];
   protected loadError: string | null = null;
   protected readonly lastRefresh: string = new Date().toLocaleString();
-
+  protected descExpanded = false;
   @ViewChild('impactCanvas') private impactCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('recCanvas') private recCanvas?: ElementRef<HTMLCanvasElement>;
 
