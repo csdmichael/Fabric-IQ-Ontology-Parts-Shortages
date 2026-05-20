@@ -159,13 +159,20 @@ jobs:
           az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
 
           # Configure the Node host: Oryx must install express + http-proxy-middleware.
+          # Build the settings list dynamically so we never *clear* API_PRIVATE_FQDN when the
+          # GitHub secret is unset or empty (server.js skips registering /api/* proxy when this
+          # is empty, which makes the SPA fallback serve index.html for every /api/* GET and
+          # breaks the role guard's GET /api/users/me — symptom: post-Entra redirect to /login).
+          settings_args=(SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITE_NODE_DEFAULT_VERSION=~20)
+          if [ -n "${API_PRIVATE_FQDN:-}" ]; then
+            settings_args+=("API_PRIVATE_FQDN=${API_PRIVATE_FQDN}")
+          else
+            echo "::warning::API_PRIVATE_FQDN secret is empty/unset — leaving existing App Service value untouched."
+          fi
           az webapp config appsettings set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
-            --settings \
-              SCM_DO_BUILD_DURING_DEPLOYMENT=true \
-              WEBSITE_NODE_DEFAULT_VERSION=~20 \
-              API_PRIVATE_FQDN="${API_PRIVATE_FQDN:-}" \
+            --settings "${settings_args[@]}" \
             --only-show-errors >/dev/null
 
           # Replace the previous pm2-serve startup with the Express host.
