@@ -115,7 +115,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          uvicorn api.main:app --host 127.0.0.1 --port 8080 > /tmp/fabric-iq-api.log 2>&1 &
+          # Run from api/ so the package's bare imports (`from auth import ...`)
+          # resolve the same way they do at runtime on App Service, where api/
+          # contents are flattened to wwwroot and started with `main:app`.
+          (cd api && uvicorn main:app --host 127.0.0.1 --port 8080) > /tmp/fabric-iq-api.log 2>&1 &
           API_PID=$!
 
           dump_log() {
