@@ -6,17 +6,18 @@
     {
       "name": "fact_shortage_events",
       "source": "ecc.zspm_shortages",
-      "grain": "shortage_id",
+      "grain": "zshortno",
       "columns": [
-        "shortage_id",
-        "event_date",
-        "material_id",
-        "supplier_id",
-        "plant",
-        "shortage_probability",
-        "severity",
-        "recommended_path",
-        "is_shortage"
+        "zshortno",
+        "matnr",
+        "lifnr",
+        "werks",
+        "shrt_qty",
+        "zneed_dt",
+        "eindt",
+        "ztype",
+        "gap",
+        "shortdate"
       ]
     },
     {
@@ -35,24 +36,30 @@
     },
     {
       "name": "dim_material",
-      "source": "mdm.material",
-      "grain": "material_id",
+      "source": "ecc.marc",
+      "grain": "matnr",
       "columns": [
-        "material_id",
-        "material_desc",
-        "commodity",
-        "abc_class"
+        "matnr",
+        "werks",
+        "eisbe",
+        "minbe",
+        "mabst",
+        "ekgrp"
       ]
     },
     {
       "name": "dim_supplier",
       "source": "mdm.supplier",
-      "grain": "supplier_id",
+      "grain": "supplier_code",
       "columns": [
-        "supplier_id",
-        "supplier_name",
-        "risk_tier",
-        "lead_time_days"
+        "supplier_code",
+        "supplier_business_mgr_text",
+        "sqad_grp_lead_text",
+        "commodity_head_text",
+        "commodity_sub_head_text",
+        "scm_lead_text",
+        "strat_commodity_mgr_text",
+        "supplier_engnr_text"
       ]
     },
     {
@@ -80,22 +87,22 @@
   ],
   "relationships": [
     {
-      "from": "fact_shortage_events.material_id",
-      "to": "dim_material.material_id",
+      "from": "fact_shortage_events.matnr",
+      "to": "dim_material.matnr",
       "cardinality": "many-to-one"
     },
     {
-      "from": "fact_shortage_events.supplier_id",
-      "to": "dim_supplier.supplier_id",
+      "from": "fact_shortage_events.lifnr",
+      "to": "dim_supplier.supplier_code",
       "cardinality": "many-to-one"
     },
     {
-      "from": "fact_shortage_events.plant",
+      "from": "fact_shortage_events.werks",
       "to": "dim_plant.plant",
       "cardinality": "many-to-one"
     },
     {
-      "from": "fact_shortage_events.event_date",
+      "from": "fact_shortage_events.shortdate",
       "to": "dim_date.date",
       "cardinality": "many-to-one"
     },
@@ -113,13 +120,13 @@
     },
     {
       "name": "Critical Shortages",
-      "expression": "CALCULATE([Total Shortages], fact_shortage_events[severity] = \"Critical\")",
+      "expression": "CALCULATE([Total Shortages], fact_shortage_events[ztype] IN {\"BLACK\", \"BRICKRED\"})",
       "formatString": "#,0"
     },
     {
       "name": "Shortage Probability Avg",
-      "expression": "AVERAGE(fact_shortage_events[shortage_probability])",
-      "formatString": "0.00%"
+      "expression": "AVERAGE(fact_shortage_events[gap])",
+      "formatString": "0.00"
     },
     {
       "name": "SPM Approval Rate",

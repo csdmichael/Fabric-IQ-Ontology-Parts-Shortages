@@ -127,9 +127,9 @@ def _load_onelake_table_catalog() -> dict[str, dict[str, Any]]:
 
 FALLBACK_ONELAKE_ROWS: dict[str, list[dict[str, str]]] = {
     "ecc.zspm_shortages": [
-        {"partNumber": "MAT-AXL-4421", "plant": "P100", "supplier": "SUP-17", "riskScore": "0.82", "openDays": "12", "severity": "high"},
-        {"partNumber": "MAT-VLV-1098", "plant": "P200", "supplier": "SUP-08", "riskScore": "0.78", "openDays": "9", "severity": "medium"},
-        {"partNumber": "MAT-PMP-6015", "plant": "P100", "supplier": "SUP-22", "riskScore": "0.93", "openDays": "15", "severity": "critical"},
+        {"zshortno": "SH-1001", "matnr": "MAT-AXL-4421", "lifnr": "SUP-17", "werks": "USFR", "shrt_qty": "120", "zneed_dt": "2026-05-12", "eindt": "2026-05-28", "ztype": "RED", "gap": "16"},
+        {"zshortno": "SH-1002", "matnr": "MAT-VLV-1098", "lifnr": "SUP-08", "werks": "MYJB", "shrt_qty": "80", "zneed_dt": "2026-05-10", "eindt": "2026-05-19", "ztype": "YELLOW", "gap": "9"},
+        {"zshortno": "SH-1003", "matnr": "MAT-PMP-6015", "lifnr": "SUP-22", "werks": "USOR", "shrt_qty": "240", "zneed_dt": "2026-05-08", "eindt": "2026-06-01", "ztype": "BRICKRED", "gap": "24"},
     ],
     "mdm.material": [
         {"materialId": "MAT-AXL-4421", "description": "Axle Bearing Assembly", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},

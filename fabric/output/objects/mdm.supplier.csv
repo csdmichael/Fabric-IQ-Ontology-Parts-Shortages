@@ -1,161 +1,26 @@
-supplier_id,supplier_name,risk_tier,preferred_flag,lead_time_days
-SUP-0001,Supplier 001,low,True,19
-SUP-0002,Supplier 002,high,True,46
-SUP-0003,Supplier 003,medium,False,17
-SUP-0004,Supplier 004,medium,True,44
-SUP-0005,Supplier 005,medium,True,28
-SUP-0006,Supplier 006,high,True,16
-SUP-0007,Supplier 007,low,False,21
-SUP-0008,Supplier 008,high,True,31
-SUP-0009,Supplier 009,low,True,43
-SUP-0010,Supplier 010,low,True,35
-SUP-0011,Supplier 011,medium,True,51
-SUP-0012,Supplier 012,high,True,48
-SUP-0013,Supplier 013,high,True,42
-SUP-0014,Supplier 014,high,True,35
-SUP-0015,Supplier 015,high,True,19
-SUP-0016,Supplier 016,high,True,25
-SUP-0017,Supplier 017,medium,True,10
-SUP-0018,Supplier 018,low,True,23
-SUP-0019,Supplier 019,high,True,51
-SUP-0020,Supplier 020,medium,False,26
-SUP-0021,Supplier 021,medium,False,10
-SUP-0022,Supplier 022,medium,True,37
-SUP-0023,Supplier 023,low,True,53
-SUP-0024,Supplier 024,high,False,48
-SUP-0025,Supplier 025,high,False,18
-SUP-0026,Supplier 026,medium,False,27
-SUP-0027,Supplier 027,medium,True,31
-SUP-0028,Supplier 028,high,True,17
-SUP-0029,Supplier 029,medium,True,18
-SUP-0030,Supplier 030,medium,False,16
-SUP-0031,Supplier 031,medium,True,54
-SUP-0032,Supplier 032,low,True,42
-SUP-0033,Supplier 033,low,True,47
-SUP-0034,Supplier 034,medium,True,45
-SUP-0035,Supplier 035,high,True,52
-SUP-0036,Supplier 036,low,False,10
-SUP-0037,Supplier 037,high,False,49
-SUP-0038,Supplier 038,high,False,8
-SUP-0039,Supplier 039,low,True,28
-SUP-0040,Supplier 040,medium,True,34
-SUP-0041,Supplier 041,low,True,22
-SUP-0042,Supplier 042,high,True,12
-SUP-0043,Supplier 043,high,True,14
-SUP-0044,Supplier 044,medium,True,46
-SUP-0045,Supplier 045,low,True,20
-SUP-0046,Supplier 046,high,True,20
-SUP-0047,Supplier 047,medium,True,51
-SUP-0048,Supplier 048,high,True,12
-SUP-0049,Supplier 049,high,True,50
-SUP-0050,Supplier 050,high,True,51
-SUP-0051,Supplier 051,high,True,34
-SUP-0052,Supplier 052,low,False,13
-SUP-0053,Supplier 053,medium,True,12
-SUP-0054,Supplier 054,medium,True,19
-SUP-0055,Supplier 055,medium,True,33
-SUP-0056,Supplier 056,low,True,12
-SUP-0057,Supplier 057,medium,False,27
-SUP-0058,Supplier 058,low,True,10
-SUP-0059,Supplier 059,high,False,32
-SUP-0060,Supplier 060,high,True,6
-SUP-0061,Supplier 061,high,True,40
-SUP-0062,Supplier 062,high,True,7
-SUP-0063,Supplier 063,medium,False,14
-SUP-0064,Supplier 064,high,True,13
-SUP-0065,Supplier 065,medium,True,46
-SUP-0066,Supplier 066,low,True,7
-SUP-0067,Supplier 067,high,True,26
-SUP-0068,Supplier 068,medium,True,34
-SUP-0069,Supplier 069,low,True,30
-SUP-0070,Supplier 070,medium,True,39
-SUP-0071,Supplier 071,high,False,45
-SUP-0072,Supplier 072,low,False,24
-SUP-0073,Supplier 073,medium,True,46
-SUP-0074,Supplier 074,low,True,20
-SUP-0075,Supplier 075,high,True,54
-SUP-0076,Supplier 076,medium,True,30
-SUP-0077,Supplier 077,low,True,41
-SUP-0078,Supplier 078,low,True,48
-SUP-0079,Supplier 079,medium,False,44
-SUP-0080,Supplier 080,high,False,47
-SUP-0081,Supplier 081,high,True,31
-SUP-0082,Supplier 082,medium,False,7
-SUP-0083,Supplier 083,low,True,29
-SUP-0084,Supplier 084,high,True,14
-SUP-0085,Supplier 085,medium,True,49
-SUP-0086,Supplier 086,high,True,16
-SUP-0087,Supplier 087,low,False,16
-SUP-0088,Supplier 088,low,False,17
-SUP-0089,Supplier 089,high,True,37
-SUP-0090,Supplier 090,high,False,33
-SUP-0091,Supplier 091,medium,True,52
-SUP-0092,Supplier 092,high,True,25
-SUP-0093,Supplier 093,high,True,19
-SUP-0094,Supplier 094,medium,False,7
-SUP-0095,Supplier 095,high,True,5
-SUP-0096,Supplier 096,low,True,23
-SUP-0097,Supplier 097,low,True,51
-SUP-0098,Supplier 098,high,False,31
-SUP-0099,Supplier 099,medium,False,49
-SUP-0100,Supplier 100,low,False,10
-SUP-0101,Supplier 101,high,False,9
-SUP-0102,Supplier 102,low,False,46
-SUP-0103,Supplier 103,high,True,10
-SUP-0104,Supplier 104,low,True,7
-SUP-0105,Supplier 105,high,False,25
-SUP-0106,Supplier 106,high,True,51
-SUP-0107,Supplier 107,high,True,39
-SUP-0108,Supplier 108,medium,True,9
-SUP-0109,Supplier 109,medium,False,46
-SUP-0110,Supplier 110,high,True,47
-SUP-0111,Supplier 111,low,False,45
-SUP-0112,Supplier 112,high,True,50
-SUP-0113,Supplier 113,medium,True,16
-SUP-0114,Supplier 114,medium,False,53
-SUP-0115,Supplier 115,medium,True,21
-SUP-0116,Supplier 116,medium,True,45
-SUP-0117,Supplier 117,low,True,33
-SUP-0118,Supplier 118,low,False,43
-SUP-0119,Supplier 119,low,True,36
-SUP-0120,Supplier 120,low,True,37
-SUP-0121,Supplier 121,medium,False,35
-SUP-0122,Supplier 122,high,False,43
-SUP-0123,Supplier 123,medium,True,41
-SUP-0124,Supplier 124,medium,True,11
-SUP-0125,Supplier 125,high,True,46
-SUP-0126,Supplier 126,medium,True,31
-SUP-0127,Supplier 127,low,True,21
-SUP-0128,Supplier 128,high,True,30
-SUP-0129,Supplier 129,medium,True,53
-SUP-0130,Supplier 130,medium,True,47
-SUP-0131,Supplier 131,medium,True,46
-SUP-0132,Supplier 132,medium,True,28
-SUP-0133,Supplier 133,low,True,44
-SUP-0134,Supplier 134,medium,False,24
-SUP-0135,Supplier 135,high,False,39
-SUP-0136,Supplier 136,low,False,36
-SUP-0137,Supplier 137,medium,True,17
-SUP-0138,Supplier 138,low,True,18
-SUP-0139,Supplier 139,medium,False,8
-SUP-0140,Supplier 140,medium,True,11
-SUP-0141,Supplier 141,high,True,26
-SUP-0142,Supplier 142,low,True,28
-SUP-0143,Supplier 143,low,True,13
-SUP-0144,Supplier 144,medium,False,25
-SUP-0145,Supplier 145,high,True,35
-SUP-0146,Supplier 146,high,False,16
-SUP-0147,Supplier 147,low,True,21
-SUP-0148,Supplier 148,low,True,23
-SUP-0149,Supplier 149,high,True,30
-SUP-0150,Supplier 150,low,True,23
-SUP-0151,Supplier 151,high,True,41
-SUP-0152,Supplier 152,low,True,21
-SUP-0153,Supplier 153,high,False,26
-SUP-0154,Supplier 154,low,True,23
-SUP-0155,Supplier 155,medium,False,14
-SUP-0156,Supplier 156,medium,False,39
-SUP-0157,Supplier 157,low,True,16
-SUP-0158,Supplier 158,medium,False,19
-SUP-0159,Supplier 159,medium,True,44
-SUP-0160,Supplier 160,high,True,52
+supplier_code,supplier_business_mgr_text,sqad_grp_lead_text,commodity_head_text,commodity_sub_head_text,scm_lead_text,strat_commodity_mgr_text,supplier_engnr_text
+VOR-100,Priya Kapoor,Renata Costa,Richard Bowers,Vacuum Chamber Assembly,Renata Costa,Felipe Moreno,Sara Klein
+KSP-220,Sven Eriksson,Aditi Rangan,Nadia Petrov,Optical Component,Liam Donovan,Sven Eriksson,Diane Ortega
+AXM-450,Diane Ortega,Mei-Lin Zhang,Liam Donovan,Vacuum Pump,Sven Eriksson,Felipe Moreno,Sara Klein
+HLS-310,Diane Ortega,Mei-Lin Zhang,Nadia Petrov,Vacuum Chamber Assembly,Felipe Moreno,Richard Bowers,Sara Klein
+NBL-115,Sara Klein,Diane Ortega,Marcus Reyes,Optical Component,Wei-Han Chu,Hiroshi Tanaka,Nadia Petrov
+PRX-270,Richard Bowers,Nadia Petrov,Liam Donovan,Electronic Module,Olafur Bjornsson,Richard Bowers,Felipe Moreno
+CRT-185,Nadia Petrov,Nadia Petrov,Olafur Bjornsson,Vacuum Pump,Mei-Lin Zhang,Liam Donovan,Aditi Rangan
+LMN-330,Olafur Bjornsson,Mei-Lin Zhang,Aditi Rangan,Optical Component,Liam Donovan,Nadia Petrov,Liam Donovan
+ZPH-220,Richard Bowers,Diane Ortega,Marcus Reyes,Specialty Material,Liam Donovan,Olafur Bjornsson,Hiroshi Tanaka
+TRD-440,Hiroshi Tanaka,Sven Eriksson,Wei-Han Chu,Vacuum Chamber Assembly,Marcus Reyes,Liam Donovan,Mei-Lin Zhang
+AMR-090,Hiroshi Tanaka,Mei-Lin Zhang,Diane Ortega,Electronic Module,Wei-Han Chu,Sara Klein,Mei-Lin Zhang
+PRT-560,Richard Bowers,Renata Costa,Wei-Han Chu,Specialty Material,Priya Kapoor,Liam Donovan,Sara Klein
+AQL-205,Diane Ortega,Diane Ortega,Hiroshi Tanaka,Vacuum Pump,Aditi Rangan,Felipe Moreno,Mei-Lin Zhang
+BRY-318,Felipe Moreno,Marcus Reyes,Hiroshi Tanaka,Optical Component,Richard Bowers,Sara Klein,Mei-Lin Zhang
+CRN-471,Wei-Han Chu,Marcus Reyes,Mei-Lin Zhang,Vacuum Chamber Assembly,Hiroshi Tanaka,Sven Eriksson,Mei-Lin Zhang
+DLT-150,Mei-Lin Zhang,Aditi Rangan,Aditi Rangan,Electronic Module,Nadia Petrov,Olafur Bjornsson,Richard Bowers
+ETR-280,Marcus Reyes,Sven Eriksson,Felipe Moreno,Specialty Material,Sven Eriksson,Felipe Moreno,Richard Bowers
+FLG-621,Liam Donovan,Liam Donovan,Richard Bowers,Vacuum Pump,Mei-Lin Zhang,Priya Kapoor,Renata Costa
+GRV-370,Diane Ortega,Renata Costa,Liam Donovan,Optical Component,Richard Bowers,Sara Klein,Aditi Rangan
+HRM-103,Hiroshi Tanaka,Wei-Han Chu,Liam Donovan,Electronic Module,Hiroshi Tanaka,Richard Bowers,Nadia Petrov
+IRD-545,Marcus Reyes,Renata Costa,Liam Donovan,Vacuum Chamber Assembly,Sara Klein,Felipe Moreno,Wei-Han Chu
+JNS-218,Mei-Lin Zhang,Nadia Petrov,Mei-Lin Zhang,Specialty Material,Richard Bowers,Sven Eriksson,Mei-Lin Zhang
+KLP-665,Renata Costa,Hiroshi Tanaka,Marcus Reyes,Optical Component,Aditi Rangan,Marcus Reyes,Aditi Rangan
+LXR-082,Sven Eriksson,Richard Bowers,Wei-Han Chu,Vacuum Pump,Olafur Bjornsson,Liam Donovan,Mei-Lin Zhang
+MTH-790,Wei-Han Chu,Priya Kapoor,Renata Costa,Electronic Module,Renata Costa,Hiroshi Tanaka,Renata Costa

@@ -1,161 +1,26 @@
-supplier_code,supplier_name,region,quality_tier
-SUP-0001,Supplier 001,NA,Q2
-SUP-0002,Supplier 002,NA,Q2
-SUP-0003,Supplier 003,APAC,Q2
-SUP-0004,Supplier 004,LATAM,Q2
-SUP-0005,Supplier 005,NA,Q2
-SUP-0006,Supplier 006,APAC,Q3
-SUP-0007,Supplier 007,EMEA,Q3
-SUP-0008,Supplier 008,LATAM,Q1
-SUP-0009,Supplier 009,EMEA,Q3
-SUP-0010,Supplier 010,LATAM,Q2
-SUP-0011,Supplier 011,NA,Q3
-SUP-0012,Supplier 012,LATAM,Q2
-SUP-0013,Supplier 013,NA,Q3
-SUP-0014,Supplier 014,EMEA,Q1
-SUP-0015,Supplier 015,APAC,Q1
-SUP-0016,Supplier 016,APAC,Q3
-SUP-0017,Supplier 017,APAC,Q1
-SUP-0018,Supplier 018,LATAM,Q2
-SUP-0019,Supplier 019,NA,Q3
-SUP-0020,Supplier 020,APAC,Q2
-SUP-0021,Supplier 021,EMEA,Q2
-SUP-0022,Supplier 022,NA,Q1
-SUP-0023,Supplier 023,NA,Q2
-SUP-0024,Supplier 024,LATAM,Q2
-SUP-0025,Supplier 025,NA,Q3
-SUP-0026,Supplier 026,APAC,Q1
-SUP-0027,Supplier 027,LATAM,Q1
-SUP-0028,Supplier 028,EMEA,Q3
-SUP-0029,Supplier 029,NA,Q3
-SUP-0030,Supplier 030,LATAM,Q1
-SUP-0031,Supplier 031,APAC,Q1
-SUP-0032,Supplier 032,NA,Q2
-SUP-0033,Supplier 033,LATAM,Q1
-SUP-0034,Supplier 034,NA,Q1
-SUP-0035,Supplier 035,EMEA,Q1
-SUP-0036,Supplier 036,NA,Q2
-SUP-0037,Supplier 037,APAC,Q1
-SUP-0038,Supplier 038,NA,Q1
-SUP-0039,Supplier 039,LATAM,Q2
-SUP-0040,Supplier 040,APAC,Q3
-SUP-0041,Supplier 041,APAC,Q3
-SUP-0042,Supplier 042,LATAM,Q1
-SUP-0043,Supplier 043,EMEA,Q2
-SUP-0044,Supplier 044,EMEA,Q3
-SUP-0045,Supplier 045,NA,Q2
-SUP-0046,Supplier 046,NA,Q2
-SUP-0047,Supplier 047,APAC,Q2
-SUP-0048,Supplier 048,LATAM,Q3
-SUP-0049,Supplier 049,NA,Q2
-SUP-0050,Supplier 050,EMEA,Q2
-SUP-0051,Supplier 051,LATAM,Q1
-SUP-0052,Supplier 052,NA,Q3
-SUP-0053,Supplier 053,NA,Q1
-SUP-0054,Supplier 054,EMEA,Q1
-SUP-0055,Supplier 055,APAC,Q1
-SUP-0056,Supplier 056,NA,Q2
-SUP-0057,Supplier 057,LATAM,Q2
-SUP-0058,Supplier 058,APAC,Q1
-SUP-0059,Supplier 059,NA,Q2
-SUP-0060,Supplier 060,NA,Q3
-SUP-0061,Supplier 061,LATAM,Q3
-SUP-0062,Supplier 062,EMEA,Q1
-SUP-0063,Supplier 063,EMEA,Q2
-SUP-0064,Supplier 064,EMEA,Q1
-SUP-0065,Supplier 065,NA,Q2
-SUP-0066,Supplier 066,LATAM,Q1
-SUP-0067,Supplier 067,EMEA,Q2
-SUP-0068,Supplier 068,APAC,Q3
-SUP-0069,Supplier 069,APAC,Q1
-SUP-0070,Supplier 070,EMEA,Q2
-SUP-0071,Supplier 071,NA,Q1
-SUP-0072,Supplier 072,EMEA,Q3
-SUP-0073,Supplier 073,EMEA,Q3
-SUP-0074,Supplier 074,APAC,Q1
-SUP-0075,Supplier 075,NA,Q1
-SUP-0076,Supplier 076,NA,Q1
-SUP-0077,Supplier 077,NA,Q3
-SUP-0078,Supplier 078,APAC,Q2
-SUP-0079,Supplier 079,APAC,Q3
-SUP-0080,Supplier 080,LATAM,Q1
-SUP-0081,Supplier 081,APAC,Q1
-SUP-0082,Supplier 082,NA,Q3
-SUP-0083,Supplier 083,LATAM,Q3
-SUP-0084,Supplier 084,NA,Q1
-SUP-0085,Supplier 085,APAC,Q3
-SUP-0086,Supplier 086,APAC,Q1
-SUP-0087,Supplier 087,EMEA,Q1
-SUP-0088,Supplier 088,EMEA,Q3
-SUP-0089,Supplier 089,EMEA,Q2
-SUP-0090,Supplier 090,NA,Q2
-SUP-0091,Supplier 091,APAC,Q1
-SUP-0092,Supplier 092,LATAM,Q2
-SUP-0093,Supplier 093,LATAM,Q3
-SUP-0094,Supplier 094,APAC,Q2
-SUP-0095,Supplier 095,EMEA,Q2
-SUP-0096,Supplier 096,NA,Q1
-SUP-0097,Supplier 097,NA,Q2
-SUP-0098,Supplier 098,APAC,Q2
-SUP-0099,Supplier 099,APAC,Q2
-SUP-0100,Supplier 100,NA,Q3
-SUP-0101,Supplier 101,APAC,Q3
-SUP-0102,Supplier 102,NA,Q3
-SUP-0103,Supplier 103,APAC,Q1
-SUP-0104,Supplier 104,LATAM,Q2
-SUP-0105,Supplier 105,EMEA,Q1
-SUP-0106,Supplier 106,LATAM,Q3
-SUP-0107,Supplier 107,LATAM,Q2
-SUP-0108,Supplier 108,NA,Q1
-SUP-0109,Supplier 109,EMEA,Q1
-SUP-0110,Supplier 110,APAC,Q2
-SUP-0111,Supplier 111,APAC,Q2
-SUP-0112,Supplier 112,APAC,Q1
-SUP-0113,Supplier 113,LATAM,Q3
-SUP-0114,Supplier 114,EMEA,Q1
-SUP-0115,Supplier 115,APAC,Q2
-SUP-0116,Supplier 116,NA,Q1
-SUP-0117,Supplier 117,NA,Q1
-SUP-0118,Supplier 118,LATAM,Q2
-SUP-0119,Supplier 119,NA,Q3
-SUP-0120,Supplier 120,APAC,Q2
-SUP-0121,Supplier 121,APAC,Q3
-SUP-0122,Supplier 122,LATAM,Q1
-SUP-0123,Supplier 123,APAC,Q1
-SUP-0124,Supplier 124,EMEA,Q2
-SUP-0125,Supplier 125,NA,Q1
-SUP-0126,Supplier 126,EMEA,Q3
-SUP-0127,Supplier 127,LATAM,Q3
-SUP-0128,Supplier 128,LATAM,Q3
-SUP-0129,Supplier 129,NA,Q1
-SUP-0130,Supplier 130,LATAM,Q3
-SUP-0131,Supplier 131,APAC,Q3
-SUP-0132,Supplier 132,NA,Q2
-SUP-0133,Supplier 133,NA,Q1
-SUP-0134,Supplier 134,NA,Q2
-SUP-0135,Supplier 135,NA,Q3
-SUP-0136,Supplier 136,EMEA,Q3
-SUP-0137,Supplier 137,EMEA,Q2
-SUP-0138,Supplier 138,APAC,Q1
-SUP-0139,Supplier 139,NA,Q2
-SUP-0140,Supplier 140,NA,Q2
-SUP-0141,Supplier 141,NA,Q3
-SUP-0142,Supplier 142,NA,Q2
-SUP-0143,Supplier 143,APAC,Q2
-SUP-0144,Supplier 144,APAC,Q3
-SUP-0145,Supplier 145,EMEA,Q1
-SUP-0146,Supplier 146,APAC,Q3
-SUP-0147,Supplier 147,NA,Q2
-SUP-0148,Supplier 148,APAC,Q2
-SUP-0149,Supplier 149,NA,Q2
-SUP-0150,Supplier 150,LATAM,Q3
-SUP-0151,Supplier 151,APAC,Q2
-SUP-0152,Supplier 152,APAC,Q1
-SUP-0153,Supplier 153,EMEA,Q1
-SUP-0154,Supplier 154,APAC,Q3
-SUP-0155,Supplier 155,NA,Q1
-SUP-0156,Supplier 156,NA,Q3
-SUP-0157,Supplier 157,APAC,Q3
-SUP-0158,Supplier 158,EMEA,Q1
-SUP-0159,Supplier 159,APAC,Q2
-SUP-0160,Supplier 160,APAC,Q1
+zcode,zdesc
+VOR-100,Vacuum Chamber Assembly Supplier
+KSP-220,Optical Component Supplier
+AXM-450,Vacuum Pump Supplier
+HLS-310,Vacuum Chamber Assembly Supplier
+NBL-115,Optical Component Supplier
+PRX-270,Electronic Module Supplier
+CRT-185,Vacuum Pump Supplier
+LMN-330,Optical Component Supplier
+ZPH-220,Specialty Material Supplier
+TRD-440,Vacuum Chamber Assembly Supplier
+AMR-090,Electronic Module Supplier
+PRT-560,Specialty Material Supplier
+AQL-205,Vacuum Pump Supplier
+BRY-318,Optical Component Supplier
+CRN-471,Vacuum Chamber Assembly Supplier
+DLT-150,Electronic Module Supplier
+ETR-280,Specialty Material Supplier
+FLG-621,Vacuum Pump Supplier
+GRV-370,Optical Component Supplier
+HRM-103,Electronic Module Supplier
+IRD-545,Vacuum Chamber Assembly Supplier
+JNS-218,Specialty Material Supplier
+KLP-665,Optical Component Supplier
+LXR-082,Vacuum Pump Supplier
+MTH-790,Electronic Module Supplier
