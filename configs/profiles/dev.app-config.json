@@ -30,11 +30,11 @@
     "provider": "fabric",
     "useApi": true,
     "endpoints": {
-      "shortageSignals": "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/signals",
-      "shortageFeedback": "https://fabriciq-shortages-api-b3.azurewebsites.net/shortages/feedback",
-      "dataAgentPrompts": "https://fabriciq-shortages-api-b3.azurewebsites.net/data-agents/prompts",
-      "chatAssistant": "https://fabriciq-shortages-api-b3.azurewebsites.net/agents/chat",
-      "lakehouseQuery": "https://fabriciq-shortages-api-b3.azurewebsites.net/lakehouse/query"
+      "shortageSignals": "/api/shortages/signals",
+      "shortageFeedback": "/api/shortages/feedback",
+      "dataAgentPrompts": "/api/data-agents/prompts",
+      "chatAssistant": "/api/agents/chat",
+      "lakehouseQuery": "/api/lakehouse/query"
     },
     "topics": {
       "dataflowSteps": "dataflowSteps",
@@ -83,7 +83,7 @@
     "internalDomains": [
       "MngEnvMCAP829495.onmicrosoft.com"
     ],
-    "apiBaseUrl": "https://fabriciq-shortages-api-b3.azurewebsites.net",
+    "apiBaseUrl": "/api",
     "otp": {
       "codeLength": 6,
       "ttlSeconds": 600,

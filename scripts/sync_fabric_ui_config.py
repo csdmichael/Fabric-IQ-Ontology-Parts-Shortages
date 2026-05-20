@@ -78,7 +78,9 @@ def apply_runtime_to_ui_payload(
     ui_network = ensure_object(ui_payload, "network", "ui")
     ui_ai_agent = ensure_object(ui_payload, "aiAgent", "ui")
     integrations = ensure_object(ui_payload, "integrations", "ui")
-    endpoints = ensure_object(integrations, "endpoints", "ui.integrations")
+    # Validate structure exists — endpoints are managed statically in the
+    # config JSON files (see note below where they used to be rewritten).
+    ensure_object(integrations, "endpoints", "ui.integrations")
 
     ui_azure["subscriptionId"] = runtime_azure.get("subscriptionId", ui_azure.get("subscriptionId"))
     ui_azure["resourceGroup"] = runtime_azure.get("resourceGroup", ui_azure.get("resourceGroup"))
@@ -99,12 +101,21 @@ def apply_runtime_to_ui_payload(
 
     if fabric_api_endpoint:
         api_base = _trim_trailing_slash(fabric_api_endpoint)
+        # `ai_agent.endpoint` is consumed by the UI for display + as a fallback
+        # for the user-management service, so keep it as the public API origin.
         ui_ai_agent["endpoint"] = api_base
-        endpoints["shortageSignals"] = f"{api_base}/shortages/signals"
-        endpoints["shortageFeedback"] = f"{api_base}/shortages/feedback"
-        endpoints["dataAgentPrompts"] = f"{api_base}/data-agents/prompts"
-        endpoints["chatAssistant"] = f"{api_base}/agents/chat"
-        endpoints["lakehouseQuery"] = f"{api_base}/lakehouse/query"
+        # NOTE: `integrations.endpoints.*` are intentionally NOT rewritten to
+        # the absolute API origin. The deployed SPA uses same-origin relative
+        # paths like "/api/lakehouse/query" so that:
+        #   1. requests flow through the Express /api/* reverse proxy (which
+        #      adds the App Service VNet-integration hop to the private API), and
+        #   2. the Angular auth interceptor recognizes them as API requests
+        #      (it matches urls starting with `auth.apiBaseUrl` or "/") and
+        #      attaches the Bearer token. Absolute https://...api.../... URLs
+        #      were skipped by the interceptor, causing 401s on every page
+        #      that hit /lakehouse/query, /shortages/signals, etc.
+        # The local profile (profiles/local.app-config.json) keeps its
+        # localhost endpoints — it doesn't run the Express proxy.
 
     if auth_overrides:
         auth_block = ui_payload.setdefault("auth", {})
