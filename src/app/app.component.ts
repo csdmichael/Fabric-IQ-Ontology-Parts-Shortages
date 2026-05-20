@@ -235,11 +235,8 @@ export class AppComponent {
     }
     return sections
       .map((section) => {
-        if (section.title !== 'Portals') {
-          return section;
-        }
         const items = section.items.filter((item) => {
-          const target = AppComponent.PORTAL_PATH_TO_SECTION[item.path];
+          const target = AppComponent.PATH_TO_REQUIRED_SECTION[item.path];
           return target ? userSections.includes(target) : true;
         });
         return { ...section, items } as NavSection;
@@ -247,10 +244,11 @@ export class AppComponent {
       .filter((section) => section.items.length > 0);
   }
 
-  private static readonly PORTAL_PATH_TO_SECTION: Record<string, SiteSection> = {
+  private static readonly PATH_TO_REQUIRED_SECTION: Record<string, SiteSection> = {
     '/shortages-cockpit': 'business',
     '/docs/home': 'docs',
-    '/admin/data-ingestion': 'admin'
+    '/admin/data-ingestion': 'admin',
+    '/admin/users': 'users_admin'
   };
 
   protected get portalTitle(): string {

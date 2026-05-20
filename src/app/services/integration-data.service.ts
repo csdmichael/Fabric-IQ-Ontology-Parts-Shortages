@@ -669,17 +669,20 @@ export class IntegrationDataService {
       return this.getFallbackOneLakeTables(catalog);
     }
 
-    try {
-      const value = await firstValueFrom(
-        this.http.get<ReadonlyArray<OneLakeTableSummary>>(`${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')}`)
-      );
-      if (value && value.length > 0) {
-        return value.map((t) => this.overlayCatalog(this.annotateTableCategory(t), catalog));
+    for (const endpoint of this.getApiEndpointCandidates(
+      config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables')
+    )) {
+      try {
+        const value = await firstValueFrom(this.http.get<ReadonlyArray<OneLakeTableSummary>>(endpoint));
+        if (value && value.length > 0) {
+          return value.map((t) => this.overlayCatalog(this.annotateTableCategory(t), catalog));
+        }
+      } catch {
+        // Try next endpoint candidate.
       }
-      return this.getFallbackOneLakeTables(catalog);
-    } catch {
-      return this.getFallbackOneLakeTables(catalog);
     }
+
+    return this.getFallbackOneLakeTables(catalog);
   }
 
   async getOneLakeTableRows(tableName: string, page: number, pageSize: number): Promise<OneLakeTableRowsResponse | null> {
@@ -693,19 +696,20 @@ export class IntegrationDataService {
       pageSize: String(pageSize)
     });
 
-    try {
-      const value = await firstValueFrom(
-        this.http.get<OneLakeTableRowsResponse>(
-          `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/rows`)}?${params.toString()}`
-        )
-      );
-      if (value?.rows?.length) {
-        return value;
+    for (const endpoint of this.getApiEndpointCandidates(
+      `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/rows`)}?${params.toString()}`
+    )) {
+      try {
+        const value = await firstValueFrom(this.http.get<OneLakeTableRowsResponse>(endpoint));
+        if (value?.rows?.length) {
+          return value;
+        }
+      } catch {
+        // Try next endpoint candidate.
       }
-      return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
-    } catch {
-      return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
     }
+
+    return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
   }
 
   getOneLakeTableDownloadUrl(tableName: string): string {
@@ -963,28 +967,45 @@ export class IntegrationDataService {
 
   private async queryLakehouseByTopic<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
     const config = this.configService.runtimeConfig;
-
     if (!config.integrations.useApi) {
+      return this.getFallbackTopicData<T>(topic);
+    }
+
+    const params: URLSearchParams = new URLSearchParams({ topic });
+    if (partNumber) {
+      params.set('partNumber', partNumber);
+    }
+
+    for (const endpoint of this.getApiEndpointCandidates(
+      `${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`
+    )) {
+      try {
+        const apiResult = await firstValueFrom(this.http.get<ReadonlyArray<T>>(endpoint));
+        if (apiResult && apiResult.length > 0) {
+          return apiResult;
+        }
+        return this.getFallbackTopicData<T>(topic);
+      } catch {
+        // Try next endpoint candidate.
+      }
+    }
+
+    return this.getFallbackTopicData<T>(topic);
+  }
+
+  private getApiEndpointCandidates(endpoint: string): ReadonlyArray<string> {
+    const trimmed = endpoint.trim();
+    if (!trimmed) {
       return [];
     }
-
-    try {
-      const params: URLSearchParams = new URLSearchParams({ topic });
-      if (partNumber) {
-        params.set('partNumber', partNumber);
+    const candidates: string[] = [trimmed];
+    if (trimmed.startsWith('/')) {
+      const absoluteBase = this.configService.runtimeConfig.aiAgent.endpoint.trim().replace(/\/$/, '');
+      if (absoluteBase) {
+        candidates.push(`${absoluteBase}${trimmed}`);
       }
-
-      const apiResult = await firstValueFrom(
-        this.http.get<ReadonlyArray<T>>(`${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`)
-      );
-
-      if (apiResult && apiResult.length > 0) {
-        return apiResult;
-      }
-      return this.getFallbackTopicData<T>(topic);
-    } catch {
-      return this.getFallbackTopicData<T>(topic);
     }
+    return [...new Set(candidates)];
   }
 
   private getFallbackTopicData<T>(topic: string): ReadonlyArray<T> {

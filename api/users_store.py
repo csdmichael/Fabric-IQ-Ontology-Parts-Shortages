@@ -6,7 +6,8 @@ configured (local dev / pre-provision state).
 
 Roles
 -----
-- admin         : full access to all sections.
+- app_owner     : full access to all sections + users maintenance.
+- admin         : full access to all sections except users maintenance.
 - business_user : access to business operations only.
 - it_user       : access to documentation + IT/admin operations (not business).
 
@@ -42,8 +43,8 @@ from uuid import uuid4
 
 logger = logging.getLogger("fabriciq.users")
 
-UserRole = Literal["admin", "business_user", "it_user"]
-ALLOWED_ROLES: tuple[UserRole, ...] = ("admin", "business_user", "it_user")
+UserRole = Literal["app_owner", "admin", "business_user", "it_user"]
+ALLOWED_ROLES: tuple[UserRole, ...] = ("app_owner", "admin", "business_user", "it_user")
 
 DEFAULT_DATABASE = "fabriciq"
 DEFAULT_CONTAINER = "users"
@@ -56,7 +57,13 @@ SEED_USERS: tuple[dict[str, str], ...] = (
     {
         "name": "Admin (Demo Tenant)",
         "email": "admin@MngEnvMCAP829495.onmicrosoft.com",
-        "role": "admin",
+        "role": "app_owner",
+        "provider": "entra-id",
+    },
+    {
+        "name": "Michael Yaacoub",
+        "email": "myaacoub@microsoft.com",
+        "role": "app_owner",
         "provider": "entra-id",
     },
     {

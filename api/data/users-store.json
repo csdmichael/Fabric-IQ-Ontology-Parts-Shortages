@@ -3,10 +3,19 @@
     "id": "37711dc61507464e9a3cdd0d85f1fcfb",
     "email": "admin@mngenvmcap829495.onmicrosoft.com",
     "name": "Admin (Demo Tenant)",
-    "role": "admin",
+    "role": "app_owner",
     "provider": "entra-id",
     "createdAt": "2026-05-19T00:47:48Z",
     "updatedAt": "2026-05-19T00:47:48Z"
+  },
+  {
+    "id": "2ed5859672b645f4b2c8a6514d6db551",
+    "email": "myaacoub@microsoft.com",
+    "name": "Michael Yaacoub",
+    "role": "app_owner",
+    "provider": "entra-id",
+    "createdAt": "2026-05-20T00:00:00Z",
+    "updatedAt": "2026-05-20T00:00:00Z"
   },
   {
     "id": "80ffabb1ead94489bf441d601f921c89",

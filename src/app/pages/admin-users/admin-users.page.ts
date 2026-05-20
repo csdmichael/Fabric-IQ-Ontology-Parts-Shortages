@@ -53,7 +53,7 @@ interface DraftUser {
 const DEFAULT_DRAFT: DraftUser = {
   name: '',
   email: '',
-  role: 'business_user',
+  role: 'admin',
   provider: 'entra-id'
 };
 
@@ -97,7 +97,12 @@ export class AdminUsersPage implements OnInit {
   protected readonly userCount = computed(() => this.users().length);
   protected readonly draft = signal<DraftUser>({ ...DEFAULT_DRAFT });
   protected readonly editingEmail = signal<string | null>(null);
-  protected readonly availableRoles: ReadonlyArray<UserRole> = ['admin', 'business_user', 'it_user'];
+  protected readonly availableRoles: ReadonlyArray<UserRole> = [
+    'app_owner',
+    'admin',
+    'business_user',
+    'it_user'
+  ];
   protected readonly providerOptions: ReadonlyArray<string> = ['entra-id', 'email-otp'];
 
   constructor() {
@@ -142,6 +147,8 @@ export class AdminUsersPage implements OnInit {
 
   protected getRoleColor(role: UserRole | string): string {
     switch (role) {
+      case 'app_owner':
+        return 'success';
       case 'admin':
         return 'danger';
       case 'it_user':

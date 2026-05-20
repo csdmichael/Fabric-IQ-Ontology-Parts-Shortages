@@ -13,6 +13,7 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { bulbOutline, chatbubblesOutline, constructOutline, gitNetworkOutline, sparklesOutline } from 'ionicons/icons';
+import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
 
 interface PlannedCapability {
   readonly title: string;
@@ -33,13 +34,21 @@ interface PlannedCapability {
     IonCardTitle,
     IonCardContent,
     IonBadge,
-    IonIcon
+    IonIcon,
+    AgentChatConsoleComponent
   ],
   templateUrl: './recommendation-copilot.page.html',
   styleUrl: './recommendation-copilot.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RecommendationCopilotPage {
+  protected readonly chatSuggestions: ReadonlyArray<string> = [
+    'Rank Path A to D for the top 5 shortage parts and explain trade-offs.',
+    'Draft a Supplier Business Manager approval package for the top critical shortage.',
+    'Compare expected outcome and time-to-impact for Path A vs Path B at plant P100.',
+    'Summarize which recommended paths were most successful in the last 14 days.'
+  ];
+
   protected readonly plannedCapabilities: ReadonlyArray<PlannedCapability> = [
     {
       title: 'AI-Ranked Mitigation Paths',

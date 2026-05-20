@@ -137,7 +137,7 @@ export const routes: Routes = [
   createRoute('admin/packaging', 'packaging', 'admin'),
   createRoute('admin/visualization-layer', 'visualization-layer', 'admin'),
   createRoute('admin/feedback-learning', 'feedback-learning', 'admin'),
-  createRoute('admin/users', 'admin-users', 'admin'),
+  createRoute('admin/users', 'admin-users', 'admin', 'users_admin'),
   {
     path: 'home',
     redirectTo: 'docs/home',

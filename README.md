@@ -103,10 +103,10 @@ Status legend:
 | R13 | CI/CD staged numbered workflows with validation and smoke checks | [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml), [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml), [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Implemented | End-to-end sequence exists and is documented in deployment section. |
 | R14 | Integrate SAP, Kinaxis, MAST in phase 1 | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md) | Partial | Sources are declared in config/docs; concrete ingestion connector implementation is not fully represented in this repository. |
 | R15 | Prompt lab and Foundry agent UX (load/edit/copy/execute/history) | [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts), [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json), [api/main.py](api/main.py) | Implemented | Prompt execute route is wired to live Foundry runtime (`POST /agents/chat`) with session/trace metadata in responses. |
-| R16 | AI agent pages accessible in navigation for business users | [src/app/app.component.ts](src/app/app.component.ts), [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts), [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts) | Partial | Fabric Data Agent and Recommendation Copilot pages exist as placeholder/under-construction pages. Full conversational UI and live agent integration pending. |
+| R16 | AI agent pages accessible in navigation for business users | [src/app/app.component.ts](src/app/app.component.ts), [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts), [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts) | Implemented | Business users can access live agent consoles for Fabric Data Agent, Foundry Orchestration Agent, and Recommendation Copilot. |
 | R17 | Separate business operations navigation from IT documentation navigation | [src/app/app.component.ts](src/app/app.component.ts) | Implemented | Navigation restructured into Business & Operations (top), AI Agents, and IT sections (Solution Overview, Data Platform, AI Pipeline, Agent Infrastructure, Operations & Learning). |
 | R18 | End-user authentication: OTP-by-email for external users, Microsoft Entra ID for internal users | [api/auth.py](api/auth.py), [api/main.py](api/main.py), [fabric/config/auth.config.json](fabric/config/auth.config.json), [src/app/services/auth.service.ts](src/app/services/auth.service.ts), [src/app/services/auth.interceptor.ts](src/app/services/auth.interceptor.ts), [src/app/guards/auth.guard.ts](src/app/guards/auth.guard.ts), [src/app/pages/login/login.page.ts](src/app/pages/login/login.page.ts), [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1) | Implemented | All non-public API endpoints are guarded by `Depends(get_current_user)`; UI guards/interceptors enforce session; Entra app registrations + GitHub secrets are provisioned by the bootstrap script. |
-| R19 | Role-based user directory (Admin / Business User / IT User) backed by Cosmos DB, managed from the IT/Admin UI | [api/users_store.py](api/users_store.py), [api/users_api.py](api/users_api.py), [src/app/pages/admin-users/admin-users.page.ts](src/app/pages/admin-users/admin-users.page.ts), [src/app/services/user-management.service.ts](src/app/services/user-management.service.ts), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) | Implemented | Directory stored in Cosmos DB (file fallback for local dev); admin UI at `/admin/users` provides CRUD; role guards + nav filtering enforce section access (Admin: all; Business User: business only; IT User: docs + admin). |
+| R19 | Role-based user directory (App Owner / Admin / Business User / IT User) backed by Cosmos DB, managed from the IT/Admin UI | [api/users_store.py](api/users_store.py), [api/users_api.py](api/users_api.py), [src/app/pages/admin-users/admin-users.page.ts](src/app/pages/admin-users/admin-users.page.ts), [src/app/services/user-management.service.ts](src/app/services/user-management.service.ts), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) | Implemented | Directory stored in Cosmos DB (file fallback for local dev); users maintenance at `/admin/users` is restricted to App Owner; Admin no longer has Users maintenance permission. |
 | R20 | API reachable only through the private VNet (UI proxies `/api/*` via App Service VNet Integration; Cosmos behind private endpoint) | [server.js](server.js), [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Implemented | UI runs a Node Express host that serves the SPA and proxies `/api/*` to the API over Regional VNet Integration; networking script provisions VNet integration, private endpoints for API + Cosmos, DNS zones, and optional public-network lockdown. |
 
 ## Architecture and Diagram Gallery
@@ -525,14 +525,14 @@ Design:
 | Agent | Tool Key | Status | UI Page | Description |
 |---|---|---|---|---|
 | Fabric Data Agent | `fabric-data-agent` | ✅ Live | `/fabric-data-agent` | Natural language OneLake queries, shortage summarization, ontology-aware briefings |
-| Recommendation Copilot | `chat-assistant` | 🚧 Under Construction | `/recommendation-copilot` | AI-ranked mitigation actions, conversational SPM approval workflow, feedback loop |
+| Recommendation Copilot | `chat-assistant` | ✅ Live (preview) | `/recommendation-copilot` | AI-ranked mitigation actions, conversational SPM approval workflow, feedback loop |
 | Foundry Orchestration Agent | `foundry-orchestrator` | ✅ Live | `/ai-agents` | Multi-step shortage response, escalation drafting, mitigation path comparison |
 | Shortage Assistant (Floating Chat) | `chat-assistant` | ✅ Live | All business pages (bottom-right) | Global Q&A companion for shortage operators |
 
 UI integration:
 - Foundry overview page: [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts)
 - Fabric Data Agent page (live console): [src/app/pages/fabric-data-agent/fabric-data-agent.page.ts](src/app/pages/fabric-data-agent/fabric-data-agent.page.ts)
-- Recommendation Copilot placeholder: [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts)
+- Recommendation Copilot page (live console + roadmap): [src/app/pages/recommendation-copilot/recommendation-copilot.page.ts](src/app/pages/recommendation-copilot/recommendation-copilot.page.ts)
 - Prompt lab page (50 prompts, copy/edit/execute/history, push-to-chat): [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts)
 - Prompt dataset: [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json)
 - Reusable inline chat console: [src/app/components/agent-chat-console/agent-chat-console.component.ts](src/app/components/agent-chat-console/agent-chat-console.component.ts)
@@ -620,6 +620,10 @@ The API deploy workflow ([.github/workflows/04-dataflow-deploy-api.yml](.github/
 
 RBAC requirement — the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
 
+Foundry provisioning note:
+- Hosted prompt-agent creation is automated when the Foundry project endpoint follows `https://{account}.services.ai.azure.com/api/projects/{project}` and the account name satisfies Azure naming rules (starts with a letter).
+- If endpoint validation rejects the configured endpoint string, UI agent pages still operate through the `/agents/chat` fallback path with explicit diagnostic messaging so operators do not see unhandled runtime errors.
+
 ## Service URLs and Swagger
 Current service endpoints (from runtime config):
 
@@ -701,6 +705,10 @@ Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) tha
 
 > To update a description, edit only [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json). The API hot-reloads on file-mtime change; the UI picks it up at the next build via the Angular asset glob defined in [angular.json](angular.json).
 
+Runtime table discovery behavior:
+- API OneLake endpoints resolve table files from both `fabric/output/objects` and `output/objects` (first existing path wins).
+- If CSV artifacts are unavailable, table cards still render from the canonical catalog in [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json) so the OneLake Tables page is not limited to a tiny fallback set.
+
 ## Data Contracts and Topic Model
 The UI and orchestration pages are topic-driven through API contracts.
 
@@ -756,9 +764,9 @@ The Business & Operations subsite is split into priority-driven views so SBMs an
   - **Predictions & Recommendations** — `/powerbi-predictions` — Predictions feed table, top-10 by impact, recommendation mix
   - **Feedback Learning** — `/powerbi-feedback` — Weekly precision / recall / approval line chart and detail table
 - **AI Agents**
-  - **Fabric Data Agent** *(placeholder)*
-  - **Recommendation Copilot** *(placeholder)*
-  - **Foundry Orchestration Agent**
+  - **Fabric Data Agent** *(live console)*
+  - **Recommendation Copilot** *(live preview console)*
+  - **Foundry Orchestration Agent** *(live console)*
   - **Agent Prompt Lab (50 prompts)**
 
 #### MVP Objectives & Persona Coverage
@@ -1073,18 +1081,22 @@ The portal is divided into three top-level sections. Each role grants access to 
 
 | Role | Label | Sections | Pages |
 | --- | --- | --- | --- |
-| `admin` | Admin | Business + Documentation + IT/Admin | Full access to every page including User Management at `/admin/users`. |
+| `app_owner` | App Owner | Business + Documentation + IT/Admin + Users Maintenance | Full access to every page including User Management at `/admin/users`. |
+| `admin` | Admin | Business + Documentation + IT/Admin | Full access to business/docs/admin pages, excluding User Management at `/admin/users`. |
 | `business_user` | Business User | Business only | Shortages Cockpit, Power BI Reports, AI Agents (Fabric Data Agent, Recommendation Copilot, Foundry Orchestration Agent, Prompt Lab). |
 | `it_user` | IT User | Documentation + IT/Admin | System Design & Documentation pages and all IT/Admin operational pages. Cannot reach business pages. |
 
 Role enforcement runs at three layers:
-1. **API** — `_require_admin` dependency on every mutating `/users/*` route. The role of the calling user is derived from the directory via `/users/me`.
+1. **API** — `_require_app_owner` dependency on all `/users` maintenance routes. The role of the calling user is derived from the directory via `/users/me`.
 2. **Route guard** — [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) (`requireSections(...sections)`) attached to every route in [src/app/app.routes.ts](src/app/app.routes.ts). Unauthorized navigation is redirected to a section the user CAN see.
-3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters the "Portals" cross-links so users only see links to sections they can enter.
+3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters all navigation entries using section requirements. The Users menu is only shown to `app_owner`.
 
 ### Seed users
-On API startup the directory is seeded (idempotently) with three Admin records so the platform is never locked out before someone signs in.
-The seeded entries include admin accounts for both supported identity providers (Entra ID and email OTP), without documenting specific user identities in this README.
+On API startup the directory is seeded (idempotently) with baseline records so the platform is never locked out before someone signs in.
+Seed policy in this repository:
+- `Admin (Demo Tenant)` -> `app_owner`
+- `Michael Yaacoub (myaacoub@microsoft.com)` -> `app_owner`
+- all other seeded users -> `admin`
 
 Operators can re-run the seed at any time from the UI ("Re-run seed" on `/admin/users`) or by `POST /users/seed`.
 

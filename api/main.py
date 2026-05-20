@@ -38,9 +38,27 @@ PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 AGENT_FEEDBACK_STORE = ROOT / "api" / "data" / "agent-feedback-store.json"
-ONELAKE_OBJECTS_DIR = ROOT / "fabric" / "output" / "objects"
-ONTOLOGY_TRIPLES_FILE = ONELAKE_OBJECTS_DIR / "ontology_triples.csv"
 ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
+
+ONELAKE_OBJECTS_DIR_CANDIDATES: tuple[Path, ...] = (
+    ROOT / "fabric" / "output" / "objects",
+    ROOT / "output" / "objects",
+)
+
+
+def _resolve_onelake_objects_dir() -> Path:
+    for candidate in ONELAKE_OBJECTS_DIR_CANDIDATES:
+        if candidate.exists() and candidate.is_dir():
+            return candidate
+    return ONELAKE_OBJECTS_DIR_CANDIDATES[0]
+
+
+def _resolve_ontology_triples_file() -> Path:
+    for candidate_dir in ONELAKE_OBJECTS_DIR_CANDIDATES:
+        candidate_file = candidate_dir / "ontology_triples.csv"
+        if candidate_file.exists() and candidate_file.is_file():
+            return candidate_file
+    return _resolve_onelake_objects_dir() / "ontology_triples.csv"
 
 TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "ecc": "Operational SAP ECC transactional records used for shortages and execution telemetry.",
@@ -380,15 +398,18 @@ def _table_data_source(table_name: str) -> str:
 
 
 def _get_table_files() -> list[Path]:
-    if not ONELAKE_OBJECTS_DIR.exists():
+    objects_dir = _resolve_onelake_objects_dir()
+    if not objects_dir.exists():
         return []
-    files = [path for path in ONELAKE_OBJECTS_DIR.glob("*.csv") if path.is_file()]
+    files = [path for path in objects_dir.glob("*.csv") if path.is_file()]
     files.sort(key=lambda path: path.name.lower())
     return files
 
 
 def _fallback_table_names() -> list[str]:
-    return sorted(FALLBACK_ONELAKE_ROWS.keys())
+    names = set(FALLBACK_ONELAKE_ROWS.keys())
+    names.update(_load_onelake_table_catalog().keys())
+    return sorted(names)
 
 
 def _fallback_rows_for_table(table_name: str) -> list[dict[str, str]] | None:
@@ -490,7 +511,8 @@ def _append_or_replace_table(*, table_path: Path, upload_content: bytes, mode: s
 
 
 def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
-    if not ONTOLOGY_TRIPLES_FILE.exists():
+    ontology_file = _resolve_ontology_triples_file()
+    if not ontology_file.exists():
         if FALLBACK_ONTOLOGY_ROWS:
             columns = ["triple_id", "subject", "predicate", "object", "object_type", "ontology_name"]
             return columns, FALLBACK_ONTOLOGY_ROWS
@@ -501,7 +523,7 @@ def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
                 "Run deployment to generate fabric/output/objects/ontology_triples.csv."
             ),
         )
-    return _read_csv_rows(ONTOLOGY_TRIPLES_FILE)
+    return _read_csv_rows(ontology_file)
 
 
 class PromptRequest(BaseModel):
@@ -838,7 +860,7 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
                 entry["visualContracts"] = normalized_contracts
             asset_index[full_title] = entry
 
-    if ONTOLOGY_TRIPLES_FILE.exists():
+    if _resolve_ontology_triples_file().exists():
         title = "Report: Ontology Explorer Demo"
         if title in asset_index:
             asset_index[title]["description"] = "Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse."

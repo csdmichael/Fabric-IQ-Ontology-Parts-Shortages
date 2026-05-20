@@ -21,11 +21,21 @@
             pipeline for model improvement.
           </p>
           <p class="construction-note">
-            This page is a placeholder. The conversational approval interface, ranked action cards,
-            and feedback submission controls will be available once the Recommendation Copilot Agent
-            is integrated with the Azure AI Foundry runtime and the prescriptive recommendation models.
+            Live chat is enabled in preview mode below. Advanced approval workflows and action cards
+            remain in phased rollout.
           </p>
         </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <app-agent-chat-console
+          tool="chat-assistant"
+          surface="recommendation-copilot-page"
+          title="Recommendation Copilot Live Console"
+          placeholder="Ask for mitigation ranking, decision package, or SPM-ready summary..."
+          [suggestions]="chatSuggestions"></app-agent-chat-console>
       </ion-col>
     </ion-row>
 

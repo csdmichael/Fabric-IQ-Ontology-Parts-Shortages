@@ -191,6 +191,15 @@ Acceptance criteria:
 - .github/workflows/05-dataflow-deploy-ui.yml packages server.js + a minimal package.json with express + http-proxy-middleware production deps next to the Angular dist, sets SCM_DO_BUILD_DURING_DEPLOYMENT=true, WEBSITE_NODE_DEFAULT_VERSION=~20, API_PRIVATE_FQDN from secrets, and the App Service startup file to `node server.js`. .github/workflows/04-dataflow-deploy-api.yml adds AUTH_COSMOS_ENDPOINT, AUTH_COSMOS_DATABASE, AUTH_COSMOS_CONTAINER to its AUTH_SETTINGS map so they are pushed to App Service application settings on deploy.
 - README adds new sections 'User Directory and Role-Based Access' (with the role/section access matrix, seed user table, and bootstrap-safety note) and 'Private Networking' (with a topology block diagram and the provisioning workflow). The Requirements Traceability Matrix gains rows R19 (role-based directory) and R20 (private VNet topology). Prompts.txt records this prompt for reproducibility."
 
+PROMPT 29 - APP OWNER ROLE, ONELAKE TABLE FIX, AND LIVE AGENT INTEGRATION
+"Introduce a new `app_owner` role with full access including Users maintenance. Update role policy so `admin` retains business/docs/admin pages but cannot maintain users. Restrict `/admin/users` route and all `/users` maintenance API endpoints (list/create/update/delete/seed/storage-info) to app_owner only, while keeping `/users/me` and `/users/roles` available as before. Seed and enforce these assignments: Admin (Demo Tenant) and Michael Yaacoub (myaacoub@microsoft.com) are `app_owner`; all other seeded users are `admin`.
+
+Fix OneLake Tables so the full catalog is visible and not limited to two fallback tables. API must resolve object files from both `fabric/output/objects` and `output/objects`, and fallback table list should include catalog entries from `fabric/config/onelake-table-descriptions.json`.
+
+Resolve AI agent UI failures by wiring Recommendation Copilot to the same live chat console component used by other agent pages, and ensure graceful fallback messaging when Foundry invocation is unavailable. Attempt to create/update Foundry prompt agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) in the configured project endpoint; if endpoint format/policy blocks creation, document the blocker and required endpoint format.
+
+Update README and Prompts.txt with the new role matrix, seed policy, users-maintenance restriction, OneLake path/canonical catalog behavior, and current Foundry agent provisioning status." 
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.

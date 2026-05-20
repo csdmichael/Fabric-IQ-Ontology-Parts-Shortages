@@ -2,11 +2,11 @@
 
 Endpoints
 ---------
-``GET    /users``             — admin-only — list all users.
-``POST   /users``             — admin-only — create a user.
-``PUT    /users/{email}``     — admin-only — update a user.
-``DELETE /users/{email}``     — admin-only — delete a user.
-``POST   /users/seed``        — admin-only — re-run idempotent seed.
+``GET    /users``             — app-owner only — list all users.
+``POST   /users``             — app-owner only — create a user.
+``PUT    /users/{email}``     — app-owner only — update a user.
+``DELETE /users/{email}``     — app-owner only — delete a user.
+``POST   /users/seed``        — app-owner only — re-run idempotent seed.
 ``GET    /users/me``          — any authenticated — current caller's directory
                                 record (or a derived record if not yet in the
                                 directory). The ``role`` field on the response
@@ -14,14 +14,15 @@ Endpoints
 
 Role assignment rules
 ---------------------
-- ``admin``         — full access to every section of the website.
+- ``app_owner``     — full access to every section of the website and Users maintenance.
+- ``admin``         — full access to every section except Users maintenance.
 - ``business_user`` — business operations (cockpit, BI, agents) only.
 - ``it_user``       — documentation + IT/admin operations (no business pages).
 
 When the caller's email is NOT in the directory:
 - internal users (Entra ID) get a derived ``business_user`` role.
 - external users (email OTP) get a derived ``business_user`` role.
-The UI surfaces a 'Limited access' indicator until an admin assigns the user
+The UI surfaces a 'Limited access' indicator until an app owner assigns the user
 a role via the Admin → Users page.
 """
 
@@ -69,7 +70,7 @@ class UserResponse(BaseModel):
 class UserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     email: EmailStr
-    role: str = Field(..., description="One of: admin, business_user, it_user")
+    role: str = Field(..., description="One of: app_owner, admin, business_user, it_user")
     provider: str = Field(default="entra-id")
 
 
@@ -108,6 +109,7 @@ class SeedSummary(BaseModel):
 # Section catalog used by the UI. The API publishes this so the UI can derive
 # allowed routes from the role without duplicating logic on both sides.
 SECTIONS_BY_ROLE: dict[str, list[str]] = {
+    "app_owner": ["business", "docs", "admin", "users_admin"],
     "admin": ["business", "docs", "admin"],
     "business_user": ["business"],
     "it_user": ["docs", "admin"],
@@ -139,8 +141,30 @@ def _require_admin(user: AuthUser = Depends(get_current_user)) -> AuthUser:
     )
 
 
+def _require_app_owner(user: AuthUser = Depends(get_current_user)) -> AuthUser:
+    """Dependency that allows only app-owner callers for user maintenance."""
+    directory_empty = not list_users()
+    if directory_empty:
+        return user
+
+    record = get_user_by_email(user.email)
+    role = (record or {}).get("role", "")
+    if role == "app_owner":
+        return user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="App Owner role is required for user maintenance operations.",
+    )
+
+
 def require_admin(user: AuthUser = Depends(_require_admin)) -> AuthUser:
     """Public alias so other routers can re-export the admin dependency."""
+    return user
+
+
+def require_app_owner(user: AuthUser = Depends(_require_app_owner)) -> AuthUser:
+    """Public alias so other routers can re-export the app-owner dependency."""
     return user
 
 
@@ -183,13 +207,13 @@ def get_me(user: AuthUser = Depends(get_current_user)) -> UserMeResponse:
 
 
 @router.get("", response_model=list[UserResponse])
-def get_users(_admin: AuthUser = Depends(_require_admin)) -> list[UserResponse]:
+def get_users(_owner: AuthUser = Depends(_require_app_owner)) -> list[UserResponse]:
     records = list_users()
     return [UserResponse(**_coerce_record(r)) for r in records]
 
 
 @router.get("/storage-info")
-def get_storage_info(_admin: AuthUser = Depends(_require_admin)) -> dict[str, Any]:
+def get_storage_info(_owner: AuthUser = Depends(_require_app_owner)) -> dict[str, Any]:
     """Diagnostic endpoint that reports which backend is active."""
     return {
         "backend": storage_backend(),
@@ -199,7 +223,7 @@ def get_storage_info(_admin: AuthUser = Depends(_require_admin)) -> dict[str, An
 
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def post_user(body: UserCreate, _admin: AuthUser = Depends(_require_admin)) -> UserResponse:
+def post_user(body: UserCreate, _owner: AuthUser = Depends(_require_app_owner)) -> UserResponse:
     try:
         record = create_user(
             name=body.name,
@@ -222,7 +246,7 @@ def post_user(body: UserCreate, _admin: AuthUser = Depends(_require_admin)) -> U
 def put_user(
     body: UserUpdate,
     email: str = Path(..., min_length=3),
-    _admin: AuthUser = Depends(_require_admin),
+    _owner: AuthUser = Depends(_require_app_owner),
 ) -> UserResponse:
     try:
         record = update_user(
@@ -246,7 +270,7 @@ def put_user(
 @router.delete("/{email}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_user(
     email: str = Path(..., min_length=3),
-    _admin: AuthUser = Depends(_require_admin),
+    _owner: AuthUser = Depends(_require_app_owner),
 ):
     removed = delete_user(email)
     if not removed:
@@ -254,7 +278,7 @@ def remove_user(
 
 
 @router.post("/seed", response_model=SeedSummary)
-def seed_users(_admin: AuthUser = Depends(_require_admin)) -> SeedSummary:
+def seed_users(_owner: AuthUser = Depends(_require_app_owner)) -> SeedSummary:
     summary = ensure_seed_users()
     return SeedSummary(**summary)
 

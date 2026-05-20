@@ -3,9 +3,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AppConfigService } from './app-config.service';
 import { AuthService } from './auth.service';
 
-export type UserRole = 'admin' | 'business_user' | 'it_user';
+export type UserRole = 'app_owner' | 'admin' | 'business_user' | 'it_user';
 
-export type SiteSection = 'business' | 'docs' | 'admin';
+export type SiteSection = 'business' | 'docs' | 'admin' | 'users_admin';
 
 export interface DirectoryUser {
   readonly id: string;
@@ -41,6 +41,7 @@ export interface UserUpdatePayload {
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
+  app_owner: 'App Owner',
   admin: 'Admin',
   business_user: 'Business User',
   it_user: 'IT User'
@@ -49,7 +50,8 @@ const ROLE_LABELS: Record<UserRole, string> = {
 const SECTION_LABELS: Record<SiteSection, string> = {
   business: 'Business & Operations',
   docs: 'System Design & Documentation',
-  admin: 'IT / Admin Operations'
+  admin: 'IT / Admin Operations',
+  users_admin: 'Users Maintenance'
 };
 
 @Injectable({ providedIn: 'root' })
@@ -66,6 +68,7 @@ export class UserManagementService {
     () => this.currentRoleSignal()?.sections ?? []
   );
   readonly isAdmin = computed<boolean>(() => this.currentRoleSignal()?.role === 'admin');
+  readonly isAppOwner = computed<boolean>(() => this.currentRoleSignal()?.role === 'app_owner');
   readonly isBusinessUser = computed<boolean>(
     () => this.currentRoleSignal()?.role === 'business_user'
   );
