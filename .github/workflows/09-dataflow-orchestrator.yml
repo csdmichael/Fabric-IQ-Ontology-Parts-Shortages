@@ -31,6 +31,7 @@ permissions:
 jobs:
   deploy-fabric:
     name: 1) Deploy Fabric
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     uses: ./.github/workflows/03-dataflow-deploy-fabric.yml
     with:
       what_if: false
@@ -40,6 +41,7 @@ jobs:
 
   load-data-and-sync-warehouse:
     name: 2) Load Lakehouse Data + Sync Warehouse
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - deploy-fabric
     uses: ./.github/workflows/08-dataflow-demo-populate-lakehouse.yml
@@ -52,6 +54,7 @@ jobs:
 
   deploy-api:
     name: 4) Deploy API
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - load-data-and-sync-warehouse
       - model-training
@@ -60,6 +63,7 @@ jobs:
 
   model-training:
     name: 3) Train Models + Execute ML Notebooks
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - load-data-and-sync-warehouse
     uses: ./.github/workflows/02-dataflow-model-train.yml
@@ -70,6 +74,7 @@ jobs:
 
   deploy-ui:
     name: 5) Deploy UI
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - deploy-api
     uses: ./.github/workflows/05-dataflow-deploy-ui.yml
@@ -77,6 +82,7 @@ jobs:
 
   smoke-verify:
     name: 6) Smoke Verification
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs:
       - deploy-ui
     uses: ./.github/workflows/06-dataflow-smoke-test.yml
