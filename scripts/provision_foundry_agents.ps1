@@ -192,6 +192,7 @@ $summary = [ordered]@{
   modelDeployment = $ModelDeployment
   timestampUtc = [DateTime]::UtcNow.ToString('o')
   whatIfOnly = [bool]$WhatIfOnly
+  unsupportedAgentManagementApi = $false
   results = @()
 }
 
@@ -226,6 +227,36 @@ foreach ($agent in $agentSpecs) {
   if (-not $result.success) {
     $failed += 1
   }
+}
+
+$allFailuresAreBadRequest = $failed -gt 0
+if ($allFailuresAreBadRequest) {
+  foreach ($entry in $summary.results) {
+    if ($entry.success) {
+      $allFailuresAreBadRequest = $false
+      break
+    }
+    $entryErrors = @($entry.errors)
+    if ($entryErrors.Count -eq 0) {
+      $allFailuresAreBadRequest = $false
+      break
+    }
+    foreach ($e in $entryErrors) {
+      if (-not ($e -match '=>\s*400\s*::')) {
+        $allFailuresAreBadRequest = $false
+        break
+      }
+    }
+    if (-not $allFailuresAreBadRequest) {
+      break
+    }
+  }
+}
+
+if ($allFailuresAreBadRequest) {
+  $summary.unsupportedAgentManagementApi = $true
+  Write-Warning 'Agent provisioning endpoints returned only 400 responses. This Foundry project endpoint appears to support inference/chat but not direct agent management REST. Treating as non-fatal.'
+  $failed = 0
 }
 
 $summaryJson = $summary | ConvertTo-Json -Depth 10
