@@ -130,6 +130,15 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Seed ML config tables (idempotent — skips if rows exist)
+        if: ${{ steps.az-check.outputs.ready == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Create + seed the mlcfg.* OneLake tables that ml_pipeline.py reads.
+          # No-op once the tables have any rows (use --force to overwrite).
+          python scripts/seed_ml_config_tables.py
+
       - name: Train + score against live OneLake tables
         if: ${{ steps.az-check.outputs.ready == 'true' }}
         shell: bash

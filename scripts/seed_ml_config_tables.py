@@ -189,6 +189,15 @@ def _write_table(deployment: dict[str, Any], table: str, df: pd.DataFrame) -> st
 
     uri = _table_uri(workspace_id, lakehouse_ref, table)
     arrow_table = pa.Table.from_pandas(df, preserve_index=False)
+
+    # Delta Lake rejects pa.null() column types (happens when a column is
+    # all-None, e.g. "notes" in ml_config_action_paths). Recast any null-type
+    # column to nullable string so write_deltalake can serialize it.
+    new_fields = [
+        pa.field(f.name, pa.string(), nullable=True) if pa.types.is_null(f.type) else f
+        for f in arrow_table.schema
+    ]
+    arrow_table = arrow_table.cast(pa.schema(new_fields))
     write_deltalake(
         uri,
         arrow_table,
