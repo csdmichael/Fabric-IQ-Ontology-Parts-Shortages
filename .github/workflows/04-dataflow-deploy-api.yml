@@ -360,21 +360,53 @@ jobs:
               "FOUNDRY_INFERENCE_ENDPOINT=${FOUNDRY_INFERENCE_ENDPOINT_VAL}" >/dev/null
 
           # ---------------------------------------------------------------------
-          # Fast async deploy: submit zip and return as soon as Kudu accepts it,
-          # then poll the deployment record briefly. With vendored deps + Oryx
-          # disabled, the SCM-side work is just "extract zip + restart", which
-          # completes in ~30-60s instead of the ~10-15 minutes Oryx build took.
+          # Fast deploy via raw Kudu /api/zipdeploy?isAsync=true.
           #
-          # We deliberately DO NOT block on warmup here — the next step
-          # ("Verify API health after deployment") polls /health on the
-          # public hostname, which is the actual signal of readiness.
+          # We bypass `az webapp deploy` entirely. Even with --async true, the
+          # az CLI does a synchronous Kudu warmup probe (~2 min) and then sits
+          # in a status-tracking loop (default --track-status true on Linux)
+          # that often exceeds --timeout and reports false failures even when
+          # the deployment is actually progressing.
+          #
+          # Raw POST to Kudu zipdeploy with isAsync=true returns HTTP 202 as
+          # soon as Kudu accepts the upload (typically <60s on a healthy SCM).
+          # We then poll the deployment record for completion. With Oryx
+          # disabled + vendored deps in the zip, the extraction-only phase is
+          # ~30-60s; runtime /health probe in the next step is the real
+          # readiness gate.
           # ---------------------------------------------------------------------
+          submit_zipdeploy() {
+            # Returns 0 if Kudu accepts (HTTP 200/202), non-zero otherwise.
+            # Writes response body to /tmp/zipdeploy.out for diagnostics.
+            local token http_code
+            token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
+            http_code="$(curl -sS -o /tmp/zipdeploy.out -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer ${token}" \
+              -H "Content-Type: application/zip" \
+              --data-binary "@${PACKAGE_PATH}" \
+              --max-time 300 \
+              "https://${APP_NAME}.scm.azurewebsites.net/api/zipdeploy?isAsync=true" || echo 000)"
+            echo "Kudu zipdeploy responded with HTTP ${http_code}"
+            case "$http_code" in
+              200|202) return 0 ;;
+              *)
+                echo "Kudu response body (first 1000 chars):"
+                head -c 1000 /tmp/zipdeploy.out || true
+                echo
+                return 1
+                ;;
+            esac
+          }
+
           poll_kudu_deployment_status() {
-            # Returns 'ok' once Kudu reports status==4 (success), 'fail' on status==3,
-            # or 'pending' while still in progress. Times out after ~6 minutes.
+            # Returns 'ok' once Kudu reports status==4 (success), 'fail' on
+            # status==3 (or complete==true with other status), 'timeout'
+            # after ~5 minutes (caller treats timeout as soft-success — the
+            # downstream /health probe is authoritative).
             local token body status complete deadline now
             token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
-            deadline=$(( $(date +%s) + 360 ))
+            deadline=$(( $(date +%s) + 300 ))
             while :; do
               now=$(date +%s)
               if [ "$now" -ge "$deadline" ]; then
@@ -401,23 +433,13 @@ jobs:
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
-            echo "Deploy attempt $attempt/$max_attempts (AAD bearer, async)"
-            if az webapp deploy \
-              --name "$APP_NAME" \
-              --resource-group "$RG_NAME" \
-              --src-path "$PACKAGE_PATH" \
-              --type zip \
-              --async true \
-              --restart true \
-              --clean false \
-              --timeout 120; then
-              echo "Kudu accepted the deployment. Polling status..."
+            echo "Deploy attempt $attempt/$max_attempts (raw Kudu zipdeploy, AAD bearer, isAsync=true)"
+            if submit_zipdeploy; then
+              echo "Kudu accepted the deployment. Polling status (best-effort)..."
               status="$(poll_kudu_deployment_status)"
               echo "Kudu deployment status: $status"
               case "$status" in
                 ok|timeout)
-                  # 'timeout' here means we stopped polling Kudu — the runtime
-                  # /health probe in the next step is the real readiness gate.
                   deploy_ok="true"
                   break
                   ;;
@@ -426,7 +448,7 @@ jobs:
                   ;;
               esac
             else
-              echo "Deploy CLI returned non-zero on attempt $attempt."
+              echo "Kudu rejected the upload on attempt $attempt."
             fi
             if [ "$attempt" -lt "$max_attempts" ]; then
               echo "Restarting web app before retry to clear transient SCM gateway state..."
@@ -440,6 +462,9 @@ jobs:
             echo "Deployment failed after $max_attempts attempts."
             exit 1
           fi
+
+          echo "Restarting web app to pick up the new package..."
+          az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null || true
           echo "Deployment submitted and accepted."
 
       - name: Verify API health after deployment
