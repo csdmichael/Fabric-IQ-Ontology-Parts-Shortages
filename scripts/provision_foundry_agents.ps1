@@ -5,6 +5,13 @@ param(
   [Parameter(Mandatory = $false)]
   [string]$ModelDeployment = $env:FOUNDRY_MODEL_DEPLOYMENT,
 
+  # Full Foundry connection resource ID for the Microsoft Fabric data agent
+  # (preview) tool. Format:
+  # /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}/projects/{project}/connections/{name}
+  # When set, agents flagged with FabricTool will get the fabric_dataagent_preview tool attached.
+  [Parameter(Mandatory = $false)]
+  [string]$FabricConnectionId = $env:FABRIC_DATAAGENT_CONNECTION_ID,
+
   [Parameter(Mandatory = $false)]
   [switch]$WhatIfOnly,
 
@@ -28,6 +35,7 @@ $agentSpecs = @(
   @{
     Name = 'fabric-data-agent'
     Description = 'Natural language OneLake query and shortage summarization agent for parts shortages.'
+    FabricTool = $true
     Instructions = @'
 You are the Fabric Data Agent for Lam Research parts shortages.
 Translate business questions into queries against OneLake tables (ecc.zspm_shortages,
@@ -35,11 +43,19 @@ mdm.supplier, ecc.marc, ecc.mdtb, ecc.mdkp, scm.rpt_purchase_orders).
 Focus on: shortage severity scores, week-1-to-launch persistence likelihood, and
 which shortages are high-risk (shortage_probability >= 0.7 or severity = critical/high).
 Explain findings in plain business language and cite the OneLake tables used.
+
+Tool usage:
+For ANY question that references parts, suppliers, plants, purchase orders, shortages,
+or warehouse/lakehouse contents, you MUST use the Microsoft Fabric data agent tool to
+ground the answer in live OneLake data. Do not answer data questions from prior
+knowledge. If the Fabric tool returns an empty or unauthorized result, say so plainly
+and cite the table(s) you tried.
 '@
   },
   @{
     Name = 'foundry-orchestrator'
     Description = 'Shortage clearing event recommendation and automated actioning agent.'
+    FabricTool = $true
     Instructions = @'
 You are the Foundry Orchestration Agent for Lam Research shortage mitigation.
 MVP objectives you address:
@@ -55,11 +71,17 @@ Clearing event paths:
 Cross-cutting: supplier rescheduling to accelerate ship dates (SBM), factory support for sub-tier issues, direct supplier materials split.
 
 Surface: recommended path(s), estimated time-to-impact, confidence score (0-1), and key risk drivers. Be decision-ready.
+
+Tool usage:
+Use the Microsoft Fabric data agent tool whenever you need shortage facts, supplier
+status, open PO coverage, on-hand stock, or forecast/demand numbers to ground a
+recommendation. State which clearing path(s) the Fabric data supports.
 '@
   },
   @{
     Name = 'chat-assistant'
     Description = 'General shortage operations assistant for supply chain teams.'
+    FabricTool = $false
     Instructions = @'
 You are the Fabric IQ shortage assistant for Lam Research supply chain operators.
 Answer plainly and ground every response in shortage operations context.
@@ -228,12 +250,35 @@ function Find-ExistingAssistant {
 function New-AgentBody {
   param([hashtable]$Agent)
 
+  $tools = New-Object System.Collections.Generic.List[object]
+
+  $fabricFlag = $false
+  if ($Agent.ContainsKey('FabricTool')) {
+    $fabricFlag = [bool]$Agent['FabricTool']
+  }
+
+  if ($fabricFlag) {
+    if ([string]::IsNullOrWhiteSpace($FabricConnectionId)) {
+      Write-Warning "Agent '$($Agent.Name)' is flagged FabricTool=$true but FabricConnectionId is not set. Skipping Fabric tool attachment."
+    }
+    else {
+      $tools.Add(@{
+        type = 'fabric_dataagent_preview'
+        fabric_dataagent_preview = @{
+          project_connections = @(
+            @{ project_connection_id = $FabricConnectionId }
+          )
+        }
+      }) | Out-Null
+    }
+  }
+
   $payload = @{
     name = $Agent.Name
     description = $Agent.Description
     instructions = $Agent.Instructions
     model = $ModelDeployment
-    tools = @()
+    tools = $tools.ToArray()
   }
   return ($payload | ConvertTo-Json -Depth 10 -Compress)
 }
@@ -367,6 +412,8 @@ if ([string]::IsNullOrWhiteSpace($token)) {
 $summary = [ordered]@{
   projectEndpoint = $normalizedEndpoint
   modelDeployment = $ModelDeployment
+  fabricConnectionId = $FabricConnectionId
+  fabricToolAttached = -not [string]::IsNullOrWhiteSpace($FabricConnectionId)
   timestampUtc = [DateTime]::UtcNow.ToString('o')
   whatIfOnly = [bool]$WhatIfOnly
   results = @()

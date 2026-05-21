@@ -16,6 +16,10 @@ on:
         description: Foundry model deployment name (optional override)
         required: false
         type: string
+      fabric_connection_id:
+        description: Foundry project connection ID for the Microsoft Fabric data agent (preview). Leave blank to use the FABRIC_DATAAGENT_CONNECTION_ID repository variable or the workflow default.
+        required: false
+        type: string
       what_if_only:
         description: Preview only (no REST mutations)
         required: false
@@ -116,8 +120,18 @@ jobs:
             $modelDeployment = 'gpt-4.1-shortages'
           }
 
+          $fabricConnectionId = '${{ inputs.fabric_connection_id }}'
+          if ([string]::IsNullOrWhiteSpace($fabricConnectionId)) {
+            $fabricConnectionId = '${{ vars.FABRIC_DATAAGENT_CONNECTION_ID }}'
+          }
+          if ([string]::IsNullOrWhiteSpace($fabricConnectionId)) {
+            # Default connection provisioned in the Foundry project for the Fabric data agent (preview) tool.
+            $fabricConnectionId = '/subscriptions/86b37969-9445-49cf-b03f-d8866235171c/resourceGroups/ai-myaacoub/providers/Microsoft.CognitiveServices/accounts/002-ai-poc-private/projects/proj-default/connections/fabric_dataagent_preview_d3b8e7'
+          }
+
           "projectEndpoint=$projectEndpoint" >> $env:GITHUB_OUTPUT
           "modelDeployment=$modelDeployment" >> $env:GITHUB_OUTPUT
+          "fabricConnectionId=$fabricConnectionId" >> $env:GITHUB_OUTPUT
 
       - name: Ensure workflow principal has Foundry runtime roles
         if: ${{ inputs.validate_only != true }}
@@ -172,6 +186,7 @@ jobs:
           $scriptArgs = @{
             ProjectEndpoint = '${{ steps.resolve.outputs.projectEndpoint }}'
             ModelDeployment = '${{ steps.resolve.outputs.modelDeployment }}'
+            FabricConnectionId = '${{ steps.resolve.outputs.fabricConnectionId }}'
           }
 
           if ('${{ inputs.what_if_only }}' -eq 'true') {
