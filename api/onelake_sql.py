@@ -3,7 +3,7 @@
 Provides a thin wrapper around pyodbc that:
 
 - Resolves the Fabric Lakehouse SQL endpoint from environment variables or
-  `fabric/config/deployment.target.json` so the same code runs locally and on
+  `deployments/config/deployment.target.json` so the same code runs locally and on
   App Service.
 - Authenticates with AAD using `DefaultAzureCredential` (Managed Identity on
   App Service, az login on dev boxes). The token is cached and refreshed
@@ -45,8 +45,13 @@ class OneLakeUnavailable(RuntimeError):
 
 def _load_deployment_target() -> dict[str, Any]:
     here = Path(__file__).resolve()
+    env_path = os.getenv("FABRIC_DEPLOYMENT_TARGET")
     candidates = [
-        Path(os.getenv("FABRIC_DEPLOYMENT_TARGET", "")).resolve() if os.getenv("FABRIC_DEPLOYMENT_TARGET") else None,
+        Path(env_path).resolve() if env_path else None,
+        # Preferred: per-component deployments/config (current layout).
+        here.parents[1] / "deployments" / "config" / "deployment.target.json",
+        here.parent / "deployments" / "config" / "deployment.target.json",
+        # Backwards-compat fallback for older deployments.
         here.parents[1] / "fabric" / "config" / "deployment.target.json",
         here.parent / "fabric" / "config" / "deployment.target.json",
     ]
@@ -142,7 +147,7 @@ class OneLakeClient:
         if not server:
             raise OneLakeUnavailable(
                 "Fabric Lakehouse SQL endpoint is not configured. Set "
-                "FABRIC_LAKEHOUSE_SQL_ENDPOINT or populate fabric/config/deployment.target.json."
+                "FABRIC_LAKEHOUSE_SQL_ENDPOINT or populate deployments/config/deployment.target.json."
             )
 
         self._server = server

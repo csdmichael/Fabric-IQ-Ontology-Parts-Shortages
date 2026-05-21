@@ -7,6 +7,9 @@ on:
       - src/**
       - api/**
       - fabric/config/**
+      - api/config/**
+      - src/config/**
+      - deployments/config/**
       - fabric/deploy/**
       - fabric/ontology/**
       - fabric/semantic-model/**
@@ -26,6 +29,9 @@ on:
       - src/**
       - api/**
       - fabric/config/**
+      - api/config/**
+      - src/config/**
+      - deployments/config/**
       - fabric/deploy/**
       - fabric/ontology/**
       - fabric/semantic-model/**

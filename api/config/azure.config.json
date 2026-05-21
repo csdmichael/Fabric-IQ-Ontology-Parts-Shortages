@@ -1,0 +1,19 @@
+{
+  "description": "Azure resource coordinates consumed by the FastAPI runtime (api/main.py). Non-secret values only. Secrets stay in App Service app settings / Key Vault.",
+  "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
+  "tenantId": "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+  "resourceGroup": "ai-myaacoub",
+  "ui": {
+    "publicUrl": "https://fabriciq-shortages-ui-b3.azurewebsites.net",
+    "corsOrigins": [
+      "https://fabriciq-shortages-ui-b3.azurewebsites.net"
+    ]
+  },
+  "api": {
+    "publicUrl": "https://fabriciq-shortages-api-b3.azurewebsites.net"
+  },
+  "foundry": {
+    "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
+    "modelDeployment": "gpt-4.1-shortages"
+  }
+}

@@ -27,7 +27,7 @@ on:
       - fabric/reports/**
       - fabric/dashboards/**
       - fabric/config/onelake-table-descriptions.json
-      - fabric/config/auth.config.json
+      - api/config/auth.config.json
 
 permissions:
   contents: read
@@ -144,17 +144,23 @@ jobs:
           # Always ship the deployment target metadata so api/onelake_sql.py can
           # discover the Fabric Lakehouse SQL endpoint at runtime without needing
           # env vars to be wired up.
-          if [ -f fabric/config/deployment.target.json ]; then
-            mkdir -p api-stage/fabric/config
-            cp fabric/config/deployment.target.json api-stage/fabric/config/deployment.target.json
+          if [ -f deployments/config/deployment.target.json ]; then
+            mkdir -p api-stage/deployments/config
+            cp deployments/config/deployment.target.json api-stage/deployments/config/deployment.target.json
+          fi
+
+          # Always ship the api-owned azure.config.json (CORS origins, non-secret URLs).
+          if [ -f api/config/azure.config.json ]; then
+            mkdir -p api-stage/api/config
+            cp api/config/azure.config.json api-stage/api/config/azure.config.json
           fi
 
           # Always ship the canonical Entra/OTP runtime auth config so /auth/meta returns
           # populated uiClientId / authority / redirectUris instead of relying on the
           # env-var fallback which only knows tenantId / apiClientId / apiAppIdUri.
-          if [ -f fabric/config/auth.config.json ]; then
-            mkdir -p api-stage/fabric/config
-            cp fabric/config/auth.config.json api-stage/fabric/config/auth.config.json
+          if [ -f api/config/auth.config.json ]; then
+            mkdir -p api-stage/api/config
+            cp api/config/auth.config.json api-stage/api/config/auth.config.json
           fi
 
           if [ "${INCLUDE_DATA:-no}" = "yes" ]; then

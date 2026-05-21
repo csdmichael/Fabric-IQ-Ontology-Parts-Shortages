@@ -38,7 +38,7 @@
     script can be replayed manually if needed.
 
 .PARAMETER SubscriptionId
-    Azure subscription ID. Default: 86b37969-9445-49cf-b03f-d8866235171c
+    Azure subscription ID. Loaded from deployments/config/azure.config.json when omitted.
 
 .PARAMETER ResourceGroup
     Resource group containing the app services + Cosmos account.
@@ -82,20 +82,39 @@
 
 [CmdletBinding()]
 param(
-    [string]$SubscriptionId      = '86b37969-9445-49cf-b03f-d8866235171c',
-    [string]$ResourceGroup       = 'ai-myaacoub',
+    [string]$SubscriptionId,
+    [string]$ResourceGroup,
     [string]$Vnet                = 'vnet-salespoc-westus2',
     [string]$AppServiceSubnet    = 'snet-appservice',
     [string]$PrivateEndpointSubnet = 'snet-private-endpoints',
-    [string]$ApiAppName          = 'fabriciq-shortages-api-b3',
-    [string]$UiAppName           = 'fabriciq-shortages-ui-b3',
+    [string]$ApiAppName,
+    [string]$UiAppName,
     [string]$CosmosAccountName   = 'cosmos-fabriciq-demo-01',
+    [string]$AzureConfigPath     = 'deployments/config/azure.config.json',
     [switch]$UpgradePlan,
     [switch]$DisablePublic,
     [switch]$SetGitHubSecret
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (Test-Path $AzureConfigPath) {
+    try {
+        $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
+        if (-not $SubscriptionId -and $azCfg.subscriptionId)    { $SubscriptionId = $azCfg.subscriptionId }
+        if (-not $ResourceGroup  -and $azCfg.resourceGroup)     { $ResourceGroup  = $azCfg.resourceGroup }
+        if (-not $ApiAppName     -and $azCfg.apps.api.name)     { $ApiAppName     = $azCfg.apps.api.name }
+        if (-not $UiAppName      -and $azCfg.apps.ui.name)      { $UiAppName      = $azCfg.apps.ui.name }
+    } catch {
+        throw "Failed to parse ${AzureConfigPath}: $_"
+    }
+}
+
+foreach ($required in @('SubscriptionId','ResourceGroup','ApiAppName','UiAppName')) {
+    if ([string]::IsNullOrWhiteSpace((Get-Variable -Name $required -ValueOnly))) {
+        throw "Missing required parameter '$required'. Pass it explicitly or populate $AzureConfigPath."
+    }
+}
 
 function Write-Section([string]$Title) {
     Write-Host ''

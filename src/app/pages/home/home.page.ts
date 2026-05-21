@@ -19,6 +19,7 @@ import {
   IonSegmentButton
 } from '@ionic/angular/standalone';
 import { DataflowStep, IntegrationDataService } from '../../services/integration-data.service';
+import { AppConfigService } from '../../services/app-config.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 type HomeTab = 'architecture' | 'dataflow' | 'ml' | 'urls';
@@ -83,6 +84,7 @@ interface HomeMlProblem {
 })
 export class HomePage implements OnInit {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly appConfigService: AppConfigService = inject(AppConfigService);
 
   protected activeTab: HomeTab = 'architecture';
   protected isArchitectureZoomOpen = false;
@@ -298,23 +300,29 @@ export class HomePage implements OnInit {
       ]
     }
   ];
-  protected readonly applicationLinks: ReadonlyArray<ApplicationLink> = [
-    {
-      title: 'Fabric Workspace',
-      description: 'Open the Fabric IQ Parts Shortages workspace in Power BI/Fabric.',
-      href: 'https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/list?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi'
-    },
-    {
-      title: 'API Swagger Documentation',
-      description: 'Open live FastAPI Swagger docs for shortages endpoints.',
-      href: 'https://fabriciq-shortages-api-b3.azurewebsites.net/docs'
-    },
-    {
-      title: 'GitHub README',
-      description: 'Open repository README with architecture, workflows, and runbooks.',
-      href: 'https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages#readme'
-    }
-  ];
+  protected get applicationLinks(): ReadonlyArray<ApplicationLink> {
+    const cfg = this.appConfigService.runtimeConfig;
+    const workspaceId = cfg?.fabric?.workspaceId ?? '';
+    const tenantId = cfg?.auth?.tenantId ?? '';
+    const apiBaseUrl = cfg?.auth?.apiBaseUrl ?? '';
+    return [
+      {
+        title: 'Fabric Workspace',
+        description: 'Open the Fabric IQ Parts Shortages workspace in Power BI/Fabric.',
+        href: `https://app.powerbi.com/groups/${workspaceId}/list?ctid=${tenantId}&experience=power-bi`
+      },
+      {
+        title: 'API Swagger Documentation',
+        description: 'Open live FastAPI Swagger docs for shortages endpoints.',
+        href: `${apiBaseUrl}/docs`
+      },
+      {
+        title: 'GitHub README',
+        description: 'Open repository README with architecture, workflows, and runbooks.',
+        href: 'https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages#readme'
+      }
+    ];
+  }
 
   protected onTabChanged(event: CustomEvent): void {
     const value = event.detail.value as HomeTab | undefined;

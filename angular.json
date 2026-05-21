@@ -30,12 +30,12 @@
               },
               {
                 "glob": "app-config.json",
-                "input": "configs",
+                "input": "src/config",
                 "output": "/assets/config/"
               },
               {
                 "glob": "**/*.json",
-                "input": "configs/profiles",
+                "input": "src/config/profiles",
                 "output": "/assets/config/profiles/"
               },
               {
@@ -99,12 +99,12 @@
               },
               {
                 "glob": "app-config.json",
-                "input": "configs",
+                "input": "src/config",
                 "output": "/assets/config/"
               },
               {
                 "glob": "**/*.json",
-                "input": "configs/profiles",
+                "input": "src/config/profiles",
                 "output": "/assets/config/profiles/"
               },
               {

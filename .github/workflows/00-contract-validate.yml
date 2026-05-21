@@ -8,6 +8,7 @@ on:
       - fabric/reports/**
       - fabric/dashboards/**
       - fabric/config/**
+      - deployments/config/**
       - .github/workflows/00-contract-validate.yml
       - .github/workflows/03-dataflow-deploy-fabric.yml
       - .github/workflows/08-dataflow-demo-populate-lakehouse.yml

@@ -5,9 +5,9 @@ import os
 from pathlib import Path
 
 RUNTIME_CONFIG_PATH = Path("fabric/config/runtime.config.json")
-UI_CONFIG_PATH = Path("configs/app-config.json")
-UI_PROFILE_DIR = Path("configs/profiles")
-AUTH_DOMAIN_CONFIG_PATH = Path("configs/auth-domain.json")
+UI_CONFIG_PATH = Path("src/config/app-config.json")
+UI_PROFILE_DIR = Path("src/config/profiles")
+AUTH_DOMAIN_CONFIG_PATH = Path("src/config/auth-domain.json")
 
 # Values commonly used as placeholders in CI secrets or .env templates. When
 # any of these slip through into AUTH_ENTRA_* secrets they would otherwise be

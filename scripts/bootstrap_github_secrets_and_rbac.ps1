@@ -1,28 +1,55 @@
 param(
-    [string]$ResourceGroup = "ai-myaacoub",
-    [string]$SubscriptionId = "86b37969-9445-49cf-b03f-d8866235171c",
+    [string]$ResourceGroup,
+    [string]$SubscriptionId,
     [string]$TenantId = "",
-    [string]$UiWebAppName = "fabriciq-shortages-ui-b3",
-    [string]$ApiWebAppName = "fabriciq-shortages-api-b3",
-    [string]$UiPublicUrl = "https://fabriciq-shortages-ui-b3.azurewebsites.net",
-    [string]$ApiBaseUrl = "https://fabriciq-shortages-api-b3.azurewebsites.net",
+    [string]$UiWebAppName,
+    [string]$ApiWebAppName,
+    [string]$UiPublicUrl,
+    [string]$ApiBaseUrl,
     [string]$VnetName = "vnet-fdryvnetgw-eastus",
     [string]$ApiIntegrationSubnetName = "appsvc-integration",
     [string]$ApiPrivateEndpointSubnetName = "private-endpoints",
     [string]$ApiPrivateEndpointName = "pe-foundry-privatevnet-api",
-    [string]$FoundryAccountName = "002-ai-poc-private",
-    [string]$FoundryProjectName = "proj-default",
+    [string]$FoundryAccountName,
+    [string]$FoundryProjectName,
     [string]$FoundryPrivateEndpointName = "pe-fdryvnetgwfdry-eastus",
     [string]$FoundryPrivateDnsZoneName = "privatelink.services.ai.azure.com",
-    [string]$FabricWorkspaceId = "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    [string]$FabricWorkspaceId,
     [ValidateSet("Admin", "Member", "Contributor", "Viewer")]
     [string]$FabricWorkspaceAccessRight = "Admin",
     [string]$GithubOidcIdentityName = "gha-foundry-privatevnet-oidc",
     [string]$RuntimeUserAssignedIdentityName = "msi-fdryvnetgwapi-eastus",
+    [string]$AzureConfigPath = "deployments/config/azure.config.json",
     [switch]$WhatIf
 )
 
 $ErrorActionPreference = "Stop"
+
+# Load Azure resource coordinates from deployments/config/azure.config.json so
+# nothing is hardcoded. Caller-supplied parameters always win over the file.
+if (Test-Path $AzureConfigPath) {
+    try {
+        $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
+        if (-not $ResourceGroup    -and $azCfg.resourceGroup)              { $ResourceGroup = $azCfg.resourceGroup }
+        if (-not $SubscriptionId   -and $azCfg.subscriptionId)             { $SubscriptionId = $azCfg.subscriptionId }
+        if (-not $TenantId         -and $azCfg.tenantId)                   { $TenantId = $azCfg.tenantId }
+        if (-not $UiWebAppName     -and $azCfg.apps.ui.name)               { $UiWebAppName = $azCfg.apps.ui.name }
+        if (-not $ApiWebAppName    -and $azCfg.apps.api.name)              { $ApiWebAppName = $azCfg.apps.api.name }
+        if (-not $UiPublicUrl      -and $azCfg.apps.ui.publicUrl)          { $UiPublicUrl = $azCfg.apps.ui.publicUrl }
+        if (-not $ApiBaseUrl       -and $azCfg.apps.api.publicUrl)         { $ApiBaseUrl = $azCfg.apps.api.publicUrl }
+        if (-not $FoundryAccountName -and $azCfg.foundry.accountName)      { $FoundryAccountName = $azCfg.foundry.accountName }
+        if (-not $FoundryProjectName -and $azCfg.foundry.projectName)      { $FoundryProjectName = $azCfg.foundry.projectName }
+        if (-not $FabricWorkspaceId  -and $azCfg.fabric.workspaceId)       { $FabricWorkspaceId = $azCfg.fabric.workspaceId }
+    } catch {
+        throw "Failed to parse ${AzureConfigPath}: $_"
+    }
+}
+
+foreach ($required in @('ResourceGroup','SubscriptionId','UiWebAppName','ApiWebAppName','UiPublicUrl','ApiBaseUrl','FoundryAccountName','FoundryProjectName','FabricWorkspaceId')) {
+    if ([string]::IsNullOrWhiteSpace((Get-Variable -Name $required -ValueOnly))) {
+        throw "Missing required parameter '$required'. Pass it explicitly or populate $AzureConfigPath."
+    }
+}
 
 function Require-Command {
     param([string]$Name)

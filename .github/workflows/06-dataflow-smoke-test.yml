@@ -38,7 +38,9 @@ on:
     paths:
       - api/**
       - src/**
-      - configs/**
+      - src/config/**
+      - api/config/**
+      - deployments/config/**
       - fabric/config/**
       - scripts/api_smoke_test.py
       - .github/workflows/06-dataflow-smoke-test.yml
@@ -69,9 +71,9 @@ jobs:
           import json
           from pathlib import Path
 
-          app_cfg = Path('configs/app-config.json')
+          app_cfg = Path('src/config/app-config.json')
           runtime_cfg = Path('fabric/config/runtime.config.json')
-          deploy_cfg = Path('fabric/config/deployment.target.json')
+          deploy_cfg = Path('deployments/config/deployment.target.json')
 
           for path in [app_cfg, runtime_cfg, deploy_cfg]:
             if not path.exists():

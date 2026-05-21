@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $token = (az account get-access-token --resource "https://api.fabric.microsoft.com" --query accessToken -o tsv).Trim()
-$ws = "2b2c447d-86e1-4982-a5b6-09d2e0f3482d"
+$runtimeCfg = Get-Content "fabric/config/runtime.config.json" -Raw | ConvertFrom-Json
+$ws = $runtimeCfg.workspace.fabricWorkspaceId
 $smId = "96cabc5e-0c2a-453d-9ded-b2ec5046ee63"
 $headers = @{ Authorization = "Bearer $token"; "Content-Type" = "application/json" }
 

@@ -1,5 +1,5 @@
 param(
-    [string]$TargetConfigPath = "fabric/config/deployment.target.json",
+    [string]$TargetConfigPath = "deployments/config/deployment.target.json",
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
     [switch]$WhatIf
 )

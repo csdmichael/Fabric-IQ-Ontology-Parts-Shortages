@@ -38,6 +38,7 @@ on:
       - main
     paths:
       - fabric/config/**
+      - deployments/config/**
       - fabric/deploy/**
       - fabric/notebooks/**
       - fabric/ontology/**
@@ -85,10 +86,10 @@ jobs:
             return [Text.Encoding]::UTF8.GetString($bytes)
           }
 
-          $target = Get-Content -Path "fabric/config/deployment.target.json" -Raw | ConvertFrom-Json
+          $target = Get-Content -Path "deployments/config/deployment.target.json" -Raw | ConvertFrom-Json
           $workspaceId = [string]$target.workspaceId
           if ([string]::IsNullOrWhiteSpace($workspaceId)) {
-              throw "Preflight failed: workspaceId is missing from fabric/config/deployment.target.json."
+              throw "Preflight failed: workspaceId is missing from deployments/config/deployment.target.json."
           }
 
           $clientId = [string]"${{ secrets.AZURE_CLIENT_ID }}"

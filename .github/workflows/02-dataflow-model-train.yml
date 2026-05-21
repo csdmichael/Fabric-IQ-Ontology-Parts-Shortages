@@ -31,7 +31,7 @@ on:
       - fabric/notebooks/02_risk_classification_pipeline.ipynb
       - fabric/notebooks/03_action_recommender_pipeline.ipynb
       - api/onelake_sql.py
-      - fabric/config/deployment.target.json
+      - deployments/config/deployment.target.json
       - api/requirements.txt
       - .github/workflows/02-dataflow-model-train.yml
 

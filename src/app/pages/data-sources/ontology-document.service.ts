@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { saveAs } from 'file-saver';
+import { AppConfigService } from '../../services/app-config.service';
 import {
   AlignmentType,
   BorderStyle,
@@ -61,7 +62,6 @@ const ALT_ROW_FILL = 'F4F7FB';
 const HAIRLINE = 'D0D7DE';
 
 const SYSTEM_NAME = 'Part Shortages Intelligence System';
-const SYSTEM_URL = 'https://fabriciq-shortages-ui-b3.azurewebsites.net/';
 const FOOTER_PREPARED_BY = 'prepared by Michael Yaacoub | Sr Solution Engineer';
 const MICROSOFT_LOGO_URL = 'assets/images/microsoft-logo.png';
 
@@ -137,6 +137,13 @@ const PROCESS_DERIVED: ReadonlyArray<string> = [
 
 @Injectable({ providedIn: 'root' })
 export class OntologyDocumentService {
+  private readonly appConfigService = inject(AppConfigService);
+
+  private get systemUrl(): string {
+    const base = this.appConfigService.runtimeConfig?.network?.uiPublicBaseUrl ?? '';
+    return base.endsWith('/') ? base : `${base}/`;
+  }
+
   async generateAndDownload(svg: SVGSVGElement | null): Promise<void> {
     const erdImage = svg ? await this.svgToPngBytes(svg, 2) : null;
     const processDiagramImage = await this.svgStringToPngBytes(
@@ -281,10 +288,10 @@ export class OntologyDocumentService {
           }),
           new TextRun({ text: '  (', color: '2A4A6A' }),
           new ExternalHyperlink({
-            link: SYSTEM_URL,
+            link: this.systemUrl,
             children: [
               new TextRun({
-                text: SYSTEM_URL,
+                text: this.systemUrl,
                 color: '0078D4',
                 underline: { type: 'single', color: '0078D4' }
               })

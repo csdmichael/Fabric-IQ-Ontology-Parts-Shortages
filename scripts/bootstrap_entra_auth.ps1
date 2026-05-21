@@ -64,7 +64,7 @@
 
 .EXAMPLE
     pwsh ./scripts/bootstrap_entra_auth.ps1 -SkipSecretUpload
-        Creates the two app registrations and updates fabric/config/auth.config.json without pushing
+        Creates the two app registrations and updates api/config/auth.config.json without pushing
         secrets to GitHub.
 
 .EXAMPLE
@@ -73,19 +73,11 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $TenantId = 'b158173c-91f6-4f99-b5e9-aa9bcb463863',
+    [string] $TenantId,
     [string] $ApiAppName = 'fabriciq-shortages-api',
     [string] $UiAppName = 'fabriciq-shortages-ui-spa',
-    [string[]] $UiRedirectUris = @(
-        'https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback',
-        'http://localhost:4200/auth/callback',
-        'http://localhost:8100/auth/callback'
-    ),
-    [string[]] $UiPostLogoutRedirectUris = @(
-        'https://fabriciq-shortages-ui-b3.azurewebsites.net/login',
-        'http://localhost:4200/login',
-        'http://localhost:8100/login'
-    ),
+    [string[]] $UiRedirectUris,
+    [string[]] $UiPostLogoutRedirectUris,
     [string] $ApiAppIdUriPrefix = 'api://',
     [string] $ApiScopeName = 'access_as_user',
     [string] $RepoSlug,
@@ -94,9 +86,40 @@ param(
     [string] $SmtpUsername,
     [string] $SmtpFrom = 'fabriciq-noreply@example.com',
     [string] $SmtpPasswordEnvVar = 'AUTH_SMTP_PASSWORD',
+    [string] $AzureConfigPath = 'deployments/config/azure.config.json',
     [switch] $SkipSecretUpload,
     [switch] $RotateClientSecret
 )
+
+# Load tenant + UI URL from deployments/config/azure.config.json so nothing
+# is hardcoded in this script. Caller-supplied values always win.
+if (Test-Path $AzureConfigPath) {
+    try {
+        $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
+        if (-not $TenantId -and $azCfg.tenantId) { $TenantId = $azCfg.tenantId }
+        $uiPublic = $azCfg.apps.ui.publicUrl
+        if (-not $UiRedirectUris -or $UiRedirectUris.Count -eq 0) {
+            $UiRedirectUris = @(
+                "$uiPublic/auth/callback",
+                'http://localhost:4200/auth/callback',
+                'http://localhost:8100/auth/callback'
+            )
+        }
+        if (-not $UiPostLogoutRedirectUris -or $UiPostLogoutRedirectUris.Count -eq 0) {
+            $UiPostLogoutRedirectUris = @(
+                "$uiPublic/login",
+                'http://localhost:4200/login',
+                'http://localhost:8100/login'
+            )
+        }
+    } catch {
+        throw "Failed to parse ${AzureConfigPath}: $_"
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($TenantId)) {
+    throw "TenantId is required. Pass -TenantId or populate $AzureConfigPath."
+}
 
 $ErrorActionPreference = 'Stop'
 # Note: deliberately do NOT enable Set-StrictMode because we use idiomatic optional-property access
@@ -391,9 +414,9 @@ function New-JwtSigningKey {
 }
 
 function Update-AuthConfigFile([pscustomobject] $apiApp, [pscustomobject] $uiApp) {
-    Write-Section "Updating fabric/config/auth.config.json"
-    $configPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'fabric/config/auth.config.json'
-    $domainConfigPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'configs/auth-domain.json'
+    Write-Section "Updating api/config/auth.config.json"
+    $configPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'api/config/auth.config.json'
+    $domainConfigPath = Join-Path -Path (Resolve-Path '.').Path -ChildPath 'src/config/auth-domain.json'
     if (-not (Test-Path $configPath)) {
         throw "Cannot locate $configPath. Run this script from the repository root."
     }
@@ -419,10 +442,10 @@ function Update-AuthConfigFile([pscustomobject] $apiApp, [pscustomobject] $uiApp
     $config | ConvertTo-Json -Depth 10 | Set-Content -Path $configPath -Encoding UTF8
 
     foreach ($profile in @(
-        'configs/app-config.json',
-        'configs/profiles/prod.app-config.json',
-        'configs/profiles/dev.app-config.json',
-        'configs/profiles/local.app-config.json'
+        'src/config/app-config.json',
+        'src/config/profiles/prod.app-config.json',
+        'src/config/profiles/dev.app-config.json',
+        'src/config/profiles/local.app-config.json'
     )) {
         $profilePath = Join-Path -Path (Resolve-Path '.').Path -ChildPath $profile
         if (-not (Test-Path $profilePath)) { continue }

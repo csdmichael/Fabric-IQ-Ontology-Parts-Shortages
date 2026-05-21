@@ -31,7 +31,7 @@ Use this template when onboarding a customer that already has a Fabric workspace
 ## 5. Minimal Config Changes
 Update these files only:
 
-1. fabric/config/deployment.target.json
+1. deployments/config/deployment.target.json
 - workspaceId:
 - tenantId:
 - subscriptionId:
@@ -50,16 +50,16 @@ Update these files only:
 - azure.location:
 - foundry.projectEndpoint (optional):
 
-3. configs/app-config.json
+3. src/config/app-config.json
 - endpoints.apiBaseUrl:
 - endpoints.uiBaseUrl:
 - tenant/environment display values:
 
-4. configs/profiles/dev.app-config.json
+4. src/config/profiles/dev.app-config.json
 - apiBaseUrl:
 - uiBaseUrl:
 
-5. configs/profiles/prod.app-config.json
+5. src/config/profiles/prod.app-config.json
 - apiBaseUrl:
 - uiBaseUrl:
 

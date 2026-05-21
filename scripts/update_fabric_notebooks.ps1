@@ -4,7 +4,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$TargetConfigPath = "fabric/config/deployment.target.json",
+    [string]$TargetConfigPath = "deployments/config/deployment.target.json",
     [string[]]$NotebookNames = @(
         "01_forecasting_pipeline",
         "02_risk_classification_pipeline",

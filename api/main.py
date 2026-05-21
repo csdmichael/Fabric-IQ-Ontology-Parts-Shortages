@@ -40,6 +40,23 @@ PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 AGENT_FEEDBACK_STORE = ROOT / "api" / "data" / "agent-feedback-store.json"
 ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
+AZURE_CONFIG_PATH = ROOT / "api" / "config" / "azure.config.json"
+
+
+def _load_azure_config() -> dict[str, Any]:
+    """Load non-secret Azure resource coordinates (UI URL, foundry endpoint, etc.).
+
+    Component-owned at api/config/azure.config.json. Returns {} when the file is
+    missing so callers can fall back to environment variables.
+    """
+    if not AZURE_CONFIG_PATH.exists():
+        return {}
+    try:
+        with AZURE_CONFIG_PATH.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        return payload if isinstance(payload, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
 
 ONTOLOGY_SPEC_DIR_CANDIDATES: tuple[Path, ...] = (
     ROOT / "fabric" / "ontology" / "entities",
@@ -466,9 +483,16 @@ def _allowed_cors_origins() -> list[str]:
     defaults = [
         "http://localhost:8100",
         "http://localhost:4200",
-        "https://fabriciq-shortages-ui-b3.azurewebsites.net",
     ]
-    if configured:
+    azure_cfg = _load_azure_config()
+    ui_cfg = azure_cfg.get("ui") if isinstance(azure_cfg.get("ui"), dict) else {}
+    for origin in ui_cfg.get("corsOrigins", []) or []:
+        if isinstance(origin, str) and origin and origin not in defaults:
+            defaults.append(origin)
+    public_url = ui_cfg.get("publicUrl")
+    if isinstance(public_url, str) and public_url and public_url not in defaults:
+        defaults.append(public_url)
+    if configured and configured not in defaults:
         defaults.append(configured)
     return defaults
 

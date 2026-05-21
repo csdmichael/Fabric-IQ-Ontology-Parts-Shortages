@@ -3,7 +3,7 @@
 Implements two flows:
 
 1. Microsoft Entra ID for internal users (default domain configured in
-   configs/auth-domain.json).
+   src/config/auth-domain.json).
    The UI obtains an access token via MSAL.js for the API's exposed scope and
    sends it as a Bearer token. The API validates the token signature against
    the tenant JWKS endpoint and accepts the request.
@@ -15,7 +15,7 @@ Implements two flows:
                               an HS256-signed app JWT used as Bearer token for
                               subsequent API calls.
 
-Configuration: fabric/config/auth.config.json (non-secret).
+Configuration: api/config/auth.config.json (non-secret).
 Secrets (env vars):
     AUTH_JWT_SIGNING_KEY        - HMAC key for signing external-user app JWTs
     AUTH_ACS_CONNECTION_STRING  - Azure Communication Services connection string
@@ -83,7 +83,14 @@ def _resolve_repo_root() -> Path:
 
 
 def _auth_config_path() -> Path:
-    return _resolve_repo_root() / "fabric" / "config" / "auth.config.json"
+    root = _resolve_repo_root()
+    # Preferred: per-component api/config (current layout).
+    primary = root / "api" / "config" / "auth.config.json"
+    if primary.exists():
+        return primary
+    # Backwards-compat fallback for older deployments where the file lived
+    # under fabric/config/. Remove once all environments are redeployed.
+    return root / "fabric" / "config" / "auth.config.json"
 
 
 # Values commonly set as placeholders in CI secrets or App Service settings.

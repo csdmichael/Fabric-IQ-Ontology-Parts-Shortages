@@ -24,7 +24,7 @@
 #>
 
 param(
-    [string]$TargetConfigPath = "fabric/config/deployment.target.json",
+    [string]$TargetConfigPath = "deployments/config/deployment.target.json",
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
     [string]$CustomerCsvDirectory = "docs/customer-requirements/stellaris_synthetic",
     [int]$ExpectedCsvCount = 20,
