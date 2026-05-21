@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import csv
 import io
@@ -135,33 +135,6 @@ def _load_onelake_table_catalog() -> dict[str, dict[str, Any]]:
     _ONELAKE_TABLE_CATALOG_CACHE = catalog
     _ONELAKE_TABLE_CATALOG_MTIME = current_mtime
     return catalog
-
-FALLBACK_ONTOLOGY_ROWS: list[dict[str, str]] = [
-    {
-        "triple_id": "triple-fallback-001",
-        "subject": "entity:ShortageEvent",
-        "predicate": "fiq:boundTo",
-        "object": "lakehouseTable:zspm_shortages",
-        "object_type": "iri",
-        "ontology_name": ONTOLOGY_NAME,
-    },
-    {
-        "triple_id": "triple-fallback-002",
-        "subject": "entity:ShortageEvent",
-        "predicate": "fiq:forMaterial",
-        "object": "entity:MaterialPlant",
-        "object_type": "iri",
-        "ontology_name": ONTOLOGY_NAME,
-    },
-    {
-        "triple_id": "triple-fallback-003",
-        "subject": "entity:ShortageEvent",
-        "predicate": "fiq:fromSupplier",
-        "object": "entity:Supplier",
-        "object_type": "iri",
-        "ontology_name": ONTOLOGY_NAME,
-    },
-]
 
 
 def _utc_now_iso() -> str:
@@ -629,13 +602,12 @@ def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
     rows = _derive_ontology_triples_from_spec()
     if rows:
         return columns, rows
-    if FALLBACK_ONTOLOGY_ROWS:
-        return columns, FALLBACK_ONTOLOGY_ROWS
     raise HTTPException(
-        status_code=404,
+        status_code=503,
         detail=(
-            "Ontology spec was not found. "
-            "Run `python scripts/build_ontology_artifacts.py` to regenerate fabric/ontology/entities/."
+            "Ontology spec was not found and no fallback rows are served. "
+            "Run `python scripts/build_ontology_artifacts.py` to regenerate "
+            "fabric/ontology/entities/."
         ),
     )
 
@@ -832,7 +804,7 @@ def get_shortage_feedback(
 def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[str, Any]]:
     feedback_entries = _get_feedback_entries()
 
-    # Topics backed by live Fabric OneLake SQL — always query the lakehouse so
+    # Topics backed by live Fabric OneLake SQL â€” always query the lakehouse so
     # the UI reflects the real customer dataset and never the stale CSV mocks.
     sql_topics = {
         "shortageKpi": lambda: onelake_queries.get_shortage_kpis(),
@@ -847,7 +819,20 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
         "predictionsInsights": lambda: onelake_queries.get_predictions_insights(
             part_number=part_number, limit=100
         ),
-        "mlPerformance": lambda: onelake_queries.get_ml_performance(),
+        # New Phase 3 topics â€” all served from mlout.* tables produced by the
+        # ML pipeline. UI must surface a 503-driven error banner if the
+        # lakehouse is unavailable rather than render stale hardcoded data.
+        "mlPerformance":            lambda: onelake_queries.get_ml_performance_v2(),
+        "mlProblems":               lambda: onelake_queries.get_ml_problems(),
+        "featureImportance":        lambda: onelake_queries.get_feature_importance(top_n=25),
+        "coefficientMatrix":        lambda: onelake_queries.get_coefficient_matrix(limit=200),
+        "selectedFeatures":         lambda: onelake_queries.get_selected_features(),
+        "trainingMetrics":          lambda: onelake_queries.get_training_metrics(),
+        "mlEfficiency":             lambda: onelake_queries.get_ml_efficiency(),
+        "modelRegistry":            lambda: onelake_queries.get_model_registry(limit=50),
+        "mlConfigModelSelection":   lambda: onelake_queries.get_ml_config_model_selection(),
+        "mlConfigFeatureEngineering": lambda: onelake_queries.get_ml_config_feature_engineering(),
+        "mlConfigActionPaths":      lambda: onelake_queries.get_ml_config_action_paths(),
     }
     if topic in sql_topics:
         try:
@@ -997,227 +982,29 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
     power_bi_assets = list(asset_index.values())
 
-    fallback: dict[str, list[dict[str, Any]]] = {
-        "dataflowSteps": [
-            {"id": "01", "title": "Validate", "summary": "Validate code and config", "details": ["UI build", "Python compile", "Workflow lint"]},
-            {"id": "02", "title": "Train", "summary": "Train shortage models", "details": ["Forecast", "Risk", "Recommender"]},
-            {"id": "03", "title": "Deploy", "summary": "Deploy Fabric/API/UI/Foundry", "details": ["Fabric", "API", "UI", "Foundry"]},
-        ],
-        "mlProblems": [
-            {"title": "Forecasting", "objective": "Predict next-horizon shortage rate", "algorithm": "GBR + RF ensemble", "outputs": ["rate", "MAE", "RMSE"]},
-            {"title": "Risk Classification", "objective": "Predict binary risk and severity", "algorithm": "Dual RandomForest", "outputs": ["risk", "severity", "F1"]},
-            {"title": "Recommendation", "objective": "Rank action paths", "algorithm": "Policy + calibrated outcome", "outputs": ["rank", "score", "success prob"]},
-        ],
-        "ingestionVolume": [
-            {"label": "SAP", "value": 120000},
-            {"label": "Kinaxis", "value": 64000},
-            {"label": "MAST", "value": 52000},
-        ],
-        "ingestionQuality": [
-            {"source": "SAP", "sla": 99.1},
-            {"source": "Kinaxis", "sla": 98.8},
-            {"source": "MAST", "sla": 99.3},
-        ],
-        "featureImportance": [
-            {"feature": "lead_time_days", "score": 0.184},
-            {"feature": "onhand_ratio", "score": 0.162},
-            {"feature": "quality_risk_score", "score": 0.131},
-            {"feature": "supplier_otd_rate", "score": 0.108},
-            {"feature": "demand_qty_lag_7", "score": 0.092},
-            {"feature": "open_po_qty", "score": 0.081},
-            {"feature": "plant_capacity_util", "score": 0.063},
-            {"feature": "defect_rate_30d", "score": 0.051},
-            {"feature": "bom_explosion_depth", "score": 0.044},
-            {"feature": "mrp_signal_strength", "score": 0.038},
-            {"feature": "planner_priority", "score": 0.027},
-            {"feature": "weekday_seasonality", "score": 0.019},
-        ],
-        "coefficientMatrix": [
-            # Symmetric correlation/coefficient matrix across 6 dominant features.
-            # Values are model linear-blend coefficients (signed) used for interaction strength heatmap.
-            {"xFeature": "lead_time_days", "yFeature": "lead_time_days", "coefficient": 1.00},
-            {"xFeature": "lead_time_days", "yFeature": "onhand_ratio", "coefficient": -0.47},
-            {"xFeature": "lead_time_days", "yFeature": "quality_risk_score", "coefficient": 0.31},
-            {"xFeature": "lead_time_days", "yFeature": "supplier_otd_rate", "coefficient": -0.52},
-            {"xFeature": "lead_time_days", "yFeature": "open_po_qty", "coefficient": 0.18},
-            {"xFeature": "lead_time_days", "yFeature": "demand_qty_lag_7", "coefficient": 0.24},
-            {"xFeature": "onhand_ratio", "yFeature": "onhand_ratio", "coefficient": 1.00},
-            {"xFeature": "onhand_ratio", "yFeature": "quality_risk_score", "coefficient": -0.22},
-            {"xFeature": "onhand_ratio", "yFeature": "supplier_otd_rate", "coefficient": 0.39},
-            {"xFeature": "onhand_ratio", "yFeature": "open_po_qty", "coefficient": -0.16},
-            {"xFeature": "onhand_ratio", "yFeature": "demand_qty_lag_7", "coefficient": -0.41},
-            {"xFeature": "quality_risk_score", "yFeature": "quality_risk_score", "coefficient": 1.00},
-            {"xFeature": "quality_risk_score", "yFeature": "supplier_otd_rate", "coefficient": -0.35},
-            {"xFeature": "quality_risk_score", "yFeature": "open_po_qty", "coefficient": 0.12},
-            {"xFeature": "quality_risk_score", "yFeature": "demand_qty_lag_7", "coefficient": 0.21},
-            {"xFeature": "supplier_otd_rate", "yFeature": "supplier_otd_rate", "coefficient": 1.00},
-            {"xFeature": "supplier_otd_rate", "yFeature": "open_po_qty", "coefficient": 0.27},
-            {"xFeature": "supplier_otd_rate", "yFeature": "demand_qty_lag_7", "coefficient": -0.18},
-            {"xFeature": "open_po_qty", "yFeature": "open_po_qty", "coefficient": 1.00},
-            {"xFeature": "open_po_qty", "yFeature": "demand_qty_lag_7", "coefficient": 0.33},
-            {"xFeature": "demand_qty_lag_7", "yFeature": "demand_qty_lag_7", "coefficient": 1.00},
-        ],
-        "selectedFeatures": [
-            {"name": "lead_time_days", "dataType": "numeric", "source": "ecc.marc + scm.rpt_purchase_orders", "transformation": "estimate lead time from requirement and open PO cadence", "importance": 0.184, "retained": True, "model": "forecast,risk,recommender"},
-            {"name": "onhand_ratio", "dataType": "numeric", "source": "ecc.mbew + ecc.zspm_shortages", "transformation": "available valuation stock proxy / shortage demand proxy", "importance": 0.162, "retained": True, "model": "forecast,risk"},
-            {"name": "quality_risk_score", "dataType": "numeric", "source": "quality.rpt_nci_legacy", "transformation": "weighted_sum(open_incidents, closure_lag)", "importance": 0.131, "retained": True, "model": "forecast,risk"},
-            {"name": "supplier_otd_rate", "dataType": "numeric", "source": "ecc.ekko + scm.rpt_purchase_orders", "transformation": "1 - late_deliveries_90d / total_deliveries_90d", "importance": 0.108, "retained": True, "model": "forecast,risk,recommender"},
-            {"name": "demand_qty_lag_7", "dataType": "numeric", "source": "ecc.zspm_shortages", "transformation": "lag(7) over (partition by part_number order by snapshot_date)", "importance": 0.092, "retained": True, "model": "forecast"},
-            {"name": "open_po_qty", "dataType": "numeric", "source": "scm.rpt_purchase_orders", "transformation": "sum(open_qty) where loekz not closed", "importance": 0.081, "retained": True, "model": "forecast,risk"},
-            {"name": "plant_capacity_util", "dataType": "numeric", "source": "ecc.marc + ecc.mdtb", "transformation": "planned_requirements_7d / safety_stock_proxy", "importance": 0.063, "retained": True, "model": "forecast"},
-            {"name": "defect_rate_30d", "dataType": "numeric", "source": "quality.rpt_nci_legacy", "transformation": "rolling_mean(open_incidents, window=30d)", "importance": 0.051, "retained": True, "model": "risk"},
-            {"name": "bom_explosion_depth", "dataType": "integer", "source": "ecc.zpp_lpr_mch_item + ecc.zpp_lpr_mch_detl", "transformation": "max depth inferred from parentknum chain", "importance": 0.044, "retained": True, "model": "recommender"},
-            {"name": "mrp_signal_strength", "dataType": "numeric", "source": "ecc.mdkp + ecc.mdtb", "transformation": "normalized(mrp_signal_count_7d)", "importance": 0.038, "retained": True, "model": "forecast,recommender"},
-            {"name": "planner_priority", "dataType": "categorical", "source": "ecc.zspm_shortages", "transformation": "encode_ordinal(priority_band)", "importance": 0.027, "retained": True, "model": "recommender"},
-            {"name": "weekday_seasonality", "dataType": "categorical", "source": "ecc.zspm_shortages", "transformation": "extract_dow(snapshot_date)", "importance": 0.019, "retained": True, "model": "forecast"},
-            {"name": "supplier_region_code", "dataType": "categorical", "source": "ecc.ekko", "transformation": "one_hot(region_code)", "importance": 0.008, "retained": False, "model": "(dropped: high cardinality, low gain)"},
-            {"name": "raw_unit_cost", "dataType": "numeric", "source": "ecc.mbew", "transformation": "raw value (no transform)", "importance": 0.004, "retained": False, "model": "(dropped: correlated with onhand_ratio)"},
-        ],
-        "trainingMetrics": [
-            # Forecasting
-            {"model": "forecast", "metric": "mae", "value": 0.074, "target": 0.1},
-            {"model": "forecast", "metric": "rmse", "value": 0.093, "target": 0.12},
-            {"model": "forecast", "metric": "mape", "value": 0.082, "target": 0.1},
-            {"model": "forecast", "metric": "r2", "value": 0.871, "target": 0.85},
-            # Risk Classification
-            {"model": "risk_binary", "metric": "accuracy", "value": 0.956, "target": 0.95},
-            {"model": "risk_binary", "metric": "precision", "value": 0.94, "target": 0.9},
-            {"model": "risk_binary", "metric": "recall", "value": 0.917, "target": 0.88},
-            {"model": "risk_binary", "metric": "f1", "value": 0.928, "target": 0.9},
-            {"model": "risk_binary", "metric": "roc_auc", "value": 0.974, "target": 0.95},
-            # Recommender
-            {"model": "recommender_outcome", "metric": "f1", "value": 0.902, "target": 0.85},
-            {"model": "recommender_outcome", "metric": "map_at_3", "value": 0.873, "target": 0.8},
-            {"model": "recommender_outcome", "metric": "ndcg_at_3", "value": 0.911, "target": 0.85},
-            {"model": "recommender_outcome", "metric": "hit_at_1", "value": 0.86, "target": 0.8},
-        ],
-        "mlPerformance": [
-            {
-                "problem": "forecasting",
-                "title": "Forecasting (Shortage Rate)",
-                "taskType": "regression",
-                "primaryMetric": {"name": "MAE", "value": 0.074, "target": 0.10, "lowerIsBetter": True},
-                "secondaryMetrics": [
-                    {"name": "RMSE", "value": 0.093, "target": 0.12, "lowerIsBetter": True},
-                    {"name": "MAPE", "value": 0.082, "target": 0.10, "lowerIsBetter": True},
-                    {"name": "R2", "value": 0.871, "target": 0.85, "lowerIsBetter": False},
-                ],
-                "actualVsPredicted": [
-                    {"x": 0.05, "y": 0.07}, {"x": 0.10, "y": 0.12}, {"x": 0.18, "y": 0.17}, {"x": 0.22, "y": 0.25},
-                    {"x": 0.30, "y": 0.29}, {"x": 0.34, "y": 0.31}, {"x": 0.42, "y": 0.40}, {"x": 0.48, "y": 0.51},
-                    {"x": 0.55, "y": 0.58}, {"x": 0.61, "y": 0.59}, {"x": 0.68, "y": 0.70}, {"x": 0.74, "y": 0.71},
-                    {"x": 0.80, "y": 0.82}, {"x": 0.86, "y": 0.85}, {"x": 0.92, "y": 0.93},
-                ],
-                "residualHistogram": [
-                    {"bin": "-0.20", "count": 4}, {"bin": "-0.15", "count": 11}, {"bin": "-0.10", "count": 28},
-                    {"bin": "-0.05", "count": 62}, {"bin": "0.00", "count": 91}, {"bin": "0.05", "count": 67},
-                    {"bin": "0.10", "count": 31}, {"bin": "0.15", "count": 12}, {"bin": "0.20", "count": 5},
-                ],
-            },
-            {
-                "problem": "risk_classification",
-                "title": "Risk Classification (Binary + Severity)",
-                "taskType": "classification",
-                "primaryMetric": {"name": "F1", "value": 0.928, "target": 0.90, "lowerIsBetter": False},
-                "secondaryMetrics": [
-                    {"name": "Accuracy", "value": 0.956, "target": 0.95, "lowerIsBetter": False},
-                    {"name": "Precision", "value": 0.94, "target": 0.90, "lowerIsBetter": False},
-                    {"name": "Recall", "value": 0.917, "target": 0.88, "lowerIsBetter": False},
-                    {"name": "ROC-AUC", "value": 0.974, "target": 0.95, "lowerIsBetter": False},
-                ],
-                "confusionMatrix": {
-                    "labels": ["NoRisk", "Risk"],
-                    "matrix": [[820, 18], [37, 425]],
-                },
-                "rocCurve": [
-                    {"fpr": 0.00, "tpr": 0.00}, {"fpr": 0.02, "tpr": 0.31}, {"fpr": 0.04, "tpr": 0.55},
-                    {"fpr": 0.06, "tpr": 0.71}, {"fpr": 0.10, "tpr": 0.84}, {"fpr": 0.15, "tpr": 0.91},
-                    {"fpr": 0.22, "tpr": 0.95}, {"fpr": 0.35, "tpr": 0.98}, {"fpr": 0.55, "tpr": 0.995},
-                    {"fpr": 1.00, "tpr": 1.00},
-                ],
-            },
-            {
-                "problem": "recommender",
-                "title": "Recommendation (Action Path)",
-                "taskType": "ranking",
-                "primaryMetric": {"name": "F1 (top-1)", "value": 0.902, "target": 0.85, "lowerIsBetter": False},
-                "secondaryMetrics": [
-                    {"name": "MAP@3", "value": 0.873, "target": 0.80, "lowerIsBetter": False},
-                    {"name": "NDCG@3", "value": 0.911, "target": 0.85, "lowerIsBetter": False},
-                    {"name": "Hit@1", "value": 0.860, "target": 0.80, "lowerIsBetter": False},
-                ],
-                "topKAccuracy": [
-                    {"k": 1, "value": 0.86}, {"k": 2, "value": 0.93}, {"k": 3, "value": 0.97}, {"k": 4, "value": 0.985}, {"k": 5, "value": 0.992},
-                ],
-                "pathDistribution": [
-                    {"path": "Path A: Expedite Alternate Source", "share": 0.41, "approvedShare": 0.39},
-                    {"path": "Path B: Materials Pull-in / Buffer Stock", "share": 0.27, "approvedShare": 0.24},
-                    {"path": "Path C: PPO Re-sequence / Production Reschedule", "share": 0.19, "approvedShare": 0.21},
-                    {"path": "Path D: Monitor / Demand Change", "share": 0.13, "approvedShare": 0.16},
-                ],
-            },
-        ],
-        "mlEfficiency": [
-            {
-                "problem": "forecasting",
-                "title": "Forecasting",
-                "trainingTimeSec": 142.6,
-                "inferenceLatencyMsP50": 6.4,
-                "inferenceLatencyMsP95": 11.8,
-                "throughputPredPerSec": 1820,
-                "modelSizeMb": 4.1,
-                "lastTrainedUtc": "2026-05-12T03:30:00Z",
-                "samplesTrain": 41000,
-                "samplesValidation": 8800,
-            },
-            {
-                "problem": "risk_classification",
-                "title": "Risk Classification",
-                "trainingTimeSec": 78.4,
-                "inferenceLatencyMsP50": 3.1,
-                "inferenceLatencyMsP95": 5.9,
-                "throughputPredPerSec": 3650,
-                "modelSizeMb": 2.7,
-                "lastTrainedUtc": "2026-05-12T03:34:00Z",
-                "samplesTrain": 41000,
-                "samplesValidation": 8800,
-            },
-            {
-                "problem": "recommender",
-                "title": "Recommendation",
-                "trainingTimeSec": 91.2,
-                "inferenceLatencyMsP50": 4.8,
-                "inferenceLatencyMsP95": 9.2,
-                "throughputPredPerSec": 2310,
-                "modelSizeMb": 3.4,
-                "lastTrainedUtc": "2026-05-12T03:37:00Z",
-                "samplesTrain": 41000,
-                "samplesValidation": 8800,
-            },
-        ],
-        "agentStages": [
-            {"stage": "orchestrate", "tool": "routing", "purpose": "dispatch to specialist agents", "latencyMs": 140},
-            {"stage": "analyze", "tool": "semantic query", "purpose": "retrieve shortage context", "latencyMs": 190},
-            {"stage": "recommend", "tool": "policy+outcome", "purpose": "rank action paths", "latencyMs": 120},
-        ],
-        "feedbackLearning": [
-            {"week": "W-3", "precision": 0.88, "recall": 0.81, "approvedRate": 0.74},
-            {"week": "W-2", "precision": 0.9, "recall": 0.83, "approvedRate": 0.76},
-            {"week": "W-1", "precision": 0.92, "recall": 0.84, "approvedRate": 0.79},
-        ],
-        # ----------------------------------------------------------------------
-        # Operations Cockpit + AI Action Queue topics — shortageKpi,
-        # shortageSeverity, shortagesByPlant, shortageTrend, topAtRiskParts,
-        # supplierHealth, pipelineHealth, actionMixQueue, predictionsInsights
-        # and mlPerformance are all served from live OneLake SQL above via
-        # `sql_topics`. They are intentionally absent from this fallback dict
-        # so a lakehouse outage surfaces HTTP 503 instead of stale CSV-era
-        # sample data.
-        # ----------------------------------------------------------------------
-        "powerBiAssets": power_bi_assets,
-    }
+    # `powerBiAssets` is the only non-SQL topic still served by this endpoint;
+    # it is computed from on-disk Fabric report/dashboard artifacts rather than
+    # being a stale hardcoded data fallback. Every other topic must be backed
+    # by the lakehouse via `sql_topics` above. Unknown topics now raise 503 so
+    # the UI surfaces an error banner instead of silently rendering mock data.
+    if topic == "powerBiAssets":
+        return power_bi_assets
 
-    return fallback.get(topic, [])
+    raise HTTPException(
+        status_code=503,
+        detail={
+            "code": "ONELAKE_TOPIC_UNAVAILABLE",
+            "topic": topic,
+            "message": (
+                f"Topic '{topic}' is not backed by an OneLake query and no fallback "
+                "data is served. Re-run the ML pipeline / data refresh to materialize "
+                "the underlying mlout.* table, or wire a new SQL topic in "
+                "api/onelake_queries.py."
+            ),
+        },
+    )
+
+
 
 
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
@@ -1259,7 +1046,7 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
             )
         )
 
-    # Surface catalog entries that don't (yet) exist physically — most
+    # Surface catalog entries that don't (yet) exist physically â€” most
     # commonly the ML output tables before the notebooks have written to them.
     # They're shown with rowCount=0 so the UI can render the placeholder card.
     for catalog_name in sorted(catalog.keys()):
@@ -1548,7 +1335,7 @@ def submit_agent_feedback(
         "submittedAtUtc": _utc_now_iso(),
     }
     entries.insert(0, row)
-    # Cap the local store at 2000 entries — feedback is mirrored downstream.
+    # Cap the local store at 2000 entries â€” feedback is mirrored downstream.
     if len(entries) > 2000:
         entries = entries[:2000]
     _safe_write_json(AGENT_FEEDBACK_STORE, entries)
