@@ -70,8 +70,13 @@ End with a one-line next action when possible.
   }
 )
 
-$apiVersions = @('2025-01-01-preview', '2024-10-01-preview', '2024-05-01-preview')
-$methods = @('PUT', 'PATCH', 'POST')
+# Collection routes to try. Each entry pairs a base route (collection URI segment) with
+# the API versions known to support it. We try /assistants first (Foundry Agent Service v1
+# GA, the rebranded Assistants API), then /agents (newer Persistent Agents preview surface).
+$collectionRoutes = @(
+  @{ Route = 'assistants'; ApiVersions = @('v1', '2025-05-15-preview', '2024-12-01-preview', '2024-10-01-preview', '2024-05-01-preview') },
+  @{ Route = 'agents';     ApiVersions = @('v1', '2025-05-15-preview', '2025-01-01-preview') }
+)
 
 function Get-HttpStatusCode {
   param([object]$Exception)
@@ -93,40 +98,21 @@ function Get-HttpStatusCode {
   return [int]$statusCodeProp.Value
 }
 
-function Get-AgentExists {
-  param(
-    [string]$AgentName,
-    [string]$Token
-  )
+function Get-ResponseBody {
+  param([object]$Exception)
 
-  foreach ($apiVersion in $apiVersions) {
-    $uri = "$normalizedEndpoint/agents/${AgentName}?api-version=$apiVersion"
-    try {
-      Invoke-WebRequest `
-        -Method GET `
-        -Uri $uri `
-        -Headers @{ Authorization = "Bearer $Token" } `
-        -TimeoutSec 25 | Out-Null
-
-      return @{
-        exists = $true
-        apiVersion = $apiVersion
-        uri = $uri
-      }
-    }
-    catch {
-      $statusCode = Get-HttpStatusCode -Exception $_.Exception
-
-      if ($statusCode -eq 404) {
-        continue
-      }
-    }
+  if (-not $Exception) { return '' }
+  $responseProp = $Exception.PSObject.Properties['Response']
+  if (-not $responseProp -or -not $responseProp.Value) { return '' }
+  try {
+    $stream = $responseProp.Value.GetResponseStream()
+    if (-not $stream) { return '' }
+    $reader = New-Object System.IO.StreamReader($stream)
+    $body = $reader.ReadToEnd()
+    return $body
   }
-
-  return @{
-    exists = $false
-    apiVersion = ''
-    uri = "$normalizedEndpoint/agents/$AgentName"
+  catch {
+    return ''
   }
 }
 
@@ -140,69 +126,232 @@ function Get-AccessToken {
   return $tokenRaw.Trim()
 }
 
-function Try-UpsertAgent {
+function Invoke-FoundryRequest {
+  param(
+    [string]$Method,
+    [string]$Uri,
+    [string]$Token,
+    [string]$Body
+  )
+
+  $headers = @{ Authorization = "Bearer $Token" }
+  $params = @{
+    Method = $Method
+    Uri = $Uri
+    Headers = $headers
+    TimeoutSec = 45
+  }
+  if ($Body) {
+    $headers['Content-Type'] = 'application/json'
+    $params.Body = $Body
+  }
+
+  try {
+    $response = Invoke-WebRequest @params -UseBasicParsing
+    $content = $response.Content
+    $json = $null
+    if ($content) {
+      try { $json = $content | ConvertFrom-Json -ErrorAction Stop } catch { $json = $null }
+    }
+    return @{
+      success = $true
+      statusCode = [int]$response.StatusCode
+      body = $content
+      json = $json
+      error = ''
+    }
+  }
+  catch {
+    return @{
+      success = $false
+      statusCode = (Get-HttpStatusCode -Exception $_.Exception)
+      body = (Get-ResponseBody -Exception $_.Exception)
+      json = $null
+      error = $_.Exception.Message
+    }
+  }
+}
+
+function Find-ExistingAssistant {
+  param(
+    [string]$AgentName,
+    [string]$Token
+  )
+
+  foreach ($routeSpec in $collectionRoutes) {
+    foreach ($apiVersion in $routeSpec.ApiVersions) {
+      $listUri = "$normalizedEndpoint/$($routeSpec.Route)?api-version=$apiVersion&limit=100"
+      $listResult = Invoke-FoundryRequest -Method 'GET' -Uri $listUri -Token $Token
+      if (-not $listResult.success) { continue }
+      if (-not $listResult.json) { continue }
+
+      $items = @()
+      $dataProp = $listResult.json.PSObject.Properties['data']
+      if ($dataProp -and $dataProp.Value) {
+        $items = @($dataProp.Value)
+      }
+      elseif ($listResult.json.PSObject.Properties['value']) {
+        $items = @($listResult.json.value)
+      }
+
+      foreach ($item in $items) {
+        if (-not $item) { continue }
+        $nameProp = $item.PSObject.Properties['name']
+        if (-not $nameProp) { continue }
+        if ([string]::Equals([string]$nameProp.Value, $AgentName, [System.StringComparison]::OrdinalIgnoreCase)) {
+          $idProp = $item.PSObject.Properties['id']
+          $assistantId = if ($idProp) { [string]$idProp.Value } else { '' }
+          return @{
+            exists = $true
+            route = $routeSpec.Route
+            apiVersion = $apiVersion
+            id = $assistantId
+            uri = "$normalizedEndpoint/$($routeSpec.Route)/$assistantId"
+          }
+        }
+      }
+
+      # List succeeded for this route/api-version; the agent just is not there yet.
+      break
+    }
+  }
+
+  return @{
+    exists = $false
+    route = ''
+    apiVersion = ''
+    id = ''
+    uri = ''
+  }
+}
+
+function New-AgentBody {
+  param([hashtable]$Agent)
+
+  $payload = @{
+    name = $Agent.Name
+    description = $Agent.Description
+    instructions = $Agent.Instructions
+    model = $ModelDeployment
+    tools = @()
+  }
+  return ($payload | ConvertTo-Json -Depth 10 -Compress)
+}
+
+function Invoke-CreateAgent {
   param(
     [hashtable]$Agent,
     [string]$Token
   )
 
-  $body = @{
-    name = $Agent.Name
-    description = $Agent.Description
-    instructions = $Agent.Instructions
-    model = @{
-      deploymentName = $ModelDeployment
-    }
-    tools = @()
-  } | ConvertTo-Json -Depth 10
-
+  $body = New-AgentBody -Agent $Agent
   $errors = New-Object System.Collections.Generic.List[string]
-  foreach ($apiVersion in $apiVersions) {
-    $uri = "$normalizedEndpoint/agents/$($Agent.Name)?api-version=$apiVersion"
-    foreach ($method in $methods) {
+
+  foreach ($routeSpec in $collectionRoutes) {
+    foreach ($apiVersion in $routeSpec.ApiVersions) {
+      $createUri = "$normalizedEndpoint/$($routeSpec.Route)?api-version=$apiVersion"
       if ($WhatIfOnly) {
         return @{
           success = $true
-          method = $method
+          action = 'create-whatif'
+          method = 'POST'
+          route = $routeSpec.Route
           apiVersion = $apiVersion
-          uri = $uri
+          uri = $createUri
           statusCode = 0
-          raw = 'WhatIfOnly'
+          id = ''
           errors = @()
         }
       }
-      try {
-        $response = Invoke-WebRequest `
-          -Method $method `
-          -Uri $uri `
-          -Headers @{ Authorization = "Bearer $Token"; 'Content-Type' = 'application/json' } `
-          -Body $body `
-          -TimeoutSec 45
-
+      $result = Invoke-FoundryRequest -Method 'POST' -Uri $createUri -Token $Token -Body $body
+      if ($result.success) {
+        $newId = ''
+        if ($result.json -and $result.json.PSObject.Properties['id']) {
+          $newId = [string]$result.json.id
+        }
         return @{
           success = $true
-          method = $method
+          action = 'create'
+          method = 'POST'
+          route = $routeSpec.Route
           apiVersion = $apiVersion
-          uri = $uri
-          statusCode = [int]$response.StatusCode
-          raw = $response.Content
+          uri = $createUri
+          statusCode = $result.statusCode
+          id = $newId
           errors = @()
         }
       }
-      catch {
-        $statusCode = Get-HttpStatusCode -Exception $_.Exception
-        $errors.Add("$method $uri => $statusCode :: $($_.Exception.Message)")
-      }
+      $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
+      $errors.Add("POST $createUri => $($result.statusCode)$bodyDetail")
     }
   }
 
   return @{
     success = $false
+    action = 'create'
     method = ''
+    route = ''
     apiVersion = ''
-    uri = "$normalizedEndpoint/agents/$($Agent.Name)"
+    uri = "$normalizedEndpoint/assistants"
     statusCode = -1
-    raw = ''
+    id = ''
+    errors = $errors
+  }
+}
+
+function Invoke-UpdateAgent {
+  param(
+    [hashtable]$Agent,
+    [string]$Token,
+    [hashtable]$Existing
+  )
+
+  $body = New-AgentBody -Agent $Agent
+  $errors = New-Object System.Collections.Generic.List[string]
+
+  # Modify uses POST to the item URI per Assistants API; PATCH/PUT are fallbacks for newer surfaces.
+  $itemUri = "$normalizedEndpoint/$($Existing.route)/$($Existing.id)?api-version=$($Existing.apiVersion)"
+  foreach ($method in @('POST', 'PATCH', 'PUT')) {
+    if ($WhatIfOnly) {
+      return @{
+        success = $true
+        action = 'update-whatif'
+        method = $method
+        route = $Existing.route
+        apiVersion = $Existing.apiVersion
+        uri = $itemUri
+        statusCode = 0
+        id = $Existing.id
+        errors = @()
+      }
+    }
+    $result = Invoke-FoundryRequest -Method $method -Uri $itemUri -Token $Token -Body $body
+    if ($result.success) {
+      return @{
+        success = $true
+        action = 'update'
+        method = $method
+        route = $Existing.route
+        apiVersion = $Existing.apiVersion
+        uri = $itemUri
+        statusCode = $result.statusCode
+        id = $Existing.id
+        errors = @()
+      }
+    }
+    $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
+    $errors.Add("$method $itemUri => $($result.statusCode)$bodyDetail")
+  }
+
+  return @{
+    success = $false
+    action = 'update'
+    method = ''
+    route = $Existing.route
+    apiVersion = $Existing.apiVersion
+    uri = $itemUri
+    statusCode = -1
+    id = $Existing.id
     errors = $errors
   }
 }
@@ -220,36 +369,29 @@ $summary = [ordered]@{
   modelDeployment = $ModelDeployment
   timestampUtc = [DateTime]::UtcNow.ToString('o')
   whatIfOnly = [bool]$WhatIfOnly
-  unsupportedAgentManagementApi = $false
   results = @()
 }
 
 $failed = 0
 foreach ($agent in $agentSpecs) {
-  $existing = Get-AgentExists -AgentName $agent.Name -Token $token
+  $existing = Find-ExistingAssistant -AgentName $agent.Name -Token $token
   if ($existing.exists) {
-    $summary.results += [ordered]@{
-      name = $agent.Name
-      action = 'exists'
-      success = $true
-      method = 'GET'
-      apiVersion = $existing.apiVersion
-      uri = $existing.uri
-      statusCode = 200
-      errors = @()
-    }
-    continue
+    $result = Invoke-UpdateAgent -Agent $agent -Token $token -Existing $existing
+  }
+  else {
+    $result = Invoke-CreateAgent -Agent $agent -Token $token
   }
 
-  $result = Try-UpsertAgent -Agent $agent -Token $token
   $summary.results += [ordered]@{
     name = $agent.Name
-    action = 'upsert'
+    action = $result.action
     success = $result.success
     method = $result.method
+    route = $result.route
     apiVersion = $result.apiVersion
     uri = $result.uri
     statusCode = $result.statusCode
+    id = $result.id
     errors = $result.errors
   }
   if (-not $result.success) {
@@ -257,39 +399,12 @@ foreach ($agent in $agentSpecs) {
   }
 }
 
-$allFailuresAreBadRequest = $failed -gt 0
-if ($allFailuresAreBadRequest) {
-  foreach ($entry in $summary.results) {
-    if ($entry.success) {
-      $allFailuresAreBadRequest = $false
-      break
-    }
-    $entryErrors = @($entry.errors)
-    if ($entryErrors.Count -eq 0) {
-      $allFailuresAreBadRequest = $false
-      break
-    }
-    foreach ($e in $entryErrors) {
-      if (-not ($e -match '=>\s*400\s*::')) {
-        $allFailuresAreBadRequest = $false
-        break
-      }
-    }
-    if (-not $allFailuresAreBadRequest) {
-      break
-    }
-  }
-}
-
-if ($allFailuresAreBadRequest) {
-  $summary.unsupportedAgentManagementApi = $true
-  Write-Warning 'Agent provisioning endpoints returned only 400 responses. This Foundry project endpoint appears to support inference/chat but not direct agent management REST. Treating as non-fatal.'
-  $failed = 0
-}
-
 $summaryJson = $summary | ConvertTo-Json -Depth 10
 Write-Host $summaryJson
 
-if ($failed -gt 0 -and $FailOnError) {
-  throw "Failed to provision $failed Foundry agent(s)."
+if ($failed -gt 0) {
+  Write-Warning "Failed to provision $failed Foundry agent(s)."
+  if ($FailOnError) {
+    throw "Failed to provision $failed Foundry agent(s)."
+  }
 }
