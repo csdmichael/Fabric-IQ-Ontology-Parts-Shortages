@@ -36,6 +36,7 @@ import {
   ShortageSeverityCount
 } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -56,7 +57,8 @@ Chart.register(...registerables);
     IonContent,
     IonGrid,
     IonRow,
-    IonCol
+    IonCol,
+    LoadingPanelComponent
   ],
   templateUrl: './powerbi-dashboards.page.html',
   styleUrls: ['./powerbi-dashboards.page.scss', '../powerbi-reports/powerbi-reports.page.scss'],
@@ -75,6 +77,7 @@ export class PowerBiDashboardsPage implements OnInit, AfterViewInit, OnDestroy {
   protected plantRows: ReadonlyArray<ShortageByPlant> = [];
   protected actionMix: ReadonlyArray<ActionMixQueueRow> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
 
@@ -101,6 +104,7 @@ export class PowerBiDashboardsPage implements OnInit, AfterViewInit, OnDestroy {
     } catch (err) {
       this.loadError = `Failed to load Power BI dashboards: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderAllCharts(), 0);
     }

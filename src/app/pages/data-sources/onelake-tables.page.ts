@@ -25,6 +25,7 @@ import {
   OneLakeTableRowsResponse,
   OneLakeTableSummary
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 @Component({
   selector: 'app-onelake-tables-page',
@@ -46,7 +47,8 @@ import {
     IonInput,
     IonItem,
     IonLabel,
-    IonText
+    IonText,
+    LoadingPanelComponent
   ],
   templateUrl: './onelake-tables.page.html',
   styleUrl: './onelake-tables.page.scss',

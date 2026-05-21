@@ -6,13 +6,14 @@ import { Chart, registerables } from 'chart.js';
 import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
 import { ShortageInsightsService } from '../../services/shortage-insights.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-predictions-insights-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, LoadingPanelComponent],
   templateUrl: './predictions-insights.page.html',
   styleUrl: './predictions-insights.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -30,29 +31,34 @@ export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy
 
   protected predictions: ReadonlyArray<InsightPrediction> = [];
   protected selectedPart: string | null = null;
+  protected isLoading = true;
 
   async ngOnInit(): Promise<void> {
-    const fromLakehouse: ReadonlyArray<InsightPrediction> = await this.integrationService.getPredictionsInsights();
+    try {
+      const fromLakehouse: ReadonlyArray<InsightPrediction> = await this.integrationService.getPredictionsInsights();
 
-    if (fromLakehouse.length > 0) {
-      this.predictions = fromLakehouse;
-    } else {
-      const liveSignals = await this.integrationService.getShortageSignals();
-      if (liveSignals.length > 0) {
-        const evaluated = this.shortageInsightsService.evaluateSignals(liveSignals);
-        this.predictions = evaluated.map((item) => ({
-          partNumber: item.partNumber,
-          risk: item.shortageProbability,
-          forecastRate: Number((item.shortageProbability * 0.92).toFixed(2)),
-          recommendation: item.recommendedPaths[0] ?? item.recommendedActions[0] ?? 'Review by planner',
-          impactDays: Math.max(1, Math.round(item.shortageProbability * 14))
-        }));
+      if (fromLakehouse.length > 0) {
+        this.predictions = fromLakehouse;
+      } else {
+        const liveSignals = await this.integrationService.getShortageSignals();
+        if (liveSignals.length > 0) {
+          const evaluated = this.shortageInsightsService.evaluateSignals(liveSignals);
+          this.predictions = evaluated.map((item) => ({
+            partNumber: item.partNumber,
+            risk: item.shortageProbability,
+            forecastRate: Number((item.shortageProbability * 0.92).toFixed(2)),
+            recommendation: item.recommendedPaths[0] ?? item.recommendedActions[0] ?? 'Review by planner',
+            impactDays: Math.max(1, Math.round(item.shortageProbability * 14))
+          }));
+        }
       }
-    }
 
-    this.selectedPart = this.predictions[0]?.partNumber ?? null;
-    this.partSelectionService.setSelectedPart(this.selectedPart);
-    this.renderChart();
+      this.selectedPart = this.predictions[0]?.partNumber ?? null;
+      this.partSelectionService.setSelectedPart(this.selectedPart);
+    } finally {
+      this.isLoading = false;
+      this.renderChart();
+    }
   }
 
   ngAfterViewInit(): void {

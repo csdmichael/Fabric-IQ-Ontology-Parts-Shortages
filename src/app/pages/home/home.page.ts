@@ -19,6 +19,7 @@ import {
   IonSegmentButton
 } from '@ionic/angular/standalone';
 import { DataflowStep, IntegrationDataService } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 type HomeTab = 'architecture' | 'dataflow' | 'ml' | 'urls';
 
@@ -49,6 +50,8 @@ interface HomeMlProblem {
   readonly objective: string;
   readonly rationale: ReadonlyArray<string>;
   readonly comparison: ReadonlyArray<MlAlgorithmComparisonRow>;
+  readonly trainedMetrics: ReadonlyArray<{ readonly label: string; readonly value: string }>;
+  readonly bestPracticesApplied: ReadonlyArray<string>;
 }
 
 @Component({
@@ -71,7 +74,8 @@ interface HomeMlProblem {
     IonItem,
     IonLabel,
     IonSegment,
-    IonSegmentButton
+    IonSegmentButton,
+    LoadingPanelComponent
   ],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
@@ -82,6 +86,7 @@ export class HomePage implements OnInit {
 
   protected activeTab: HomeTab = 'architecture';
   protected isArchitectureZoomOpen = false;
+  protected isLoading = true;
   protected dataflowSteps: ReadonlyArray<DataflowStep> = [];
   protected readonly architectureHighlights: ReadonlyArray<string> = [
     'Fabric OneLake and Warehouse remain the system of record for shortage, supplier, inventory, and planning signals.',
@@ -119,20 +124,37 @@ export class HomePage implements OnInit {
   protected readonly mlProblems: ReadonlyArray<HomeMlProblem> = [
     {
       id: 'forecasting',
-      title: 'Problem 1: Forecasting next-horizon shortage rate',
-      recommendedAlgorithm: 'Weighted ensemble (GradientBoostingRegressor + RandomForestRegressor)',
-      objective: 'Predict the next-period shortage rate from plant, supplier, and material context using non-linear interactions.',
+      title: 'Problem 1: Forecasting next-period shortage rate (forecast_t_plus_1)',
+      recommendedAlgorithm: 'CV-weighted ensemble: GradientBoostingRegressor + RandomForestRegressor (sklearn)',
+      objective: 'Predict the next-period plant-level shortage rate (target = shortage_rate) from rolling demand, on-hand, lead-time, and lagged shortage signals to give SPMs a forward signal before material shortages impact production.',
       rationale: [
-        'Ensemble blending improves robustness by combining complementary bias-variance behavior across boosted trees and forests.',
-        'Time-aware validation using TimeSeriesSplit reduces leakage for horizon-based forecasting decisions.'
+        'Production pipeline (fabric/notebooks/01_forecasting_pipeline.ipynb) trains both a GradientBoostingRegressor and a RandomForestRegressor independently, then blends them using weights derived from each model’s holdout CV-MAE (so the better learner gets the higher weight).',
+        'GradientBoosting captures sequential lag interactions (lag_1_rate, lag_7_rate, rolling windows) while RandomForest stabilizes variance on noisy customer plants — the blend reduces overfit on the small 28/7 train/test window.',
+        'Validated against the loaded customer dataset (28 train / 7 test rows, 12 engineered features) — reported in fabric/output/model_artifacts/training_metrics.json after the latest OneLake refresh.'
+      ],
+      trainedMetrics: [
+        { label: 'MAE (holdout)', value: '0.175' },
+        { label: 'RMSE (holdout)', value: '0.282' },
+        { label: 'R² (holdout)', value: '0.350' },
+        { label: 'Ensemble weights', value: 'GB 0.48 / RF 0.52' },
+        { label: 'Top features', value: 'rolling_7_rate, mean_lead_time, rolling_14_rate, day_of_week' }
+      ],
+      bestPracticesApplied: [
+        'time_series_cross_validation',
+        'ensemble_weighting_using_cv_error',
+        'grid_search_hyperparameter_tuning',
+        'holdout_validation_on_latest_window',
+        'pipeline_caching_for_reused_preprocessing',
+        'rare_category_bucketing',
+        'missing_value_imputation'
       ],
       comparison: [
         {
-          algorithmFamily: 'Weighted ensemble (GradientBoostingRegressor + RandomForestRegressor)',
-          useCaseFit: 'Tabular, multi-driver shortage forecasting with non-linear effects',
-          pros: 'Strong flexibility and robust blended performance across engineered operational features',
+          algorithmFamily: 'CV-weighted ensemble (GradientBoostingRegressor + RandomForestRegressor)',
+          useCaseFit: 'Tabular plant-level forecasting with rolling + lag features',
+          pros: 'CV-weighted blend reduces variance on small windows; ensemble weights from training_metrics.json (GB 0.48 / RF 0.52)',
           cons: 'Lower native temporal interpretability than pure statistical time-series models',
-          selectionNote: 'Best fit for mixed operational and planner features',
+          selectionNote: 'Chosen — currently deployed in 01_forecasting_pipeline notebook',
           chosen: true
         },
         {
@@ -160,20 +182,38 @@ export class HomePage implements OnInit {
     },
     {
       id: 'classification',
-      title: 'Problem 2: Risk classification (binary + severity)',
-      recommendedAlgorithm: 'Dual RandomForestClassifier models',
-      objective: 'Classify shortage occurrence and severity class with calibrated probabilities and robust feature handling.',
+      title: 'Problem 2: Risk classification (risk_binary + risk_severity)',
+      recommendedAlgorithm: 'Dual class-weight-balanced RandomForestClassifier (binary + 4-class severity)',
+      objective: 'Score every open shortage with (a) a binary P(high-risk) probability and (b) a 4-class severity label (low/medium/high/critical). Outputs land in dbo.pred_shortage_risk and feed the cockpit + at-risk parts views.',
       rationale: [
-        'Random forests handle mixed feature types and noisy operational signals with stable performance.',
-        'Class weighting and feature-importance outputs align to enterprise risk governance needs.'
+        'Two separate RandomForestClassifier models are trained in fabric/notebooks/02_risk_classification_pipeline.ipynb — the binary head produces calibrated P(critical-or-high), the severity head gives the operational class label.',
+        'Both heads use class_weight="balanced" and grid-searched hyperparameters (n_estimators 180–340, varied max_features/min_samples_leaf) to handle the imbalanced customer dataset (18 positive vs 2 negative in the binary holdout, 4-class severity skewed toward "high").',
+        'Brier score is reported alongside accuracy to monitor probability calibration; topFeatureImportance is persisted into training_metrics.json so the Feature Engineering page can surface drivers (event_day_of_week, lead_time_days, gap_qty).'
+      ],
+      trainedMetrics: [
+        { label: 'Binary accuracy / F1', value: '0.90 / 0.95' },
+        { label: 'Binary Brier score', value: '0.109' },
+        { label: 'Severity accuracy / F1-weighted', value: '0.55 / 0.40' },
+        { label: 'Train / test split', value: '80 / 20 rows (binary), 80 / 20 rows (severity)' },
+        { label: 'Top features', value: 'event_day_of_week, lead_time_days, event_week_of_year, gap_qty, demand_qty' }
+      ],
+      bestPracticesApplied: [
+        'grid_search_hyperparameter_tuning',
+        'class_weight_balancing',
+        'holdout_validation',
+        'probability_calibration_check_via_brier_score',
+        'top_feature_importance_reporting',
+        'pipeline_caching_for_reused_preprocessing',
+        'rare_category_bucketing',
+        'missing_value_imputation'
       ],
       comparison: [
         {
-          algorithmFamily: 'Dual RandomForestClassifier (binary + severity)',
+          algorithmFamily: 'Dual RandomForestClassifier (risk_binary + risk_severity)',
           useCaseFit: 'Mixed-type risk prediction with class imbalance',
-          pros: 'Stable non-linear performance with explainable feature importance and class-weight support',
-          cons: 'Can be heavier than linear baselines for latency-sensitive workloads',
-          selectionNote: 'Balanced model quality and interpretability for operations',
+          pros: 'Class-weight balancing + grid search produced 0.95 F1 on binary head; explainable feature importance for governance',
+          cons: 'Severity head currently 0.55 accuracy on the small loaded customer holdout — needs more rows to lift macro-F1',
+          selectionNote: 'Chosen — currently deployed in 02_risk_classification_pipeline notebook',
           chosen: true
         },
         {
@@ -201,20 +241,37 @@ export class HomePage implements OnInit {
     },
     {
       id: 'recommendation',
-      title: 'Problem 3: Prescriptive recommendation ranking',
-      recommendedAlgorithm: 'Two-model decomposition (policy propensity + calibrated outcome success)',
-      objective: 'Rank mitigation actions using a composite score that multiplies action propensity by expected success.',
+      title: 'Problem 3: Prescriptive recommendation ranking (recommender_policy + recommender_outcome)',
+      recommendedAlgorithm: 'Two-model decomposition: RandomForestClassifier policy (4-class path) + RandomForestClassifier outcome (binary success)',
+      objective: 'Recommend one of 4 mitigation paths per open shortage and attach a calibrated success probability. Outputs land in dbo.pred_action_recommendation and drive the AI Action Queue.',
       rationale: [
-        'Separating policy and outcome models improves explainability and allows calibrated probability governance.',
-        'Scoring aligns with business weighting for success, time-to-impact, and cost fitness.'
+        'Policy model (fabric/notebooks/03_action_recommender_pipeline.ipynb) is a 4-class RandomForestClassifier predicting the recommended Path (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) from severity, shortage_probability, and operational features.',
+        'Outcome model is a separate binary RandomForestClassifier estimating P(success) conditional on the recommended path; Brier score is monitored to keep the probability calibrated for SPM trust.',
+        'On the loaded customer dataset, the policy head distributes recommendations across 4 paths (A:57, C:19, B:13, D:11) — visible in the AI Action Queue — and SPM approvals/rejections are written back to feed continuous retraining.'
+      ],
+      trainedMetrics: [
+        { label: 'Policy accuracy / F1-weighted', value: '1.00 / 1.00 (small holdout, 20 rows)' },
+        { label: 'Outcome accuracy', value: '0.65' },
+        { label: 'Outcome Brier score', value: '0.243' },
+        { label: 'Path classes', value: 'Path A / Path B / Path C / Path D' },
+        { label: 'Top policy features', value: 'shortage_probability, severity_high, severity_medium, severity_critical, severity_low' }
+      ],
+      bestPracticesApplied: [
+        'two_model_decomposition_policy_plus_outcome',
+        'class_weight_balancing',
+        'grid_search_hyperparameter_tuning',
+        'holdout_validation',
+        'probability_calibration_check_via_brier_score',
+        'top_feature_importance_reporting',
+        'feedback_loop_writeback_for_retraining'
       ],
       comparison: [
         {
-          algorithmFamily: 'Two-model decomposition (policy + outcome)',
+          algorithmFamily: 'Two-model decomposition (recommender_policy + recommender_outcome, both RandomForest)',
           useCaseFit: 'Human-in-loop action recommendation with explainable components',
-          pros: 'Explicit action likelihood and success confidence for auditable approvals',
-          cons: 'Requires calibration and maintenance across two linked models',
-          selectionNote: 'Best fit for SPM decision governance',
+          pros: 'Explicit action likelihood and success confidence; SPM approvals flow back into retraining',
+          cons: 'Outcome head still at 0.65 accuracy on the loaded customer holdout — will improve as feedback accumulates',
+          selectionNote: 'Chosen — currently deployed in 03_action_recommender_pipeline notebook',
           chosen: true
         },
         {
@@ -275,6 +332,10 @@ export class HomePage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.dataflowSteps = await this.integrationService.getDataflowSteps();
+    try {
+      this.dataflowSteps = await this.integrationService.getDataflowSteps();
+    } finally {
+      this.isLoading = false;
+    }
   }
 }

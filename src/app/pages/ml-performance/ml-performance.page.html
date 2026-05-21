@@ -10,7 +10,13 @@
       </ion-col>
     </ion-row>
 
-    @if (views.length === 0) {
+    @if (isLoading) {
+      <ion-row>
+        <ion-col size="12">
+          <app-loading-panel label="Loading ML model performance from OneLake…" />
+        </ion-col>
+      </ion-row>
+    } @else if (views.length === 0) {
       <ion-row>
         <ion-col size="12">
           <ion-card>

@@ -10,6 +10,14 @@
       </ion-col>
     </ion-row>
 
+    @if (isLoading) {
+      <ion-row>
+        <ion-col size="12">
+          <app-loading-panel label="Loading data ingestion metrics from OneLake…" />
+        </ion-col>
+      </ion-row>
+    }
+
     <ion-row>
       <ion-col size="12" sizeXl="7">
         <ion-card>

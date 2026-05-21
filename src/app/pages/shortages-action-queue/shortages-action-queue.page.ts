@@ -27,6 +27,7 @@ import {
   ActionMixQueueRow,
   IntegrationDataService
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -44,7 +45,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-action-queue.page.html',
   styleUrls: ['./shortages-action-queue.page.scss', '../_shared/shortages-shared.scss'],
@@ -56,6 +58,7 @@ export class ShortagesActionQueuePage implements OnInit, AfterViewInit, OnDestro
 
   protected actionMix: ReadonlyArray<ActionMixQueueRow> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   @ViewChild('actionCanvas') private actionCanvas?: ElementRef<HTMLCanvasElement>;
@@ -69,6 +72,7 @@ export class ShortagesActionQueuePage implements OnInit, AfterViewInit, OnDestro
     } catch (err) {
       this.loadError = `Failed to load action queue mix: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

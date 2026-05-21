@@ -26,6 +26,7 @@ import {
   FeedbackCyclePoint,
   IntegrationDataService
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -42,7 +43,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './powerbi-feedback.page.html',
   styleUrls: ['./powerbi-feedback.page.scss', '../_shared/shortages-shared.scss'],
@@ -54,6 +56,7 @@ export class PowerBiFeedbackPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected cycles: ReadonlyArray<FeedbackCyclePoint> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   @ViewChild('feedbackCanvas') private feedbackCanvas?: ElementRef<HTMLCanvasElement>;
@@ -66,6 +69,7 @@ export class PowerBiFeedbackPage implements OnInit, AfterViewInit, OnDestroy {
     } catch (err) {
       this.loadError = `Failed to load feedback learning: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

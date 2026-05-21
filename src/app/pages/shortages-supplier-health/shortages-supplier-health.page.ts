@@ -27,6 +27,7 @@ import {
   IntegrationDataService,
   SupplierHealthRow
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -44,7 +45,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-supplier-health.page.html',
   styleUrls: ['./shortages-supplier-health.page.scss', '../_shared/shortages-shared.scss'],
@@ -56,6 +58,7 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
 
   protected suppliers: ReadonlyArray<SupplierHealthRow> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   @ViewChild('supplierCanvas') private supplierCanvas?: ElementRef<HTMLCanvasElement>;
@@ -69,6 +72,7 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
     } catch (err) {
       this.loadError = `Failed to load supplier health: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

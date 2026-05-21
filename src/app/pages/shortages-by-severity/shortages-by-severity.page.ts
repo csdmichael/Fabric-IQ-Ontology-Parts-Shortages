@@ -28,6 +28,7 @@ import {
   IntegrationDataService,
   ShortageBySeverityRow
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -55,7 +56,8 @@ interface SeverityBucket {
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-by-severity.page.html',
   styleUrls: ['./shortages-by-severity.page.scss', '../_shared/shortages-shared.scss'],
@@ -67,6 +69,7 @@ export class ShortagesBySeverityPage implements OnInit, AfterViewInit, OnDestroy
 
   protected shortages: ReadonlyArray<ShortageBySeverityRow> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   protected severityFilter: SeverityFilter = 'all';
@@ -89,6 +92,7 @@ export class ShortagesBySeverityPage implements OnInit, AfterViewInit, OnDestroy
     } catch (err) {
       this.loadError = `Failed to load shortages by severity: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

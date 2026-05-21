@@ -3,6 +3,7 @@ import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, E
 import { IonBadge, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { CoefficientPoint, FeatureImportance, IntegrationDataService, SelectedFeature } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -27,7 +28,8 @@ interface HeatmapCell {
     IonCard,
     IonCardHeader,
     IonCardTitle,
-    IonCardContent
+    IonCardContent,
+    LoadingPanelComponent
   ],
   templateUrl: './feature-engineering.page.html',
   styleUrl: './feature-engineering.page.scss',
@@ -45,26 +47,30 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
   protected featureImportance: ReadonlyArray<FeatureImportance> = [];
   private coefficientPoints: ReadonlyArray<CoefficientPoint> = [];
   protected selectedFeatures: ReadonlyArray<SelectedFeature> = [];
+  protected isLoading = true;
 
   protected heatmapFeatures: ReadonlyArray<string> = [];
   protected heatmapRows: ReadonlyArray<ReadonlyArray<HeatmapCell | null>> = [];
 
   async ngOnInit(): Promise<void> {
-    const [importance, coefficients, selected] = await Promise.all([
-      this.integrationService.getFeatureImportance(),
-      this.integrationService.getCoefficientMatrix(),
-      this.integrationService.getSelectedFeatures()
-    ]);
+    try {
+      const [importance, coefficients, selected] = await Promise.all([
+        this.integrationService.getFeatureImportance(),
+        this.integrationService.getCoefficientMatrix(),
+        this.integrationService.getSelectedFeatures()
+      ]);
 
-    this.featureImportance = importance;
-    this.coefficientPoints = coefficients;
-    this.selectedFeatures = selected;
+      this.featureImportance = importance;
+      this.coefficientPoints = coefficients;
+      this.selectedFeatures = selected;
 
-    this.heatmapFeatures = this.collectUniqueFeatures(coefficients);
-    this.heatmapRows = this.buildHeatmapRows(this.heatmapFeatures, coefficients);
-
-    this.changeDetectorRef.markForCheck();
-    this.renderImportanceChart();
+      this.heatmapFeatures = this.collectUniqueFeatures(coefficients);
+      this.heatmapRows = this.buildHeatmapRows(this.heatmapFeatures, coefficients);
+    } finally {
+      this.isLoading = false;
+      this.changeDetectorRef.markForCheck();
+      this.renderImportanceChart();
+    }
   }
 
   ngAfterViewInit(): void {

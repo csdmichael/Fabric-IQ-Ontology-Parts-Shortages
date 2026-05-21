@@ -46,6 +46,9 @@
 
     <ion-row>
       <ion-col size="12">
+        @if (isLoading) {
+          <app-loading-panel label="Loading prompt library from OneLake…" />
+        }
         @for (category of categories; track category.category) {
           <ion-card>
             <ion-card-header>

@@ -166,15 +166,21 @@ def list_known_tables() -> list[dict[str, Any]]:
     ]
     summaries: list[dict[str, Any]] = []
     columns_by_table = _column_map(physical_names)
+    # Batch all row counts into a single UNION ALL round-trip so cold-start
+    # latency stays bounded. Falling back to per-table COUNT_BIG only if the
+    # batched query fails (e.g. odd permissioning on a single table).
+    counts_by_table = _batched_row_counts(physical_names)
     for physical_name in physical_names:
-        try:
-            row_count = client.query_scalar(
-                f"SELECT COUNT_BIG(*) AS row_count FROM {_qualified(physical_name)}",
-                ttl=60,
-                default=0,
-            )
-        except OneLakeUnavailable:
-            row_count = 0
+        row_count = counts_by_table.get(physical_name)
+        if row_count is None:
+            try:
+                row_count = client.query_scalar(
+                    f"SELECT COUNT_BIG(*) AS row_count FROM {_qualified(physical_name)}",
+                    ttl=60,
+                    default=0,
+                )
+            except OneLakeUnavailable:
+                row_count = 0
         summaries.append(
             {
                 "physicalName": physical_name,
@@ -184,6 +190,29 @@ def list_known_tables() -> list[dict[str, Any]]:
             }
         )
     return summaries
+
+
+def _batched_row_counts(physical_names: list[str]) -> dict[str, int]:
+    """Single-roundtrip row counter using UNION ALL over all tables."""
+    if not physical_names:
+        return {}
+    client = get_client()
+    # Names come from INFORMATION_SCHEMA so they are safe to inline.
+    union_parts = [
+        f"SELECT '{name}' AS t, COUNT_BIG(*) AS n FROM {_qualified(name)}"
+        for name in physical_names
+    ]
+    sql = " UNION ALL ".join(union_parts)
+    try:
+        rows = client.query(sql, ttl=60)
+    except OneLakeUnavailable:
+        return {}
+    out: dict[str, int] = {}
+    for r in rows:
+        key = str(r.get("t", "")).strip().lower()
+        if key:
+            out[key] = _to_int(r.get("n", 0))
+    return out
 
 
 def _column_map(physical_names: list[str]) -> dict[str, list[str]]:
@@ -1213,22 +1242,146 @@ def get_ml_performance() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# Action mix queue — aggregated AI recommendation backlog by path
+# ---------------------------------------------------------------------------
+
+def get_action_mix_queue() -> list[dict[str, Any]]:
+    """Return AI recommended-path queue aggregates for the Action Queue page.
+
+    Source tables (all populated by the customer ML notebooks):
+      * ``dbo.pred_action_recommendation`` — one row per shortage scored by
+        the recommender, with ``recommended_path`` and ``expected_impact_usd``.
+      * ``dbo.zspm_shortages`` — provides ``zdone_cd`` (resolution code) and
+        ``zmudt`` (last-modified date, yyyymmdd) so we can compute queued vs.
+        resolved-in-last-7-days per path.
+
+    Returned rows match the UI ``ActionMixQueueRow`` contract:
+      ``{ path, queued, approved7d, rejected7d, successRate, avgCycleHours }``.
+
+    Heuristics (until a dedicated approvals table lands):
+      * ``queued`` = open shortages (``zdone_cd`` empty / null) per path.
+      * ``approved7d`` = resolved shortages in the last 7 days per path
+        (``zdone_cd`` set and ``zmudt`` within 7 days of today).
+      * ``rejected7d`` = 0 (no rejection signal in the customer data today).
+      * ``successRate`` = approved / max(queued + approved, 1).
+      * ``avgCycleHours`` = average hours between recommendation
+        (``scored_at``) and resolution (or now, for still-open recs).
+    """
+    client = get_client()
+    today_int = int(datetime.now(UTC).strftime("%Y%m%d"))
+    cutoff_int = int((datetime.now(UTC) - timedelta(days=7)).strftime("%Y%m%d"))
+
+    rows = client.query(
+        """
+        SELECT
+            par.recommended_path AS path,
+            par.scored_at        AS scored_at,
+            ISNULL(s.zdone_cd, '') AS done_cd,
+            ISNULL(s.zmudt, 0)     AS modified_date
+        FROM dbo.pred_action_recommendation AS par
+        LEFT JOIN dbo.zspm_shortages AS s
+          ON s.zshortno = par.shortage_id
+        """,
+        ttl=60,
+    )
+
+    if not rows:
+        return []
+
+    buckets: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        path = str(r.get("path") or "").strip() or "Unspecified"
+        bucket = buckets.setdefault(
+            path,
+            {
+                "queued": 0,
+                "approved7d": 0,
+                "rejected7d": 0,
+                "elapsed_hours_total": 0.0,
+                "elapsed_hours_count": 0,
+            },
+        )
+        done_cd = str(r.get("done_cd") or "").strip()
+        modified_date = _to_int(r.get("modified_date", 0))
+        scored_at = r.get("scored_at")
+        if done_cd:
+            if modified_date and modified_date >= cutoff_int and modified_date <= today_int:
+                bucket["approved7d"] += 1
+        else:
+            bucket["queued"] += 1
+
+        # Compute elapsed hours from scored_at to resolution (or "now").
+        scored_dt: datetime | None = None
+        if isinstance(scored_at, datetime):
+            scored_dt = scored_at if scored_at.tzinfo else scored_at.replace(tzinfo=UTC)
+        elif isinstance(scored_at, str) and scored_at:
+            try:
+                scored_dt = datetime.fromisoformat(scored_at.replace("Z", "+00:00"))
+                if scored_dt.tzinfo is None:
+                    scored_dt = scored_dt.replace(tzinfo=UTC)
+            except ValueError:
+                scored_dt = None
+        if scored_dt:
+            end_dt: datetime
+            if done_cd and modified_date >= 19000000:
+                try:
+                    end_dt = datetime.strptime(str(modified_date), "%Y%m%d").replace(tzinfo=UTC)
+                except ValueError:
+                    end_dt = datetime.now(UTC)
+            else:
+                end_dt = datetime.now(UTC)
+            delta_hours = max(0.0, (end_dt - scored_dt).total_seconds() / 3600.0)
+            bucket["elapsed_hours_total"] += delta_hours
+            bucket["elapsed_hours_count"] += 1
+
+    out: list[dict[str, Any]] = []
+    for path, b in buckets.items():
+        queued = int(b["queued"])
+        approved = int(b["approved7d"])
+        rejected = int(b["rejected7d"])
+        denom = max(1, approved + rejected) if (approved + rejected) > 0 else max(1, queued + approved)
+        success_rate = round(approved / denom, 3) if (approved + rejected) > 0 else 0.0
+        avg_hours = (
+            round(b["elapsed_hours_total"] / b["elapsed_hours_count"], 1)
+            if b["elapsed_hours_count"] > 0
+            else 0.0
+        )
+        out.append(
+            {
+                "path": path,
+                "queued": queued,
+                "approved7d": approved,
+                "rejected7d": rejected,
+                "successRate": success_rate,
+                "avgCycleHours": avg_hours,
+            }
+        )
+
+    # Stable ordering: highest queued first.
+    out.sort(key=lambda r: (-int(r["queued"]), str(r["path"])))
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Pipeline health (live freshness pulled from query insights)
 # ---------------------------------------------------------------------------
 
 def get_pipeline_health() -> list[dict[str, Any]]:
+    # Fabric DW system view `queryinsights.exec_requests_history` exposes
+    # `statement_type` (e.g., SELECT / INSERT / DROP) - there is no `command_type`
+    # column. We group by statement_type to surface per-stage SLA + freshness.
     client = get_client()
     rows = client.query(
         """
         SELECT TOP 8
-            command_type AS stage,
+            ISNULL(NULLIF(LTRIM(RTRIM(statement_type)), ''), 'Query') AS stage,
             COUNT_BIG(*) AS total_runs,
             SUM(CASE WHEN status = 'Succeeded' THEN 1 ELSE 0 END) AS success_runs,
             MAX(submit_time) AS last_run_utc,
             AVG(CAST(total_elapsed_time_ms AS FLOAT)) AS avg_latency_ms
         FROM queryinsights.exec_requests_history
         WHERE submit_time >= DATEADD(DAY, -7, SYSUTCDATETIME())
-        GROUP BY command_type
+        GROUP BY statement_type
         ORDER BY total_runs DESC
         """,
         ttl=300,

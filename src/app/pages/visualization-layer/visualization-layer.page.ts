@@ -3,13 +3,14 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-visualization-layer-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, LoadingPanelComponent],
   templateUrl: './visualization-layer.page.html',
   styleUrl: './visualization-layer.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -23,10 +24,15 @@ export class VisualizationLayerPage implements OnInit, AfterViewInit, OnDestroy 
   private portfolioChart: Chart | null = null;
 
   private predictions: ReadonlyArray<InsightPrediction> = [];
+  protected isLoading = true;
 
   async ngOnInit(): Promise<void> {
-    this.predictions = await this.integrationService.getPredictionsInsights();
-    this.renderChart();
+    try {
+      this.predictions = await this.integrationService.getPredictionsInsights();
+    } finally {
+      this.isLoading = false;
+      this.renderChart();
+    }
   }
 
   ngAfterViewInit(): void {

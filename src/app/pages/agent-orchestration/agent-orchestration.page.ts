@@ -3,13 +3,14 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { AgentStage, IntegrationDataService } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-agent-orchestration-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, LoadingPanelComponent],
   templateUrl: './agent-orchestration.page.html',
   styleUrl: './agent-orchestration.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -23,10 +24,15 @@ export class AgentOrchestrationPage implements OnInit, AfterViewInit, OnDestroy 
   private latencyChart: Chart | null = null;
 
   protected stages: ReadonlyArray<AgentStage> = [];
+  protected isLoading = true;
 
   async ngOnInit(): Promise<void> {
-    this.stages = await this.integrationService.getAgentStages();
-    this.renderChart();
+    try {
+      this.stages = await this.integrationService.getAgentStages();
+    } finally {
+      this.isLoading = false;
+      this.renderChart();
+    }
   }
 
   ngAfterViewInit(): void {

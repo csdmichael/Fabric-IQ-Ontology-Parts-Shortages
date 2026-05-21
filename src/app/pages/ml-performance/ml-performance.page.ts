@@ -22,6 +22,7 @@ import {
   MlProblemEfficiency,
   MlProblemPerformance
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -47,7 +48,8 @@ interface CombinedProblemView {
     IonRow,
     IonSegment,
     IonSegmentButton,
-    IonLabel
+    IonLabel,
+    LoadingPanelComponent
   ],
   templateUrl: './ml-performance.page.html',
   styleUrl: './ml-performance.page.scss',
@@ -63,34 +65,38 @@ export class MlPerformancePage implements OnInit, AfterViewInit, OnDestroy {
 
   protected views: ReadonlyArray<CombinedProblemView> = [];
   protected selectedProblem: string | null = null;
+  protected isLoading = true;
 
   private chartRegistry: Chart[] = [];
 
   async ngOnInit(): Promise<void> {
-    const [performance, efficiency] = await Promise.all([
-      this.integrationService.getMlPerformance(),
-      this.integrationService.getMlEfficiency()
-    ]);
+    try {
+      const [performance, efficiency] = await Promise.all([
+        this.integrationService.getMlPerformance(),
+        this.integrationService.getMlEfficiency()
+      ]);
 
-    const efficiencyByProblem = new Map<string, MlProblemEfficiency>();
-    for (const item of efficiency) {
-      efficiencyByProblem.set(item.problem, item);
+      const efficiencyByProblem = new Map<string, MlProblemEfficiency>();
+      for (const item of efficiency) {
+        efficiencyByProblem.set(item.problem, item);
+      }
+
+      this.views = performance.map((perf) => ({
+        problem: perf.problem,
+        performance: perf,
+        efficiency: efficiencyByProblem.get(perf.problem)
+      }));
+
+      if (this.views.length > 0 && !this.selectedProblem) {
+        this.selectedProblem = this.views[0].problem;
+      }
+    } finally {
+      this.isLoading = false;
+      this.changeDetectorRef.markForCheck();
+
+      // Defer chart creation until the segment-driven views project into the DOM.
+      setTimeout(() => this.renderActiveCharts(), 0);
     }
-
-    this.views = performance.map((perf) => ({
-      problem: perf.problem,
-      performance: perf,
-      efficiency: efficiencyByProblem.get(perf.problem)
-    }));
-
-    if (this.views.length > 0 && !this.selectedProblem) {
-      this.selectedProblem = this.views[0].problem;
-    }
-
-    this.changeDetectorRef.markForCheck();
-
-    // Defer chart creation until the segment-driven views project into the DOM.
-    setTimeout(() => this.renderActiveCharts(), 0);
   }
 
   ngAfterViewInit(): void {

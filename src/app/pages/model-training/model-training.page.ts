@@ -3,13 +3,14 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { IonBadge, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { IntegrationDataService, TrainingMetric } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-model-training-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonBadge],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonBadge, LoadingPanelComponent],
   templateUrl: './model-training.page.html',
   styleUrl: './model-training.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -23,10 +24,15 @@ export class ModelTrainingPage implements OnInit, AfterViewInit, OnDestroy {
   private trainingChart: Chart | null = null;
 
   protected metrics: ReadonlyArray<TrainingMetric> = [];
+  protected isLoading = true;
 
   async ngOnInit(): Promise<void> {
-    this.metrics = await this.integrationService.getTrainingMetrics();
-    this.renderChart();
+    try {
+      this.metrics = await this.integrationService.getTrainingMetrics();
+    } finally {
+      this.isLoading = false;
+      this.renderChart();
+    }
   }
 
   ngAfterViewInit(): void {

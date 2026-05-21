@@ -5,13 +5,14 @@ import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGr
 import { Chart, registerables } from 'chart.js';
 import { FeedbackCyclePoint, IntegrationDataService } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-feedback-learning-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, LoadingPanelComponent],
   templateUrl: './feedback-learning.page.html',
   styleUrl: './feedback-learning.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -28,6 +29,7 @@ export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected cycleData: ReadonlyArray<FeedbackCyclePoint> = [];
   protected selectedPart: string | null = null;
+  protected isLoading = true;
 
   async ngOnInit(): Promise<void> {
     const partFromRoute: string | null = this.route.snapshot.queryParamMap.get('part');
@@ -37,8 +39,12 @@ export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
       this.partSelectionService.setSelectedPart(this.selectedPart);
     }
 
-    this.cycleData = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
-    this.renderChart();
+    try {
+      this.cycleData = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
+    } finally {
+      this.isLoading = false;
+      this.renderChart();
+    }
   }
 
   ngAfterViewInit(): void {

@@ -30,6 +30,14 @@
       </ion-col>
     </ion-row>
 
+    @if (isLoading) {
+      <ion-row>
+        <ion-col size="12">
+          <app-loading-panel label="Loading cockpit overview from OneLake…" />
+        </ion-col>
+      </ion-row>
+    }
+
     @if (loadError) {
       <ion-row>
         <ion-col size="12">

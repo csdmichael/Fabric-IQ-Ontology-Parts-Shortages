@@ -110,6 +110,9 @@
               </div>
 
               <ion-accordion-group expand="inset" value="ingest">
+                @if (isLoading) {
+                  <app-loading-panel label="Loading dataflow steps from OneLake…" />
+                }
                 @for (step of dataflowSteps; track step.id) {
                   <ion-accordion [value]="step.id">
                     <ion-item slot="header">
@@ -164,6 +167,20 @@
                           <li>{{ reason }}</li>
                         }
                       </ul>
+
+                      <h4>Trained metrics on current customer dataset</h4>
+                      <ul class="metric-list">
+                        @for (metric of problem.trainedMetrics; track metric.label) {
+                          <li><strong>{{ metric.label }}:</strong> {{ metric.value }}</li>
+                        }
+                      </ul>
+
+                      <h4>Best-practices applied in pipeline</h4>
+                      <div class="best-practices-chips">
+                        @for (practice of problem.bestPracticesApplied; track practice) {
+                          <ion-badge color="tertiary">{{ practice }}</ion-badge>
+                        }
+                      </div>
 
                       <h4>Comparison with possible algorithms</h4>
                       <table class="ml-table">

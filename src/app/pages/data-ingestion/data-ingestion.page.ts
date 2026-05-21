@@ -3,13 +3,14 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { DataflowStep, IngestionQualityPoint, IngestionVolumePoint, IntegrationDataService } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-data-ingestion-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, LoadingPanelComponent],
   templateUrl: './data-ingestion.page.html',
   styleUrl: './data-ingestion.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -27,15 +28,20 @@ export class DataIngestionPage implements OnInit, AfterViewInit, OnDestroy {
   private qualityChart: Chart | null = null;
 
   protected ingestionNotes: ReadonlyArray<string> = [];
+  protected isLoading = true;
   private volumeData: ReadonlyArray<IngestionVolumePoint> = [];
   private qualityData: ReadonlyArray<IngestionQualityPoint> = [];
 
   async ngOnInit(): Promise<void> {
-    this.volumeData = await this.integrationService.getIngestionVolume();
-    this.qualityData = await this.integrationService.getIngestionQuality();
-    const steps: ReadonlyArray<DataflowStep> = await this.integrationService.getDataflowSteps();
-    this.ingestionNotes = steps.find((step) => step.id === 'ingest')?.details ?? [];
-    this.renderCharts();
+    try {
+      this.volumeData = await this.integrationService.getIngestionVolume();
+      this.qualityData = await this.integrationService.getIngestionQuality();
+      const steps: ReadonlyArray<DataflowStep> = await this.integrationService.getDataflowSteps();
+      this.ingestionNotes = steps.find((step) => step.id === 'ingest')?.details ?? [];
+    } finally {
+      this.isLoading = false;
+      this.renderCharts();
+    }
   }
 
   ngAfterViewInit(): void {

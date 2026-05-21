@@ -27,6 +27,7 @@ import {
   IntegrationDataService,
   TopAtRiskPart
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -44,7 +45,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-top-at-risk.page.html',
   styleUrls: ['./shortages-top-at-risk.page.scss', '../_shared/shortages-shared.scss'],
@@ -56,6 +58,7 @@ export class ShortagesTopAtRiskPage implements OnInit, AfterViewInit, OnDestroy 
 
   protected topAtRisk: ReadonlyArray<TopAtRiskPart> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   @ViewChild('riskDistCanvas') private riskDistCanvas?: ElementRef<HTMLCanvasElement>;
@@ -69,6 +72,7 @@ export class ShortagesTopAtRiskPage implements OnInit, AfterViewInit, OnDestroy 
     } catch (err) {
       this.loadError = `Failed to load top at-risk parts: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

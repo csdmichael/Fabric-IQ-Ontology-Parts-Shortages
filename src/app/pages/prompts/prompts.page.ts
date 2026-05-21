@@ -27,6 +27,7 @@ import {
   IntegrationDataService,
   PromptCategory
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 @Component({
   selector: 'app-prompts-page',
@@ -50,7 +51,8 @@ import {
     IonItem,
     IonLabel,
     IonChip,
-    IonInput
+    IonInput,
+    LoadingPanelComponent
   ],
   templateUrl: './prompts.page.html',
   styleUrl: './prompts.page.scss',
@@ -65,15 +67,19 @@ export class PromptsPage implements OnInit {
   protected selectedPrompt = '';
   protected sessionId = '';
   protected executing = false;
+  protected isLoading = true;
   protected lastResponse = '';
   protected executionHistory: ReadonlyArray<ChatAssistantExecution> = [];
   protected readonly providerLabel: string = this.configService.runtimeConfig.integrations.provider.toUpperCase();
   protected readonly foundryProjectEndpoint: string = this.configService.runtimeConfig.aiAgent.foundryProjectEndpoint;
 
   async ngOnInit(): Promise<void> {
-    this.categories = await this.integrationService.getDataAgentPrompts();
-
-    this.selectedPrompt = this.categories[0]?.prompts[0] ?? '';
+    try {
+      this.categories = await this.integrationService.getDataAgentPrompts();
+    } finally {
+      this.isLoading = false;
+      this.selectedPrompt = this.categories[0]?.prompts[0] ?? '';
+    }
   }
 
   protected get totalPromptCount(): number {

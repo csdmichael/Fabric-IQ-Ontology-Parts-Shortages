@@ -10,6 +10,14 @@
       </ion-col>
     </ion-row>
 
+    @if (isBusy && !tables.length) {
+      <ion-row>
+        <ion-col size="12">
+          <app-loading-panel label="Loading OneLake tables… this can take a few seconds on first load" />
+        </ion-col>
+      </ion-row>
+    }
+
     @if (!selectedTable) {
       <ion-row>
         <ion-col size="12">

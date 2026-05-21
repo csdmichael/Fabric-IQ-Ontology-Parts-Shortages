@@ -19,6 +19,7 @@ import {
   ShortageSeverityCount,
   ShortageTrendPoint
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -36,7 +37,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-cockpit.page.html',
   styleUrl: './shortages-cockpit.page.scss',
@@ -50,6 +52,7 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
   protected severityRows: ReadonlyArray<ShortageSeverityCount> = [];
   protected trendRows: ReadonlyArray<ShortageTrendPoint> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
 
@@ -71,6 +74,7 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
     } catch (err) {
       this.loadError = `Failed to load cockpit overview: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }

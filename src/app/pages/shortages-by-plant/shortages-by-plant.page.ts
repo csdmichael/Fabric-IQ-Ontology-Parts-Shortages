@@ -26,6 +26,7 @@ import {
   IntegrationDataService,
   ShortageByPlant
 } from '../../services/integration-data.service';
+import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
 
@@ -42,7 +43,8 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
-    IonRow
+    IonRow,
+    LoadingPanelComponent
   ],
   templateUrl: './shortages-by-plant.page.html',
   styleUrls: ['./shortages-by-plant.page.scss', '../_shared/shortages-shared.scss'],
@@ -54,6 +56,7 @@ export class ShortagesByPlantPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected plantRows: ReadonlyArray<ShortageByPlant> = [];
   protected loadError: string | null = null;
+  protected isLoading = true;
   protected readonly lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   @ViewChild('plantCanvas') private plantCanvas?: ElementRef<HTMLCanvasElement>;
@@ -67,6 +70,7 @@ export class ShortagesByPlantPage implements OnInit, AfterViewInit, OnDestroy {
     } catch (err) {
       this.loadError = `Failed to load shortages by plant: ${(err as Error).message}`;
     } finally {
+      this.isLoading = false;
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }
