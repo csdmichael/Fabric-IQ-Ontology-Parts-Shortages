@@ -1,0 +1,610 @@
+{
+  "pipeline": {
+    "inputShortages": "fabric\\output\\objects\\ecc.zspm_shortages.csv",
+    "inputFeedback": "fabric\\output\\objects\\ecc.zspm_shortages_feedback.csv",
+    "outputDir": "fabric\\output\\model_artifacts",
+    "targetAccuracy": 0.95,
+    "minFeedbackRows": 500,
+    "cvSplits": 2,
+    "searchJobs": 1,
+    "rfJobs": 1,
+    "cacheEnabled": true,
+    "cacheDir": "fabric\\output\\.ml_cache",
+    "modelsTrained": [
+      "risk_binary",
+      "risk_severity",
+      "forecast_t_plus_1",
+      "recommender_policy",
+      "recommender_outcome"
+    ]
+  },
+  "risk": {
+    "binary": {
+      "targetAccuracy": 0.95,
+      "accuracy": 0.9,
+      "f1": 0.9473684210526315,
+      "brierScore": 0.10877469135802469,
+      "classificationReport": {
+        "0": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 2.0
+        },
+        "1": {
+          "precision": 0.9,
+          "recall": 1.0,
+          "f1-score": 0.9473684210526315,
+          "support": 18.0
+        },
+        "accuracy": 0.9,
+        "macro avg": {
+          "precision": 0.45,
+          "recall": 0.5,
+          "f1-score": 0.47368421052631576,
+          "support": 20.0
+        },
+        "weighted avg": {
+          "precision": 0.8099999999999999,
+          "recall": 0.9,
+          "f1-score": 0.8526315789473683,
+          "support": 20.0
+        }
+      },
+      "status": "below_target",
+      "bestParams": {
+        "classifier__max_depth": null,
+        "classifier__max_features": "sqrt",
+        "classifier__min_samples_leaf": 1,
+        "classifier__n_estimators": 180
+      },
+      "bestCvScoreF1": 0.9333333333333333,
+      "rowsTrain": 80,
+      "rowsTest": 20,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__event_day_of_week",
+          "importance": 0.10531114174524707
+        },
+        {
+          "feature": "numeric__lead_time_days",
+          "importance": 0.0696657840680012
+        },
+        {
+          "feature": "numeric__event_week_of_year",
+          "importance": 0.06737925526069624
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.05551469989537629
+        },
+        {
+          "feature": "numeric__gap_qty",
+          "importance": 0.055019199663058405
+        },
+        {
+          "feature": "numeric__demand_qty",
+          "importance": 0.05400862998312664
+        },
+        {
+          "feature": "categorical__material_id_ELC-1019",
+          "importance": 0.04648955511871033
+        },
+        {
+          "feature": "categorical__supplier_id_1031174.0",
+          "importance": 0.03690385323513679
+        },
+        {
+          "feature": "categorical__plant_USFR",
+          "importance": 0.030731060659381148
+        },
+        {
+          "feature": "categorical__supplier_id_1050577.0",
+          "importance": 0.027706703992564554
+        },
+        {
+          "feature": "categorical__material_id_CHM-1014",
+          "importance": 0.025320504540748814
+        },
+        {
+          "feature": "categorical__supplier_id_1083579.0",
+          "importance": 0.025134362536643886
+        }
+      ]
+    },
+    "severity": {
+      "accuracy": 0.55,
+      "f1Weighted": 0.4033333333333333,
+      "classificationReport": {
+        "critical": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 4.0
+        },
+        "high": {
+          "precision": 0.5789473684210527,
+          "recall": 1.0,
+          "f1-score": 0.7333333333333333,
+          "support": 11.0
+        },
+        "low": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 2.0
+        },
+        "medium": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 3.0
+        },
+        "accuracy": 0.55,
+        "macro avg": {
+          "precision": 0.14473684210526316,
+          "recall": 0.25,
+          "f1-score": 0.18333333333333332,
+          "support": 20.0
+        },
+        "weighted avg": {
+          "precision": 0.31842105263157894,
+          "recall": 0.55,
+          "f1-score": 0.4033333333333333,
+          "support": 20.0
+        }
+      },
+      "bestParams": {
+        "classifier__max_depth": null,
+        "classifier__max_features": 0.6,
+        "classifier__min_samples_leaf": 1,
+        "classifier__n_estimators": 340
+      },
+      "bestCvScoreF1Weighted": 0.41849223468507335,
+      "rowsTrain": 80,
+      "rowsTest": 20,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__event_day_of_week",
+          "importance": 0.10427395083249509
+        },
+        {
+          "feature": "numeric__lead_time_days",
+          "importance": 0.06460555776709258
+        },
+        {
+          "feature": "numeric__event_week_of_year",
+          "importance": 0.06231427464518917
+        },
+        {
+          "feature": "numeric__demand_qty",
+          "importance": 0.04981542821613261
+        },
+        {
+          "feature": "numeric__gap_qty",
+          "importance": 0.04448744900847394
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.043232342113356144
+        },
+        {
+          "feature": "categorical__material_id_CHM-1025",
+          "importance": 0.02929832025976735
+        },
+        {
+          "feature": "categorical__material_id_ELC-1019",
+          "importance": 0.026228338671630564
+        },
+        {
+          "feature": "categorical__material_id_PMP-1056",
+          "importance": 0.025256236591331336
+        },
+        {
+          "feature": "categorical__material_id_PMP-1027",
+          "importance": 0.0242208012771261
+        },
+        {
+          "feature": "categorical__material_id_ELC-1055",
+          "importance": 0.023381727714824933
+        },
+        {
+          "feature": "categorical__supplier_id_nan",
+          "importance": 0.022394789914619694
+        }
+      ]
+    },
+    "features": [
+      "material_id",
+      "supplier_id",
+      "plant",
+      "demand_qty",
+      "onhand_qty",
+      "lead_time_days",
+      "quality_risk_score",
+      "logistics_risk_score",
+      "gap_qty",
+      "onhand_ratio",
+      "event_day_of_week",
+      "event_week_of_year"
+    ],
+    "bestPracticesApplied": [
+      "grid_search_hyperparameter_tuning",
+      "class_weight_balancing",
+      "holdout_validation",
+      "probability_calibration_check_via_brier_score",
+      "top_feature_importance_reporting",
+      "pipeline_caching_for_reused_preprocessing",
+      "rare_category_bucketing",
+      "missing_value_imputation"
+    ]
+  },
+  "forecast": {
+    "mae": 0.17543625929875856,
+    "rmse": 0.28211157771751927,
+    "r2": 0.3500399713614788,
+    "rowsTrain": 28,
+    "rowsTest": 7,
+    "features": [
+      "plant",
+      "shortage_rate",
+      "shortage_count",
+      "mean_demand",
+      "mean_onhand",
+      "mean_lead_time",
+      "lag_1_rate",
+      "lag_7_rate",
+      "rolling_7_rate",
+      "rolling_14_rate",
+      "day_of_week",
+      "week_of_year"
+    ],
+    "ensembleWeights": {
+      "gradient_boosting": 0.4834248121535776,
+      "random_forest": 0.5165751878464225
+    },
+    "gradientBoosting": {
+      "bestParams": {
+        "regressor__learning_rate": 0.06,
+        "regressor__max_depth": 3,
+        "regressor__n_estimators": 160,
+        "regressor__subsample": 1.0
+      },
+      "bestCvMAE": 0.22777870499310526,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__rolling_7_rate",
+          "importance": 0.20492927739083283
+        },
+        {
+          "feature": "numeric__mean_lead_time",
+          "importance": 0.16968157889874871
+        },
+        {
+          "feature": "numeric__rolling_14_rate",
+          "importance": 0.16784271780538457
+        },
+        {
+          "feature": "numeric__day_of_week",
+          "importance": 0.1447326726753054
+        },
+        {
+          "feature": "numeric__mean_demand",
+          "importance": 0.13257884066201978
+        },
+        {
+          "feature": "numeric__week_of_year",
+          "importance": 0.05290143844856037
+        },
+        {
+          "feature": "numeric__shortage_count",
+          "importance": 0.05234708851114724
+        },
+        {
+          "feature": "categorical__plant_USFR",
+          "importance": 0.032995853669629704
+        },
+        {
+          "feature": "numeric__shortage_rate",
+          "importance": 0.02299674919972263
+        },
+        {
+          "feature": "categorical__plant_USOR",
+          "importance": 0.00629140462417579
+        },
+        {
+          "feature": "numeric__lag_1_rate",
+          "importance": 0.006073775179623418
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.005214207456874605
+        }
+      ]
+    },
+    "randomForest": {
+      "bestParams": {
+        "regressor__max_depth": null,
+        "regressor__max_features": "sqrt",
+        "regressor__min_samples_leaf": 1,
+        "regressor__n_estimators": 240
+      },
+      "bestCvMAE": 0.21316137566137586,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__rolling_14_rate",
+          "importance": 0.19143937569720157
+        },
+        {
+          "feature": "numeric__day_of_week",
+          "importance": 0.15287090442640305
+        },
+        {
+          "feature": "numeric__mean_lead_time",
+          "importance": 0.1404158465048319
+        },
+        {
+          "feature": "numeric__mean_demand",
+          "importance": 0.10412617768521516
+        },
+        {
+          "feature": "numeric__rolling_7_rate",
+          "importance": 0.09195520236112631
+        },
+        {
+          "feature": "numeric__week_of_year",
+          "importance": 0.052954017298113984
+        },
+        {
+          "feature": "numeric__shortage_rate",
+          "importance": 0.047040792713850525
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.04592762000386886
+        },
+        {
+          "feature": "numeric__lag_7_rate",
+          "importance": 0.04357255022309823
+        },
+        {
+          "feature": "numeric__shortage_count",
+          "importance": 0.04316485370108661
+        },
+        {
+          "feature": "categorical__plant_USFR",
+          "importance": 0.027216900500671267
+        },
+        {
+          "feature": "numeric__lag_1_rate",
+          "importance": 0.025070644944161856
+        }
+      ]
+    },
+    "bestPracticesApplied": [
+      "time_series_cross_validation",
+      "ensemble_weighting_using_cv_error",
+      "grid_search_hyperparameter_tuning",
+      "holdout_validation_on_latest_window",
+      "pipeline_caching_for_reused_preprocessing",
+      "rare_category_bucketing",
+      "missing_value_imputation"
+    ]
+  },
+  "recommender": {
+    "policyModel": {
+      "accuracy": 1.0,
+      "f1Weighted": 1.0,
+      "classificationReport": {
+        "Path A: Expedite supplier allocation": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 4.0
+        },
+        "Path B: Pull regional buffer stock": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 11.0
+        },
+        "Path C: Re-sequence production": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "Path D: Monitor only": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 20.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 20.0
+        }
+      },
+      "bestParams": {
+        "classifier__max_depth": null,
+        "classifier__max_features": "sqrt",
+        "classifier__min_samples_leaf": 1,
+        "classifier__n_estimators": 180
+      },
+      "bestCvScoreF1Weighted": 1.0,
+      "rowsTrain": 80,
+      "rowsTest": 20,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__shortage_probability",
+          "importance": 0.182862673411226
+        },
+        {
+          "feature": "categorical__severity_high",
+          "importance": 0.14238437464303355
+        },
+        {
+          "feature": "categorical__severity_medium",
+          "importance": 0.12507539300676962
+        },
+        {
+          "feature": "categorical__severity_critical",
+          "importance": 0.12448005808251378
+        },
+        {
+          "feature": "categorical__severity_low",
+          "importance": 0.09463475344193051
+        },
+        {
+          "feature": "numeric__event_day_of_week",
+          "importance": 0.030023549447452964
+        },
+        {
+          "feature": "numeric__demand_qty",
+          "importance": 0.023526881594675628
+        },
+        {
+          "feature": "numeric__gap_qty",
+          "importance": 0.02221008768815385
+        },
+        {
+          "feature": "numeric__lead_time_days",
+          "importance": 0.020379960191306154
+        },
+        {
+          "feature": "categorical__plant_USFR",
+          "importance": 0.011862449491961722
+        },
+        {
+          "feature": "categorical__material_id_CHM-1025",
+          "importance": 0.00957448856337109
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.009328002072537873
+        }
+      ]
+    },
+    "outcomeModel": {
+      "accuracy": 0.65,
+      "f1": 0.0,
+      "brierScore": 0.24269219283806995,
+      "classificationReport": {
+        "0": {
+          "precision": 0.65,
+          "recall": 1.0,
+          "f1-score": 0.7878787878787878,
+          "support": 13.0
+        },
+        "1": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 7.0
+        },
+        "accuracy": 0.65,
+        "macro avg": {
+          "precision": 0.325,
+          "recall": 0.5,
+          "f1-score": 0.3939393939393939,
+          "support": 20.0
+        },
+        "weighted avg": {
+          "precision": 0.42250000000000004,
+          "recall": 0.65,
+          "f1-score": 0.5121212121212121,
+          "support": 20.0
+        }
+      },
+      "bestParams": {
+        "classifier__max_depth": null,
+        "classifier__max_features": "sqrt",
+        "classifier__min_samples_leaf": 2,
+        "classifier__n_estimators": 260
+      },
+      "bestCvScoreF1": 0.44556451612903225,
+      "rowsTrain": 80,
+      "rowsTest": 20,
+      "topFeatureImportance": [
+        {
+          "feature": "numeric__event_day_of_week",
+          "importance": 0.09693508434842243
+        },
+        {
+          "feature": "numeric__gap_qty",
+          "importance": 0.08473170276891018
+        },
+        {
+          "feature": "numeric__demand_qty",
+          "importance": 0.07521491554622271
+        },
+        {
+          "feature": "numeric__shortage_probability",
+          "importance": 0.07478467441073622
+        },
+        {
+          "feature": "numeric__lead_time_days",
+          "importance": 0.06767629957856096
+        },
+        {
+          "feature": "categorical__plant_USFR",
+          "importance": 0.04824239217265728
+        },
+        {
+          "feature": "categorical__approved_path_Path D: Monitor only",
+          "importance": 0.04319950572032375
+        },
+        {
+          "feature": "categorical__severity_low",
+          "importance": 0.04194792841763145
+        },
+        {
+          "feature": "categorical__plant_DEMU",
+          "importance": 0.04082530321903762
+        },
+        {
+          "feature": "categorical__plant_MYJB",
+          "importance": 0.03698879835695755
+        },
+        {
+          "feature": "categorical__supplier_id_infrequent_sklearn",
+          "importance": 0.0311946766238232
+        },
+        {
+          "feature": "categorical__severity_medium",
+          "importance": 0.023471519560301253
+        }
+      ]
+    },
+    "actions": [
+      "Path A: Expedite supplier allocation",
+      "Path B: Pull regional buffer stock",
+      "Path C: Re-sequence production",
+      "Path D: Monitor only"
+    ],
+    "rowsJoinedFeedback": 100,
+    "feedbackSource": "synthetic_from_shortages",
+    "requestedMinFeedbackRows": 500,
+    "effectiveMinFeedbackRows": 100,
+    "minFeedbackFloor": 60,
+    "bestPracticesApplied": [
+      "grid_search_hyperparameter_tuning",
+      "probability_calibration_sigmoid",
+      "class_weight_balancing",
+      "held_out_evaluation",
+      "top_feature_importance_reporting",
+      "pipeline_caching_for_reused_preprocessing",
+      "rare_category_bucketing",
+      "missing_value_imputation"
+    ]
+  }
+}

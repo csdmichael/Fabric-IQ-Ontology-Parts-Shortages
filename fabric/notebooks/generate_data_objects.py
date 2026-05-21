@@ -59,10 +59,10 @@ TABLES = [
 ]
 
 SEVERITY_PATH = {
-    'critical': 'Path A: Expedite alternate supplier',
-    'high': 'Path B: Pull regional buffer stock',
-    'medium': 'Path C: Re-sequence production',
-    'low': 'Path D: Monitor only',
+    'critical': 'Path A: Expedite Alternate Source',
+    'high': 'Path B: Materials Pull-in / Buffer Stock',
+    'medium': 'Path C: PPO Re-sequence / Production Reschedule',
+    'low': 'Path D: Monitor / Demand Change',
 }
 
 

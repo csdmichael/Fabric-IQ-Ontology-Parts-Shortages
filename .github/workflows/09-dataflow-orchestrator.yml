@@ -68,7 +68,7 @@ jobs:
       - load-data-and-sync-warehouse
     uses: ./.github/workflows/02-dataflow-model-train.yml
     with:
-      input_dir: fabric/output/objects
+      input_dir: fabric/output
       output_dir: fabric/output/model_artifacts
     secrets: inherit
 
@@ -90,4 +90,16 @@ jobs:
       ui_url: ${{ inputs.ui_url }}
       api_url: ${{ inputs.api_url }}
       health_path: ${{ inputs.health_path }}
+    secrets: inherit
+
+  deploy-foundry-agents:
+    name: 7) Deploy Foundry Agents
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs:
+      - smoke-verify
+    uses: ./.github/workflows/07-dataflow-deploy-foundry-agents.yml
+    with:
+      validate_only: false
+      what_if_only: false
+      fail_on_error: false
     secrets: inherit

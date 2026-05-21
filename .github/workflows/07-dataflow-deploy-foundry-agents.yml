@@ -26,15 +26,6 @@ on:
         required: false
         default: true
         type: boolean
-  push:
-    branches:
-      - main
-    paths:
-      - fabric/config/runtime.config.json
-      - fabric/config/deployment.target.json
-      - configs/app-config.json
-      - scripts/provision_foundry_agents.ps1
-      - .github/workflows/07-dataflow-deploy-foundry-agents.yml
 
 permissions:
   contents: read
@@ -58,16 +49,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          required=(
-            AZURE_FOUNDRY_PROJECT_RESOURCE_ID
-            AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID
-            AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID
-            AZURE_FOUNDRY_UAMI_PRINCIPAL_ID
-          )
-          for key in "${required[@]}"; do
+          # Project resource ID is required for all operations
+          if [ -z "${AZURE_FOUNDRY_PROJECT_RESOURCE_ID:-}" ]; then
+            echo "::error::Missing required secret AZURE_FOUNDRY_PROJECT_RESOURCE_ID"
+            exit 1
+          fi
+          # Private networking secrets are optional — warn if absent but continue
+          for key in AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID AZURE_FOUNDRY_UAMI_PRINCIPAL_ID; do
             if [ -z "${!key:-}" ]; then
-              echo "Missing required variable: $key"
-              exit 1
+              echo "::warning::Optional secret $key is not set. Private endpoint networking steps will be skipped."
             fi
           done
         env:
@@ -80,8 +70,16 @@ jobs:
         shell: bash
         run: |
           az resource show --ids "${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}" --query id --output tsv
-          az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" --query id --output tsv
-          az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" --query id --output tsv
+          if [ -n "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" ]; then
+            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" --query id --output tsv
+          else
+            echo "Skipping private endpoint check — secret not configured."
+          fi
+          if [ -n "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" ]; then
+            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" --query id --output tsv
+          else
+            echo "Skipping private DNS zone check — secret not configured."
+          fi
 
       - name: Ensure managed identity has Foundry runtime role
         if: ${{ inputs.validate_only != true }}

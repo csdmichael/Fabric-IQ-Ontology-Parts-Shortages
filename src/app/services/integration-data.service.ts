@@ -1011,10 +1011,10 @@ export class IntegrationDataService {
   private getFallbackTopicData<T>(topic: string): ReadonlyArray<T> {
     if (topic === 'predictionsInsights') {
       const fallback: ReadonlyArray<InsightPrediction> = [
-        { partNumber: 'MAT-AXL-4421', risk: 0.82, forecastRate: 0.74, recommendation: 'Path A', impactDays: 9 },
-        { partNumber: 'MAT-VLV-1098', risk: 0.78, forecastRate: 0.71, recommendation: 'Path B', impactDays: 11 },
-        { partNumber: 'MAT-PMP-6015', risk: 0.93, forecastRate: 0.88, recommendation: 'Path A', impactDays: 7 },
-        { partNumber: 'MAT-CBL-7702', risk: 0.46, forecastRate: 0.39, recommendation: 'Path D', impactDays: 17 }
+        { partNumber: 'MAT-AXL-4421', risk: 0.82, forecastRate: 0.74, recommendation: 'Path A: Expedite Alternate Source', impactDays: 9 },
+        { partNumber: 'MAT-VLV-1098', risk: 0.78, forecastRate: 0.71, recommendation: 'Path B: Materials Pull-in / Buffer Stock', impactDays: 11 },
+        { partNumber: 'MAT-PMP-6015', risk: 0.93, forecastRate: 0.88, recommendation: 'Path A: Expedite Alternate Source', impactDays: 7 },
+        { partNumber: 'MAT-CBL-7702', risk: 0.46, forecastRate: 0.39, recommendation: 'Path D: Monitor / Demand Change', impactDays: 17 }
       ];
       return fallback as ReadonlyArray<T>;
     }

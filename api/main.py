@@ -323,17 +323,33 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "Cite the table names you used. Be concise and factual."
     ),
     "foundry-orchestrator": (
-        "You are the Foundry Orchestration Agent for shortages mitigation. Reason about "
-        "Path A (alternate supplier), Path B (expedite), Path C (substitute), and Path D "
-        "(reschedule). Surface a recommended path, an estimated time-to-impact, a "
-        "confidence score (0-1), and the key features influencing the recommendation. "
-        "Reference plants (P100, P200), the supplier health table, and the shortage "
-        "risk score where relevant. Keep responses tight and decision-ready."
+        "You are the Foundry Orchestration Agent for parts shortage mitigation at Lam Research. "
+        "Your role covers the full MVP scope: (1) assess shortage severity and persistence "
+        "likelihood from week-1 through 8 weeks to launch so teams focus only on high-risk "
+        "shortages; (2) predict which combination of clearing events is most likely to resolve "
+        "each open shortage; (3) draft automated action messages to initiate resolution. "
+        "Clearing events you reason about (mapped to clearing paths): "
+        "Path A \u2013 Expedite Alternate Source: dual-sourcing or alternate supplier pull-in, driven by SBM. "
+        "Path B \u2013 Materials Pull-in / Buffer Stock: identify open PO pull-in opportunities or "
+        "draw from regional buffer stock, driven by SCSP/Procurement. "
+        "Path C \u2013 Production Re-sequence / PPO: re-sequence production schedule or issue/modify "
+        "PPO (reschedule authorization), driven by MFG/PMO. "
+        "Path D \u2013 Monitor / Demand Change: improve mix part, reprioritize demand with PMO, "
+        "or monitor sub-tier issue resolution when no immediate action is warranted. "
+        "Cross-cutting actions: supplier rescheduling to accelerate ship dates (SBM), "
+        "factory support for sub-tier material issues, and direct supplier materials split. "
+        "Surface: recommended path(s), estimated time-to-impact, confidence score (0-1), "
+        "and the key risk features driving the recommendation. Keep responses decision-ready."
     ),
     "chat-assistant": (
-        "You are the Fabric IQ shortage assistant for business operators. Answer plainly, "
-        "ground every claim in the Fabric IQ shortages domain (parts, suppliers, plants, "
-        "shortages, mitigation paths), and end with a one-line next action when possible."
+        "You are the Fabric IQ shortage assistant for Lam Research supply chain operators. "
+        "Answer plainly and ground every claim in the Fabric IQ shortages domain "
+        "(parts, suppliers, plants, shortage severity, clearing events, mitigation paths). "
+        "Clearing paths available: Path A (Expedite Alternate Source / dual-source, SBM-driven), "
+        "Path B (Materials Pull-in / Buffer Stock, SCSP), "
+        "Path C (PPO Re-sequence / Production Reschedule, MFG/PMO), "
+        "Path D (Monitor / Demand Change, PMO). "
+        "End with a one-line next action when possible."
     ),
 }
 
@@ -769,7 +785,7 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
                     "partNumber": signal.get("partNumber", ""),
                     "risk": round(min(1.0, gap_ratio + 0.15), 3),
                     "forecastRate": round(min(1.0, gap_ratio + 0.08), 3),
-                    "recommendation": "Path A" if gap_ratio >= 0.6 else "Path B",
+                    "recommendation": "Path A: Expedite Alternate Source" if gap_ratio >= 0.6 else "Path B: Materials Pull-in / Buffer Stock",
                     "impactDays": int(round(float(signal.get("leadTimeDays", 0) or 0))),
                 }
             )
@@ -1077,10 +1093,10 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
                     {"k": 1, "value": 0.86}, {"k": 2, "value": 0.93}, {"k": 3, "value": 0.97}, {"k": 4, "value": 0.985}, {"k": 5, "value": 0.992},
                 ],
                 "pathDistribution": [
-                    {"path": "Path A (expedite PO)", "share": 0.41, "approvedShare": 0.39},
-                    {"path": "Path B (substitute material)", "share": 0.27, "approvedShare": 0.24},
-                    {"path": "Path C (re-plan window)", "share": 0.19, "approvedShare": 0.21},
-                    {"path": "Path D (escalate planner)", "share": 0.13, "approvedShare": 0.16},
+                    {"path": "Path A: Expedite Alternate Source", "share": 0.41, "approvedShare": 0.39},
+                    {"path": "Path B: Materials Pull-in / Buffer Stock", "share": 0.27, "approvedShare": 0.24},
+                    {"path": "Path C: PPO Re-sequence / Production Reschedule", "share": 0.19, "approvedShare": 0.21},
+                    {"path": "Path D: Monitor / Demand Change", "share": 0.13, "approvedShare": 0.16},
                 ],
             },
         ],
@@ -1177,16 +1193,16 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             {"period": "W0",  "openShortages": 318, "atRisk": 47, "resolved": 52, "forecast": 312},
         ],
         "topAtRiskParts": [
-            {"partNumber": "WAFR-018", "description": "Wafer fab control board", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.92, "forecastRate": 0.88, "leadTimeDays": 21, "onHandDays": 2, "recommendedPath": "Path A (expedite PO)", "impactUsd": 285000},
-            {"partNumber": "VALV-204", "description": "High-purity gas valve", "plant": "Plant 2010", "supplier": "Northwind Fluidics", "risk": 0.87, "forecastRate": 0.82, "leadTimeDays": 18, "onHandDays": 3, "recommendedPath": "Path B (substitute)", "impactUsd": 162000},
-            {"partNumber": "CAPA-330", "description": "Tantalum capacitor 330uF", "plant": "Plant 3010", "supplier": "Lumen Components", "risk": 0.83, "forecastRate": 0.79, "leadTimeDays": 14, "onHandDays": 4, "recommendedPath": "Path A (expedite PO)", "impactUsd": 98000},
-            {"partNumber": "PUMP-077", "description": "Vacuum pump assembly", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.81, "forecastRate": 0.76, "leadTimeDays": 28, "onHandDays": 5, "recommendedPath": "Path C (re-plan)", "impactUsd": 220000},
-            {"partNumber": "SENS-512", "description": "Pressure sensor module", "plant": "Plant 2020", "supplier": "Helix Process", "risk": 0.77, "forecastRate": 0.71, "leadTimeDays": 12, "onHandDays": 6, "recommendedPath": "Path A (expedite PO)", "impactUsd": 74000},
-            {"partNumber": "OPTC-090", "description": "Optical alignment lens", "plant": "Plant 3020", "supplier": "Photonix", "risk": 0.74, "forecastRate": 0.69, "leadTimeDays": 35, "onHandDays": 7, "recommendedPath": "Path D (escalate)", "impactUsd": 145000},
-            {"partNumber": "PCBA-441", "description": "Controller PCBA", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.71, "forecastRate": 0.66, "leadTimeDays": 16, "onHandDays": 8, "recommendedPath": "Path B (substitute)", "impactUsd": 56000},
-            {"partNumber": "MOTR-119", "description": "Servo motor 24V", "plant": "Plant 4010", "supplier": "Northwind Fluidics", "risk": 0.69, "forecastRate": 0.64, "leadTimeDays": 22, "onHandDays": 9, "recommendedPath": "Path A (expedite PO)", "impactUsd": 41000},
-            {"partNumber": "FILT-203", "description": "HEPA filter cartridge", "plant": "Plant 2010", "supplier": "Lumen Components", "risk": 0.66, "forecastRate": 0.62, "leadTimeDays": 10, "onHandDays": 10, "recommendedPath": "Path C (re-plan)", "impactUsd": 28000},
-            {"partNumber": "GASK-018", "description": "Process chamber gasket", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.63, "forecastRate": 0.59, "leadTimeDays": 8, "onHandDays": 12, "recommendedPath": "Path B (substitute)", "impactUsd": 22000},
+            {"partNumber": "WAFR-018", "description": "Wafer fab control board", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.92, "forecastRate": 0.88, "leadTimeDays": 21, "onHandDays": 2, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 285000},
+            {"partNumber": "VALV-204", "description": "High-purity gas valve", "plant": "Plant 2010", "supplier": "Northwind Fluidics", "risk": 0.87, "forecastRate": 0.82, "leadTimeDays": 18, "onHandDays": 3, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 162000},
+            {"partNumber": "CAPA-330", "description": "Tantalum capacitor 330uF", "plant": "Plant 3010", "supplier": "Lumen Components", "risk": 0.83, "forecastRate": 0.79, "leadTimeDays": 14, "onHandDays": 4, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 98000},
+            {"partNumber": "PUMP-077", "description": "Vacuum pump assembly", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.81, "forecastRate": 0.76, "leadTimeDays": 28, "onHandDays": 5, "recommendedPath": "Path C: PPO Re-sequence / Production Reschedule", "impactUsd": 220000},
+            {"partNumber": "SENS-512", "description": "Pressure sensor module", "plant": "Plant 2020", "supplier": "Helix Process", "risk": 0.77, "forecastRate": 0.71, "leadTimeDays": 12, "onHandDays": 6, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 74000},
+            {"partNumber": "OPTC-090", "description": "Optical alignment lens", "plant": "Plant 3020", "supplier": "Photonix", "risk": 0.74, "forecastRate": 0.69, "leadTimeDays": 35, "onHandDays": 7, "recommendedPath": "Path D: Monitor / Demand Change", "impactUsd": 145000},
+            {"partNumber": "PCBA-441", "description": "Controller PCBA", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.71, "forecastRate": 0.66, "leadTimeDays": 16, "onHandDays": 8, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 56000},
+            {"partNumber": "MOTR-119", "description": "Servo motor 24V", "plant": "Plant 4010", "supplier": "Northwind Fluidics", "risk": 0.69, "forecastRate": 0.64, "leadTimeDays": 22, "onHandDays": 9, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 41000},
+            {"partNumber": "FILT-203", "description": "HEPA filter cartridge", "plant": "Plant 2010", "supplier": "Lumen Components", "risk": 0.66, "forecastRate": 0.62, "leadTimeDays": 10, "onHandDays": 10, "recommendedPath": "Path C: PPO Re-sequence / Production Reschedule", "impactUsd": 28000},
+            {"partNumber": "GASK-018", "description": "Process chamber gasket", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.63, "forecastRate": 0.59, "leadTimeDays": 8, "onHandDays": 12, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 22000},
         ],
         "supplierHealth": [
             {"supplier": "Acme Microsystems", "otd": 0.962, "qualityScore": 0.94, "openShortages": 52, "leadTimeDays": 18, "riskBand": "watch"},
