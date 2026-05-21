@@ -382,6 +382,62 @@ def _table_uri(workspace_id: str, lakehouse_ref: str, table: str) -> str:
     return f"abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/{item}/Tables/{table}"
 
 
+def refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
+    """Force the lakehouse SQL analytics endpoint to discover newly-written
+    Delta tables. Fabric otherwise can take many minutes (or never) to
+    auto-sync new ``Tables/<name>/`` folders, which would break the API
+    layer's reads of the freshly-written mlout.* tables.
+    """
+    import json as _json
+    import urllib.request
+    import urllib.error
+    from azure.identity import DefaultAzureCredential
+
+    workspace_id = str(deployment.get("workspaceId", "")).strip()
+    items = deployment.get("fabricItems") or {}
+    lakehouse_id = str(items.get("lakehouseId", "")).strip()
+    if not workspace_id or not lakehouse_id:
+        return "sql_refresh: skipped (missing workspaceId or lakehouseId)"
+
+    cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
+    tok = cred.get_token("https://api.fabric.microsoft.com/.default").token
+    headers = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+
+    def _call(url, method="GET", body=None):
+        req = urllib.request.Request(url, data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
+                return resp.status, resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8", errors="replace")
+
+    lh_url = (f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}"
+              f"/lakehouses/{lakehouse_id}")
+    status, body = _call(lh_url)
+    if status != 200:
+        return f"sql_refresh: discover HTTP {status}"
+    try:
+        se_id = (_json.loads(body).get("properties", {})
+                 .get("sqlEndpointProperties", {}).get("id"))
+    except Exception:  # noqa: BLE001
+        return "sql_refresh: parse error"
+    if not se_id:
+        return "sql_refresh: no sqlEndpointId on lakehouse"
+
+    refresh_url = (f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}"
+                   f"/sqlEndpoints/{se_id}/refreshMetadata?preview=true")
+    status, body = _call(refresh_url, method="POST", body=b"{}")
+    if status == 200:
+        try:
+            entries = _json.loads(body)
+            ml = [e for e in entries
+                  if str(e.get("tableName", "")).startswith(("ml_", "pred_"))]
+            return f"sql_refresh: HTTP 200 ({len(entries)} tables; {len(ml)} ml/pred)"
+        except Exception:  # noqa: BLE001
+            return "sql_refresh: HTTP 200"
+    return f"sql_refresh: HTTP {status}: {body[:160]}"
+
+
 def _append_or_overwrite(workspace_id: str, lakehouse_ref: str, table: str,
                          df: pd.DataFrame, mode: str = "append") -> str:
     from deltalake import write_deltalake
@@ -392,6 +448,15 @@ def _append_or_overwrite(workspace_id: str, lakehouse_ref: str, table: str,
         df[col] = df[col].astype(str).replace({"None": None})
     uri = _table_uri(workspace_id, lakehouse_ref, table)
     arrow_table = pa.Table.from_pandas(df, preserve_index=False)
+    # Delta Lake rejects pa.null() column types (happens when a column is
+    # all-None, e.g. nullable text columns in ml_model_registry /
+    # ml_training_metrics). Recast any null-type column to nullable string
+    # so write_deltalake can serialize it.
+    new_fields = [
+        pa.field(f.name, pa.string(), nullable=True) if pa.types.is_null(f.type) else f
+        for f in arrow_table.schema
+    ]
+    arrow_table = arrow_table.cast(pa.schema(new_fields))
     # Use schema_mode="merge" on append so column adds are tolerated.
     kwargs: dict[str, Any] = {"mode": mode, "storage_options": _onelake_storage_options()}
     if mode == "overwrite":

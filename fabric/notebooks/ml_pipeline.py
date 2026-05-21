@@ -74,6 +74,7 @@ from ml_config import (  # noqa: E402
     record_efficiency,
     record_model_registry,
     record_training_outputs,
+    refresh_sql_endpoint_metadata,
     write_artifacts_to_onelake_files,
 )
 
@@ -674,6 +675,11 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         write_results = write_predictions_to_onelake(predictions, deployment=deployment)
         for table, uri in write_results.items():
             print(f"[ml]   {table} -> {uri}", flush=True)
+
+        # Force the lakehouse SQL endpoint to discover the new mlout.* tables
+        # so subsequent API reads (and the next pipeline run) don't 42S02.
+        refresh_msg = refresh_sql_endpoint_metadata(deployment)
+        print(f"[ml] {refresh_msg}", flush=True)
     else:
         print("[ml] --dry-run: skipping OneLake writes (artifacts, registry, predictions)", flush=True)
 
