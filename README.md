@@ -974,19 +974,30 @@ MLOps application details:
 - Promotion is blocked when target thresholds are not met.
 
 ## Deployment and Workflows
-Numbered workflows align to dataflow sequence:
-1. [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml) - `[CUSTOMER-SAFE]`
-2. [02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) - `[NON-CUSTOMER/DEMO or controlled customer ML retrain]`
-3. [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) - `[CUSTOMER-SAFE default]`, `[NON-CUSTOMER/DEMO when enable_mock_data=true]`
-4. [04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml) - `[CUSTOMER-SAFE]`
-5. [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) - `[CUSTOMER-SAFE]`
-6. [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml) - `[CUSTOMER-SAFE]`
-7. [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) - `[CUSTOMER-SAFE when Foundry is in scope]`
-8. [08-dataflow-demo-populate-lakehouse.yml](.github/workflows/08-dataflow-demo-populate-lakehouse.yml) - `[NON-CUSTOMER/DEMO]`
+Numbered workflows align to the dataflow sequence. Each row links to the workflow source under [.github/workflows](.github/workflows) and lists what triggers it and what it produces.
+
+| # | Workflow | Purpose | Triggers | Onboarding tag |
+|---|---|---|---|---|
+| 00 | [00-contract-validate.yml](.github/workflows/00-contract-validate.yml) | Validate PBIX/dashboard contracts and linked-report metadata before they reach `main`. Gate-only; no deploy. | `pull_request` on `fabric/reports/**`, `fabric/dashboards/**`, `fabric/config/**` | `[CUSTOMER-SAFE]` |
+| 01 | [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml) | Pre-deploy validation: lint, type-check, config + contract checks across `api/`, `src/`, `fabric/`, `scripts/`. | `pull_request`, `push` to `main`, `workflow_dispatch` | `[CUSTOMER-SAFE]` |
+| 02 | [02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Train the three ML tracks (forecasting, risk classification, action recommender) and write `mlout.*` Delta tables to OneLake. Supports local `dry_run` snapshot. | `workflow_dispatch`, `workflow_call`, `push` to `main` | `[NON-CUSTOMER/DEMO or controlled customer ML retrain]` |
+| 03 | [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) | Deploy Fabric *items* (Lakehouse, Notebooks, Semantic Model, Reports, Dashboards, native Ontology item) and archive deployment artifacts to OneLake `Files/deployment/`. Does NOT load CSV data (see 08). | `workflow_dispatch`, `workflow_call` | `[CUSTOMER-SAFE default]`, `[NON-CUSTOMER/DEMO when enable_mock_data=true]` |
+| 04 | [04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml) | Build and deploy the FastAPI service to `fabriciq-shortages-api-b3` App Service using AAD-only `az webapp deploy`. `include_data: auto|yes|no` controls whether the demo data payload ships. | `push` to `main` on `api/**`, `workflow_dispatch`, `workflow_call` | `[CUSTOMER-SAFE]` |
+| 05 | [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Build the Angular/Ionic SPA and deploy to `fabriciq-shortages-ui-b3` App Service; syncs `configs/` and ontology table descriptions. | `push` to `main` on `src/**`/`configs/**`, `workflow_dispatch`, `workflow_call` | `[CUSTOMER-SAFE]` |
+| 06 | [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml) | Post-deploy smoke checks against deployed UI + API URLs (health endpoint + key UI pages). | `workflow_dispatch`, `workflow_call` | `[CUSTOMER-SAFE]` |
+| 07 | [07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Validate private endpoint + private DNS, assign managed-identity RBAC, and provision Foundry agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) via the v1 `/agents` API with persistent tool attachment. Supports `validate_only` and `what_if_only`. | `workflow_dispatch` | `[CUSTOMER-SAFE when Foundry is in scope]` |
+| 08 | [08-dataflow-demo-populate-lakehouse.yml](.github/workflows/08-dataflow-demo-populate-lakehouse.yml) | Load customer/synthetic CSVs (default `docs/customer-requirements/stellaris_synthetic`) into OneLake/Lakehouse tables. The ONLY workflow that writes raw input tables. | `workflow_dispatch`, `workflow_call` | `[NON-CUSTOMER/DEMO]` |
+| 09 | [09-dataflow-orchestrator.yml](.github/workflows/09-dataflow-orchestrator.yml) | End-to-end orchestrator that chains 03 -> 08 -> 04 -> 02 -> 05 -> 06 -> 07 via `workflow_call`. Single dispatch for full-chain rollout. | `workflow_dispatch` | `[NON-CUSTOMER/DEMO]` (uses 08) |
 
 Tag intent:
 - `[CUSTOMER-SAFE]` means suitable for customer onboarding with existing workspace and OneLake data.
 - `[NON-CUSTOMER/DEMO]` means synthetic/mock or demo-oriented behavior that should only run with explicit approval.
+
+Trigger glossary:
+- `pull_request` - runs on PRs that touch listed paths.
+- `push` to `main` - auto-deploys on merge when path filters match.
+- `workflow_dispatch` - manual run from the Actions tab (often the safest path for customer environments).
+- `workflow_call` - invoked by another workflow (typically [09-dataflow-orchestrator.yml](.github/workflows/09-dataflow-orchestrator.yml)).
 
 Bootstrap for GitHub secrets, RBAC, and network posture:
 - [scripts/bootstrap_github_secrets_and_rbac.ps1](scripts/bootstrap_github_secrets_and_rbac.ps1)
