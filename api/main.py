@@ -238,6 +238,31 @@ def _normalize_project_endpoint(endpoint: str) -> str:
     return candidate
 
 
+def _audiences_for_base(base: str) -> list[str]:
+    """Return the access-token audiences to try for a given Foundry base URL.
+
+    - AI Foundry Project data-plane (`*.services.ai.azure.com/api/projects/*`)
+      primarily requires the `https://ai.azure.com/` audience. The legacy
+      `https://cognitiveservices.azure.com/` audience is kept as a fallback
+      because some account configurations still honor it.
+    - Azure OpenAI / Foundry Models inference (`*.openai.azure.com` and
+      `*.cognitiveservices.azure.com`) uses the cognitive-services audience.
+    """
+    lowered = base.lower()
+    if "/api/projects/" in lowered or ".services.ai.azure.com" in lowered:
+        return ["https://ai.azure.com/", "https://cognitiveservices.azure.com/"]
+    return ["https://cognitiveservices.azure.com/", "https://ai.azure.com/"]
+
+
+def _read_http_error_body(exc: HTTPError) -> str:
+    try:
+        raw = exc.read() or b""
+        text = raw.decode("utf-8", errors="replace").strip()
+        return text[:500]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _invoke_foundry_chat(
     *,
     project_endpoint: str,
@@ -265,15 +290,13 @@ def _invoke_foundry_chat(
         "/models/chat/completions?api-version=2024-05-01-preview",
     ]
 
-    auth_header: dict[str, str] = {}
     normalized_auth_mode = auth_mode.strip().lower().replace("_", "-")
-    if normalized_auth_mode == "managed-identity":
-        auth_header["Authorization"] = f"Bearer {_fetch_managed_identity_token()}"
-    else:
-        api_key = str(os.getenv("AZURE_FOUNDRY_API_KEY", "")).strip()
-        if not api_key:
+    use_managed_identity = normalized_auth_mode == "managed-identity"
+    api_key_value = ""
+    if not use_managed_identity:
+        api_key_value = str(os.getenv("AZURE_FOUNDRY_API_KEY", "")).strip()
+        if not api_key_value:
             raise RuntimeError("AZURE_FOUNDRY_API_KEY is required when authMode is not managed-identity")
-        auth_header["api-key"] = api_key
 
     base_endpoints: list[str] = [endpoint]
     if inference_endpoint and inference_endpoint.strip():
@@ -286,6 +309,20 @@ def _invoke_foundry_chat(
             pass
 
     last_error: Exception | None = None
+    last_error_detail: str = ""
+
+    # Cache MI tokens per audience so we don't re-acquire across path retries.
+    token_cache: dict[str, str] = {}
+
+    def _auth_header_for(audience: str) -> dict[str, str]:
+        if not use_managed_identity:
+            return {"api-key": api_key_value}
+        token = token_cache.get(audience)
+        if not token:
+            token = _fetch_managed_identity_token(resource=audience)
+            token_cache[audience] = token
+        return {"Authorization": f"Bearer {token}"}
+
     for base in base_endpoints:
         endpoint_paths = list(paths_to_try)
         if "/api/projects/" not in base:
@@ -295,24 +332,43 @@ def _invoke_foundry_chat(
                     f"/openai/deployments/{model_deployment}/chat/completions?api-version=2024-05-01-preview",
                 ]
             )
+        audiences = _audiences_for_base(base) if use_managed_identity else ["api-key"]
         for suffix in endpoint_paths:
             url = f"{base}{suffix}"
             payload_bytes = json.dumps(request_body).encode("utf-8")
-            req = Request(
-                url,
-                data=payload_bytes,
-                headers={
-                    "Content-Type": "application/json",
-                    **auth_header,
-                },
-                method="POST",
-            )
-            try:
-                with urlopen(req, timeout=20) as response:
-                    return json.loads(response.read().decode("utf-8"))
-            except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-                last_error = exc
+            for audience in audiences:
+                try:
+                    headers = _auth_header_for(audience)
+                except Exception as exc:  # noqa: BLE001
+                    last_error = exc
+                    last_error_detail = f"token acquisition failed for audience {audience}: {exc}"
+                    continue
+                req = Request(
+                    url,
+                    data=payload_bytes,
+                    headers={
+                        "Content-Type": "application/json",
+                        **headers,
+                    },
+                    method="POST",
+                )
+                try:
+                    with urlopen(req, timeout=20) as response:
+                        return json.loads(response.read().decode("utf-8"))
+                except HTTPError as exc:
+                    body = _read_http_error_body(exc)
+                    last_error = exc
+                    last_error_detail = f"HTTP {exc.code} {exc.reason} at {url} (audience={audience}): {body}"
+                    # Only loop to the next audience on auth-related failures.
+                    if exc.code not in (401, 403):
+                        break
+                except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+                    last_error = exc
+                    last_error_detail = f"{type(exc).__name__} at {url}: {exc}"
+                    break
 
+    if last_error_detail:
+        raise RuntimeError(f"Foundry invocation failed: {last_error_detail}")
     if last_error:
         raise RuntimeError(f"Foundry invocation failed: {last_error}")
     raise RuntimeError("Foundry invocation failed with unknown error")
