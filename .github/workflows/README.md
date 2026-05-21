@@ -42,6 +42,7 @@ Foundry private-endpoint deployment stage:
 7. `07-dataflow-deploy-foundry-agents.yml`
 - Validates Foundry private endpoint, private DNS, and managed identity inputs.
 - Assigns Foundry runtime RBAC for managed identity.
+- Resolves Foundry endpoint/model settings and provisions Foundry agents via REST.
 - Publishes Foundry deployment manifest artifact.
 
 All workflows use `paths` filters to avoid unnecessary execution for unrelated changes.

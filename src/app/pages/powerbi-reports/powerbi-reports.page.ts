@@ -70,6 +70,7 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
 
   protected assets: ReadonlyArray<PowerBiAsset> = [];
+  protected criticalityRows: ReadonlyArray<{ partNumber: string; criticality: string; risk: number; recommendedPath: string }> = [];
   protected selectedPart: string | null = null;
   protected trendRows: ReadonlyArray<ShortageTrendPoint> = [];
   protected plantRows: ReadonlyArray<ShortageByPlant> = [];
@@ -98,6 +99,16 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
       this.trendRows = trend;
       this.plantRows = plants;
       this.actionMix = actions;
+      const predictions = await this.integrationService.getPredictionsInsights();
+      this.criticalityRows = predictions
+        .map((row) => ({
+          partNumber: row.partNumber,
+          risk: row.risk,
+          criticality: this.criticalityBand(row.risk),
+          recommendedPath: row.recommendation
+        }))
+        .sort((a, b) => b.risk - a.risk)
+        .slice(0, 15);
     } catch (err) {
       this.loadError = `Failed to load Power BI reports: ${(err as Error).message}`;
     } finally {
@@ -122,6 +133,8 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected previewTitle(asset: PowerBiAsset): string {
     switch (asset.category) {
+      case 'shortages-criticality':
+        return 'Inline preview: shortages by criticality with drill-through paths';
       case 'shortages-executive':
         return 'Inline preview: shortage trend (open vs at-risk)';
       case 'feedback-spm':
@@ -134,6 +147,15 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected metricChips(asset: PowerBiAsset): ReadonlyArray<{ label: string; value: string }> {
+    if (asset.category === 'shortages-criticality') {
+      const critical = this.criticalityRows.filter((row) => row.criticality === 'Critical').length;
+      const high = this.criticalityRows.filter((row) => row.criticality === 'High').length;
+      return [
+        { label: 'Rows', value: String(this.criticalityRows.length) },
+        { label: 'Critical', value: String(critical) },
+        { label: 'High', value: String(high) }
+      ];
+    }
     if (asset.category === 'shortages-executive') {
       const open = this.trendRows.length > 0 ? this.trendRows[this.trendRows.length - 1].openShortages : 0;
       const atRisk = this.plantRows.reduce((acc, row) => acc + row.atRisk, 0);
@@ -155,6 +177,31 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected trackByAsset(_index: number, asset: PowerBiAsset): string {
     return asset.title;
+  }
+
+  protected trackByCriticality(_index: number, row: { partNumber: string }): string {
+    return row.partNumber;
+  }
+
+  protected shouldShowCriticalityDrill(asset: PowerBiAsset): boolean {
+    return asset.category === 'shortages-criticality';
+  }
+
+  protected riskPercent(risk: number): string {
+    return `${(risk * 100).toFixed(1)}%`;
+  }
+
+  private criticalityBand(risk: number): string {
+    if (risk >= 0.85) {
+      return 'Critical';
+    }
+    if (risk >= 0.7) {
+      return 'High';
+    }
+    if (risk >= 0.5) {
+      return 'Medium';
+    }
+    return 'Low';
   }
 
   private inferKind(asset: PowerBiAsset): 'report' | 'dashboard' {

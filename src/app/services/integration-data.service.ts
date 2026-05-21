@@ -235,7 +235,7 @@ export interface PowerBiAsset {
   readonly description: string;
   readonly embedUrl: string;
   readonly kind?: 'report' | 'dashboard' | 'demo';
-  readonly category?: 'shortages-executive' | 'feedback-spm' | 'ontology' | string;
+  readonly category?: 'shortages-executive' | 'shortages-criticality' | 'feedback-spm' | 'ontology' | string;
   readonly primaryTopic?: string | null;
   readonly visualContracts?: ReadonlyArray<PowerBiVisualContract>;
 }
@@ -1027,6 +1027,15 @@ export class IntegrationDataService {
           embedUrl: 'https://app.powerbi.com/',
           kind: 'report',
           category: 'shortages-executive',
+          primaryTopic: 'predictionsInsights',
+          visualContracts: []
+        },
+        {
+          title: 'Report: Shortages by Criticality',
+          description: 'Business operations report listing shortages by criticality band with drill-through into recommended mitigation paths.',
+          embedUrl: 'https://app.powerbi.com/',
+          kind: 'report',
+          category: 'shortages-criticality',
           primaryTopic: 'predictionsInsights',
           visualContracts: []
         },

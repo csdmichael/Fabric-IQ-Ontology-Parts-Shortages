@@ -24,6 +24,14 @@
             Live chat is enabled in preview mode below. Advanced approval workflows and action cards
             remain in phased rollout.
           </p>
+          @if (drillPart) {
+            <p class="construction-note">
+              Drill-through context: shortage <strong>{{ drillPart }}</strong>
+              @if (drillPath) {
+                with recommended path <strong>{{ drillPath }}</strong>
+              }
+            </p>
+          }
         </section>
       </ion-col>
     </ion-row>

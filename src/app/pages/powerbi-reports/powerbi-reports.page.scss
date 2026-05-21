@@ -209,3 +209,8 @@ ion-button[expand="block"] {
     border-bottom: 1px solid rgba(11, 63, 63, 0.06);
   }
 }
+
+.criticality-table-wrap {
+  max-height: 240px;
+  overflow: auto;
+}

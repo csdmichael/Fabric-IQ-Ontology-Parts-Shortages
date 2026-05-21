@@ -806,6 +806,15 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             "visualContracts": [],
         },
         {
+            "title": "Report: Shortages by Criticality",
+            "description": "Business operations report listing shortages by criticality band with drill-through into recommended mitigation paths.",
+            "kind": "report",
+            "category": "shortages-criticality",
+            "primaryTopic": "predictionsInsights",
+            "embedUrl": power_bi_group_url,
+            "visualContracts": [],
+        },
+        {
             "title": "Report: SPM Feedback and Resolution Report",
             "description": "Operational Fabric report on supplier performance manager feedback, approval velocity, and resolution path quality.",
             "kind": "report",

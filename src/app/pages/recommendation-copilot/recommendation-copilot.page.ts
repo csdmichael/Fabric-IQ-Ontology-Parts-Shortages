@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   IonBadge,
   IonCard,
@@ -41,7 +42,9 @@ interface PlannedCapability {
   styleUrl: './recommendation-copilot.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RecommendationCopilotPage {
+export class RecommendationCopilotPage implements OnInit {
+  private readonly route: ActivatedRoute = inject(ActivatedRoute);
+
   protected readonly chatSuggestions: ReadonlyArray<string> = [
     'Rank Path A to D for the top 5 shortage parts and explain trade-offs.',
     'Draft a Supplier Business Manager approval package for the top critical shortage.',
@@ -88,6 +91,9 @@ export class RecommendationCopilotPage {
   protected expandedCards = new Set<number>();
   protected roadmapExpanded = false;
 
+  protected drillPart: string | null = null;
+  protected drillPath: string | null = null;
+
   toggleCard(index: number): void {
     if (this.expandedCards.has(index)) {
       this.expandedCards.delete(index);
@@ -109,5 +115,12 @@ export class RecommendationCopilotPage {
       'git-network-outline': gitNetworkOutline,
       'sparkles-outline': sparklesOutline
     });
+  }
+
+  ngOnInit(): void {
+    const part = this.route.snapshot.queryParamMap.get('part');
+    const path = this.route.snapshot.queryParamMap.get('path');
+    this.drillPart = part;
+    this.drillPath = path;
   }
 }

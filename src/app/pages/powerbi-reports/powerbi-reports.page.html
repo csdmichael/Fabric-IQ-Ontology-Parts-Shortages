@@ -76,9 +76,47 @@
                   <span class="preview-eyebrow">{{ previewTitle(asset) }}</span>
                   <ion-badge color="medium" mode="ios">Inline preview</ion-badge>
                 </div>
-                <div class="canvas-wrap">
-                  <canvas #assetCanvas></canvas>
-                </div>
+                @if (shouldShowCriticalityDrill(asset)) {
+                  <div class="criticality-table-wrap">
+                    <table class="summary-table">
+                      <thead>
+                        <tr>
+                          <th>Shortage (Part)</th>
+                          <th>Criticality</th>
+                          <th>Risk</th>
+                          <th>Recommended path</th>
+                          <th>Drill-through</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of criticalityRows; track trackByCriticality($index, row)) {
+                          <tr>
+                            <td><strong>{{ row.partNumber }}</strong></td>
+                            <td>{{ row.criticality }}</td>
+                            <td>{{ riskPercent(row.risk) }}</td>
+                            <td>{{ row.recommendedPath }}</td>
+                            <td>
+                              <a
+                                [routerLink]="['/recommendation-copilot']"
+                                [queryParams]="{ part: row.partNumber, path: row.recommendedPath }">
+                                Open recommendation
+                              </a>
+                            </td>
+                          </tr>
+                        }
+                        @if (criticalityRows.length === 0) {
+                          <tr>
+                            <td colspan="5">No criticality records available.</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <div class="canvas-wrap">
+                    <canvas #assetCanvas></canvas>
+                  </div>
+                }
               </div>
 
               @if (asset.visualContracts && asset.visualContracts.length > 0) {
