@@ -81,6 +81,10 @@
     </ion-header>
   }
 
+  @if (showAppChrome()) {
+    <app-data-availability-banner></app-data-availability-banner>
+  }
+
   <ion-router-outlet id="main-content"></ion-router-outlet>
 
   @if (showFloatingChat()) {

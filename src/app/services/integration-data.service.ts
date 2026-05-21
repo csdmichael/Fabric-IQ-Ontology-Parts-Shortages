@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AppConfigService } from './app-config.service';
+import { DataAvailabilityService } from './data-availability.service';
 import { PartShortageSignal, SpmFeedback } from './shortage-insights.service';
 
 export interface PromptCategory {
@@ -424,6 +425,7 @@ const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }
 export class IntegrationDataService {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly configService: AppConfigService = inject(AppConfigService);
+  private readonly availability: DataAvailabilityService = inject(DataAvailabilityService);
   private onelakeCatalogPromise: Promise<ReadonlyMap<string, OnelakeTableDescriptor>> | null = null;
 
   async getShortageSignals(): Promise<ReadonlyArray<PartShortageSignal>> {
@@ -943,21 +945,54 @@ export class IntegrationDataService {
       params.set('partNumber', partNumber);
     }
 
-    for (const endpoint of this.getApiEndpointCandidates(
+    const candidates = this.getApiEndpointCandidates(
       `${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`
-    )) {
+    );
+
+    let lastError: HttpErrorResponse | unknown = null;
+    for (const endpoint of candidates) {
       try {
         const apiResult = await firstValueFrom(this.http.get<ReadonlyArray<T>>(endpoint));
-        if (apiResult && apiResult.length > 0) {
-          return apiResult;
-        }
-        return this.getFallbackTopicData<T>(topic);
-      } catch {
-        // Try next endpoint candidate.
+        // Successful call (including a legitimately empty result) — clear any
+        // prior outage flag and return the API answer as-is. Empty pages are a
+        // real signal from OneLake, not a reason to substitute mock data.
+        this.availability.clear(topic);
+        return apiResult ?? [];
+      } catch (err) {
+        lastError = err;
+        // Try next endpoint candidate before giving up.
       }
     }
 
+    this.reportTopicFailure(topic, lastError, () => {
+      void this.queryLakehouseByTopic<T>(topic, partNumber);
+    });
     return this.getFallbackTopicData<T>(topic);
+  }
+
+  private reportTopicFailure(topic: string, err: unknown, retry: () => void): void {
+    const http = err instanceof HttpErrorResponse ? err : undefined;
+    const detail = (http?.error && typeof http.error === 'object' ? http.error : {}) as {
+      code?: string;
+      message?: string;
+      detail?: string | { code?: string; message?: string };
+    };
+    const nested = typeof detail.detail === 'object' && detail.detail !== null ? detail.detail : undefined;
+    const code = detail.code ?? nested?.code;
+    const message =
+      detail.message ??
+      nested?.message ??
+      (typeof detail.detail === 'string' ? detail.detail : undefined) ??
+      http?.message;
+    this.availability.report(
+      {
+        topic,
+        status: http?.status,
+        code,
+        message
+      },
+      retry
+    );
   }
 
   private getApiEndpointCandidates(endpoint: string): ReadonlyArray<string> {

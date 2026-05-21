@@ -49,6 +49,7 @@ import { AuthService } from './services/auth.service';
 import { AppConfigService } from './services/app-config.service';
 import { SiteSection, UserManagementService } from './services/user-management.service';
 import { FloatingChatComponent } from './components/floating-chat/floating-chat.component';
+import { DataAvailabilityBannerComponent } from './components/data-availability-banner/data-availability-banner.component';
 
 interface NavSection {
   readonly title: string;
@@ -84,7 +85,8 @@ type SiteMode = 'business' | 'docs' | 'admin';
     IonFooter,
     IonChip,
     IonButton,
-    FloatingChatComponent
+    FloatingChatComponent,
+    DataAvailabilityBannerComponent
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
