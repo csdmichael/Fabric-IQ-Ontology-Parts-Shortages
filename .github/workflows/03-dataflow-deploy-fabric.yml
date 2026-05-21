@@ -1,13 +1,19 @@
 name: 03 - Dataflow Deploy Fabric
 
+# Scope: Deploy Fabric *items* (Lakehouse item, Notebooks, Semantic Model,
+# Reports, Dashboards, native Ontology item) and archive deployment artifacts
+# (ontology/semantic-model/sql/notebooks/reports/dashboards) to OneLake Files
+# under `deployment/`.
+#
+# NOT in scope: populating OneLake/Lakehouse *tables* from CSV data. That
+# work lives in workflow 08 (Dataflow Demo Populate Lakehouse), which calls
+# `populate-demo-lakehouse-tables.ps1`. Customer CSV -> Lakehouse loading must
+# go through workflow 08, not workflow 03.
+
 on:
   workflow_call:
     inputs:
       what_if:
-        required: false
-        type: boolean
-        default: false
-      enable_mock_data:
         required: false
         type: boolean
         default: false
@@ -19,11 +25,6 @@ on:
     inputs:
       what_if:
         description: Run in what-if mode only
-        required: false
-        type: boolean
-        default: false
-      enable_mock_data:
-        description: "[NON-CUSTOMER/DEMO] Enable synthetic mock data generation and upload to OneLake deployment/output/objects"
         required: false
         type: boolean
         default: false
@@ -40,7 +41,6 @@ on:
       - fabric/deploy/**
       - fabric/notebooks/**
       - fabric/ontology/**
-      - fabric/output/**
       - fabric/reports/**
       - fabric/dashboards/**
       - fabric/semantic-model/**
@@ -168,8 +168,6 @@ jobs:
   deploy-fabric:
     needs: preflight-fabric-access
     runs-on: ubuntu-latest
-    env:
-      FABRICIQ_ENABLE_MOCK_DATA: ${{ inputs.enable_mock_data == true && 'true' || 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -186,17 +184,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install deployment data dependencies [for NON-CUSTOMER/DEMO mock-data mode]
+      - name: Install Python dependencies for artifact generation
         shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-
-      - name: Show deployment mode tags
-        shell: bash
-        run: |
-          echo "[CUSTOMER-SAFE] default mode: mock data generation disabled"
-          echo "[NON-CUSTOMER/DEMO] mock data enabled: ${FABRICIQ_ENABLE_MOCK_DATA}"
 
       - name: Generate ontology and Power BI dashboard artifacts
         shell: bash
@@ -206,7 +198,7 @@ jobs:
           python scripts/generate_powerbi_reports.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/reports
           python scripts/generate_powerbi_dashboards.py --semantic-model fabric/semantic-model/fabric_iq_semantic_model.json --output-dir fabric/dashboards
 
-      - name: Validate Power BI artifacts and OneLake source objects
+      - name: Validate Power BI artifacts
         shell: bash
         run: |
           set -euo pipefail
@@ -214,10 +206,8 @@ jobs:
           test -d fabric/dashboards
           REPORT_COUNT=$(find fabric/reports -maxdepth 1 \( -name '*.pbix' -o -name '*.pbir' \) | wc -l)
           DASHBOARD_COUNT=$(find fabric/dashboards -maxdepth 1 -name '*.json' | wc -l)
-          OBJECT_COUNT=$(find fabric/output/objects -maxdepth 1 -name '*.csv' | wc -l)
           echo "Report artifacts: ${REPORT_COUNT}"
           echo "Dashboard artifacts: ${DASHBOARD_COUNT}"
-          echo "OneLake CSV source objects: ${OBJECT_COUNT}"
           if [ "${REPORT_COUNT}" -lt 1 ]; then
             echo "No report artifacts found in fabric/reports" >&2
             exit 1
@@ -226,18 +216,17 @@ jobs:
             echo "No dashboard artifacts found in fabric/dashboards" >&2
             exit 1
           fi
-          if [ "${OBJECT_COUNT}" -lt 1 ]; then
-            echo "No OneLake CSV source objects found in fabric/output/objects" >&2
-            exit 1
-          fi
+          # OneLake/Lakehouse CSV data presence is intentionally NOT validated
+          # here. Workflow 08 (Dataflow Demo Populate Lakehouse) is the owner
+          # of CSV -> OneLake table loading.
 
-      - name: Deploy Fabric components (what-if) [CUSTOMER-SAFE default]
+      - name: Deploy Fabric components (what-if)
         if: ${{ inputs.what_if == true }}
         shell: pwsh
         run: |
           ./fabric/deploy/deploy-fabric-components.ps1 -WhatIf
 
-      - name: Deploy Fabric components [CUSTOMER-SAFE default]
+      - name: Deploy Fabric components
         if: ${{ inputs.what_if != true }}
         shell: pwsh
         run: |
@@ -247,8 +236,10 @@ jobs:
         if: ${{ inputs.what_if != true }}
         shell: pwsh
         run: |
+          # Item-only verification. Lakehouse *table* presence is verified by
+          # workflow 08 after CSV ingestion.
           if ("${{ inputs.require_powerbi_artifacts }}" -eq "true") {
-            ./fabric/deploy/verify-fabric-state.ps1 -RequirePowerBiArtifacts -ValidateLakehouseTables -RequiredLakehouseTables @("ecc.zspm_shortages")
+            ./fabric/deploy/verify-fabric-state.ps1 -RequirePowerBiArtifacts
           } else {
-            ./fabric/deploy/verify-fabric-state.ps1 -ValidateLakehouseTables -RequiredLakehouseTables @("ecc.zspm_shortages")
+            ./fabric/deploy/verify-fabric-state.ps1
           }

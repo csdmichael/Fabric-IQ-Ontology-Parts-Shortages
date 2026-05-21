@@ -35,7 +35,6 @@ jobs:
     uses: ./.github/workflows/03-dataflow-deploy-fabric.yml
     with:
       what_if: false
-      enable_mock_data: false
       require_powerbi_artifacts: ${{ inputs.require_powerbi_artifacts }}
     secrets: inherit
 

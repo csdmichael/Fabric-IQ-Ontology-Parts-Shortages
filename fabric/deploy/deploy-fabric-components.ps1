@@ -1325,7 +1325,6 @@ $semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-m
 $sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
 $reportFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "reports")
 $dashboardFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "dashboards")
-$objectFiles = @(Get-FilesRecursively -Path $generatedObjectsDir | Where-Object { $_.Name -ne "ontology_triples.csv" })
 
 $oneLakeUploadFiles += $ontologyFiles
 $oneLakeUploadFiles += $semanticFiles
@@ -1333,7 +1332,17 @@ $oneLakeUploadFiles += $sqlFiles
 $oneLakeUploadFiles += $notebookFiles
 $oneLakeUploadFiles += $reportFiles
 $oneLakeUploadFiles += $dashboardFiles
-$oneLakeUploadFiles += $objectFiles
+
+# OneLake CSV source objects (customer/mock data tables) are only published
+# when invoked from the demo lakehouse-population path (workflow 08), which
+# sets FABRICIQ_ENABLE_MOCK_DATA=true. Workflow 03 (Fabric items deploy)
+# intentionally skips CSV publication so it does not own OneLake data.
+if ($mockDataEnabled) {
+    $objectFiles = @(Get-FilesRecursively -Path $generatedObjectsDir | Where-Object { $_.Name -ne "ontology_triples.csv" })
+    $oneLakeUploadFiles += $objectFiles
+} else {
+    Write-Host "[CUSTOMER-SAFE] Skipping OneLake CSV source-object upload. Customer/mock CSV publication is owned by workflow 08 (populate-demo-lakehouse-tables.ps1)." -ForegroundColor Green
+}
 
 if (-not $oneLakeUploadFiles -or $oneLakeUploadFiles.Count -eq 0) {
     throw "No files were collected for OneLake publication."
