@@ -171,6 +171,47 @@ def _get_feedback_entries() -> list[dict[str, Any]]:
 
 
 def _fetch_managed_identity_token(resource: str = "https://cognitiveservices.azure.com/") -> str:
+    """Acquire a managed identity access token.
+
+    Azure App Service Linux containers expose managed identity via the
+    ``IDENTITY_ENDPOINT`` / ``IDENTITY_HEADER`` env vars (NOT the IMDS endpoint at
+    169.254.169.254 which only works on Azure VMs / VMSS). Hitting IMDS from App
+    Service surfaces as ``[Errno 111] Connection refused``. We therefore prefer
+    ``azure-identity``\\'s :class:`DefaultAzureCredential` which transparently
+    chooses the right provider (App Service identity, IMDS, env vars, az CLI,
+    VS Code) and falls back to a raw IMDS call only if azure-identity is not
+    importable for some reason.
+    """
+
+    scope = resource.rstrip("/") + "/.default"
+
+    try:
+        from azure.identity import DefaultAzureCredential
+
+        credential = DefaultAzureCredential(exclude_interactive_browser_credential=True)
+        token = credential.get_token(scope)
+        access_token = str(token.token).strip()
+        if access_token:
+            return access_token
+        raise RuntimeError("azure-identity returned an empty access_token")
+    except ImportError:
+        pass  # Fall through to IMDS attempt.
+
+    identity_endpoint = os.getenv("IDENTITY_ENDPOINT", "").strip()
+    identity_header = os.getenv("IDENTITY_HEADER", "").strip()
+    if identity_endpoint and identity_header:
+        # App Service / Container Apps managed-identity REST contract.
+        query = urlencode({"api-version": "2019-08-01", "resource": resource})
+        url = f"{identity_endpoint}?{query}"
+        req = Request(url, headers={"X-IDENTITY-HEADER": identity_header})
+        with urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        access_token = str(data.get("access_token", "")).strip()
+        if not access_token:
+            raise RuntimeError("IDENTITY_ENDPOINT did not return access_token")
+        return access_token
+
+    # Final fallback: Azure VM / VMSS IMDS. Will fail with Errno 111 on App Service.
     query = urlencode(
         {
             "api-version": "2018-02-01",

@@ -1,71 +1,89 @@
 [
   {
-    "category": "Source Data",
+    "category": "Source Data — Shortage signals (ecc.zspm_shortages, ecc.marc, ecc.mdtb)",
     "prompts": [
-      "Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.",
-      "Correlate ecc.marc and ecc.mdtb to detect low-buffer materials with rising requirements.",
-      "List suppliers in mdm.supplier with rising lead time over the last 8 weeks.",
-      "Join ecc.resb with ecc.mdkp to identify component constraints by production planning document.",
-      "Compare ecc.vbap against ecc.ekko to flag potential order-to-supply misalignment.",
-      "Summarize requirement pressure from ecc.mdtb by plant and week.",
-      "Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.",
-      "List material valuation anomalies from ecc.mbew for shortage-critical items.",
-      "Map supplier codes using ecc.zsupp_code_mstr and mdm.supplier for risk routing.",
-      "Show demand/onhand variance by material and plant for the last 30 days.",
-      "Identify parts where lead time increased while onhand dropped week over week."
+      "Stellaris: List all open shortages in ecc.zspm_shortages for plant USFR where ztype is BRICKRED or BLACK, sorted by zneed_dt ascending.",
+      "Stellaris: For supplier VOR-100 (Vortex Components Inc), show every open shortage with plant, material (matnr/maktx), severity (ztype), gap quantity, and required date (zneed_dt).",
+      "Stellaris: Join ecc.zspm_shortages with ecc.marc on (matnr, werks) and flag materials where on-hand cover ((eisbe + minbe)/shrt_qty) is below 1.0 across plants USFR, USOR, MYJB, DEMU.",
+      "Stellaris: For commodity group PG-PMP (Pump Buy Group), list the 10 vacuum pumps with the highest cumulative shrt_qty in ecc.zspm_shortages in the last 30 days.",
+      "Stellaris: Show all RED and BRICKRED shortages on Vacuum Chamber Assembly CHM-1000 across plants and surface lead time (plifz) and supplier (lifnr).",
+      "Stellaris: From ecc.mdtb, summarize total requirement quantity by plant (USFR, USOR, MYJB, DEMU) and week for materials currently in shortage in ecc.zspm_shortages.",
+      "Stellaris: Identify materials in ecc.zspm_shortages where zsoft = H (hard shortage) and zhtfg = N (not yet hot-fixed) — these are unmitigated production-blockers.",
+      "Stellaris: Compare ecc.marc safety stock (eisbe) and re-order point (minbe) against open shortages and rank materials where mabst (max stock) is being violated downward.",
+      "Stellaris: For customer 'Helix Memory Systems', list every open shortage routing to their order with plant, supplier, severity, and ekgrp (purchasing group).",
+      "Stellaris: For customer 'Cygnus Microsystems', summarize shortage exposure by commodity sub-head (mdm.supplier.commodity_sub_head_text) and severity bucket.",
+      "Stellaris: From ecc.zsupp_code_mstr, map shortage supplier codes (AXM-450, ZPH-220, LXR-082, HRM-103) to mdm.supplier and surface Supplier Business Manager name for each open shortage.",
+      "Stellaris: List shortages where eindt (expected delivery date) has slipped past zneed_dt — these are confirmed late-to-need cases."
     ]
   },
   {
-    "category": "Reports and Dashboards",
+    "category": "Supplier & lead-time intelligence (mdm.supplier, scm.rpt_purchase_orders, ecc.ekko)",
     "prompts": [
-      "Build weekly shortage severity dashboard from ecc.zspm_shortages.",
-      "Create heatmap of shortage risk by plant using ecc.marc and ecc.zspm_shortages.",
-      "Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.",
-      "Generate backlog pressure index from ecc.mdkp, ecc.mdtb, and ecc.resb.",
-      "Rank top 25 parts likely to cause production slips in next 14 days.",
-      "Create variance dashboard comparing forecast and actual usage by material family.",
-      "Highlight quality-driven supply risks from quality.rpt_nci_legacy and ecc.zspm_shortages.",
-      "Generate report of forecast-vs-shortage variance from ecc.zmmforecast and ecc.zspm_shortages.",
-      "Show engineering issue exposure from eng.zt_iplm_problem_report and eng.zt_iplm_part_pr for critical parts.",
-      "Provide executive summary of shortage paths and expected impact by site.",
-      "Build supplier-plant reliability matrix with delay and quality penalty signals.",
-      "Show weekly trend of critical shortages and approved mitigation paths."
+      "Stellaris: Rank the 10 suppliers with the most open shortages in ecc.zspm_shortages this month and join to mdm.supplier to show supplier_business_mgr_text and commodity_sub_head_text.",
+      "Stellaris: For the top 5 shortage-driving suppliers (VOR-100, AXM-450, AMR-090, PRX-270, ZPH-220), trend weekly shortage counts over the last 8 weeks.",
+      "Stellaris: Using ecc.ekko and scm.rpt_purchase_orders, detect purchase orders where lead time (plifz) has increased by at least 25% versus the same supplier-material pair 90 days ago.",
+      "Stellaris: For commodity_sub_head_text = 'Vacuum Pump', compare on-time delivery rate by supplier (AXM-450 Axiom Materials vs LXR-082 Lexor Pump Manufacturing vs HRM-103) over the last quarter.",
+      "Stellaris: Identify single-source materials (only one lifnr in mdm.supplier for that matnr) currently in BRICKRED or BLACK shortage — highest sourcing-risk.",
+      "Stellaris: For supplier ZPH-220 (Zephyr Metalworks), surface all open shortages with sup_qty, menge (delivered qty), gap, and ebeln (purchase order #).",
+      "Stellaris: Show shortages where ebeln/ebelp (PO line) exists but poqty < shrt_qty — confirmed under-allocated purchase orders.",
+      "Stellaris: For each plant (USFR, USOR, MYJB, DEMU), list the top 3 suppliers contributing to current shortage backlog with $ and unit impact."
     ]
   },
   {
-    "category": "Prediction and Prescriptive AI",
+    "category": "Reports & dashboards (Power BI / semantic model)",
     "prompts": [
-      "Predict shortage probability for each material over next 30 days and classify severity.",
-      "Recommend best remediation path for each critical shortage with confidence score.",
-      "Simulate impact if Supplier Business Manager approves alternate sourcing path A.",
-      "Draft agent-to-SPM approval package for parts above 0.8 shortage probability.",
-      "Summarize why model predicted critical shortage for MAT-PMP-6015.",
-      "Generate top 10 intervention opportunities to prevent line-down events this week.",
-      "Compare forecasted shortage rate versus realized shortage rate by plant.",
-      "Rank which features most influenced current risk score for selected material.",
-      "Recommend top 3 actions with expected success probability and time-to-impact.",
-      "Show confidence degradation for predictions older than 7 days.",
-      "Identify where recommendation policy and outcome model disagree most.",
-      "Generate scenario analysis for expedited freight versus alternate supplier path.",
-      "Detect high-risk parts with no approved mitigation path in last 14 days."
+      "Stellaris: Build a weekly shortage severity dashboard segmented by ztype (BRICKRED, BLACK, RED, YELLOW, GREEN) for plants USFR, USOR, MYJB, DEMU.",
+      "Stellaris: Create a heatmap of shortage risk by plant × commodity group (PG-MTL, PG-PMP, PG-CHM) using ecc.marc and ecc.zspm_shortages.",
+      "Stellaris: Produce a supplier-performance scorecard joining mdm.supplier with scm.rpt_purchase_orders, ranked by shortage_count and avg_lead_time_delta.",
+      "Stellaris: Generate a backlog-pressure index from ecc.mdkp, ecc.mdtb, and ecc.resb for the top 25 production-blocker materials.",
+      "Stellaris: Build an exec one-pager: total open shortages, BRICKRED+BLACK count, top supplier (currently VOR-100 at 13), top plant, and approved Path A/B/C/D mix.",
+      "Stellaris: Compare forecast (ecc.zmmforecast) versus realized shortage rate (ecc.zspm_shortages) for the last 8 weeks by material family.",
+      "Stellaris: Surface quality-driven supply risks by joining quality.rpt_nci_legacy non-conformance records with currently-shortage materials in ecc.zspm_shortages."
     ]
   },
   {
-    "category": "Feedback and Continuous Learning",
+    "category": "Prediction & prescriptive AI (pred_shortage_risk, pred_action_recommendation)",
     "prompts": [
-      "Ingest new SPM feedback and retrain shortage scoring weights.",
-      "Detect feedback drift where accepted recommendations underperform outcomes.",
-      "Compare model precision and recall before and after latest feedback cycle.",
-      "Prepare Teams-ready daily digest for AI shortage agent actions and approvals.",
-      "Show approval rate by approver and path type over the last 8 weeks.",
-      "Detect recurring rejected recommendations and summarize root causes.",
-      "List feedback entries with delayed outcome closure beyond SLA.",
-      "Compare approved path outcomes by plant and supplier segment.",
-      "Identify model retraining windows with statistically significant improvement.",
-      "Show false-positive and false-negative shortage predictions by severity class.",
-      "Recommend threshold adjustments to improve recall for critical class.",
-      "Generate weekly model governance summary with drift and bias checks.",
-      "Produce audit-ready trace for one shortage case from prediction to approval to outcome."
+      "Stellaris: From dbo.pred_shortage_risk, list the 10 materials with the highest P(critical-or-high) shortage probability for the next 14 days, by plant.",
+      "Stellaris: For shortage SHRT-2026-0003 on Vacuum Chamber Assembly CHM-1000 (plant USFR, supplier VOR-100), explain the recommended Path from pred_action_recommendation and show the top 5 features that drove the prediction.",
+      "Stellaris: Summarize the current AI Action Queue mix (Path A: Expedite supplier allocation, Path B: Pull regional buffer stock, Path C: Re-sequence production, Path D: Monitor only) and explain which path dominates for supplier-driven vs plant-driven shortages.",
+      "Stellaris: Identify BRICKRED + BLACK shortages with no approved mitigation path in the last 14 days and propose next best action with success probability and time-to-impact.",
+      "Stellaris: Compare risk_binary model probability with risk_severity class for materials at plant DEMU and flag disagreements (e.g., severity=high but P(high)<0.5).",
+      "Stellaris: Generate a scenario analysis for material MTL-1008 at plant DEMU: Path A expedite via ZPH-220 vs Path B regional buffer pull from USFR — show expected resolution date and confidence.",
+      "Stellaris: Draft an SPM-ready decision pack for the 3 highest business-impact shortages at customer Helix Memory Systems, including recommended Path, success probability, and SBM contact (supplier_business_mgr_text).",
+      "Stellaris: Show confidence degradation (recommender_outcome P(success)) for predictions older than 7 days that have not been approved or rejected.",
+      "Stellaris: For commodity_sub_head_text = 'Specialty Material' (e.g., MTL-1008), rank top intervention opportunities this week with expected line-down prevention.",
+      "Stellaris: List shortages where pred_action_recommendation = Path D (Monitor only) but pred_shortage_risk severity is high — surface for SPM review."
+    ]
+  },
+  {
+    "category": "Engineering & quality cross-impact (eng.zt_iplm_problem_report, quality.rpt_nci_legacy)",
+    "prompts": [
+      "Stellaris: For materials currently in shortage, join eng.zt_iplm_part_pr → eng.zt_iplm_problem_report and surface any open engineering problem reports that could amplify the shortage.",
+      "Stellaris: From quality.rpt_nci_legacy, find non-conformance incidents on shortage-critical parts (MTL-1008, PMP-1027, CHM-1000) in the last 90 days and link them to suppliers.",
+      "Stellaris: Identify supplier-material pairs where quality issues (quality.rpt_nci_legacy) and shortages (ecc.zspm_shortages) co-occur — highest combined risk for engineering review."
+    ]
+  },
+  {
+    "category": "Feedback loop & continuous learning",
+    "prompts": [
+      "Stellaris: Show approval rate by Supplier Business Manager (Priya Kapoor, Diane Ortega, Sven Eriksson, Liam Donovan) over the last 8 weeks for AI-recommended paths.",
+      "Stellaris: Detect recurring rejected recommendations (same matnr + path rejected at least 3 times) and summarize root cause from SBM comments.",
+      "Stellaris: Compare model precision and recall on risk_binary before and after the latest feedback retraining cycle on the loaded Stellaris dataset (currently 0.90 accuracy / 0.95 F1).",
+      "Stellaris: Produce an audit-ready trace for one shortage (e.g., SHRT-2026-0001 on MTL-1008 at plant DEMU): prediction → recommended path → SPM approval/rejection → realized outcome."
+    ]
+  },
+  {
+    "category": "Ontology-grounded reasoning (fiq:ShortageEvent, fiq:Supplier, fiq:MaterialPlant)",
+    "prompts": [
+      "Stellaris: Using the part-shortages ontology, traverse fiq:ShortageEvent → fiq:fromSupplier → fiq:Supplier and list all open shortages grouped by supplier_business_mgr_text.",
+      "Stellaris: Using the ontology, traverse fiq:ShortageEvent → fiq:forMaterial → fiq:MaterialPlant and rank MaterialPlant nodes by total open gap quantity.",
+      "Stellaris: Walk the ontology from fiq:Supplier → fiq:supplies → fiq:Material → fiq:hasShortage and identify suppliers with at least 3 distinct materials in BRICKRED state.",
+      "Stellaris: Resolve ontology triples for entity:ShortageEvent and project them to a SPM-facing summary including supplier, material, plant, severity, and recommended Path.",
+      "Stellaris: For ontology subject 'entity:MaterialPlant' with material=CHM-1000 plant=USFR, list every triple referencing it (predicates fiq:hasShortage, fiq:hasSafetyStock, fiq:hasLeadTime).",
+      "Stellaris: Use the ontology to identify orphan nodes — fiq:Supplier entities with no fiq:supplies edge to any current shortage material.",
+      "Stellaris: Generate SQL from the ontology that materializes a 'critical_supplier_view': fiq:Supplier joined to fiq:ShortageEvent where fiq:severity in (BRICKRED, BLACK).",
+      "Stellaris: Project the ontology to a graph diagram for the top 5 supplier-driven shortage clusters (VOR-100, AXM-450, AMR-090, PRX-270, ZPH-220)."
     ]
   }
 ]

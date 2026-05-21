@@ -44,10 +44,10 @@ export class AiAgentsPage {
   protected readonly config = this.configService.runtimeConfig;
 
   protected readonly chatSuggestions: ReadonlyArray<string> = [
-    'Coordinate the next 4 hours of shortage response across procurement, planning, and operations.',
-    'Propose mitigation Path A vs Path B for the top supplier-driven shortage and explain trade-offs.',
-    'Draft an escalation note to the supply chain VP summarizing today\'s P1 shortages and our recommended actions.',
-    'Generate a 3-step recovery plan for plant P200 if part SKU-12345 misses its inbound ETA by 48 hours.'
+    'Stellaris: coordinate the next 4 hours of shortage response across procurement, planning, and operations for BRICKRED/BLACK shortages at plants USFR, USOR, MYJB, DEMU.',
+    'Stellaris: propose Path A (expedite supplier allocation via VOR-100) vs Path B (pull regional buffer from USFR) for the top supplier-driven shortage on CHM-1000 and explain trade-offs.',
+    'Stellaris: draft an escalation note to the supply chain VP summarizing today\'s P1 shortages (BRICKRED+BLACK) and our recommended AI Action Queue paths.',
+    'Stellaris: generate a 3-step recovery plan for plant DEMU if material MTL-1008 misses its ZPH-220 (Zephyr Metalworks) inbound ETA by 48 hours.'
   ];
 
   protected readonly rbacRoles: ReadonlyArray<{ role: string; scope: string }> = [

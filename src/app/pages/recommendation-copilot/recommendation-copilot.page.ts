@@ -46,18 +46,18 @@ export class RecommendationCopilotPage implements OnInit {
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
 
   protected readonly chatSuggestions: ReadonlyArray<string> = [
-    'Rank Path A to D for the top 5 shortage parts and explain trade-offs.',
-    'Draft a Supplier Business Manager approval package for the top critical shortage.',
-    'Compare expected outcome and time-to-impact for Path A vs Path B at plant P100.',
-    'Summarize which recommended paths were most successful in the last 14 days.',
-    'Identify critical shortages with no approved mitigation path and propose next best action.',
-    'Generate a risk-adjusted ranking for top supplier-driven shortages this week.',
-    'Draft an escalation memo for the VP if Path B is delayed by 48 hours.',
-    'Compare recommendation confidence versus realized outcomes by plant for the last month.',
-    'Propose fallback options when Path A is blocked by supplier capacity constraints.',
-    'Which recommended actions have the highest rejection rates and why?',
-    'Create an SPM-ready decision pack for the 3 highest business-impact shortages.',
-    'Highlight shortages where model confidence is low and human review should be prioritized.'
+    'Stellaris: rank Path A\u2013D for the top 5 BRICKRED/BLACK shortage parts (e.g., MTL-1008, PMP-1027, CHM-1000) and explain trade-offs.',
+    'Stellaris: draft a Supplier Business Manager approval package for the top critical shortage at supplier VOR-100 (Vortex Components Inc).',
+    'Stellaris: compare expected outcome and time-to-impact for Path A vs Path B at plant USFR on Vacuum Chamber Assembly CHM-1000.',
+    'Stellaris: summarize which recommended paths (A/B/C/D) were most successful in the last 14 days across plants USFR, USOR, MYJB, DEMU.',
+    'Stellaris: identify BRICKRED+BLACK shortages with no approved mitigation path and propose next best action for SBM Priya Kapoor.',
+    'Stellaris: generate a risk-adjusted ranking for top supplier-driven shortages this week \u2014 start with VOR-100 (13), AXM-450 (9), AMR-090 (8).',
+    'Stellaris: draft an escalation memo for the VP if Path B is delayed by 48 hours on PMP-1027 (Vacuum Pump) at plant MYJB.',
+    'Stellaris: compare recommendation confidence (recommender_outcome P(success)) versus realized outcomes by plant for the last month.',
+    'Stellaris: propose fallback options when Path A is blocked by ZPH-220 (Zephyr Metalworks) supplier capacity constraints on MTL-1008.',
+    'Stellaris: which recommended actions have the highest rejection rates in agent-feedback-store and why?',
+    'Stellaris: create an SPM-ready decision pack for the 3 highest business-impact shortages affecting Helix Memory Systems orders.',
+    'Stellaris: highlight shortages where model confidence is low (P(success) < 0.5) and human review should be prioritized.'
   ];
 
   protected readonly plannedCapabilities: ReadonlyArray<PlannedCapability> = [
