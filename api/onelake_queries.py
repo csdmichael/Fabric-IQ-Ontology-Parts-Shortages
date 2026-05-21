@@ -1445,13 +1445,18 @@ def _active_model_version_id(client, task: str | None = None) -> str | None:
     matches. The UI usually wants the most recent active version regardless of
     task (we tag every prediction row with the version that produced it).
     """
+    # NOTE: dbo.ml_model_registry's underlying Delta table does not currently
+    # expose `trained_at` to the SQL endpoint in every deploy (column may be
+    # pruned by the first write). model_version_id is a sortable timestamp
+    # prefix like `20260521T231556Z-...`, so ordering by it descending always
+    # yields the most recently trained active version.
     if task:
         row = client.query_one(
             """
             SELECT TOP 1 model_version_id
             FROM dbo.ml_model_registry
             WHERE status = 'active' AND task = ?
-            ORDER BY trained_at DESC
+            ORDER BY model_version_id DESC
             """,
             params=(task,),
             ttl=30,
@@ -1462,7 +1467,7 @@ def _active_model_version_id(client, task: str | None = None) -> str | None:
             SELECT TOP 1 model_version_id
             FROM dbo.ml_model_registry
             WHERE status = 'active'
-            ORDER BY trained_at DESC
+            ORDER BY model_version_id DESC
             """,
             ttl=30,
         )
@@ -1470,29 +1475,58 @@ def _active_model_version_id(client, task: str | None = None) -> str | None:
 
 
 def get_model_registry(limit: int = 50) -> list[dict[str, Any]]:
-    """Latest entries from dbo.ml_model_registry, newest first."""
+    """Latest entries from dbo.ml_model_registry, newest first.
+
+    See note in ``_active_model_version_id`` about ordering by
+    ``model_version_id`` rather than ``trained_at``. ``trained_at`` is selected
+    optionally; when absent from the SQL projection the resulting `trainedAt`
+    payload field is simply ``None``.
+    """
     client = get_client()
-    rows = client.query(
-        f"""
-        SELECT TOP {int(limit)}
-            model_version_id,
-            task,
-            model_id,
-            algorithm,
-            hyperparams_json,
-            ensemble_weight,
-            artifact_path,
-            trained_at,
-            trained_rows,
-            config_version,
-            metrics_json,
-            status,
-            parent_version_id
-        FROM dbo.ml_model_registry
-        ORDER BY trained_at DESC
-        """,
-        ttl=30,
-    )
+    try:
+        rows = client.query(
+            f"""
+            SELECT TOP {int(limit)}
+                model_version_id,
+                task,
+                model_id,
+                algorithm,
+                hyperparams_json,
+                ensemble_weight,
+                artifact_path,
+                trained_at,
+                trained_rows,
+                config_version,
+                metrics_json,
+                status,
+                parent_version_id
+            FROM dbo.ml_model_registry
+            ORDER BY model_version_id DESC
+            """,
+            ttl=30,
+        )
+    except OneLakeUnavailable:
+        # Older deploys of the Delta table may not expose `trained_at` yet.
+        rows = client.query(
+            f"""
+            SELECT TOP {int(limit)}
+                model_version_id,
+                task,
+                model_id,
+                algorithm,
+                hyperparams_json,
+                ensemble_weight,
+                artifact_path,
+                trained_rows,
+                config_version,
+                metrics_json,
+                status,
+                parent_version_id
+            FROM dbo.ml_model_registry
+            ORDER BY model_version_id DESC
+            """,
+            ttl=30,
+        )
     out: list[dict[str, Any]] = []
     for r in rows:
         out.append(
@@ -1545,22 +1579,34 @@ def get_feature_importance(top_n: int = 25) -> list[dict[str, Any]]:
 
 
 def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
-    """Coefficient matrix rows for the latest active model_version_id."""
+    """Coefficient matrix rows for the latest active model_version_id.
+
+    The ``ml_coefficient_matrix`` Delta table is only created when a linear
+    model (with a ``coef_`` attribute) is trained. For tree-based ensembles
+    (e.g. RandomForest) the table never materialises, so we treat "object not
+    found" as an empty result rather than a hard failure.
+    """
     client = get_client()
     version_id = _active_model_version_id(client)
     if not version_id:
         return []
-    rows = client.query(
-        f"""
-        SELECT TOP {int(limit)}
-            model_version_id, task, feature_name, target_class, coefficient_value
-        FROM dbo.ml_coefficient_matrix
-        WHERE model_version_id = ?
-        ORDER BY ABS(coefficient_value) DESC
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
+    try:
+        rows = client.query(
+            f"""
+            SELECT TOP {int(limit)}
+                model_version_id, task, feature_name, target_class, coefficient_value
+            FROM dbo.ml_coefficient_matrix
+            WHERE model_version_id = ?
+            ORDER BY ABS(coefficient_value) DESC
+            """,
+            params=(version_id,),
+            ttl=60,
+        )
+    except OneLakeUnavailable as exc:
+        msg = str(exc)
+        if "Invalid object name" in msg or "42S02" in msg:
+            return []
+        raise
     return [
         {
             "modelVersionId": str(r.get("model_version_id") or ""),
@@ -1574,28 +1620,69 @@ def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
 
 
 def get_selected_features() -> list[dict[str, Any]]:
-    """Selected/dropped features for the latest active model_version_id."""
+    """Selected/dropped features for the latest active model_version_id.
+
+    Joins ``ml_selected_features`` with ``ml_config_feature_engineering`` (for
+    source table + transform expression + data type hint) and
+    ``ml_feature_importance`` (for per-feature importance score) so the
+    Feature Engineering admin screen can render a single catalog row per
+    feature without follow-up requests.
+    """
     client = get_client()
     version_id = _active_model_version_id(client)
     if not version_id:
         return []
     rows = client.query(
         """
-        SELECT model_version_id, task, feature_name, retained, reason
-        FROM dbo.ml_selected_features
-        WHERE model_version_id = ?
-        ORDER BY task, feature_name
+        SELECT
+            sf.model_version_id,
+            sf.task,
+            sf.feature_name,
+            sf.retained,
+            sf.reason,
+            cfe.source_table,
+            cfe.transform_expr,
+            cfe.fill_default,
+            fi.importance_score
+        FROM dbo.ml_selected_features AS sf
+        LEFT JOIN dbo.ml_config_feature_engineering AS cfe
+            ON cfe.task = sf.task AND cfe.feature_name = sf.feature_name
+        LEFT JOIN dbo.ml_feature_importance AS fi
+            ON fi.model_version_id = sf.model_version_id
+           AND fi.task = sf.task
+           AND fi.feature_name = sf.feature_name
+        WHERE sf.model_version_id = ?
+        ORDER BY sf.task, sf.feature_name
         """,
         params=(version_id,),
         ttl=60,
     )
+
+    def _infer_type(fill_default: Any, feature: str) -> str:
+        # The seed schema doesn't capture a logical type; derive a friendly
+        # label from the fill default + name heuristics so the UI table has
+        # something meaningful in its "Type" column.
+        if isinstance(fill_default, (int, float)) and fill_default == 0.0:
+            if feature.endswith(("_flag", "_bool")) or feature in {"zsoft"}:
+                return "boolean"
+            return "numeric"
+        if isinstance(fill_default, (int, float)):
+            return "numeric"
+        return "categorical"
+
     return [
         {
             "modelVersionId": str(r.get("model_version_id") or ""),
             "task": str(r.get("task") or ""),
+            "name": str(r.get("feature_name") or ""),
             "feature": str(r.get("feature_name") or ""),
             "retained": bool(r.get("retained")),
             "reason": str(r.get("reason") or ""),
+            "source": str(r.get("source_table") or ""),
+            "transformation": str(r.get("transform_expr") or ""),
+            "dataType": _infer_type(r.get("fill_default"), str(r.get("feature_name") or "")),
+            "importance": round(_to_float(r.get("importance_score", 0)), 6),
+            "model": str(r.get("task") or ""),
         }
         for r in rows
     ]
@@ -1667,12 +1754,15 @@ def get_ml_problems() -> list[dict[str, Any]]:
     per task so the UI's ``mlProblems`` view shows a single card per problem.
     """
     client = get_client()
+    # Same trained_at caveat as `_active_model_version_id` â€” the column may
+    # not be projected from the underlying Delta table, so MAX(trained_at) is
+    # omitted and we fall back to MAX(model_version_id) (a sortable timestamp
+    # prefix) as a proxy for "most recent".
     rows = client.query(
         """
         SELECT
             task,
             COUNT(*)                                AS member_count,
-            MAX(trained_at)                         AS last_trained_at,
             MAX(model_version_id)                   AS latest_version_id,
             STRING_AGG(algorithm, ' + ')            AS algos
         FROM dbo.ml_model_registry
@@ -1701,7 +1791,7 @@ def get_ml_problems() -> list[dict[str, Any]]:
                 "algorithm": str(r.get("algos") or ""),
                 "memberCount": _to_int(r.get("member_count", 0)),
                 "latestVersionId": str(r.get("latest_version_id") or ""),
-                "lastTrainedUtc": _utc_iso(r["last_trained_at"]) if r.get("last_trained_at") else None,
+                "lastTrainedUtc": None,
                 "outputs": outputs,
             }
         )
