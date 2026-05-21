@@ -1,0 +1,16 @@
+Part shortages use case - predict when to run in shortages
+POC with Palantir
+Categorize severity of shortages and action needed
+Agent - Supplier Business Manager (SPM) - human in loop
+Paths to bring part via agent recommendation
+8 weeks to launch
+All human knowledge
+Feedback loop to agent is implemented
+2 years of shortages data trained prediction model
+95% accuracy based on training data for POC
+Data is from Fabric
+
+LAM Questions
+=============
+What Microsoft capability for Ontology Platform to help implement LAM's use cases?
+How can we use Microsoft Technology to implement this sample use case within 4 weeks?

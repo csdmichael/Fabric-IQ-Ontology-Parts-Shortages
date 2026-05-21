@@ -1,0 +1,31 @@
+Source tables (20 total, all from [Data Source] SILK Prod)
+ecc.* — SAP ECC (15 tables)
+#	Table	Description
+1	ecc.zspm_shortages	Shortage records — primary input that seeds the whole pipeline
+2	ecc.mdkp	MRP run header (snapshot metadata for each planning run)
+3	ecc.mdtb	MRP run line items — supply and demand elements
+4	ecc.zmmforecast	Material forecast / planned demand
+5	ecc.marc	Material plant master — per-plant material attributes
+6	ecc.mbew	Material valuation / standard cost data
+7	ecc.ekko	Purchase order headers
+8	ecc.resb	Reservations / dependent requirements (BOM allocations)
+9	ecc.vbap	Sales order line items — downstream customer demand
+10	ecc.zsupp_code_mstr	Supplier code master (Lam-internal supplier classification)
+11	ecc.zpp_lpr_mch_head	Production order header (machine / work-center routing)
+12	ecc.zpp_lpr_mch_detl	Production order detail rows
+13	ecc.zpp_lpr_mch_item	Production order item-level data
+14	ecc.zpp_lpr_pom	Production order operations (routing steps)
+15	ecc.zpp_lpr_product	Product master metadata used by production planning
+scm.* — Supply Chain reporting (1 table)
+#	Table	Description
+16	scm.rpt_purchase_orders	Reporting view of POs with supplier comms, confirmed dates and qty — the "communications" the Triage Agent actually classifies
+mdm.* — Master Data Management (1 table)
+#	Table	Description
+17	mdm.supplier	Supplier master (names, contacts, status, identifiers)
+quality.* — Quality (1 table)
+#	Table	Description
+18	quality.rpt_nci_legacy	Non-conformance incident reports from the legacy NCR system
+eng.* — Engineering / IPLM (2 tables)
+#	Table	Description
+19	eng.zt_iplm_problem_report	Engineering problem reports — drives "sub-tier issue" routing
+20	eng.zt_iplm_part_pr	Part-to-problem-report linkage table
