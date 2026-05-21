@@ -1,0 +1,53 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "dispositionCodesTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zsupp_code_mstr"
+                    }
+                  },
+                  "Property": "zcode"
+                }
+              },
+              "queryRef": "zsupp_code_mstr.zcode",
+              "nativeQueryRef": "zsupp_code_mstr.zcode"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zsupp_code_mstr"
+                    }
+                  },
+                  "Property": "zdesc"
+                }
+              },
+              "queryRef": "zsupp_code_mstr.zdesc",
+              "nativeQueryRef": "zsupp_code_mstr.zdesc"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5089811880452562158",
+  "name": "nonConformanceOnMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5441662278953168869"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "An NCI record is reported against a specific material."
+}

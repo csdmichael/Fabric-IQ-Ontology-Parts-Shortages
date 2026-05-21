@@ -1,0 +1,31 @@
+{
+  "id": "a4df2ccd-a788-593d-aada-570fe869ec3c",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "knum",
+        "targetPropertyId": "5452527235840003557"
+      },
+      {
+        "sourceColumnName": "fcid",
+        "targetPropertyId": "3261663239222529232"
+      },
+      {
+        "sourceColumnName": "vbeln_vauf",
+        "targetPropertyId": "5193840700021224804"
+      },
+      {
+        "sourceColumnName": "configtype",
+        "targetPropertyId": "3399068496287807166"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zpp_lpr_mch_head",
+      "sourceSchema": "dbo"
+    }
+  }
+}

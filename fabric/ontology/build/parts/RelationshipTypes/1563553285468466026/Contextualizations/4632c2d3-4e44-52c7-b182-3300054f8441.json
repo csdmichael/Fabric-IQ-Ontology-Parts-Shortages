@@ -1,0 +1,26 @@
+{
+  "id": "4632c2d3-4e44-52c7-b182-3300054f8441",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "mdtb",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "dtnum",
+      "targetPropertyId": "3335061053223790097"
+    },
+    {
+      "sourceColumnName": "dtpos",
+      "targetPropertyId": "7415543316932824806"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "dtnum",
+      "targetPropertyId": "6049513626466587943"
+    }
+  ]
+}

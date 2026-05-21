@@ -1,0 +1,26 @@
+{
+  "name": "SupplierActionCode",
+  "description": "Reference list of supplier disposition / closure codes used when working a shortage (ecc.zsupp_code_mstr).",
+  "displayNameProperty": "zcode",
+  "idProperties": [
+    "zcode"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zsupp_code_mstr",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "zcode",
+      "valueType": "String",
+      "sourceColumn": "zcode",
+      "description": "Supplier disposition code (matches zspm_shortages.zdone_cd)."
+    },
+    {
+      "name": "zdesc",
+      "valueType": "String",
+      "sourceColumn": "zdesc",
+      "description": "Description of the disposition code."
+    }
+  ]
+}

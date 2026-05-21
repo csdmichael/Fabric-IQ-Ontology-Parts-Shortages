@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "4265966645350261548",
+  "name": "aboutMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8317321629997519520"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A part / problem-report link describes the affected material."
+}

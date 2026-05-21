@@ -1,0 +1,27 @@
+{
+  "id": "d704fed0-5fae-5ff3-ab57-582d5ee7f1c1",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "5429825473370013747"
+      },
+      {
+        "sourceColumnName": "bwkey",
+        "targetPropertyId": "1420221047331505906"
+      },
+      {
+        "sourceColumnName": "lbkum",
+        "targetPropertyId": "2654904515047048975"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "mbew",
+      "sourceSchema": "dbo"
+    }
+  }
+}

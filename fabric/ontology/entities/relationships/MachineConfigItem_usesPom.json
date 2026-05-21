@@ -1,0 +1,33 @@
+{
+  "name": "usesPom",
+  "description": "A configuration item consumes a Production Operation Module.",
+  "source": {
+    "entity": "MachineConfigItem"
+  },
+  "target": {
+    "entity": "ProductionOperationModule"
+  },
+  "contextualization": {
+    "sourceTableName": "zpp_lpr_mch_item",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      },
+      {
+        "sourceColumn": "parentknum",
+        "targetProperty": "parentknum"
+      },
+      {
+        "sourceColumn": "ben",
+        "targetProperty": "ben"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "pom",
+        "targetProperty": "pom"
+      }
+    ]
+  }
+}

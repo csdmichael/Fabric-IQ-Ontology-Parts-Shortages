@@ -1,0 +1,20 @@
+{
+  "name": "PurchaseOrderHeader",
+  "description": "Header record of a purchase order placed with a supplier (SAP EKKO).",
+  "displayNameProperty": "ebeln",
+  "idProperties": [
+    "ebeln"
+  ],
+  "dataBinding": {
+    "sourceTableName": "ekko",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "ebeln",
+      "valueType": "String",
+      "sourceColumn": "ebeln",
+      "description": "Purchasing document number (primary key)."
+    }
+  ]
+}

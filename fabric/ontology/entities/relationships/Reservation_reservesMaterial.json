@@ -1,0 +1,29 @@
+{
+  "name": "reservesMaterial",
+  "description": "A reservation reserves a quantity of a specific material.",
+  "source": {
+    "entity": "Reservation"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "resb",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "rsnum",
+        "targetProperty": "rsnum"
+      },
+      {
+        "sourceColumn": "rspos",
+        "targetProperty": "rspos"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

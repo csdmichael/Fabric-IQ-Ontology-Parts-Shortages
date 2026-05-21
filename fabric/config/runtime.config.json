@@ -37,7 +37,7 @@
   },
   "agent": {
     "name": "SupplierBusinessManagerAgent",
-    "feedbackTable": "ecc.zspm_shortages_feedback",
+    "feedbackTable": "ecc.zspm_shortages",
     "maxDailyRecommendations": 300,
     "humanApprovalRequired": true
   },

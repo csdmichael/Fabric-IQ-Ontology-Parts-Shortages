@@ -1,45 +1,123 @@
-# Fabric IQ Ontology
+# Fabric IQ Business Ontology
 
-## Purpose
-The ontology adds business meaning to disconnected operational tables so the AI agent reasons with domain context, not only raw columns.
+The `on_part_shortages` ontology is the business knowledge graph for the Part Shortages domain. It is built directly from the 20 customer-provided source tables loaded into the `lh_part_shortages` lakehouse.
 
-## Core Entities
-- Material
-- Supplier
-- Plant
-- ProductionOrder
-- ShortageEvent
-- RecommendationPath
-- FeedbackEvent
-- AgentExecution
-- SemanticMeasure
-
-## Key Relationships
-- `belongsToPlant`
-- `providedBySupplier`
-- `drivesShortageRisk`
-- `hasRecommendationPath`
-- `approvedBySPM`
-- `relatesToShortage`
-- `generatedByAgent`
-- `usesSemanticModel`
-
-## Key Metrics
-- `shortageProbability`
-- `severityBand`
-- `confidenceScore`
-- `feedbackOutcome`
-- `agentTraceId`
-- `foundryProjectEndpoint`
-- `privateEndpointRequired`
-- `managedIdentityAuth`
-
-## Ontology Artifact
+- Item type: Microsoft Fabric Ontology (preview)
+- Namespace: `usertypes` (Custom)
+- Lakehouse: `lh_part_shortages` (schema `dbo`)
 - File: `fabric/ontology/fabric_iq_ontology.ttl`
+- Source-of-truth JSON: `fabric/ontology/entities/`
+- Rebuild: `python scripts/build_ontology_artifacts.py`
 
-## How Agent Uses Ontology
-1. Resolve data entities across source schemas.
-2. Map shortage event to impacted production context.
-3. Recommend path based on severity and policy constraints.
-4. Accept SPM feedback and record outcome.
-5. Retrain model with ontology-aware features.
+## Ontology graph
+
+```mermaid
+flowchart LR
+  subgraph Procurement["Procurement"]
+    PurchaseOrderHeader["Purchase Order<br/><small>ekko</small>"]
+    PurchaseOrderLine["Purchase Order Line<br/><small>rpt_purchase_orders</small>"]
+    Supplier["Supplier<br/><small>supplier</small>"]
+    SupplierActionCode["Supplier Action Code<br/><small>zsupp_code_mstr</small>"]
+  end
+  subgraph Material["Material"]
+    MaterialPlant["Material @ Plant<br/><small>marc</small>"]
+    MaterialValuation["Material Valuation<br/><small>mbew</small>"]
+    DemandForecast["Demand Forecast<br/><small>zmmforecast</small>"]
+  end
+  subgraph Planning["Planning"]
+    MrpHeader["MRP Header<br/><small>mdkp</small>"]
+    MrpElement["MRP Element<br/><small>mdtb</small>"]
+    Reservation["Reservation<br/><small>resb</small>"]
+  end
+  subgraph Sales["Sales"]
+    SalesOrderItem["Sales Order Line<br/><small>vbap</small>"]
+  end
+  subgraph Configuration["Configuration"]
+    MachineConfigHeader["Machine Config Header<br/><small>zpp_lpr_mch_head</small>"]
+    MachineConfigItem["Machine Config Item<br/><small>zpp_lpr_mch_item</small>"]
+    MachineConfigDetail["Machine Config Milestone<br/><small>zpp_lpr_mch_detl</small>"]
+    Product["Product<br/><small>zpp_lpr_product</small>"]
+    ProductionOperationModule["POM<br/><small>zpp_lpr_pom</small>"]
+  end
+  subgraph Shortage["Shortage"]
+    ShortageEvent["Shortage Event<br/><small>zspm_shortages</small>"]
+  end
+  subgraph Quality["Quality"]
+    NonConformanceRecord["Non-Conformance<br/><small>rpt_nci_legacy</small>"]
+    ProblemReport["Problem Report<br/><small>zt_iplm_problem_report</small>"]
+    PartProblemReportLink["Part ↔ Problem Report<br/><small>zt_iplm_part_pr</small>"]
+  end
+  ShortageEvent -- forMaterial --> MaterialPlant
+  ShortageEvent -- fromSupplier --> Supplier
+  ShortageEvent -- againstPurchaseOrder --> PurchaseOrderHeader
+  ShortageEvent -- forSalesOrderItem --> SalesOrderItem
+  ShortageEvent -- againstMachineConfig --> MachineConfigHeader
+  ShortageEvent -- classifiedAs --> SupplierActionCode
+  MaterialPlant -- hasValuation --> MaterialValuation
+  MaterialPlant -- hasForecast --> DemandForecast
+  MrpElement -- belongsToMrpHeader --> MrpHeader
+  MrpHeader -- plansMaterial --> MaterialPlant
+  MrpElement -- triggersPurchaseOrder --> PurchaseOrderHeader
+  Reservation -- reservesMaterial --> MaterialPlant
+  MachineConfigHeader -- configuresSalesOrder --> SalesOrderItem
+  MachineConfigItem -- partOfConfig --> MachineConfigHeader
+  MachineConfigItem -- forProduct --> Product
+  MachineConfigItem -- usesPom --> ProductionOperationModule
+  MachineConfigDetail -- milestoneOfConfig --> MachineConfigHeader
+  PartProblemReportLink -- aboutMaterial --> MaterialPlant
+  PartProblemReportLink -- reportsProblem --> ProblemReport
+  NonConformanceRecord -- nonConformanceOnMaterial --> MaterialPlant
+  PurchaseOrderLine -- purchaseLineOfHeader --> PurchaseOrderHeader
+```
+
+## Entities
+
+| Entity | Source table | Identifier | Domain | Description |
+| --- | --- | --- | --- | --- |
+| `PurchaseOrderHeader` | `ekko` | `ebeln` | Procurement | Header record of a purchase order placed with a supplier (SAP EKKO). |
+| `PurchaseOrderLine` | `rpt_purchase_orders` | `po_number`, `po_line` | Procurement | Reporting line of an open or recently created purchase order (rpt_purchase_orders). |
+| `Supplier` | `supplier` | `supplier_code` | Procurement | Master record for a supplier, including SCM and commodity ownership (mdm.supplier). |
+| `SupplierActionCode` | `zsupp_code_mstr` | `zcode` | Procurement | Reference list of supplier disposition / closure codes used when working a shortage (ecc.zsupp_code_mstr). |
+| `MaterialPlant` | `marc` | `matnr` | Material | Material master at a plant: safety stock, reorder point, max stock and purchasing group (SAP MARC). Identified by material number for the customer data scope (one plant per material in the active dataset). |
+| `MaterialValuation` | `mbew` | `matnr` | Material | Per-valuation-area inventory accounting record for a material (SAP MBEW). Identified by material number for the customer data scope (one valuation row per material in the active dataset). |
+| `DemandForecast` | `zmmforecast` | `matnr` | Material | Forecast of consumption per material (ecc.zmmforecast). Identified by material number for the customer data scope. |
+| `MrpHeader` | `mdkp` | `dtnum` | Planning | Header of an MRP planning document for a material at a plant (SAP MDKP). |
+| `MrpElement` | `mdtb` | `dtnum`, `dtpos` | Planning | Line item of an MRP document representing a supply or demand element (SAP MDTB). |
+| `Reservation` | `resb` | `rsnum`, `rspos` | Planning | Material reservation tied to a production order or planned order (SAP RESB). |
+| `SalesOrderItem` | `vbap` | `vbeln` | Sales | Sales document line item representing a customer commitment (SAP VBAP). Identified by sales document number for the customer data scope (one line per sales document in the active dataset). |
+| `MachineConfigHeader` | `zpp_lpr_mch_head` | `knum` | Configuration | Header of an LPR machine configuration aligned to a sales order (ecc.zpp_lpr_mch_head). |
+| `MachineConfigItem` | `zpp_lpr_mch_item` | `knum`, `parentknum`, `ben` | Configuration | Component / part inside a machine configuration tree (ecc.zpp_lpr_mch_item). |
+| `MachineConfigDetail` | `zpp_lpr_mch_detl` | `knum`, `milestone` | Configuration | Milestone / detail row attached to a machine configuration (ecc.zpp_lpr_mch_detl). |
+| `Product` | `zpp_lpr_product` | `product` | Configuration | Product master record consumed by machine configurations (ecc.zpp_lpr_product). |
+| `ProductionOperationModule` | `zpp_lpr_pom` | `pom` | Configuration | Production Operation Module referenced by configuration items (ecc.zpp_lpr_pom). |
+| `ShortageEvent` | `zspm_shortages` | `zshortno` | Shortage | A confirmed or predicted part shortage, with all linkage to the upstream PO/MRP/sales/config records (ecc.zspm_shortages). |
+| `NonConformanceRecord` | `rpt_nci_legacy` | `iqms_id` | Quality | Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy). |
+| `ProblemReport` | `zt_iplm_problem_report` | `name` | Quality | Engineering problem report record (eng.zt_iplm_problem_report). |
+| `PartProblemReportLink` | `zt_iplm_part_pr` | `part_name`, `pr_name` | Quality | Link table between a part and an engineering problem report (eng.zt_iplm_part_pr). |
+
+## Relationships
+
+| Relationship | From | To | Join (source → target) | Materialised via |
+| --- | --- | --- | --- | --- |
+| `forMaterial` | `ShortageEvent` | `MaterialPlant` | `zshortno` → `matnr` | `zspm_shortages` |
+| `fromSupplier` | `ShortageEvent` | `Supplier` | `zshortno` → `supplier_code` | `zspm_shortages` |
+| `againstPurchaseOrder` | `ShortageEvent` | `PurchaseOrderHeader` | `zshortno` → `ebeln` | `zspm_shortages` |
+| `forSalesOrderItem` | `ShortageEvent` | `SalesOrderItem` | `zshortno` → `vbeln` | `zspm_shortages` |
+| `againstMachineConfig` | `ShortageEvent` | `MachineConfigHeader` | `zshortno` → `knum` | `zspm_shortages` |
+| `classifiedAs` | `ShortageEvent` | `SupplierActionCode` | `zshortno` → `zcode` | `zspm_shortages` |
+| `hasValuation` | `MaterialPlant` | `MaterialValuation` | `matnr` → `matnr` | `mbew` |
+| `hasForecast` | `MaterialPlant` | `DemandForecast` | `matnr` → `matnr` | `zmmforecast` |
+| `belongsToMrpHeader` | `MrpElement` | `MrpHeader` | `dtnum` → `dtnum` | `mdtb` |
+| `plansMaterial` | `MrpHeader` | `MaterialPlant` | `dtnum` → `matnr` | `mdkp` |
+| `triggersPurchaseOrder` | `MrpElement` | `PurchaseOrderHeader` | `dtnum` → `ebeln` | `mdtb` |
+| `reservesMaterial` | `Reservation` | `MaterialPlant` | `rsnum` → `matnr` | `resb` |
+| `configuresSalesOrder` | `MachineConfigHeader` | `SalesOrderItem` | `knum` → `vbeln` | `zpp_lpr_mch_head` |
+| `partOfConfig` | `MachineConfigItem` | `MachineConfigHeader` | `knum` → `knum` | `zpp_lpr_mch_item` |
+| `forProduct` | `MachineConfigItem` | `Product` | `knum` → `product` | `zpp_lpr_mch_item` |
+| `usesPom` | `MachineConfigItem` | `ProductionOperationModule` | `knum` → `pom` | `zpp_lpr_mch_item` |
+| `milestoneOfConfig` | `MachineConfigDetail` | `MachineConfigHeader` | `knum` → `knum` | `zpp_lpr_mch_detl` |
+| `aboutMaterial` | `PartProblemReportLink` | `MaterialPlant` | `part_name` → `matnr` | `zt_iplm_part_pr` |
+| `reportsProblem` | `PartProblemReportLink` | `ProblemReport` | `part_name` → `name` | `zt_iplm_part_pr` |
+| `nonConformanceOnMaterial` | `NonConformanceRecord` | `MaterialPlant` | `iqms_id` → `matnr` | `rpt_nci_legacy` |
+| `purchaseLineOfHeader` | `PurchaseOrderLine` | `PurchaseOrderHeader` | `po_number` → `ebeln` | `rpt_purchase_orders` |
+

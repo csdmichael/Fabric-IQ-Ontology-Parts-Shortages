@@ -1,0 +1,137 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "purchaseOrderAgingTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "po_number"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.po_number",
+              "nativeQueryRef": "rpt_purchase_orders.po_number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "po_line"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.po_line",
+              "nativeQueryRef": "rpt_purchase_orders.po_line"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "buyer_group"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.buyer_group",
+              "nativeQueryRef": "rpt_purchase_orders.buyer_group"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "buyer_group_name"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.buyer_group_name",
+              "nativeQueryRef": "rpt_purchase_orders.buyer_group_name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "po_final_create_date"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.po_final_create_date",
+              "nativeQueryRef": "rpt_purchase_orders.po_final_create_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "po_line_creation_date"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.po_line_creation_date",
+              "nativeQueryRef": "rpt_purchase_orders.po_line_creation_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "open_qty"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.open_qty",
+              "nativeQueryRef": "rpt_purchase_orders.open_qty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_purchase_orders"
+                    }
+                  },
+                  "Property": "loekz"
+                }
+              },
+              "queryRef": "rpt_purchase_orders.loekz",
+              "nativeQueryRef": "rpt_purchase_orders.loekz"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

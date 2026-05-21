@@ -1,0 +1,63 @@
+{
+  "name": "PurchaseOrderLine",
+  "description": "Reporting line of an open or recently created purchase order (rpt_purchase_orders).",
+  "displayNameProperty": "po_number",
+  "idProperties": [
+    "po_number",
+    "po_line"
+  ],
+  "dataBinding": {
+    "sourceTableName": "rpt_purchase_orders",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "po_number",
+      "valueType": "String",
+      "sourceColumn": "po_number",
+      "description": "Purchase order number (matches PurchaseOrderHeader.ebeln)."
+    },
+    {
+      "name": "po_line",
+      "valueType": "String",
+      "sourceColumn": "po_line",
+      "description": "Purchase order line item."
+    },
+    {
+      "name": "po_final_create_date",
+      "valueType": "DateTime",
+      "sourceColumn": "po_final_create_date",
+      "description": "Date the PO was finalised."
+    },
+    {
+      "name": "po_line_creation_date",
+      "valueType": "DateTime",
+      "sourceColumn": "po_line_creation_date",
+      "description": "Date the PO line was created."
+    },
+    {
+      "name": "buyer_group",
+      "valueType": "String",
+      "sourceColumn": "buyer_group",
+      "description": "Buyer group / purchasing group code."
+    },
+    {
+      "name": "buyer_group_name",
+      "valueType": "String",
+      "sourceColumn": "buyer_group_name",
+      "description": "Human-readable buyer group name."
+    },
+    {
+      "name": "loekz",
+      "valueType": "String",
+      "sourceColumn": "loekz",
+      "description": "Deletion indicator flag from SAP."
+    },
+    {
+      "name": "open_qty",
+      "valueType": "Double",
+      "sourceColumn": "open_qty",
+      "description": "Remaining open quantity on the PO line."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "DemandForecast",
+  "description": "Forecast of consumption per material (ecc.zmmforecast). Identified by material number for the customer data scope.",
+  "displayNameProperty": "matnr",
+  "idProperties": [
+    "matnr"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zmmforecast",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number."
+    },
+    {
+      "name": "werks",
+      "valueType": "String",
+      "sourceColumn": "werks",
+      "description": "Plant code."
+    },
+    {
+      "name": "cons",
+      "valueType": "Double",
+      "sourceColumn": "cons",
+      "description": "Forecast consumption quantity."
+    },
+    {
+      "name": "eisbe",
+      "valueType": "Double",
+      "sourceColumn": "eisbe",
+      "description": "Forecast safety stock target."
+    }
+  ]
+}

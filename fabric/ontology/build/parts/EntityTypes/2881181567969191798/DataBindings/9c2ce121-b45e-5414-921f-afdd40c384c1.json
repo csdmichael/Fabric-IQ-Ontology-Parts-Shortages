@@ -1,0 +1,31 @@
+{
+  "id": "9c2ce121-b45e-5414-921f-afdd40c384c1",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "5483976371801793469"
+      },
+      {
+        "sourceColumnName": "werks",
+        "targetPropertyId": "2617579180726446307"
+      },
+      {
+        "sourceColumnName": "cons",
+        "targetPropertyId": "1066732865688234051"
+      },
+      {
+        "sourceColumnName": "eisbe",
+        "targetPropertyId": "1135218737166581558"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zmmforecast",
+      "sourceSchema": "dbo"
+    }
+  }
+}

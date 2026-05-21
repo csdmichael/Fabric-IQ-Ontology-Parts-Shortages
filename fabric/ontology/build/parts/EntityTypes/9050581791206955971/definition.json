@@ -1,0 +1,37 @@
+{
+  "id": "9050581791206955971",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "SalesOrderItem",
+  "entityIdParts": [
+    "3710439122189252110"
+  ],
+  "displayNamePropertyId": "3710439122189252110",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "8727064068075831034",
+      "name": "pstyv",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3710439122189252110",
+      "name": "vbeln",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3638157040187717615",
+      "name": "posnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Sales document line item representing a customer commitment (SAP VBAP). Identified by sales document number for the customer data scope (one line per sales document in the active dataset)."
+}

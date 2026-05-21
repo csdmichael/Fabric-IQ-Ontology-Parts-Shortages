@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "9171852750780663144",
+  "name": "againstPurchaseOrder",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "1286739971328898711"
+  },
+  "description": "A shortage event is linked to the open purchase order driving the expected supply."
+}

@@ -1,0 +1,25 @@
+{
+  "name": "hasValuation",
+  "description": "A material at a plant has an associated valuation record per valuation area.",
+  "source": {
+    "entity": "MaterialPlant"
+  },
+  "target": {
+    "entity": "MaterialValuation"
+  },
+  "contextualization": {
+    "sourceTableName": "mbew",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

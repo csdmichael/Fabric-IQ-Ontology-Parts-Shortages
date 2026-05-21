@@ -1,0 +1,32 @@
+{
+  "name": "MaterialValuation",
+  "description": "Per-valuation-area inventory accounting record for a material (SAP MBEW). Identified by material number for the customer data scope (one valuation row per material in the active dataset).",
+  "displayNameProperty": "matnr",
+  "idProperties": [
+    "matnr"
+  ],
+  "dataBinding": {
+    "sourceTableName": "mbew",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number."
+    },
+    {
+      "name": "bwkey",
+      "valueType": "String",
+      "sourceColumn": "bwkey",
+      "description": "Valuation area code (typically the plant)."
+    },
+    {
+      "name": "lbkum",
+      "valueType": "Double",
+      "sourceColumn": "lbkum",
+      "description": "Total valuated stock quantity."
+    }
+  ]
+}

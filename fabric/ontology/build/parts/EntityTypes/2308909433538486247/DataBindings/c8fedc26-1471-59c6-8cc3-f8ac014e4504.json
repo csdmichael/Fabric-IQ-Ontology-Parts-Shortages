@@ -4,30 +4,42 @@
     "dataBindingType": "NonTimeSeries",
     "propertyBindings": [
       {
-        "sourceColumnName": "supplier_id",
-        "targetPropertyId": "7181818283675375752"
+        "sourceColumnName": "supplier_code",
+        "targetPropertyId": "7377215557088763263"
       },
       {
-        "sourceColumnName": "supplier_name",
-        "targetPropertyId": "2132474131449563677"
+        "sourceColumnName": "supplier_business_mgr_text",
+        "targetPropertyId": "1024775538160014686"
       },
       {
-        "sourceColumnName": "risk_tier",
-        "targetPropertyId": "8079952646757920640"
+        "sourceColumnName": "sqad_grp_lead_text",
+        "targetPropertyId": "7282935706072776246"
       },
       {
-        "sourceColumnName": "preferred_flag",
-        "targetPropertyId": "47125381914871291"
+        "sourceColumnName": "commodity_head_text",
+        "targetPropertyId": "5136805919800031176"
       },
       {
-        "sourceColumnName": "lead_time_days",
-        "targetPropertyId": "8660270727771428870"
+        "sourceColumnName": "commodity_sub_head_text",
+        "targetPropertyId": "4246468346625832200"
+      },
+      {
+        "sourceColumnName": "scm_lead_text",
+        "targetPropertyId": "5642716880762718922"
+      },
+      {
+        "sourceColumnName": "strat_commodity_mgr_text",
+        "targetPropertyId": "9099076576306338465"
+      },
+      {
+        "sourceColumnName": "supplier_engnr_text",
+        "targetPropertyId": "1071815399504554601"
       }
     ],
     "sourceTableProperties": {
       "sourceType": "LakehouseTable",
       "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
       "sourceTableName": "supplier",
       "sourceSchema": "dbo"
     }

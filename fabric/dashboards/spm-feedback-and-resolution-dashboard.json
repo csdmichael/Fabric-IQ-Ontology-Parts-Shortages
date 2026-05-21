@@ -1,6 +1,6 @@
 {
   "displayName": "SPM Feedback and Resolution Dashboard",
-  "description": "Tracks SPM approvals, resolution outcomes, and feedback loop health.",
+  "description": "Tracks SPM supply-path commentary, disposition codes, NCI and engineering problem-report linkage for shortages \u2014 built on the customer-provided tables only.",
   "semanticModel": "sm_part_shortages",
   "primaryTopic": "recentFeedback",
   "linkedReports": [
@@ -8,21 +8,48 @@
   ],
   "visualContracts": [
     {
-      "title": "Approved Path Distribution",
+      "title": "Disposition Code Mix",
       "chartType": "donut",
       "topic": "recentFeedback",
-      "category": "approvedPath",
-      "value": "count"
+      "table": "zspm_shortages",
+      "category": "zdone_cd",
+      "value": "Total Shortages"
+    },
+    {
+      "title": "Supply Path Mix (zsupway)",
+      "chartType": "donut",
+      "topic": "recentFeedback",
+      "table": "zspm_shortages",
+      "category": "zsupway",
+      "value": "Total Shortages"
+    },
+    {
+      "title": "Open Non-Conformances",
+      "chartType": "card",
+      "topic": "recentFeedback",
+      "table": "rpt_nci_legacy",
+      "measure": "Open Non-Conformances"
+    },
+    {
+      "title": "Problem Reports by State",
+      "chartType": "bar",
+      "topic": "recentFeedback",
+      "table": "zt_iplm_problem_report",
+      "x": "state",
+      "y": "Total Problem Reports"
     },
     {
       "title": "Feedback by Part",
       "chartType": "table",
       "topic": "recentFeedback",
+      "table": "zspm_shortages",
       "columns": [
-        "partNumber",
-        "approvedPath",
-        "approvedBy",
-        "approvedAtUtc"
+        "matnr",
+        "lifnr",
+        "ztype",
+        "zsupway",
+        "zdone_cd",
+        "sbm_comments"
       ]
     }
   ],

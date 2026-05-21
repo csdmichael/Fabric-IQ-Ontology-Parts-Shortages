@@ -1,0 +1,25 @@
+{
+  "name": "classifiedAs",
+  "description": "A shortage event carries a disposition / closure code from the action-code reference.",
+  "source": {
+    "entity": "ShortageEvent"
+  },
+  "target": {
+    "entity": "SupplierActionCode"
+  },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "zshortno",
+        "targetProperty": "zshortno"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "zdone_cd",
+        "targetProperty": "zcode"
+      }
+    ]
+  }
+}

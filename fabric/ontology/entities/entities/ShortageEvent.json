@@ -1,26 +1,320 @@
 {
   "name": "ShortageEvent",
-  "description": "A predicted or detected shortage instance for a (material, supplier, plant) on a specific date, with severity, probability, and a recommended clearing path.",
-  "displayNameProperty": "shortage_id",
-  "idProperties": ["shortage_id"],
+  "description": "A confirmed or predicted part shortage, with all linkage to the upstream PO/MRP/sales/config records (ecc.zspm_shortages).",
+  "displayNameProperty": "zshortno",
+  "idProperties": [
+    "zshortno"
+  ],
   "dataBinding": {
     "sourceTableName": "zspm_shortages",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [
-    { "name": "shortage_id",          "valueType": "String",   "sourceColumn": "shortage_id" },
-    { "name": "event_date",           "valueType": "DateTime", "sourceColumn": "event_date" },
-    { "name": "material_id",          "valueType": "String",   "sourceColumn": "material_id" },
-    { "name": "supplier_id",          "valueType": "String",   "sourceColumn": "supplier_id" },
-    { "name": "plant",                "valueType": "String",   "sourceColumn": "plant" },
-    { "name": "demand_qty",           "valueType": "BigInt",   "sourceColumn": "demand_qty" },
-    { "name": "onhand_qty",           "valueType": "BigInt",   "sourceColumn": "onhand_qty" },
-    { "name": "lead_time_days",       "valueType": "BigInt",   "sourceColumn": "lead_time_days" },
-    { "name": "quality_risk_score",   "valueType": "BigInt",   "sourceColumn": "quality_risk_score" },
-    { "name": "logistics_risk_score", "valueType": "BigInt",   "sourceColumn": "logistics_risk_score" },
-    { "name": "shortage_probability", "valueType": "Double",   "sourceColumn": "shortage_probability" },
-    { "name": "severity",             "valueType": "String",   "sourceColumn": "severity" },
-    { "name": "recommended_path",     "valueType": "String",   "sourceColumn": "recommended_path" },
-    { "name": "is_shortage",          "valueType": "Boolean",  "sourceColumn": "is_shortage" }
+    {
+      "name": "zshortno",
+      "valueType": "String",
+      "sourceColumn": "zshortno",
+      "description": "Shortage tracking number (primary key)."
+    },
+    {
+      "name": "zmgrcd",
+      "valueType": "String",
+      "sourceColumn": "zmgrcd",
+      "description": "Manager code that owns the shortage."
+    },
+    {
+      "name": "ekgrp",
+      "valueType": "String",
+      "sourceColumn": "ekgrp",
+      "description": "Purchasing group involved."
+    },
+    {
+      "name": "eknam",
+      "valueType": "String",
+      "sourceColumn": "eknam",
+      "description": "Purchasing group display name."
+    },
+    {
+      "name": "invoh_flag",
+      "valueType": "String",
+      "sourceColumn": "invoh_flag",
+      "description": "Inventory-on-hand indicator."
+    },
+    {
+      "name": "mrbqoh",
+      "valueType": "Double",
+      "sourceColumn": "mrbqoh",
+      "description": "MRB on-hand quantity."
+    },
+    {
+      "name": "fcid",
+      "valueType": "String",
+      "sourceColumn": "fcid",
+      "description": "Final configuration identifier impacted."
+    },
+    {
+      "name": "sernr",
+      "valueType": "String",
+      "sourceColumn": "sernr",
+      "description": "Serial number impacted."
+    },
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number affected."
+    },
+    {
+      "name": "maktx",
+      "valueType": "String",
+      "sourceColumn": "maktx",
+      "description": "Material short text."
+    },
+    {
+      "name": "name1",
+      "valueType": "String",
+      "sourceColumn": "name1",
+      "description": "Supplier or customer name snapshot."
+    },
+    {
+      "name": "plifz",
+      "valueType": "Double",
+      "sourceColumn": "plifz",
+      "description": "Planned delivery time in days."
+    },
+    {
+      "name": "shrt_qty",
+      "valueType": "Double",
+      "sourceColumn": "shrt_qty",
+      "description": "Quantity short."
+    },
+    {
+      "name": "zsoft",
+      "valueType": "String",
+      "sourceColumn": "zsoft",
+      "description": "Soft-shortage flag."
+    },
+    {
+      "name": "zhtfg",
+      "valueType": "String",
+      "sourceColumn": "zhtfg",
+      "description": "Hard-fail flag."
+    },
+    {
+      "name": "ebeln",
+      "valueType": "String",
+      "sourceColumn": "ebeln",
+      "description": "Linked purchase order number."
+    },
+    {
+      "name": "ebelp",
+      "valueType": "String",
+      "sourceColumn": "ebelp",
+      "description": "Linked purchase order line."
+    },
+    {
+      "name": "etenr",
+      "valueType": "String",
+      "sourceColumn": "etenr",
+      "description": "Schedule line counter."
+    },
+    {
+      "name": "poqty",
+      "valueType": "Double",
+      "sourceColumn": "poqty",
+      "description": "PO confirmed quantity."
+    },
+    {
+      "name": "short_notes",
+      "valueType": "String",
+      "sourceColumn": "short_notes",
+      "description": "Operator notes on the shortage."
+    },
+    {
+      "name": "sbm_comments",
+      "valueType": "String",
+      "sourceColumn": "sbm_comments",
+      "description": "SBM (Supplier Business Manager) commentary."
+    },
+    {
+      "name": "zneed_dt",
+      "valueType": "DateTime",
+      "sourceColumn": "zneed_dt",
+      "description": "Date material is needed."
+    },
+    {
+      "name": "zmudt",
+      "valueType": "DateTime",
+      "sourceColumn": "zmudt",
+      "description": "Last modification date."
+    },
+    {
+      "name": "eindt",
+      "valueType": "DateTime",
+      "sourceColumn": "eindt",
+      "description": "Expected delivery date."
+    },
+    {
+      "name": "zsupway",
+      "valueType": "String",
+      "sourceColumn": "zsupway",
+      "description": "Supply path / mitigation code."
+    },
+    {
+      "name": "gap",
+      "valueType": "Double",
+      "sourceColumn": "gap",
+      "description": "Net supply/demand gap."
+    },
+    {
+      "name": "zdone_cd",
+      "valueType": "String",
+      "sourceColumn": "zdone_cd",
+      "description": "Disposition / closure code (joins SupplierActionCode.zcode)."
+    },
+    {
+      "name": "supkz",
+      "valueType": "String",
+      "sourceColumn": "supkz",
+      "description": "Supplier confirmation status."
+    },
+    {
+      "name": "mfg_cmmt_dt",
+      "valueType": "DateTime",
+      "sourceColumn": "mfg_cmmt_dt",
+      "description": "Manufacturing committed date."
+    },
+    {
+      "name": "werks",
+      "valueType": "String",
+      "sourceColumn": "werks",
+      "description": "Plant where the shortage was recorded."
+    },
+    {
+      "name": "majmod_dsnam",
+      "valueType": "String",
+      "sourceColumn": "majmod_dsnam",
+      "description": "Major model design name."
+    },
+    {
+      "name": "customer",
+      "valueType": "String",
+      "sourceColumn": "customer",
+      "description": "Impacted customer."
+    },
+    {
+      "name": "zerfg",
+      "valueType": "String",
+      "sourceColumn": "zerfg",
+      "description": "Engineering-review flag."
+    },
+    {
+      "name": "vbeln",
+      "valueType": "String",
+      "sourceColumn": "vbeln",
+      "description": "Linked sales document number."
+    },
+    {
+      "name": "ztype",
+      "valueType": "String",
+      "sourceColumn": "ztype",
+      "description": "Severity classification (e.g., BLACK, BRICKRED)."
+    },
+    {
+      "name": "lifnr",
+      "valueType": "String",
+      "sourceColumn": "lifnr",
+      "description": "Supplier code responsible (joins Supplier.supplier_code)."
+    },
+    {
+      "name": "posnr",
+      "valueType": "String",
+      "sourceColumn": "posnr",
+      "description": "Linked sales document line."
+    },
+    {
+      "name": "vornr",
+      "valueType": "String",
+      "sourceColumn": "vornr",
+      "description": "Operation number."
+    },
+    {
+      "name": "tsd",
+      "valueType": "String",
+      "sourceColumn": "tsd",
+      "description": "Target ship date (raw)."
+    },
+    {
+      "name": "sobsl",
+      "valueType": "String",
+      "sourceColumn": "sobsl",
+      "description": "Special procurement type."
+    },
+    {
+      "name": "delkz",
+      "valueType": "String",
+      "sourceColumn": "delkz",
+      "description": "MRP element category."
+    },
+    {
+      "name": "delnr",
+      "valueType": "String",
+      "sourceColumn": "delnr",
+      "description": "Source document number."
+    },
+    {
+      "name": "delps",
+      "valueType": "String",
+      "sourceColumn": "delps",
+      "description": "Source document line."
+    },
+    {
+      "name": "shortdate",
+      "valueType": "DateTime",
+      "sourceColumn": "shortdate",
+      "description": "Date the shortage was logged."
+    },
+    {
+      "name": "pmatnr",
+      "valueType": "String",
+      "sourceColumn": "pmatnr",
+      "description": "Parent material number."
+    },
+    {
+      "name": "majmod",
+      "valueType": "String",
+      "sourceColumn": "majmod",
+      "description": "Major model identifier."
+    },
+    {
+      "name": "majmod_code",
+      "valueType": "String",
+      "sourceColumn": "majmod_code",
+      "description": "Major model code."
+    },
+    {
+      "name": "sup_qty",
+      "valueType": "Double",
+      "sourceColumn": "sup_qty",
+      "description": "Supplier-committed quantity."
+    },
+    {
+      "name": "menge",
+      "valueType": "Double",
+      "sourceColumn": "menge",
+      "description": "Quantity unit baseline."
+    },
+    {
+      "name": "seqrel",
+      "valueType": "String",
+      "sourceColumn": "seqrel",
+      "description": "Sequence release indicator."
+    },
+    {
+      "name": "knum",
+      "valueType": "String",
+      "sourceColumn": "knum",
+      "description": "Linked machine configuration number."
+    }
   ]
 }

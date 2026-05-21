@@ -1,0 +1,25 @@
+{
+  "name": "plansMaterial",
+  "description": "An MRP header plans a specific material at a specific plant.",
+  "source": {
+    "entity": "MrpHeader"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "mdkp",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "dtnum",
+        "targetProperty": "dtnum"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

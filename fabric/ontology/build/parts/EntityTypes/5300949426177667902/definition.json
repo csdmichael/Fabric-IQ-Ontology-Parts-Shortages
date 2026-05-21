@@ -1,0 +1,73 @@
+{
+  "id": "5300949426177667902",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Reservation",
+  "entityIdParts": [
+    "9107962286082798224",
+    "5501707924874650964"
+  ],
+  "displayNamePropertyId": "9107962286082798224",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "6460236848930073948",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "789805262459712115",
+      "name": "aufnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4991851521484703848",
+      "name": "plnum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9107962286082798224",
+      "name": "rsnum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5501707924874650964",
+      "name": "rspos",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8431704957460312311",
+      "name": "lgort",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3891644992996791829",
+      "name": "bdart",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6531383039406054284",
+      "name": "wempf",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Material reservation tied to a production order or planned order (SAP RESB)."
+}

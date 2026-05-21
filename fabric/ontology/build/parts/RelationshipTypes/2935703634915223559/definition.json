@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "2935703634915223559",
+  "name": "againstMachineConfig",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "989299796693185706"
+  },
+  "description": "A shortage event is linked to the machine configuration whose build is blocked."
+}

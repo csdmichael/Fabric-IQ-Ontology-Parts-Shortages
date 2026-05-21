@@ -1,0 +1,33 @@
+{
+  "name": "forProduct",
+  "description": "A configuration item references a product master record.",
+  "source": {
+    "entity": "MachineConfigItem"
+  },
+  "target": {
+    "entity": "Product"
+  },
+  "contextualization": {
+    "sourceTableName": "zpp_lpr_mch_item",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      },
+      {
+        "sourceColumn": "parentknum",
+        "targetProperty": "parentknum"
+      },
+      {
+        "sourceColumn": "ben",
+        "targetProperty": "ben"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "product",
+        "targetProperty": "product"
+      }
+    ]
+  }
+}

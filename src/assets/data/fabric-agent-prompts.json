@@ -3,15 +3,14 @@
     "category": "Source Data",
     "prompts": [
       "Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.",
-      "Correlate ecc.mard and ecc.marc to detect low stock materials with high demand.",
+      "Correlate ecc.marc and ecc.mdtb to detect low-buffer materials with rising requirements.",
       "List suppliers in mdm.supplier with rising lead time over the last 8 weeks.",
-      "Join ecc.resb with ecc.afpo to identify component constraints by production order.",
-      "Compare ecc.zopen_order_po against ecc.ekko to flag delayed purchase orders.",
-      "Find pegged requirements from ecc.zmmrr_peg likely to fail this month.",
-      "Summarize open order commitments in ecc.zopen_order_com by plant and week.",
+      "Join ecc.resb with ecc.mdkp to identify component constraints by production planning document.",
+      "Compare ecc.vbap against ecc.ekko to flag potential order-to-supply misalignment.",
+      "Summarize requirement pressure from ecc.mdtb by plant and week.",
       "Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.",
       "List material valuation anomalies from ecc.mbew for shortage-critical items.",
-      "Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing.",
+      "Map supplier codes using ecc.zsupp_code_mstr and mdm.supplier for risk routing.",
       "Show demand/onhand variance by material and plant for the last 30 days.",
       "Identify parts where lead time increased while onhand dropped week over week."
     ]
@@ -19,15 +18,15 @@
   {
     "category": "Reports and Dashboards",
     "prompts": [
-      "Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.",
-      "Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.",
+      "Build weekly shortage severity dashboard from ecc.zspm_shortages.",
+      "Create heatmap of shortage risk by plant using ecc.marc and ecc.zspm_shortages.",
       "Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.",
-      "Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.",
+      "Generate backlog pressure index from ecc.mdkp, ecc.mdtb, and ecc.resb.",
       "Rank top 25 parts likely to cause production slips in next 14 days.",
       "Create variance dashboard comparing forecast and actual usage by material family.",
-      "Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.",
-      "Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.",
-      "Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.",
+      "Highlight quality-driven supply risks from quality.rpt_nci_legacy and ecc.zspm_shortages.",
+      "Generate report of forecast-vs-shortage variance from ecc.zmmforecast and ecc.zspm_shortages.",
+      "Show engineering issue exposure from eng.zt_iplm_problem_report and eng.zt_iplm_part_pr for critical parts.",
       "Provide executive summary of shortage paths and expected impact by site.",
       "Build supplier-plant reliability matrix with delay and quality penalty signals.",
       "Show weekly trend of critical shortages and approved mitigation paths."

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "nciReviewTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_nci_legacy"
+                    }
+                  },
+                  "Property": "iqms_id"
+                }
+              },
+              "queryRef": "rpt_nci_legacy.iqms_id",
+              "nativeQueryRef": "rpt_nci_legacy.iqms_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_nci_legacy"
+                    }
+                  },
+                  "Property": "part_number"
+                }
+              },
+              "queryRef": "rpt_nci_legacy.part_number",
+              "nativeQueryRef": "rpt_nci_legacy.part_number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_nci_legacy"
+                    }
+                  },
+                  "Property": "date_opened"
+                }
+              },
+              "queryRef": "rpt_nci_legacy.date_opened",
+              "nativeQueryRef": "rpt_nci_legacy.date_opened"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "rpt_nci_legacy"
+                    }
+                  },
+                  "Property": "is_closed"
+                }
+              },
+              "queryRef": "rpt_nci_legacy.is_closed",
+              "nativeQueryRef": "rpt_nci_legacy.is_closed"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

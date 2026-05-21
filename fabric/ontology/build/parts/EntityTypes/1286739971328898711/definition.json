@@ -1,0 +1,23 @@
+{
+  "id": "1286739971328898711",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PurchaseOrderHeader",
+  "entityIdParts": [
+    "29416306380404827"
+  ],
+  "displayNamePropertyId": "29416306380404827",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "29416306380404827",
+      "name": "ebeln",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Header record of a purchase order placed with a supplier (SAP EKKO)."
+}

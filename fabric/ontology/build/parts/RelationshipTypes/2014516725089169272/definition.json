@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "2014516725089169272",
+  "name": "partOfConfig",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "235896473173121825"
+  },
+  "target": {
+    "entityTypeId": "989299796693185706"
+  },
+  "description": "A configuration item is a component of its configuration header."
+}

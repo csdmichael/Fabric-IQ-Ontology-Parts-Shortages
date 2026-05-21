@@ -1,0 +1,39 @@
+{
+  "id": "2855a6cc-44b9-570a-afee-c241e34c0c3d",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "4102095974148022027"
+      },
+      {
+        "sourceColumnName": "werks",
+        "targetPropertyId": "8323535107025805633"
+      },
+      {
+        "sourceColumnName": "eisbe",
+        "targetPropertyId": "8567216832517121857"
+      },
+      {
+        "sourceColumnName": "minbe",
+        "targetPropertyId": "1623301759182938975"
+      },
+      {
+        "sourceColumnName": "mabst",
+        "targetPropertyId": "1764727782026506427"
+      },
+      {
+        "sourceColumnName": "ekgrp",
+        "targetPropertyId": "4705377431197150890"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "marc",
+      "sourceSchema": "dbo"
+    }
+  }
+}

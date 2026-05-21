@@ -1,15 +1,25 @@
 {
   "name": "fromSupplier",
-  "description": "A shortage event is attributed to a specific supplier.",
-  "source": { "entity": "ShortageEvent" },
-  "target": { "entity": "Supplier" },
+  "description": "A shortage event is attributed to the supplier responsible for fulfilment.",
+  "source": {
+    "entity": "ShortageEvent"
+  },
+  "target": {
+    "entity": "Supplier"
+  },
   "contextualization": {
     "sourceTableName": "zspm_shortages",
     "sourceKeyBindings": [
-      { "sourceColumn": "shortage_id", "targetProperty": "shortage_id" }
+      {
+        "sourceColumn": "zshortno",
+        "targetProperty": "zshortno"
+      }
     ],
     "targetKeyBindings": [
-      { "sourceColumn": "supplier_id", "targetProperty": "supplier_id" }
+      {
+        "sourceColumn": "lifnr",
+        "targetProperty": "supplier_code"
+      }
     ]
   }
 }

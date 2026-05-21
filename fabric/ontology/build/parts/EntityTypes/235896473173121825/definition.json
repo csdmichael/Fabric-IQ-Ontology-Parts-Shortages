@@ -1,0 +1,88 @@
+{
+  "id": "235896473173121825",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MachineConfigItem",
+  "entityIdParts": [
+    "6812040928909566306",
+    "4600393381324870279",
+    "1930452971351805950"
+  ],
+  "displayNamePropertyId": "6812040928909566306",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "6812040928909566306",
+      "name": "knum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4600393381324870279",
+      "name": "parentknum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1930452971351805950",
+      "name": "ben",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1034594319289833745",
+      "name": "pom",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9119769003637625314",
+      "name": "product",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4842847842232623445",
+      "name": "vbelp",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7247413394666241732",
+      "name": "serialnum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1382458312682834947",
+      "name": "ship_compl",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9111737291927879867",
+      "name": "zposition",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3237832105799184322",
+      "name": "inactive",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Component / part inside a machine configuration tree (ecc.zpp_lpr_mch_item)."
+}

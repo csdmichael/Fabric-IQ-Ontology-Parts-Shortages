@@ -1,5 +1,5 @@
 {
-  "generatedAtUtc": "2026-05-21T00:55:54Z",
+  "generatedAtUtc": "2026-05-21T02:50:47Z",
   "validation": {
     "status": "passed",
     "errorCount": 0,
@@ -8,11 +8,10 @@
     "warnings": []
   },
   "summary": {
-    "tableCount": 45,
-    "totalRowCount": 280274,
+    "tableCount": 20,
+    "totalRowCount": 1439,
     "criticalTableRows": {
-      "ecc.zspm_shortages": 17520,
-      "ecc.zspm_shortages_feedback": 3504
+      "ecc.zspm_shortages": 100
     }
   }
 }

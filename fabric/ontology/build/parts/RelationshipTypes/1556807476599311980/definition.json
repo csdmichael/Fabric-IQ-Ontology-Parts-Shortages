@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1556807476599311980",
+  "name": "forMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A shortage event is raised against a material at a plant."
+}

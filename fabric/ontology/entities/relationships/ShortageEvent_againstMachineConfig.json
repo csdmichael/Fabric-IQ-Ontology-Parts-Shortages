@@ -1,0 +1,25 @@
+{
+  "name": "againstMachineConfig",
+  "description": "A shortage event is linked to the machine configuration whose build is blocked.",
+  "source": {
+    "entity": "ShortageEvent"
+  },
+  "target": {
+    "entity": "MachineConfigHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "zshortno",
+        "targetProperty": "zshortno"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      }
+    ]
+  }
+}

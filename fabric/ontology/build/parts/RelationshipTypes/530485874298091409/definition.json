@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "530485874298091409",
+  "name": "forSalesOrderItem",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "9050581791206955971"
+  },
+  "description": "A shortage event is linked to the customer sales-order line it impacts."
+}

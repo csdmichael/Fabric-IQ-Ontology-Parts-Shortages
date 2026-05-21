@@ -1,0 +1,25 @@
+{
+  "name": "forSalesOrderItem",
+  "description": "A shortage event is linked to the customer sales-order line it impacts.",
+  "source": {
+    "entity": "ShortageEvent"
+  },
+  "target": {
+    "entity": "SalesOrderItem"
+  },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "zshortno",
+        "targetProperty": "zshortno"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "vbeln",
+        "targetProperty": "vbeln"
+      }
+    ]
+  }
+}

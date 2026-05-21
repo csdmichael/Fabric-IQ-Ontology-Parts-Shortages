@@ -1,0 +1,38 @@
+{
+  "name": "MachineConfigHeader",
+  "description": "Header of an LPR machine configuration aligned to a sales order (ecc.zpp_lpr_mch_head).",
+  "displayNameProperty": "knum",
+  "idProperties": [
+    "knum"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zpp_lpr_mch_head",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "knum",
+      "valueType": "String",
+      "sourceColumn": "knum",
+      "description": "Configuration number (primary key)."
+    },
+    {
+      "name": "fcid",
+      "valueType": "String",
+      "sourceColumn": "fcid",
+      "description": "Final configuration identifier."
+    },
+    {
+      "name": "vbeln_vauf",
+      "valueType": "String",
+      "sourceColumn": "vbeln_vauf",
+      "description": "Sales order this configuration is attached to (matches vbap.vbeln)."
+    },
+    {
+      "name": "configtype",
+      "valueType": "String",
+      "sourceColumn": "configtype",
+      "description": "Configuration type code."
+    }
+  ]
+}

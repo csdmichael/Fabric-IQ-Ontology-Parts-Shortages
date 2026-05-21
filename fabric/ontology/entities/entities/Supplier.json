@@ -1,17 +1,62 @@
 {
   "name": "Supplier",
-  "description": "A vendor that supplies materials. Used to evaluate shortage risk attribution and remediation paths.",
-  "displayNameProperty": "supplier_name",
-  "idProperties": ["supplier_id"],
+  "description": "Master record for a supplier, including SCM and commodity ownership (mdm.supplier).",
+  "displayNameProperty": "supplier_code",
+  "idProperties": [
+    "supplier_code"
+  ],
   "dataBinding": {
     "sourceTableName": "supplier",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [
-    { "name": "supplier_id",     "valueType": "String",  "sourceColumn": "supplier_id" },
-    { "name": "supplier_name",   "valueType": "String",  "sourceColumn": "supplier_name" },
-    { "name": "risk_tier",       "valueType": "String",  "sourceColumn": "risk_tier" },
-    { "name": "preferred_flag",  "valueType": "Boolean", "sourceColumn": "preferred_flag" },
-    { "name": "lead_time_days",  "valueType": "BigInt",  "sourceColumn": "lead_time_days" }
+    {
+      "name": "supplier_code",
+      "valueType": "String",
+      "sourceColumn": "supplier_code",
+      "description": "Supplier code (matches SAP LIFNR)."
+    },
+    {
+      "name": "supplier_business_mgr_text",
+      "valueType": "String",
+      "sourceColumn": "supplier_business_mgr_text",
+      "description": "Supplier Business Manager (SBM) owning the supplier."
+    },
+    {
+      "name": "sqad_grp_lead_text",
+      "valueType": "String",
+      "sourceColumn": "sqad_grp_lead_text",
+      "description": "Supplier Quality Assurance Department group lead."
+    },
+    {
+      "name": "commodity_head_text",
+      "valueType": "String",
+      "sourceColumn": "commodity_head_text",
+      "description": "Commodity head responsible for the supplier."
+    },
+    {
+      "name": "commodity_sub_head_text",
+      "valueType": "String",
+      "sourceColumn": "commodity_sub_head_text",
+      "description": "Commodity sub-head."
+    },
+    {
+      "name": "scm_lead_text",
+      "valueType": "String",
+      "sourceColumn": "scm_lead_text",
+      "description": "SCM lead assigned to the supplier."
+    },
+    {
+      "name": "strat_commodity_mgr_text",
+      "valueType": "String",
+      "sourceColumn": "strat_commodity_mgr_text",
+      "description": "Strategic commodity manager."
+    },
+    {
+      "name": "supplier_engnr_text",
+      "valueType": "String",
+      "sourceColumn": "supplier_engnr_text",
+      "description": "Supplier engineer assigned."
+    }
   ]
 }

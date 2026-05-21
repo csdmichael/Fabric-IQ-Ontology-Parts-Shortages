@@ -1,0 +1,123 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "supplierRiskTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "supplier_code"
+                }
+              },
+              "queryRef": "supplier.supplier_code",
+              "nativeQueryRef": "supplier.supplier_code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "supplier_business_mgr_text"
+                }
+              },
+              "queryRef": "supplier.supplier_business_mgr_text",
+              "nativeQueryRef": "supplier.supplier_business_mgr_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "commodity_head_text"
+                }
+              },
+              "queryRef": "supplier.commodity_head_text",
+              "nativeQueryRef": "supplier.commodity_head_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "commodity_sub_head_text"
+                }
+              },
+              "queryRef": "supplier.commodity_sub_head_text",
+              "nativeQueryRef": "supplier.commodity_sub_head_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "scm_lead_text"
+                }
+              },
+              "queryRef": "supplier.scm_lead_text",
+              "nativeQueryRef": "supplier.scm_lead_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "strat_commodity_mgr_text"
+                }
+              },
+              "queryRef": "supplier.strat_commodity_mgr_text",
+              "nativeQueryRef": "supplier.strat_commodity_mgr_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "supplier"
+                    }
+                  },
+                  "Property": "supplier_engnr_text"
+                }
+              },
+              "queryRef": "supplier.supplier_engnr_text",
+              "nativeQueryRef": "supplier.supplier_engnr_text"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

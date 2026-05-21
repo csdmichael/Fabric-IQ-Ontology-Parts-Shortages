@@ -4,48 +4,69 @@
   "baseEntityTypeId": null,
   "name": "Supplier",
   "entityIdParts": [
-    "7181818283675375752"
+    "7377215557088763263"
   ],
-  "displayNamePropertyId": "2132474131449563677",
+  "displayNamePropertyId": "7377215557088763263",
   "namespaceType": "Custom",
   "visibility": "Visible",
   "properties": [
     {
-      "id": "7181818283675375752",
-      "name": "supplier_id",
+      "id": "7377215557088763263",
+      "name": "supplier_code",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "2132474131449563677",
-      "name": "supplier_name",
+      "id": "1024775538160014686",
+      "name": "supplier_business_mgr_text",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "8079952646757920640",
-      "name": "risk_tier",
+      "id": "7282935706072776246",
+      "name": "sqad_grp_lead_text",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "47125381914871291",
-      "name": "preferred_flag",
+      "id": "5136805919800031176",
+      "name": "commodity_head_text",
       "redefines": null,
       "baseTypeNamespaceType": null,
-      "valueType": "Boolean"
+      "valueType": "String"
     },
     {
-      "id": "8660270727771428870",
-      "name": "lead_time_days",
+      "id": "4246468346625832200",
+      "name": "commodity_sub_head_text",
       "redefines": null,
       "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
+      "valueType": "String"
+    },
+    {
+      "id": "5642716880762718922",
+      "name": "scm_lead_text",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9099076576306338465",
+      "name": "strat_commodity_mgr_text",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1071815399504554601",
+      "name": "supplier_engnr_text",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
     }
   ],
   "timeseriesProperties": [],
-  "description": "A vendor that supplies materials. Used to evaluate shortage risk attribution and remediation paths."
+  "description": "Master record for a supplier, including SCM and commodity ownership (mdm.supplier)."
 }

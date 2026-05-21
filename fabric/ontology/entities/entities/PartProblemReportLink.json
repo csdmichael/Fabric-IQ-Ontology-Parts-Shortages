@@ -1,0 +1,27 @@
+{
+  "name": "PartProblemReportLink",
+  "description": "Link table between a part and an engineering problem report (eng.zt_iplm_part_pr).",
+  "displayNameProperty": "part_name",
+  "idProperties": [
+    "part_name",
+    "pr_name"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zt_iplm_part_pr",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "part_name",
+      "valueType": "String",
+      "sourceColumn": "part_name",
+      "description": "Part number (matches MaterialPlant.matnr)."
+    },
+    {
+      "name": "pr_name",
+      "valueType": "String",
+      "sourceColumn": "pr_name",
+      "description": "Problem report identifier (matches ProblemReport.name)."
+    }
+  ]
+}

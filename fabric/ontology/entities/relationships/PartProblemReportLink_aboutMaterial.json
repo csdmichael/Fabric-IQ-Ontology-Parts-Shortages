@@ -1,0 +1,29 @@
+{
+  "name": "aboutMaterial",
+  "description": "A part / problem-report link describes the affected material.",
+  "source": {
+    "entity": "PartProblemReportLink"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "zt_iplm_part_pr",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "part_name",
+        "targetProperty": "part_name"
+      },
+      {
+        "sourceColumn": "pr_name",
+        "targetProperty": "pr_name"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_name",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

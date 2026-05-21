@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1563553285468466026",
+  "name": "belongsToMrpHeader",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "7965666683718312172"
+  },
+  "target": {
+    "entityTypeId": "5840856453951402680"
+  },
+  "description": "An MRP element line belongs to its MRP document header."
+}

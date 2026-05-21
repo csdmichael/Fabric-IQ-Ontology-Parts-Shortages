@@ -4,7 +4,7 @@ $ws = "2b2c447d-86e1-4982-a5b6-09d2e0f3482d"
 $smId = "96cabc5e-0c2a-453d-9ded-b2ec5046ee63"
 $headers = @{ Authorization = "Bearer $token"; "Content-Type" = "application/json" }
 
-$dax = 'EVALUATE ROW("shortages_rows", COUNTROWS(''zspm_shortages''), "feedback_rows", COUNTROWS(''zspm_shortages_feedback''), "ontology_rows", COUNTROWS(''ontology_triples''), "material_rows", COUNTROWS(''material''), "supplier_rows", COUNTROWS(''supplier''), "plant_rows", COUNTROWS(''t001w''))'
+$dax = 'EVALUATE ROW("shortages_rows", COUNTROWS(''zspm_shortages''), "supplier_rows", COUNTROWS(''supplier''), "purchase_order_rows", COUNTROWS(''rpt_purchase_orders''), "planning_rows", COUNTROWS(''mdtb''), "forecast_rows", COUNTROWS(''zmmforecast''))'
 
 $body = @{
   queries = @(@{ query = $dax })

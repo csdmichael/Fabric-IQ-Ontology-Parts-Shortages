@@ -1,0 +1,37 @@
+{
+  "id": "486502946994573510",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MaterialValuation",
+  "entityIdParts": [
+    "5429825473370013747"
+  ],
+  "displayNamePropertyId": "5429825473370013747",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5429825473370013747",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1420221047331505906",
+      "name": "bwkey",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2654904515047048975",
+      "name": "lbkum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Per-valuation-area inventory accounting record for a material (SAP MBEW). Identified by material number for the customer data scope (one valuation row per material in the active dataset)."
+}

@@ -1,0 +1,58 @@
+{
+  "id": "4160117113331299480",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MaterialPlant",
+  "entityIdParts": [
+    "4102095974148022027"
+  ],
+  "displayNamePropertyId": "4102095974148022027",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "4102095974148022027",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8323535107025805633",
+      "name": "werks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8567216832517121857",
+      "name": "eisbe",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "1623301759182938975",
+      "name": "minbe",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "1764727782026506427",
+      "name": "mabst",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "4705377431197150890",
+      "name": "ekgrp",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Material master at a plant: safety stock, reorder point, max stock and purchasing group (SAP MARC). Identified by material number for the customer data scope (one plant per material in the active dataset)."
+}

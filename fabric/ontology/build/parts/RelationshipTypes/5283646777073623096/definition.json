@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5283646777073623096",
+  "name": "purchaseLineOfHeader",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "7103794381088195846"
+  },
+  "target": {
+    "entityTypeId": "1286739971328898711"
+  },
+  "description": "A reporting purchase-order line aggregates against its PO header."
+}

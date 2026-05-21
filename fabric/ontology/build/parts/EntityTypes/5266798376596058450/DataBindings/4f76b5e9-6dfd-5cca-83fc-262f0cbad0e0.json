@@ -1,0 +1,31 @@
+{
+  "id": "4f76b5e9-6dfd-5cca-83fc-262f0cbad0e0",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "inactive",
+        "targetPropertyId": "4156145567857506182"
+      },
+      {
+        "sourceColumnName": "knum",
+        "targetPropertyId": "3325149517258296014"
+      },
+      {
+        "sourceColumnName": "milestone",
+        "targetPropertyId": "2775024622380123122"
+      },
+      {
+        "sourceColumnName": "milestone_date",
+        "targetPropertyId": "4662910510151070524"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zpp_lpr_mch_detl",
+      "sourceSchema": "dbo"
+    }
+  }
+}

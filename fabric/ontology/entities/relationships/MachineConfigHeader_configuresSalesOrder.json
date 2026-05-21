@@ -1,0 +1,25 @@
+{
+  "name": "configuresSalesOrder",
+  "description": "A machine configuration header is anchored to its sales order line.",
+  "source": {
+    "entity": "MachineConfigHeader"
+  },
+  "target": {
+    "entity": "SalesOrderItem"
+  },
+  "contextualization": {
+    "sourceTableName": "zpp_lpr_mch_head",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "vbeln_vauf",
+        "targetProperty": "vbeln"
+      }
+    ]
+  }
+}

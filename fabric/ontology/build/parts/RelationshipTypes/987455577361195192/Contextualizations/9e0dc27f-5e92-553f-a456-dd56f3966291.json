@@ -1,0 +1,22 @@
+{
+  "id": "9e0dc27f-5e92-553f-a456-dd56f3966291",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "mbew",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "4102095974148022027"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "5429825473370013747"
+    }
+  ]
+}

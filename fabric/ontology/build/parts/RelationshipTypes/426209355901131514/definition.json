@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "426209355901131514",
+  "name": "forProduct",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "235896473173121825"
+  },
+  "target": {
+    "entityTypeId": "5016077568789677275"
+  },
+  "description": "A configuration item references a product master record."
+}

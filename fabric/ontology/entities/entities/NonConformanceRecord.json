@@ -1,0 +1,38 @@
+{
+  "name": "NonConformanceRecord",
+  "description": "Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy).",
+  "displayNameProperty": "iqms_id",
+  "idProperties": [
+    "iqms_id"
+  ],
+  "dataBinding": {
+    "sourceTableName": "rpt_nci_legacy",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "iqms_id",
+      "valueType": "String",
+      "sourceColumn": "iqms_id",
+      "description": "IQMS NCI identifier."
+    },
+    {
+      "name": "part_number",
+      "valueType": "String",
+      "sourceColumn": "part_number",
+      "description": "Affected part number (matches MaterialPlant.matnr)."
+    },
+    {
+      "name": "date_opened",
+      "valueType": "DateTime",
+      "sourceColumn": "date_opened",
+      "description": "Date the NCI was opened."
+    },
+    {
+      "name": "is_closed",
+      "valueType": "Boolean",
+      "sourceColumn": "is_closed",
+      "description": "Whether the NCI is closed."
+    }
+  ]
+}

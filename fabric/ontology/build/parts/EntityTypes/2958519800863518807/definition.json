@@ -1,0 +1,30 @@
+{
+  "id": "2958519800863518807",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ProductionOperationModule",
+  "entityIdParts": [
+    "3798822704044931119"
+  ],
+  "displayNamePropertyId": "3798822704044931119",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "3798822704044931119",
+      "name": "pom",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5143339896827421560",
+      "name": "description",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Production Operation Module referenced by configuration items (ecc.zpp_lpr_pom)."
+}

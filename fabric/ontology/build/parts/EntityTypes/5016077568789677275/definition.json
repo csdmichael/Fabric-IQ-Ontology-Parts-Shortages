@@ -1,0 +1,23 @@
+{
+  "id": "5016077568789677275",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Product",
+  "entityIdParts": [
+    "5423202420006626367"
+  ],
+  "displayNamePropertyId": "5423202420006626367",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5423202420006626367",
+      "name": "product",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Product master record consumed by machine configurations (ecc.zpp_lpr_product)."
+}

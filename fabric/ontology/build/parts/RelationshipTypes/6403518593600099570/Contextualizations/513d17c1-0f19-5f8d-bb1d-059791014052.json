@@ -3,7 +3,7 @@
   "dataBindingTable": {
     "sourceType": "LakehouseTable",
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-    "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
     "sourceTableName": "zspm_shortages_feedback",
     "sourceSchema": "dbo"
   },

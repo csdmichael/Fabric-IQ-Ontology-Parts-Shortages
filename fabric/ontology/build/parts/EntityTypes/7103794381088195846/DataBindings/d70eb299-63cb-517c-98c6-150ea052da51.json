@@ -1,0 +1,47 @@
+{
+  "id": "d70eb299-63cb-517c-98c6-150ea052da51",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "po_number",
+        "targetPropertyId": "4997768094467302234"
+      },
+      {
+        "sourceColumnName": "po_line",
+        "targetPropertyId": "1121599507884750433"
+      },
+      {
+        "sourceColumnName": "po_final_create_date",
+        "targetPropertyId": "2029387750224438473"
+      },
+      {
+        "sourceColumnName": "po_line_creation_date",
+        "targetPropertyId": "7343702616863739766"
+      },
+      {
+        "sourceColumnName": "buyer_group",
+        "targetPropertyId": "8824754886856305695"
+      },
+      {
+        "sourceColumnName": "buyer_group_name",
+        "targetPropertyId": "6824808450792794272"
+      },
+      {
+        "sourceColumnName": "loekz",
+        "targetPropertyId": "8198904911327641781"
+      },
+      {
+        "sourceColumnName": "open_qty",
+        "targetPropertyId": "3371945916929688713"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "rpt_purchase_orders",
+      "sourceSchema": "dbo"
+    }
+  }
+}

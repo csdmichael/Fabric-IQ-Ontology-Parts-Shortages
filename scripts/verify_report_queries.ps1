@@ -6,9 +6,9 @@ $headers = @{ Authorization = "Bearer $token"; "Content-Type" = "application/jso
 
 # Each tuple = (label, DAX); DAX should mimic the actual report visual's underlying query shape.
 $queries = @(
-  @{ label = "shortages_kpi (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('zspm_shortages'[shortage_id], 'zspm_shortages'[material_id], 'zspm_shortages'[plant], 'zspm_shortages'[supplier_id], 'zspm_shortages'[severity], 'zspm_shortages'[shortage_probability], 'zspm_shortages'[recommended_path]))" },
-  @{ label = "ontology_browse (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('ontology_triples'[subject], 'ontology_triples'[predicate], 'ontology_triples'[object], 'ontology_triples'[object_type], 'ontology_triples'[ontology_name]))" },
-  @{ label = "feedback_summary (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('zspm_shortages_feedback'[shortage_id], 'zspm_shortages_feedback'[approved_path], 'zspm_shortages_feedback'[outcome_status], 'zspm_shortages_feedback'[approved_by], 'zspm_shortages_feedback'[approved_at]))" }
+  @{ label = "shortages_kpi (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('zspm_shortages'[zshortno], 'zspm_shortages'[matnr], 'zspm_shortages'[werks], 'zspm_shortages'[lifnr], 'zspm_shortages'[ztype], 'zspm_shortages'[gap]))" },
+  @{ label = "planning_requirements (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('mdtb'[dtnum], 'mdtb'[wrk02], 'mdtb'[mng01], 'mdtb'[dat01], 'mdtb'[delnr], 'mdtb'[delps]))" },
+  @{ label = "feedback_summary (top 5)"; dax = "EVALUATE TOPN(5, SUMMARIZECOLUMNS('zspm_shortages'[zshortno], 'zspm_shortages'[recommended_path], 'zspm_shortages'[zdone_cd], 'zspm_shortages'[sbm_comments]))" }
 )
 
 $url = "https://api.powerbi.com/v1.0/myorg/groups/$ws/datasets/$smId/executeQueries"

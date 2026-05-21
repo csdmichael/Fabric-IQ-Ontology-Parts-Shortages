@@ -1,0 +1,50 @@
+{
+  "name": "MaterialPlant",
+  "description": "Material master at a plant: safety stock, reorder point, max stock and purchasing group (SAP MARC). Identified by material number for the customer data scope (one plant per material in the active dataset).",
+  "displayNameProperty": "matnr",
+  "idProperties": [
+    "matnr"
+  ],
+  "dataBinding": {
+    "sourceTableName": "marc",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number."
+    },
+    {
+      "name": "werks",
+      "valueType": "String",
+      "sourceColumn": "werks",
+      "description": "Plant code."
+    },
+    {
+      "name": "eisbe",
+      "valueType": "Double",
+      "sourceColumn": "eisbe",
+      "description": "Safety stock quantity."
+    },
+    {
+      "name": "minbe",
+      "valueType": "Double",
+      "sourceColumn": "minbe",
+      "description": "Reorder point."
+    },
+    {
+      "name": "mabst",
+      "valueType": "Double",
+      "sourceColumn": "mabst",
+      "description": "Maximum stock level."
+    },
+    {
+      "name": "ekgrp",
+      "valueType": "String",
+      "sourceColumn": "ekgrp",
+      "description": "Purchasing group responsible for the material."
+    }
+  ]
+}

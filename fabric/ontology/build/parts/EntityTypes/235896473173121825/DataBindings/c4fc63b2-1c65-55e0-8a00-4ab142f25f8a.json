@@ -1,0 +1,55 @@
+{
+  "id": "c4fc63b2-1c65-55e0-8a00-4ab142f25f8a",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "knum",
+        "targetPropertyId": "6812040928909566306"
+      },
+      {
+        "sourceColumnName": "parentknum",
+        "targetPropertyId": "4600393381324870279"
+      },
+      {
+        "sourceColumnName": "ben",
+        "targetPropertyId": "1930452971351805950"
+      },
+      {
+        "sourceColumnName": "pom",
+        "targetPropertyId": "1034594319289833745"
+      },
+      {
+        "sourceColumnName": "product",
+        "targetPropertyId": "9119769003637625314"
+      },
+      {
+        "sourceColumnName": "vbelp",
+        "targetPropertyId": "4842847842232623445"
+      },
+      {
+        "sourceColumnName": "serialnum",
+        "targetPropertyId": "7247413394666241732"
+      },
+      {
+        "sourceColumnName": "ship_compl",
+        "targetPropertyId": "1382458312682834947"
+      },
+      {
+        "sourceColumnName": "zposition",
+        "targetPropertyId": "9111737291927879867"
+      },
+      {
+        "sourceColumnName": "inactive",
+        "targetPropertyId": "3237832105799184322"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zpp_lpr_mch_item",
+      "sourceSchema": "dbo"
+    }
+  }
+}

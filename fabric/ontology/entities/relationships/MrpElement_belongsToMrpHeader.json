@@ -1,0 +1,29 @@
+{
+  "name": "belongsToMrpHeader",
+  "description": "An MRP element line belongs to its MRP document header.",
+  "source": {
+    "entity": "MrpElement"
+  },
+  "target": {
+    "entity": "MrpHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "mdtb",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "dtnum",
+        "targetProperty": "dtnum"
+      },
+      {
+        "sourceColumn": "dtpos",
+        "targetProperty": "dtpos"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "dtnum",
+        "targetProperty": "dtnum"
+      }
+    ]
+  }
+}

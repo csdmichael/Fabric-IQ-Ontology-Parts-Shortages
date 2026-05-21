@@ -1,0 +1,30 @@
+{
+  "id": "3397513664339782796",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "SupplierActionCode",
+  "entityIdParts": [
+    "1627090477119620113"
+  ],
+  "displayNamePropertyId": "1627090477119620113",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "1627090477119620113",
+      "name": "zcode",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1193280476838066849",
+      "name": "zdesc",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Reference list of supplier disposition / closure codes used when working a shortage (ecc.zsupp_code_mstr)."
+}

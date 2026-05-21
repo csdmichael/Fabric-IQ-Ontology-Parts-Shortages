@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6273870847130885952",
+  "name": "classifiedAs",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "target": {
+    "entityTypeId": "3397513664339782796"
+  },
+  "description": "A shortage event carries a disposition / closure code from the action-code reference."
+}

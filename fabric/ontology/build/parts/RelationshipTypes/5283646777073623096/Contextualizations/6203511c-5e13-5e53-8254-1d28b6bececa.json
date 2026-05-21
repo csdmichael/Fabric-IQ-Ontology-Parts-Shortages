@@ -1,0 +1,26 @@
+{
+  "id": "6203511c-5e13-5e53-8254-1d28b6bececa",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "rpt_purchase_orders",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "po_number",
+      "targetPropertyId": "4997768094467302234"
+    },
+    {
+      "sourceColumnName": "po_line",
+      "targetPropertyId": "1121599507884750433"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "po_number",
+      "targetPropertyId": "29416306380404827"
+    }
+  ]
+}

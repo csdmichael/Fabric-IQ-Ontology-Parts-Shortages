@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "810881058158547254",
+  "name": "usesPom",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "235896473173121825"
+  },
+  "target": {
+    "entityTypeId": "2958519800863518807"
+  },
+  "description": "A configuration item consumes a Production Operation Module."
+}

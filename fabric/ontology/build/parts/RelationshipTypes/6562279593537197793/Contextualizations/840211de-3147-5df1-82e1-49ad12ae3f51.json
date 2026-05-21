@@ -1,0 +1,22 @@
+{
+  "id": "840211de-3147-5df1-82e1-49ad12ae3f51",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "zpp_lpr_mch_head",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "knum",
+      "targetPropertyId": "5452527235840003557"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "vbeln_vauf",
+      "targetPropertyId": "3710439122189252110"
+    }
+  ]
+}

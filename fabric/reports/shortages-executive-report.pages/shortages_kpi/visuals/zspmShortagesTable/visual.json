@@ -23,11 +23,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "shortage_id"
+                  "Property": "zshortno"
                 }
               },
-              "queryRef": "zspm_shortages.shortage_id",
-              "nativeQueryRef": "zspm_shortages.shortage_id"
+              "queryRef": "zspm_shortages.zshortno",
+              "nativeQueryRef": "zspm_shortages.zshortno"
             },
             {
               "field": {
@@ -37,11 +37,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "material_id"
+                  "Property": "matnr"
                 }
               },
-              "queryRef": "zspm_shortages.material_id",
-              "nativeQueryRef": "zspm_shortages.material_id"
+              "queryRef": "zspm_shortages.matnr",
+              "nativeQueryRef": "zspm_shortages.matnr"
             },
             {
               "field": {
@@ -51,11 +51,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "plant"
+                  "Property": "werks"
                 }
               },
-              "queryRef": "zspm_shortages.plant",
-              "nativeQueryRef": "zspm_shortages.plant"
+              "queryRef": "zspm_shortages.werks",
+              "nativeQueryRef": "zspm_shortages.werks"
             },
             {
               "field": {
@@ -65,11 +65,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "supplier_id"
+                  "Property": "lifnr"
                 }
               },
-              "queryRef": "zspm_shortages.supplier_id",
-              "nativeQueryRef": "zspm_shortages.supplier_id"
+              "queryRef": "zspm_shortages.lifnr",
+              "nativeQueryRef": "zspm_shortages.lifnr"
             },
             {
               "field": {
@@ -79,11 +79,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "severity"
+                  "Property": "ztype"
                 }
               },
-              "queryRef": "zspm_shortages.severity",
-              "nativeQueryRef": "zspm_shortages.severity"
+              "queryRef": "zspm_shortages.ztype",
+              "nativeQueryRef": "zspm_shortages.ztype"
             },
             {
               "field": {
@@ -93,11 +93,11 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "shortage_probability"
+                  "Property": "gap"
                 }
               },
-              "queryRef": "zspm_shortages.shortage_probability",
-              "nativeQueryRef": "zspm_shortages.shortage_probability"
+              "queryRef": "zspm_shortages.gap",
+              "nativeQueryRef": "zspm_shortages.gap"
             },
             {
               "field": {
@@ -107,11 +107,25 @@
                       "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "recommended_path"
+                  "Property": "zsupway"
                 }
               },
-              "queryRef": "zspm_shortages.recommended_path",
-              "nativeQueryRef": "zspm_shortages.recommended_path"
+              "queryRef": "zspm_shortages.zsupway",
+              "nativeQueryRef": "zspm_shortages.zsupway"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "sbm_comments"
+                }
+              },
+              "queryRef": "zspm_shortages.sbm_comments",
+              "nativeQueryRef": "zspm_shortages.sbm_comments"
             }
           ]
         }

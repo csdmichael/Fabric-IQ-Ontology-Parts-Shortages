@@ -1,0 +1,44 @@
+{
+  "id": "5441662278953168869",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "NonConformanceRecord",
+  "entityIdParts": [
+    "8506028252926602878"
+  ],
+  "displayNamePropertyId": "8506028252926602878",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "8506028252926602878",
+      "name": "iqms_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3288465084998462285",
+      "name": "part_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3419708986349328434",
+      "name": "date_opened",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "3457283522446239865",
+      "name": "is_closed",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Boolean"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy)."
+}

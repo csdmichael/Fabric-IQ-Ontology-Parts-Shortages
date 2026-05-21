@@ -1,0 +1,32 @@
+{
+  "name": "SalesOrderItem",
+  "description": "Sales document line item representing a customer commitment (SAP VBAP). Identified by sales document number for the customer data scope (one line per sales document in the active dataset).",
+  "displayNameProperty": "vbeln",
+  "idProperties": [
+    "vbeln"
+  ],
+  "dataBinding": {
+    "sourceTableName": "vbap",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "pstyv",
+      "valueType": "String",
+      "sourceColumn": "pstyv",
+      "description": "Item category."
+    },
+    {
+      "name": "vbeln",
+      "valueType": "String",
+      "sourceColumn": "vbeln",
+      "description": "Sales document number."
+    },
+    {
+      "name": "posnr",
+      "valueType": "String",
+      "sourceColumn": "posnr",
+      "description": "Sales document line item number."
+    }
+  ]
+}

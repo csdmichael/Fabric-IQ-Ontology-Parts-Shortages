@@ -1,0 +1,44 @@
+{
+  "id": "2881181567969191798",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "DemandForecast",
+  "entityIdParts": [
+    "5483976371801793469"
+  ],
+  "displayNamePropertyId": "5483976371801793469",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5483976371801793469",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2617579180726446307",
+      "name": "werks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1066732865688234051",
+      "name": "cons",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "1135218737166581558",
+      "name": "eisbe",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Forecast of consumption per material (ecc.zmmforecast). Identified by material number for the customer data scope."
+}

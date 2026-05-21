@@ -1,7 +1,11 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
   "pageOrder": [
-    "feedback_summary"
+    "feedback_summary",
+    "disposition_codes",
+    "nonconformance_review",
+    "problem_reports",
+    "machine_config_status"
   ],
   "activePageName": "feedback_summary"
 }

@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "987455577361195192",
+  "name": "hasValuation",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "target": {
+    "entityTypeId": "486502946994573510"
+  },
+  "description": "A material at a plant has an associated valuation record per valuation area."
+}

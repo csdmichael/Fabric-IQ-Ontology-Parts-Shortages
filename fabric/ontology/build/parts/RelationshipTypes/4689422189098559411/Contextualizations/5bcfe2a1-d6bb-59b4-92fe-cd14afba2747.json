@@ -1,0 +1,26 @@
+{
+  "id": "5bcfe2a1-d6bb-59b4-92fe-cd14afba2747",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "resb",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "rsnum",
+      "targetPropertyId": "9107962286082798224"
+    },
+    {
+      "sourceColumnName": "rspos",
+      "targetPropertyId": "5501707924874650964"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "4102095974148022027"
+    }
+  ]
+}

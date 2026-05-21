@@ -1,0 +1,109 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "materialInventoryTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "matnr"
+                }
+              },
+              "queryRef": "marc.matnr",
+              "nativeQueryRef": "marc.matnr"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "werks"
+                }
+              },
+              "queryRef": "marc.werks",
+              "nativeQueryRef": "marc.werks"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "eisbe"
+                }
+              },
+              "queryRef": "marc.eisbe",
+              "nativeQueryRef": "marc.eisbe"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "minbe"
+                }
+              },
+              "queryRef": "marc.minbe",
+              "nativeQueryRef": "marc.minbe"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "mabst"
+                }
+              },
+              "queryRef": "marc.mabst",
+              "nativeQueryRef": "marc.mabst"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "marc"
+                    }
+                  },
+                  "Property": "ekgrp"
+                }
+              },
+              "queryRef": "marc.ekgrp",
+              "nativeQueryRef": "marc.ekgrp"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

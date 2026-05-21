@@ -1,0 +1,25 @@
+{
+  "name": "againstPurchaseOrder",
+  "description": "A shortage event is linked to the open purchase order driving the expected supply.",
+  "source": {
+    "entity": "ShortageEvent"
+  },
+  "target": {
+    "entity": "PurchaseOrderHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "zspm_shortages",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "zshortno",
+        "targetProperty": "zshortno"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "ebeln",
+        "targetProperty": "ebeln"
+      }
+    ]
+  }
+}

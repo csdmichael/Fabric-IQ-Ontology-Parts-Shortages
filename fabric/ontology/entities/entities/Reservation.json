@@ -1,0 +1,63 @@
+{
+  "name": "Reservation",
+  "description": "Material reservation tied to a production order or planned order (SAP RESB).",
+  "displayNameProperty": "rsnum",
+  "idProperties": [
+    "rsnum",
+    "rspos"
+  ],
+  "dataBinding": {
+    "sourceTableName": "resb",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number reserved."
+    },
+    {
+      "name": "aufnr",
+      "valueType": "String",
+      "sourceColumn": "aufnr",
+      "description": "Order number the reservation belongs to."
+    },
+    {
+      "name": "plnum",
+      "valueType": "String",
+      "sourceColumn": "plnum",
+      "description": "Planned order number."
+    },
+    {
+      "name": "rsnum",
+      "valueType": "String",
+      "sourceColumn": "rsnum",
+      "description": "Reservation number."
+    },
+    {
+      "name": "rspos",
+      "valueType": "String",
+      "sourceColumn": "rspos",
+      "description": "Reservation line position."
+    },
+    {
+      "name": "lgort",
+      "valueType": "String",
+      "sourceColumn": "lgort",
+      "description": "Storage location of the reservation."
+    },
+    {
+      "name": "bdart",
+      "valueType": "String",
+      "sourceColumn": "bdart",
+      "description": "Reservation category."
+    },
+    {
+      "name": "wempf",
+      "valueType": "String",
+      "sourceColumn": "wempf",
+      "description": "Goods recipient."
+    }
+  ]
+}

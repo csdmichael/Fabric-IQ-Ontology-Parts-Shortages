@@ -1,0 +1,29 @@
+{
+  "name": "reportsProblem",
+  "description": "A part / problem-report link references a specific engineering problem report.",
+  "source": {
+    "entity": "PartProblemReportLink"
+  },
+  "target": {
+    "entity": "ProblemReport"
+  },
+  "contextualization": {
+    "sourceTableName": "zt_iplm_part_pr",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "part_name",
+        "targetProperty": "part_name"
+      },
+      {
+        "sourceColumn": "pr_name",
+        "targetProperty": "pr_name"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "pr_name",
+        "targetProperty": "name"
+      }
+    ]
+  }
+}

@@ -1,126 +1,175 @@
-# Entity Relationship Diagram (ERD)
+# Part Shortages — Entity Relationship Diagram
 
-This ERD focuses on the shortage prediction and resolution path, showing key master data, transaction data, shortage events, and human feedback entities.
+This ER diagram is generated from the same spec as the business ontology and the Fabric semantic model. Each entity corresponds to exactly one OneLake table.
 
 ```mermaid
 erDiagram
-  MDM_SUPPLIER {
-    string supplier_id PK
-    string supplier_name
-    string risk_tier
-    int lead_time_days
+  PurchaseOrderHeader {
+    String ebeln PK
   }
-
-  MDM_MATERIAL {
-    string material_id PK
-    string material_desc
-    string commodity
-    string abc_class
+  PurchaseOrderLine {
+    String po_number PK
+    String po_line PK
+    DateTime po_final_create_date
+    DateTime po_line_creation_date
+    String buyer_group
+    String buyer_group_name
+    String loekz
+    Double open_qty
   }
-
-  ECC_T001W {
-    string plant PK
-    string plant_name
-    string region
+  Supplier {
+    String supplier_code PK
+    String supplier_business_mgr_text
+    String sqad_grp_lead_text
+    String commodity_head_text
+    String commodity_sub_head_text
+    String scm_lead_text
+    String strat_commodity_mgr_text
+    String supplier_engnr_text
   }
-
-  ECC_MARC {
-    string material_id FK
-    string plant FK
-    string mrp_type
-    string lot_size
-    float safety_stock
+  SupplierActionCode {
+    String zcode PK
+    String zdesc
   }
-
-  ECC_MARD {
-    string material_id FK
-    string plant FK
-    string storage_location
-    float unrestricted_stock
-    float blocked_stock
+  MaterialPlant {
+    String matnr PK
+    String werks
+    Double eisbe
+    Double minbe
+    Double mabst
+    String ekgrp
   }
-
-  SCM_RPT_PURCHASE_ORDERS {
-    string po_number PK
-    string line_id PK
-    string material_id FK
-    string supplier_id FK
-    date due_date
-    float qty
-    string status
+  MaterialValuation {
+    String matnr PK
+    String bwkey
+    Double lbkum
   }
-
-  ECC_ZOPEN_ORDER_PO {
-    string po_number FK
-    string line_id FK
-    string material_id FK
-    float open_qty
-    date due_date
+  DemandForecast {
+    String matnr PK
+    String werks
+    Double cons
+    Double eisbe
   }
-
-  ENG_RPT_MATBOM_FLAT {
-    string assembly_material FK
-    string component_material FK
-    float component_qty
-    date effective_from
-    date effective_to
+  MrpHeader {
+    String dtart
+    String dtnum PK
+    String matnr
+    String plwrk
+    DateTime dsdat
   }
-
-  PLAN_VW_SOBOM_EXPLOSION {
-    string demand_id PK
-    string parent_material FK
-    string component_material FK
-    float required_qty
-    date due_date
+  MrpElement {
+    String dtnum PK
+    String wrk02
+    Double mng01
+    DateTime dat01
+    String dtpos PK
+    String plumi
+    String delnr
+    String delps
+    String delet
+    DateTime umdat
+    String delkz
+    String baart
   }
-
-  ECC_ZMMFORECAST {
-    string forecast_month PK
-    string material_id FK
-    float forecast_qty
-    string version
+  Reservation {
+    String matnr
+    String aufnr
+    String plnum
+    String rsnum PK
+    String rspos PK
+    String lgort
+    String bdart
+    String wempf
   }
-
-  ECC_ZSPM_SHORTAGES {
-    string shortage_id PK
-    date event_date
-    string material_id FK
-    string supplier_id FK
-    string plant FK
-    float shortage_probability
-    string severity
-    string recommended_path
-    boolean is_shortage
+  SalesOrderItem {
+    String pstyv
+    String vbeln PK
+    String posnr
   }
-
-  ECC_ZSPM_SHORTAGES_FEEDBACK {
-    string feedback_id PK
-    string shortage_id FK
-    string approved_path
-    string approved_by
-    string comments
-    datetime approved_at
-    string outcome_status
+  MachineConfigHeader {
+    String knum PK
+    String fcid
+    String vbeln_vauf
+    String configtype
   }
-
-  MDM_SUPPLIER ||--o{ SCM_RPT_PURCHASE_ORDERS : fulfills
-  MDM_SUPPLIER ||--o{ ECC_ZSPM_SHORTAGES : contributes_to
-
-  MDM_MATERIAL ||--o{ ECC_MARC : planned_in
-  MDM_MATERIAL ||--o{ ECC_MARD : stocked_in
-  MDM_MATERIAL ||--o{ SCM_RPT_PURCHASE_ORDERS : procured_as
-  MDM_MATERIAL ||--o{ ECC_ZOPEN_ORDER_PO : open_order_for
-  MDM_MATERIAL ||--o{ ECC_ZMMFORECAST : forecast_for
-  MDM_MATERIAL ||--o{ ECC_ZSPM_SHORTAGES : shortage_for
-
-  ECC_T001W ||--o{ ECC_MARC : planning_scope
-  ECC_T001W ||--o{ ECC_MARD : inventory_scope
-  ECC_T001W ||--o{ ECC_ZSPM_SHORTAGES : shortage_site
-
-  SCM_RPT_PURCHASE_ORDERS ||--o{ ECC_ZOPEN_ORDER_PO : remains_open_as
-
-  MDM_MATERIAL ||--o{ ENG_RPT_MATBOM_FLAT : parent_or_component
-  ENG_RPT_MATBOM_FLAT ||--o{ PLAN_VW_SOBOM_EXPLOSION : drives_requirements
-
-  ECC_ZSPM_SHORTAGES ||--o{ ECC_ZSPM_SHORTAGES_FEEDBACK : reviewed_by_spm
+  MachineConfigItem {
+    String knum PK
+    String parentknum PK
+    String ben PK
+    String pom
+    String product
+    String vbelp
+    String serialnum
+    String ship_compl
+    String zposition
+    String inactive
+  }
+  MachineConfigDetail {
+    String inactive
+    String knum PK
+    String milestone PK
+    DateTime milestone_date
+  }
+  Product {
+    String product PK
+  }
+  ProductionOperationModule {
+    String pom PK
+    String description
+  }
+  ShortageEvent {
+    String zshortno PK
+    String zmgrcd
+    String ekgrp
+    String eknam
+    String invoh_flag
+    Double mrbqoh
+    String fcid
+    String sernr
+    String matnr
+    String maktx
+    String name1
+    Double plifz
+    string …  +39 more
+  }
+  NonConformanceRecord {
+    String iqms_id PK
+    String part_number
+    DateTime date_opened
+    Boolean is_closed
+  }
+  ProblemReport {
+    String name PK
+    String state
+    String priority
+    String reason
+  }
+  PartProblemReportLink {
+    String part_name PK
+    String pr_name PK
+  }
+  ShortageEvent }o--|| MaterialPlant : "forMaterial"
+  ShortageEvent }o--|| Supplier : "fromSupplier"
+  ShortageEvent }o--|| PurchaseOrderHeader : "againstPurchaseOrder"
+  ShortageEvent }o--|| SalesOrderItem : "forSalesOrderItem"
+  ShortageEvent }o--|| MachineConfigHeader : "againstMachineConfig"
+  ShortageEvent }o--|| SupplierActionCode : "classifiedAs"
+  MaterialPlant }o--|| MaterialValuation : "hasValuation"
+  MaterialPlant }o--|| DemandForecast : "hasForecast"
+  MrpElement }o--|| MrpHeader : "belongsToMrpHeader"
+  MrpHeader }o--|| MaterialPlant : "plansMaterial"
+  MrpElement }o--|| PurchaseOrderHeader : "triggersPurchaseOrder"
+  Reservation }o--|| MaterialPlant : "reservesMaterial"
+  MachineConfigHeader }o--|| SalesOrderItem : "configuresSalesOrder"
+  MachineConfigItem }o--|| MachineConfigHeader : "partOfConfig"
+  MachineConfigItem }o--|| Product : "forProduct"
+  MachineConfigItem }o--|| ProductionOperationModule : "usesPom"
+  MachineConfigDetail }o--|| MachineConfigHeader : "milestoneOfConfig"
+  PartProblemReportLink }o--|| MaterialPlant : "aboutMaterial"
+  PartProblemReportLink }o--|| ProblemReport : "reportsProblem"
+  NonConformanceRecord }o--|| MaterialPlant : "nonConformanceOnMaterial"
+  PurchaseOrderLine }o--|| PurchaseOrderHeader : "purchaseLineOfHeader"
 ```
+
+Rebuild: `python scripts/build_ontology_artifacts.py`.
+

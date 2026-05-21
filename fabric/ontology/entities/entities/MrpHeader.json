@@ -1,0 +1,44 @@
+{
+  "name": "MrpHeader",
+  "description": "Header of an MRP planning document for a material at a plant (SAP MDKP).",
+  "displayNameProperty": "dtnum",
+  "idProperties": [
+    "dtnum"
+  ],
+  "dataBinding": {
+    "sourceTableName": "mdkp",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "dtart",
+      "valueType": "String",
+      "sourceColumn": "dtart",
+      "description": "MRP list type."
+    },
+    {
+      "name": "dtnum",
+      "valueType": "String",
+      "sourceColumn": "dtnum",
+      "description": "MRP document number (primary key)."
+    },
+    {
+      "name": "matnr",
+      "valueType": "String",
+      "sourceColumn": "matnr",
+      "description": "Material number planned."
+    },
+    {
+      "name": "plwrk",
+      "valueType": "String",
+      "sourceColumn": "plwrk",
+      "description": "Planning plant (matches MaterialPlant.werks)."
+    },
+    {
+      "name": "dsdat",
+      "valueType": "DateTime",
+      "sourceColumn": "dsdat",
+      "description": "Last MRP run date."
+    }
+  ]
+}

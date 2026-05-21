@@ -9,5 +9,5 @@
   "target": {
     "entityTypeId": "2308909433538486247"
   },
-  "description": "A shortage event is attributed to a specific supplier."
+  "description": "A shortage event is attributed to the supplier responsible for fulfilment."
 }

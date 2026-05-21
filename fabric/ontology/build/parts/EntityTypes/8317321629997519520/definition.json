@@ -1,0 +1,31 @@
+{
+  "id": "8317321629997519520",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PartProblemReportLink",
+  "entityIdParts": [
+    "7106259523967882835",
+    "1342600011741666281"
+  ],
+  "displayNamePropertyId": "7106259523967882835",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7106259523967882835",
+      "name": "part_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1342600011741666281",
+      "name": "pr_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Link table between a part and an engineering problem report (eng.zt_iplm_part_pr)."
+}

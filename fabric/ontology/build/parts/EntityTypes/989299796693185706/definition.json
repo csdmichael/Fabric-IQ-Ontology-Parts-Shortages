@@ -1,0 +1,44 @@
+{
+  "id": "989299796693185706",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MachineConfigHeader",
+  "entityIdParts": [
+    "5452527235840003557"
+  ],
+  "displayNamePropertyId": "5452527235840003557",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5452527235840003557",
+      "name": "knum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3261663239222529232",
+      "name": "fcid",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5193840700021224804",
+      "name": "vbeln_vauf",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3399068496287807166",
+      "name": "configtype",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Header of an LPR machine configuration aligned to a sales order (ecc.zpp_lpr_mch_head)."
+}

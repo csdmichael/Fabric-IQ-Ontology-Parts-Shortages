@@ -1,0 +1,73 @@
+{
+  "id": "7103794381088195846",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PurchaseOrderLine",
+  "entityIdParts": [
+    "4997768094467302234",
+    "1121599507884750433"
+  ],
+  "displayNamePropertyId": "4997768094467302234",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "4997768094467302234",
+      "name": "po_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1121599507884750433",
+      "name": "po_line",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2029387750224438473",
+      "name": "po_final_create_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "7343702616863739766",
+      "name": "po_line_creation_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8824754886856305695",
+      "name": "buyer_group",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6824808450792794272",
+      "name": "buyer_group_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8198904911327641781",
+      "name": "loekz",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3371945916929688713",
+      "name": "open_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Reporting line of an open or recently created purchase order (rpt_purchase_orders)."
+}

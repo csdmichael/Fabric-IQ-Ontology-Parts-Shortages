@@ -1,0 +1,81 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "problemReportTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zt_iplm_problem_report"
+                    }
+                  },
+                  "Property": "name"
+                }
+              },
+              "queryRef": "zt_iplm_problem_report.name",
+              "nativeQueryRef": "zt_iplm_problem_report.name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zt_iplm_problem_report"
+                    }
+                  },
+                  "Property": "state"
+                }
+              },
+              "queryRef": "zt_iplm_problem_report.state",
+              "nativeQueryRef": "zt_iplm_problem_report.state"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zt_iplm_problem_report"
+                    }
+                  },
+                  "Property": "priority"
+                }
+              },
+              "queryRef": "zt_iplm_problem_report.priority",
+              "nativeQueryRef": "zt_iplm_problem_report.priority"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zt_iplm_problem_report"
+                    }
+                  },
+                  "Property": "reason"
+                }
+              },
+              "queryRef": "zt_iplm_problem_report.reason",
+              "nativeQueryRef": "zt_iplm_problem_report.reason"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

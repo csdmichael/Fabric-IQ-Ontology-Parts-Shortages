@@ -5,191 +5,1085 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 fiq:Ontology a owl:Ontology ;
-  rdfs:label "Fabric IQ Ontology (sm_part_shortages)" ;
-  rdfs:comment "Generated from semantic model sm_part_shortages version 1.0.0." .
+  rdfs:label "Fabric IQ Part Shortages Ontology" ;
+  rdfs:comment "Business ontology grounded in the 20 customer-provided lakehouse tables." .
 
 fiq:Entity a owl:Class .
-fiq:FactShortageEvents a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "fact_shortage_events" .
-fiq:FactShortageFeedback a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "fact_shortage_feedback" .
-fiq:DimMaterial a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "dim_material" .
-fiq:DimSupplier a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "dim_supplier" .
-fiq:DimPlant a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "dim_plant" .
-fiq:DimDate a owl:Class ;
-  rdfs:subClassOf fiq:Entity ;
-  rdfs:label "dim_date" .
 
-fiq:fact_shortage_events_shortage_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+fiq:PurchaseOrderHeader a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Purchase Order" ;
+  rdfs:comment "Header record of a purchase order placed with a supplier (SAP EKKO)." .
+
+fiq:PurchaseOrderLine a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Purchase Order Line" ;
+  rdfs:comment "Reporting line of an open or recently created purchase order (rpt_purchase_orders)." .
+
+fiq:Supplier a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Supplier" ;
+  rdfs:comment "Master record for a supplier, including SCM and commodity ownership (mdm.supplier)." .
+
+fiq:SupplierActionCode a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Supplier Action Code" ;
+  rdfs:comment "Reference list of supplier disposition / closure codes used when working a shortage (ecc.zsupp_code_mstr)." .
+
+fiq:MaterialPlant a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Material @ Plant" ;
+  rdfs:comment "Material master at a plant: safety stock, reorder point, max stock and purchasing group (SAP MARC). Identified by material number for the customer data scope (one plant per material in the active dataset)." .
+
+fiq:MaterialValuation a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Material Valuation" ;
+  rdfs:comment "Per-valuation-area inventory accounting record for a material (SAP MBEW). Identified by material number for the customer data scope (one valuation row per material in the active dataset)." .
+
+fiq:DemandForecast a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Demand Forecast" ;
+  rdfs:comment "Forecast of consumption per material (ecc.zmmforecast). Identified by material number for the customer data scope." .
+
+fiq:MrpHeader a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "MRP Header" ;
+  rdfs:comment "Header of an MRP planning document for a material at a plant (SAP MDKP)." .
+
+fiq:MrpElement a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "MRP Element" ;
+  rdfs:comment "Line item of an MRP document representing a supply or demand element (SAP MDTB)." .
+
+fiq:Reservation a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Reservation" ;
+  rdfs:comment "Material reservation tied to a production order or planned order (SAP RESB)." .
+
+fiq:SalesOrderItem a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Sales Order Line" ;
+  rdfs:comment "Sales document line item representing a customer commitment (SAP VBAP). Identified by sales document number for the customer data scope (one line per sales document in the active dataset)." .
+
+fiq:MachineConfigHeader a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Machine Config Header" ;
+  rdfs:comment "Header of an LPR machine configuration aligned to a sales order (ecc.zpp_lpr_mch_head)." .
+
+fiq:MachineConfigItem a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Machine Config Item" ;
+  rdfs:comment "Component / part inside a machine configuration tree (ecc.zpp_lpr_mch_item)." .
+
+fiq:MachineConfigDetail a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Machine Config Milestone" ;
+  rdfs:comment "Milestone / detail row attached to a machine configuration (ecc.zpp_lpr_mch_detl)." .
+
+fiq:Product a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Product" ;
+  rdfs:comment "Product master record consumed by machine configurations (ecc.zpp_lpr_product)." .
+
+fiq:ProductionOperationModule a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "POM" ;
+  rdfs:comment "Production Operation Module referenced by configuration items (ecc.zpp_lpr_pom)." .
+
+fiq:ShortageEvent a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Shortage Event" ;
+  rdfs:comment "A confirmed or predicted part shortage, with all linkage to the upstream PO/MRP/sales/config records (ecc.zspm_shortages)." .
+
+fiq:NonConformanceRecord a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Non-Conformance" ;
+  rdfs:comment "Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy)." .
+
+fiq:ProblemReport a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Problem Report" ;
+  rdfs:comment "Engineering problem report record (eng.zt_iplm_problem_report)." .
+
+fiq:PartProblemReportLink a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Part ↔ Problem Report" ;
+  rdfs:comment "Link table between a part and an engineering problem report (eng.zt_iplm_part_pr)." .
+
+fiq:PurchaseOrderHeader_ebeln a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderHeader ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.shortage_id" .
-fiq:fact_shortage_events_event_date a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "ekko.ebeln" ;
+  rdfs:comment "Purchasing document number (primary key)." .
+
+fiq:PurchaseOrderLine_po_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
+  rdfs:range xsd:string ;
+  rdfs:label "rpt_purchase_orders.po_number" ;
+  rdfs:comment "Purchase order number (matches PurchaseOrderHeader.ebeln)." .
+
+fiq:PurchaseOrderLine_po_line a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
+  rdfs:range xsd:string ;
+  rdfs:label "rpt_purchase_orders.po_line" ;
+  rdfs:comment "Purchase order line item." .
+
+fiq:PurchaseOrderLine_po_final_create_date a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
   rdfs:range xsd:dateTime ;
-  rdfs:label "fact_shortage_events.event_date" .
-fiq:fact_shortage_events_material_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "rpt_purchase_orders.po_final_create_date" ;
+  rdfs:comment "Date the PO was finalised." .
+
+fiq:PurchaseOrderLine_po_line_creation_date a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "rpt_purchase_orders.po_line_creation_date" ;
+  rdfs:comment "Date the PO line was created." .
+
+fiq:PurchaseOrderLine_buyer_group a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.material_id" .
-fiq:fact_shortage_events_supplier_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "rpt_purchase_orders.buyer_group" ;
+  rdfs:comment "Buyer group / purchasing group code." .
+
+fiq:PurchaseOrderLine_buyer_group_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.supplier_id" .
-fiq:fact_shortage_events_plant a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "rpt_purchase_orders.buyer_group_name" ;
+  rdfs:comment "Human-readable buyer group name." .
+
+fiq:PurchaseOrderLine_loekz a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.plant" .
-fiq:fact_shortage_events_shortage_probability a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "rpt_purchase_orders.loekz" ;
+  rdfs:comment "Deletion indicator flag from SAP." .
+
+fiq:PurchaseOrderLine_open_qty a owl:DatatypeProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
   rdfs:range xsd:decimal ;
-  rdfs:label "fact_shortage_events.shortage_probability" .
-fiq:fact_shortage_events_severity a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "rpt_purchase_orders.open_qty" ;
+  rdfs:comment "Remaining open quantity on the PO line." .
+
+fiq:Supplier_supplier_code a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.severity" .
-fiq:fact_shortage_events_recommended_path a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "supplier.supplier_code" ;
+  rdfs:comment "Supplier code (matches SAP LIFNR)." .
+
+fiq:Supplier_supplier_business_mgr_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
   rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_events.recommended_path" .
-fiq:fact_shortage_events_is_shortage a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
+  rdfs:label "supplier.supplier_business_mgr_text" ;
+  rdfs:comment "Supplier Business Manager (SBM) owning the supplier." .
+
+fiq:Supplier_sqad_grp_lead_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.sqad_grp_lead_text" ;
+  rdfs:comment "Supplier Quality Assurance Department group lead." .
+
+fiq:Supplier_commodity_head_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.commodity_head_text" ;
+  rdfs:comment "Commodity head responsible for the supplier." .
+
+fiq:Supplier_commodity_sub_head_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.commodity_sub_head_text" ;
+  rdfs:comment "Commodity sub-head." .
+
+fiq:Supplier_scm_lead_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.scm_lead_text" ;
+  rdfs:comment "SCM lead assigned to the supplier." .
+
+fiq:Supplier_strat_commodity_mgr_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.strat_commodity_mgr_text" ;
+  rdfs:comment "Strategic commodity manager." .
+
+fiq:Supplier_supplier_engnr_text a owl:DatatypeProperty ;
+  rdfs:domain fiq:Supplier ;
+  rdfs:range xsd:string ;
+  rdfs:label "supplier.supplier_engnr_text" ;
+  rdfs:comment "Supplier engineer assigned." .
+
+fiq:SupplierActionCode_zcode a owl:DatatypeProperty ;
+  rdfs:domain fiq:SupplierActionCode ;
+  rdfs:range xsd:string ;
+  rdfs:label "zsupp_code_mstr.zcode" ;
+  rdfs:comment "Supplier disposition code (matches zspm_shortages.zdone_cd)." .
+
+fiq:SupplierActionCode_zdesc a owl:DatatypeProperty ;
+  rdfs:domain fiq:SupplierActionCode ;
+  rdfs:range xsd:string ;
+  rdfs:label "zsupp_code_mstr.zdesc" ;
+  rdfs:comment "Description of the disposition code." .
+
+fiq:MaterialPlant_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "marc.matnr" ;
+  rdfs:comment "Material number." .
+
+fiq:MaterialPlant_werks a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "marc.werks" ;
+  rdfs:comment "Plant code." .
+
+fiq:MaterialPlant_eisbe a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "marc.eisbe" ;
+  rdfs:comment "Safety stock quantity." .
+
+fiq:MaterialPlant_minbe a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "marc.minbe" ;
+  rdfs:comment "Reorder point." .
+
+fiq:MaterialPlant_mabst a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "marc.mabst" ;
+  rdfs:comment "Maximum stock level." .
+
+fiq:MaterialPlant_ekgrp a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range xsd:string ;
+  rdfs:label "marc.ekgrp" ;
+  rdfs:comment "Purchasing group responsible for the material." .
+
+fiq:MaterialValuation_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialValuation ;
+  rdfs:range xsd:string ;
+  rdfs:label "mbew.matnr" ;
+  rdfs:comment "Material number." .
+
+fiq:MaterialValuation_bwkey a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialValuation ;
+  rdfs:range xsd:string ;
+  rdfs:label "mbew.bwkey" ;
+  rdfs:comment "Valuation area code (typically the plant)." .
+
+fiq:MaterialValuation_lbkum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MaterialValuation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "mbew.lbkum" ;
+  rdfs:comment "Total valuated stock quantity." .
+
+fiq:DemandForecast_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:DemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "zmmforecast.matnr" ;
+  rdfs:comment "Material number." .
+
+fiq:DemandForecast_werks a owl:DatatypeProperty ;
+  rdfs:domain fiq:DemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "zmmforecast.werks" ;
+  rdfs:comment "Plant code." .
+
+fiq:DemandForecast_cons a owl:DatatypeProperty ;
+  rdfs:domain fiq:DemandForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zmmforecast.cons" ;
+  rdfs:comment "Forecast consumption quantity." .
+
+fiq:DemandForecast_eisbe a owl:DatatypeProperty ;
+  rdfs:domain fiq:DemandForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zmmforecast.eisbe" ;
+  rdfs:comment "Forecast safety stock target." .
+
+fiq:MrpHeader_dtart a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdkp.dtart" ;
+  rdfs:comment "MRP list type." .
+
+fiq:MrpHeader_dtnum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdkp.dtnum" ;
+  rdfs:comment "MRP document number (primary key)." .
+
+fiq:MrpHeader_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdkp.matnr" ;
+  rdfs:comment "Material number planned." .
+
+fiq:MrpHeader_plwrk a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdkp.plwrk" ;
+  rdfs:comment "Planning plant (matches MaterialPlant.werks)." .
+
+fiq:MrpHeader_dsdat a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "mdkp.dsdat" ;
+  rdfs:comment "Last MRP run date." .
+
+fiq:MrpElement_dtnum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.dtnum" ;
+  rdfs:comment "MRP document number." .
+
+fiq:MrpElement_wrk02 a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.wrk02" ;
+  rdfs:comment "Plant of the MRP element." .
+
+fiq:MrpElement_mng01 a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "mdtb.mng01" ;
+  rdfs:comment "Quantity of the MRP element." .
+
+fiq:MrpElement_dat01 a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "mdtb.dat01" ;
+  rdfs:comment "Date of the MRP element." .
+
+fiq:MrpElement_dtpos a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.dtpos" ;
+  rdfs:comment "MRP element line position." .
+
+fiq:MrpElement_plumi a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.plumi" ;
+  rdfs:comment "Plus / minus sign for the quantity." .
+
+fiq:MrpElement_delnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.delnr" ;
+  rdfs:comment "Source document number (matches ekko.ebeln when triggered by a PO)." .
+
+fiq:MrpElement_delps a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.delps" ;
+  rdfs:comment "Source document line." .
+
+fiq:MrpElement_delet a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.delet" ;
+  rdfs:comment "Source document schedule line." .
+
+fiq:MrpElement_umdat a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "mdtb.umdat" ;
+  rdfs:comment "Date of last change." .
+
+fiq:MrpElement_delkz a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.delkz" ;
+  rdfs:comment "MRP element category code." .
+
+fiq:MrpElement_baart a owl:DatatypeProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range xsd:string ;
+  rdfs:label "mdtb.baart" ;
+  rdfs:comment "Order type." .
+
+fiq:Reservation_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.matnr" ;
+  rdfs:comment "Material number reserved." .
+
+fiq:Reservation_aufnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.aufnr" ;
+  rdfs:comment "Order number the reservation belongs to." .
+
+fiq:Reservation_plnum a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.plnum" ;
+  rdfs:comment "Planned order number." .
+
+fiq:Reservation_rsnum a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.rsnum" ;
+  rdfs:comment "Reservation number." .
+
+fiq:Reservation_rspos a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.rspos" ;
+  rdfs:comment "Reservation line position." .
+
+fiq:Reservation_lgort a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.lgort" ;
+  rdfs:comment "Storage location of the reservation." .
+
+fiq:Reservation_bdart a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.bdart" ;
+  rdfs:comment "Reservation category." .
+
+fiq:Reservation_wempf a owl:DatatypeProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range xsd:string ;
+  rdfs:label "resb.wempf" ;
+  rdfs:comment "Goods recipient." .
+
+fiq:SalesOrderItem_pstyv a owl:DatatypeProperty ;
+  rdfs:domain fiq:SalesOrderItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "vbap.pstyv" ;
+  rdfs:comment "Item category." .
+
+fiq:SalesOrderItem_vbeln a owl:DatatypeProperty ;
+  rdfs:domain fiq:SalesOrderItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "vbap.vbeln" ;
+  rdfs:comment "Sales document number." .
+
+fiq:SalesOrderItem_posnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:SalesOrderItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "vbap.posnr" ;
+  rdfs:comment "Sales document line item number." .
+
+fiq:MachineConfigHeader_knum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_head.knum" ;
+  rdfs:comment "Configuration number (primary key)." .
+
+fiq:MachineConfigHeader_fcid a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_head.fcid" ;
+  rdfs:comment "Final configuration identifier." .
+
+fiq:MachineConfigHeader_vbeln_vauf a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_head.vbeln_vauf" ;
+  rdfs:comment "Sales order this configuration is attached to (matches vbap.vbeln)." .
+
+fiq:MachineConfigHeader_configtype a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigHeader ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_head.configtype" ;
+  rdfs:comment "Configuration type code." .
+
+fiq:MachineConfigItem_knum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.knum" ;
+  rdfs:comment "Configuration number this item belongs to." .
+
+fiq:MachineConfigItem_parentknum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.parentknum" ;
+  rdfs:comment "Parent configuration node." .
+
+fiq:MachineConfigItem_ben a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.ben" ;
+  rdfs:comment "Bill of material position." .
+
+fiq:MachineConfigItem_pom a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.pom" ;
+  rdfs:comment "Production Operation Module identifier." .
+
+fiq:MachineConfigItem_product a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.product" ;
+  rdfs:comment "Product code installed at this position." .
+
+fiq:MachineConfigItem_vbelp a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.vbelp" ;
+  rdfs:comment "Sales document line linkage." .
+
+fiq:MachineConfigItem_serialnum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.serialnum" ;
+  rdfs:comment "Serial number of the installed component." .
+
+fiq:MachineConfigItem_ship_compl a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.ship_compl" ;
+  rdfs:comment "Ship-complete flag." .
+
+fiq:MachineConfigItem_zposition a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.zposition" ;
+  rdfs:comment "Internal position code." .
+
+fiq:MachineConfigItem_inactive a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_item.inactive" ;
+  rdfs:comment "Inactive flag." .
+
+fiq:MachineConfigDetail_inactive a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigDetail ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_detl.inactive" ;
+  rdfs:comment "Inactive flag." .
+
+fiq:MachineConfigDetail_knum a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigDetail ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_detl.knum" ;
+  rdfs:comment "Configuration number." .
+
+fiq:MachineConfigDetail_milestone a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigDetail ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_mch_detl.milestone" ;
+  rdfs:comment "Milestone identifier." .
+
+fiq:MachineConfigDetail_milestone_date a owl:DatatypeProperty ;
+  rdfs:domain fiq:MachineConfigDetail ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zpp_lpr_mch_detl.milestone_date" ;
+  rdfs:comment "Planned or actual milestone date." .
+
+fiq:Product_product a owl:DatatypeProperty ;
+  rdfs:domain fiq:Product ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_product.product" ;
+  rdfs:comment "Product code (primary key)." .
+
+fiq:ProductionOperationModule_pom a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProductionOperationModule ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_pom.pom" ;
+  rdfs:comment "Production Operation Module identifier." .
+
+fiq:ProductionOperationModule_description a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProductionOperationModule ;
+  rdfs:range xsd:string ;
+  rdfs:label "zpp_lpr_pom.description" ;
+  rdfs:comment "Human-readable POM description." .
+
+fiq:ShortageEvent_zshortno a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zshortno" ;
+  rdfs:comment "Shortage tracking number (primary key)." .
+
+fiq:ShortageEvent_zmgrcd a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zmgrcd" ;
+  rdfs:comment "Manager code that owns the shortage." .
+
+fiq:ShortageEvent_ekgrp a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.ekgrp" ;
+  rdfs:comment "Purchasing group involved." .
+
+fiq:ShortageEvent_eknam a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.eknam" ;
+  rdfs:comment "Purchasing group display name." .
+
+fiq:ShortageEvent_invoh_flag a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.invoh_flag" ;
+  rdfs:comment "Inventory-on-hand indicator." .
+
+fiq:ShortageEvent_mrbqoh a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.mrbqoh" ;
+  rdfs:comment "MRB on-hand quantity." .
+
+fiq:ShortageEvent_fcid a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.fcid" ;
+  rdfs:comment "Final configuration identifier impacted." .
+
+fiq:ShortageEvent_sernr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.sernr" ;
+  rdfs:comment "Serial number impacted." .
+
+fiq:ShortageEvent_matnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.matnr" ;
+  rdfs:comment "Material number affected." .
+
+fiq:ShortageEvent_maktx a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.maktx" ;
+  rdfs:comment "Material short text." .
+
+fiq:ShortageEvent_name1 a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.name1" ;
+  rdfs:comment "Supplier or customer name snapshot." .
+
+fiq:ShortageEvent_plifz a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.plifz" ;
+  rdfs:comment "Planned delivery time in days." .
+
+fiq:ShortageEvent_shrt_qty a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.shrt_qty" ;
+  rdfs:comment "Quantity short." .
+
+fiq:ShortageEvent_zsoft a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zsoft" ;
+  rdfs:comment "Soft-shortage flag." .
+
+fiq:ShortageEvent_zhtfg a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zhtfg" ;
+  rdfs:comment "Hard-fail flag." .
+
+fiq:ShortageEvent_ebeln a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.ebeln" ;
+  rdfs:comment "Linked purchase order number." .
+
+fiq:ShortageEvent_ebelp a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.ebelp" ;
+  rdfs:comment "Linked purchase order line." .
+
+fiq:ShortageEvent_etenr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.etenr" ;
+  rdfs:comment "Schedule line counter." .
+
+fiq:ShortageEvent_poqty a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.poqty" ;
+  rdfs:comment "PO confirmed quantity." .
+
+fiq:ShortageEvent_short_notes a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.short_notes" ;
+  rdfs:comment "Operator notes on the shortage." .
+
+fiq:ShortageEvent_sbm_comments a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.sbm_comments" ;
+  rdfs:comment "SBM (Supplier Business Manager) commentary." .
+
+fiq:ShortageEvent_zneed_dt a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zspm_shortages.zneed_dt" ;
+  rdfs:comment "Date material is needed." .
+
+fiq:ShortageEvent_zmudt a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zspm_shortages.zmudt" ;
+  rdfs:comment "Last modification date." .
+
+fiq:ShortageEvent_eindt a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zspm_shortages.eindt" ;
+  rdfs:comment "Expected delivery date." .
+
+fiq:ShortageEvent_zsupway a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zsupway" ;
+  rdfs:comment "Supply path / mitigation code." .
+
+fiq:ShortageEvent_gap a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.gap" ;
+  rdfs:comment "Net supply/demand gap." .
+
+fiq:ShortageEvent_zdone_cd a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zdone_cd" ;
+  rdfs:comment "Disposition / closure code (joins SupplierActionCode.zcode)." .
+
+fiq:ShortageEvent_supkz a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.supkz" ;
+  rdfs:comment "Supplier confirmation status." .
+
+fiq:ShortageEvent_mfg_cmmt_dt a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zspm_shortages.mfg_cmmt_dt" ;
+  rdfs:comment "Manufacturing committed date." .
+
+fiq:ShortageEvent_werks a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.werks" ;
+  rdfs:comment "Plant where the shortage was recorded." .
+
+fiq:ShortageEvent_majmod_dsnam a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.majmod_dsnam" ;
+  rdfs:comment "Major model design name." .
+
+fiq:ShortageEvent_customer a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.customer" ;
+  rdfs:comment "Impacted customer." .
+
+fiq:ShortageEvent_zerfg a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.zerfg" ;
+  rdfs:comment "Engineering-review flag." .
+
+fiq:ShortageEvent_vbeln a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.vbeln" ;
+  rdfs:comment "Linked sales document number." .
+
+fiq:ShortageEvent_ztype a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.ztype" ;
+  rdfs:comment "Severity classification (e.g., BLACK, BRICKRED)." .
+
+fiq:ShortageEvent_lifnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.lifnr" ;
+  rdfs:comment "Supplier code responsible (joins Supplier.supplier_code)." .
+
+fiq:ShortageEvent_posnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.posnr" ;
+  rdfs:comment "Linked sales document line." .
+
+fiq:ShortageEvent_vornr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.vornr" ;
+  rdfs:comment "Operation number." .
+
+fiq:ShortageEvent_tsd a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.tsd" ;
+  rdfs:comment "Target ship date (raw)." .
+
+fiq:ShortageEvent_sobsl a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.sobsl" ;
+  rdfs:comment "Special procurement type." .
+
+fiq:ShortageEvent_delkz a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.delkz" ;
+  rdfs:comment "MRP element category." .
+
+fiq:ShortageEvent_delnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.delnr" ;
+  rdfs:comment "Source document number." .
+
+fiq:ShortageEvent_delps a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.delps" ;
+  rdfs:comment "Source document line." .
+
+fiq:ShortageEvent_shortdate a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "zspm_shortages.shortdate" ;
+  rdfs:comment "Date the shortage was logged." .
+
+fiq:ShortageEvent_pmatnr a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.pmatnr" ;
+  rdfs:comment "Parent material number." .
+
+fiq:ShortageEvent_majmod a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.majmod" ;
+  rdfs:comment "Major model identifier." .
+
+fiq:ShortageEvent_majmod_code a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.majmod_code" ;
+  rdfs:comment "Major model code." .
+
+fiq:ShortageEvent_sup_qty a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.sup_qty" ;
+  rdfs:comment "Supplier-committed quantity." .
+
+fiq:ShortageEvent_menge a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "zspm_shortages.menge" ;
+  rdfs:comment "Quantity unit baseline." .
+
+fiq:ShortageEvent_seqrel a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.seqrel" ;
+  rdfs:comment "Sequence release indicator." .
+
+fiq:ShortageEvent_knum a owl:DatatypeProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "zspm_shortages.knum" ;
+  rdfs:comment "Linked machine configuration number." .
+
+fiq:NonConformanceRecord_iqms_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:NonConformanceRecord ;
+  rdfs:range xsd:string ;
+  rdfs:label "rpt_nci_legacy.iqms_id" ;
+  rdfs:comment "IQMS NCI identifier." .
+
+fiq:NonConformanceRecord_part_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:NonConformanceRecord ;
+  rdfs:range xsd:string ;
+  rdfs:label "rpt_nci_legacy.part_number" ;
+  rdfs:comment "Affected part number (matches MaterialPlant.matnr)." .
+
+fiq:NonConformanceRecord_date_opened a owl:DatatypeProperty ;
+  rdfs:domain fiq:NonConformanceRecord ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "rpt_nci_legacy.date_opened" ;
+  rdfs:comment "Date the NCI was opened." .
+
+fiq:NonConformanceRecord_is_closed a owl:DatatypeProperty ;
+  rdfs:domain fiq:NonConformanceRecord ;
   rdfs:range xsd:boolean ;
-  rdfs:label "fact_shortage_events.is_shortage" .
-fiq:fact_shortage_feedback_feedback_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.feedback_id" .
-fiq:fact_shortage_feedback_shortage_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.shortage_id" .
-fiq:fact_shortage_feedback_approved_path a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.approved_path" .
-fiq:fact_shortage_feedback_approved_by a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.approved_by" .
-fiq:fact_shortage_feedback_approved_at a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:dateTime ;
-  rdfs:label "fact_shortage_feedback.approved_at" .
-fiq:fact_shortage_feedback_outcome_status a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.outcome_status" .
-fiq:fact_shortage_feedback_comments a owl:DatatypeProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range xsd:string ;
-  rdfs:label "fact_shortage_feedback.comments" .
-fiq:dim_material_material_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimMaterial ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_material.material_id" .
-fiq:dim_material_material_desc a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimMaterial ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_material.material_desc" .
-fiq:dim_material_commodity a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimMaterial ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_material.commodity" .
-fiq:dim_material_abc_class a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimMaterial ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_material.abc_class" .
-fiq:dim_supplier_supplier_id a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimSupplier ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_supplier.supplier_id" .
-fiq:dim_supplier_supplier_name a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimSupplier ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_supplier.supplier_name" .
-fiq:dim_supplier_risk_tier a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimSupplier ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_supplier.risk_tier" .
-fiq:dim_supplier_lead_time_days a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimSupplier ;
-  rdfs:range xsd:integer ;
-  rdfs:label "dim_supplier.lead_time_days" .
-fiq:dim_plant_plant a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimPlant ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_plant.plant" .
-fiq:dim_plant_plant_name a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimPlant ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_plant.plant_name" .
-fiq:dim_plant_region a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimPlant ;
-  rdfs:range xsd:string ;
-  rdfs:label "dim_plant.region" .
-fiq:dim_date_date a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimDate ;
-  rdfs:range xsd:dateTime ;
-  rdfs:label "dim_date.date" .
-fiq:dim_date_year a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimDate ;
-  rdfs:range xsd:integer ;
-  rdfs:label "dim_date.year" .
-fiq:dim_date_quarter a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimDate ;
-  rdfs:range xsd:integer ;
-  rdfs:label "dim_date.quarter" .
-fiq:dim_date_month a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimDate ;
-  rdfs:range xsd:integer ;
-  rdfs:label "dim_date.month" .
-fiq:dim_date_week a owl:DatatypeProperty ;
-  rdfs:domain fiq:DimDate ;
-  rdfs:range xsd:integer ;
-  rdfs:label "dim_date.week" .
+  rdfs:label "rpt_nci_legacy.is_closed" ;
+  rdfs:comment "Whether the NCI is closed." .
 
-fiq:rel_fact_shortage_events_to_dim_material a owl:ObjectProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
-  rdfs:range fiq:DimMaterial ;
-  rdfs:label "fact_shortage_events.material_id -> dim_material.material_id" .
-fiq:rel_fact_shortage_events_to_dim_supplier a owl:ObjectProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
-  rdfs:range fiq:DimSupplier ;
-  rdfs:label "fact_shortage_events.supplier_id -> dim_supplier.supplier_id" .
-fiq:rel_fact_shortage_events_to_dim_plant a owl:ObjectProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
-  rdfs:range fiq:DimPlant ;
-  rdfs:label "fact_shortage_events.plant -> dim_plant.plant" .
-fiq:rel_fact_shortage_events_to_dim_date a owl:ObjectProperty ;
-  rdfs:domain fiq:FactShortageEvents ;
-  rdfs:range fiq:DimDate ;
-  rdfs:label "fact_shortage_events.event_date -> dim_date.date" .
-fiq:rel_fact_shortage_feedback_to_fact_shortage_events a owl:ObjectProperty ;
-  rdfs:domain fiq:FactShortageFeedback ;
-  rdfs:range fiq:FactShortageEvents ;
-  rdfs:label "fact_shortage_feedback.shortage_id -> fact_shortage_events.shortage_id" .
+fiq:ProblemReport_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProblemReport ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_problem_report.name" ;
+  rdfs:comment "Problem report identifier." .
 
-fiq:SemanticMeasure a owl:Class ;
-  rdfs:subClassOf fiq:Entity .
+fiq:ProblemReport_state a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProblemReport ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_problem_report.state" ;
+  rdfs:comment "Workflow state (e.g., Open, Closed)." .
 
-fiq:measure_Total_Shortages a fiq:SemanticMeasure ;
-  rdfs:label "Total Shortages" .
-fiq:measure_Critical_Shortages a fiq:SemanticMeasure ;
-  rdfs:label "Critical Shortages" .
-fiq:measure_Shortage_Probability_Avg a fiq:SemanticMeasure ;
-  rdfs:label "Shortage Probability Avg" .
-fiq:measure_SPM_Approval_Rate a fiq:SemanticMeasure ;
-  rdfs:label "SPM Approval Rate" .
-fiq:measure_Recommendation_Success_Rate a fiq:SemanticMeasure ;
-  rdfs:label "Recommendation Success Rate" .
-fiq:measure_Open_Critical_Exposure a fiq:SemanticMeasure ;
-  rdfs:label "Open Critical Exposure" .
+fiq:ProblemReport_priority a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProblemReport ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_problem_report.priority" ;
+  rdfs:comment "Priority classification." .
+
+fiq:ProblemReport_reason a owl:DatatypeProperty ;
+  rdfs:domain fiq:ProblemReport ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_problem_report.reason" ;
+  rdfs:comment "Root cause / reason text." .
+
+fiq:PartProblemReportLink_part_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:PartProblemReportLink ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_part_pr.part_name" ;
+  rdfs:comment "Part number (matches MaterialPlant.matnr)." .
+
+fiq:PartProblemReportLink_pr_name a owl:DatatypeProperty ;
+  rdfs:domain fiq:PartProblemReportLink ;
+  rdfs:range xsd:string ;
+  rdfs:label "zt_iplm_part_pr.pr_name" ;
+  rdfs:comment "Problem report identifier (matches ProblemReport.name)." .
+
+fiq:ShortageEvent_forMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "ShortageEvent.forMaterial -> MaterialPlant" ;
+  rdfs:comment "A shortage event is raised against a material at a plant." .
+
+fiq:ShortageEvent_fromSupplier a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:Supplier ;
+  rdfs:label "ShortageEvent.fromSupplier -> Supplier" ;
+  rdfs:comment "A shortage event is attributed to the supplier responsible for fulfilment." .
+
+fiq:ShortageEvent_againstPurchaseOrder a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:PurchaseOrderHeader ;
+  rdfs:label "ShortageEvent.againstPurchaseOrder -> PurchaseOrderHeader" ;
+  rdfs:comment "A shortage event is linked to the open purchase order driving the expected supply." .
+
+fiq:ShortageEvent_forSalesOrderItem a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:SalesOrderItem ;
+  rdfs:label "ShortageEvent.forSalesOrderItem -> SalesOrderItem" ;
+  rdfs:comment "A shortage event is linked to the customer sales-order line it impacts." .
+
+fiq:ShortageEvent_againstMachineConfig a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:MachineConfigHeader ;
+  rdfs:label "ShortageEvent.againstMachineConfig -> MachineConfigHeader" ;
+  rdfs:comment "A shortage event is linked to the machine configuration whose build is blocked." .
+
+fiq:ShortageEvent_classifiedAs a owl:ObjectProperty ;
+  rdfs:domain fiq:ShortageEvent ;
+  rdfs:range fiq:SupplierActionCode ;
+  rdfs:label "ShortageEvent.classifiedAs -> SupplierActionCode" ;
+  rdfs:comment "A shortage event carries a disposition / closure code from the action-code reference." .
+
+fiq:MaterialPlant_hasValuation a owl:ObjectProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range fiq:MaterialValuation ;
+  rdfs:label "MaterialPlant.hasValuation -> MaterialValuation" ;
+  rdfs:comment "A material at a plant has an associated valuation record per valuation area." .
+
+fiq:MaterialPlant_hasForecast a owl:ObjectProperty ;
+  rdfs:domain fiq:MaterialPlant ;
+  rdfs:range fiq:DemandForecast ;
+  rdfs:label "MaterialPlant.hasForecast -> DemandForecast" ;
+  rdfs:comment "A material at a plant has a demand forecast record." .
+
+fiq:MrpElement_belongsToMrpHeader a owl:ObjectProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range fiq:MrpHeader ;
+  rdfs:label "MrpElement.belongsToMrpHeader -> MrpHeader" ;
+  rdfs:comment "An MRP element line belongs to its MRP document header." .
+
+fiq:MrpHeader_plansMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:MrpHeader ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "MrpHeader.plansMaterial -> MaterialPlant" ;
+  rdfs:comment "An MRP header plans a specific material at a specific plant." .
+
+fiq:MrpElement_triggersPurchaseOrder a owl:ObjectProperty ;
+  rdfs:domain fiq:MrpElement ;
+  rdfs:range fiq:PurchaseOrderHeader ;
+  rdfs:label "MrpElement.triggersPurchaseOrder -> PurchaseOrderHeader" ;
+  rdfs:comment "An MRP element line can refer to a purchase order in its source document fields." .
+
+fiq:Reservation_reservesMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:Reservation ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "Reservation.reservesMaterial -> MaterialPlant" ;
+  rdfs:comment "A reservation reserves a quantity of a specific material." .
+
+fiq:MachineConfigHeader_configuresSalesOrder a owl:ObjectProperty ;
+  rdfs:domain fiq:MachineConfigHeader ;
+  rdfs:range fiq:SalesOrderItem ;
+  rdfs:label "MachineConfigHeader.configuresSalesOrder -> SalesOrderItem" ;
+  rdfs:comment "A machine configuration header is anchored to its sales order line." .
+
+fiq:MachineConfigItem_partOfConfig a owl:ObjectProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range fiq:MachineConfigHeader ;
+  rdfs:label "MachineConfigItem.partOfConfig -> MachineConfigHeader" ;
+  rdfs:comment "A configuration item is a component of its configuration header." .
+
+fiq:MachineConfigItem_forProduct a owl:ObjectProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range fiq:Product ;
+  rdfs:label "MachineConfigItem.forProduct -> Product" ;
+  rdfs:comment "A configuration item references a product master record." .
+
+fiq:MachineConfigItem_usesPom a owl:ObjectProperty ;
+  rdfs:domain fiq:MachineConfigItem ;
+  rdfs:range fiq:ProductionOperationModule ;
+  rdfs:label "MachineConfigItem.usesPom -> ProductionOperationModule" ;
+  rdfs:comment "A configuration item consumes a Production Operation Module." .
+
+fiq:MachineConfigDetail_milestoneOfConfig a owl:ObjectProperty ;
+  rdfs:domain fiq:MachineConfigDetail ;
+  rdfs:range fiq:MachineConfigHeader ;
+  rdfs:label "MachineConfigDetail.milestoneOfConfig -> MachineConfigHeader" ;
+  rdfs:comment "A configuration milestone row attaches to its configuration header." .
+
+fiq:PartProblemReportLink_aboutMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:PartProblemReportLink ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "PartProblemReportLink.aboutMaterial -> MaterialPlant" ;
+  rdfs:comment "A part / problem-report link describes the affected material." .
+
+fiq:PartProblemReportLink_reportsProblem a owl:ObjectProperty ;
+  rdfs:domain fiq:PartProblemReportLink ;
+  rdfs:range fiq:ProblemReport ;
+  rdfs:label "PartProblemReportLink.reportsProblem -> ProblemReport" ;
+  rdfs:comment "A part / problem-report link references a specific engineering problem report." .
+
+fiq:NonConformanceRecord_nonConformanceOnMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:NonConformanceRecord ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "NonConformanceRecord.nonConformanceOnMaterial -> MaterialPlant" ;
+  rdfs:comment "An NCI record is reported against a specific material." .
+
+fiq:PurchaseOrderLine_purchaseLineOfHeader a owl:ObjectProperty ;
+  rdfs:domain fiq:PurchaseOrderLine ;
+  rdfs:range fiq:PurchaseOrderHeader ;
+  rdfs:label "PurchaseOrderLine.purchaseLineOfHeader -> PurchaseOrderHeader" ;
+  rdfs:comment "A reporting purchase-order line aggregates against its PO header." .

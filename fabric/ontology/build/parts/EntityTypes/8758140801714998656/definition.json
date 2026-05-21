@@ -4,111 +4,370 @@
   "baseEntityTypeId": null,
   "name": "ShortageEvent",
   "entityIdParts": [
-    "8955085133892024188"
+    "2126631327782451274"
   ],
-  "displayNamePropertyId": "8955085133892024188",
+  "displayNamePropertyId": "2126631327782451274",
   "namespaceType": "Custom",
   "visibility": "Visible",
   "properties": [
     {
-      "id": "8955085133892024188",
-      "name": "shortage_id",
+      "id": "2126631327782451274",
+      "name": "zshortno",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "4473862396638818944",
-      "name": "event_date",
-      "redefines": null,
-      "baseTypeNamespaceType": null,
-      "valueType": "DateTime"
-    },
-    {
-      "id": "279654692821242092",
-      "name": "material_id",
+      "id": "3519961792022551301",
+      "name": "zmgrcd",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "2960892292729031883",
-      "name": "supplier_id",
+      "id": "1372956088511615467",
+      "name": "ekgrp",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "5408468722870902635",
-      "name": "plant",
+      "id": "52855353071369806",
+      "name": "eknam",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "69325630686903730",
-      "name": "demand_qty",
+      "id": "4949814030954473749",
+      "name": "invoh_flag",
       "redefines": null,
       "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
+      "valueType": "String"
     },
     {
-      "id": "1167456171664656915",
-      "name": "onhand_qty",
-      "redefines": null,
-      "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
-    },
-    {
-      "id": "6565511897464110464",
-      "name": "lead_time_days",
-      "redefines": null,
-      "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
-    },
-    {
-      "id": "6008531160376580434",
-      "name": "quality_risk_score",
-      "redefines": null,
-      "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
-    },
-    {
-      "id": "6940331137075181827",
-      "name": "logistics_risk_score",
-      "redefines": null,
-      "baseTypeNamespaceType": null,
-      "valueType": "BigInt"
-    },
-    {
-      "id": "1451999965553203020",
-      "name": "shortage_probability",
+      "id": "3283112526172430176",
+      "name": "mrbqoh",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "Double"
     },
     {
-      "id": "3373701775471289242",
-      "name": "severity",
+      "id": "2533572246547618125",
+      "name": "fcid",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "6055786139628279067",
-      "name": "recommended_path",
+      "id": "1523786643714234374",
+      "name": "sernr",
       "redefines": null,
       "baseTypeNamespaceType": null,
       "valueType": "String"
     },
     {
-      "id": "8903852450835881837",
-      "name": "is_shortage",
+      "id": "7628538627433302676",
+      "name": "matnr",
       "redefines": null,
       "baseTypeNamespaceType": null,
-      "valueType": "Boolean"
+      "valueType": "String"
+    },
+    {
+      "id": "778368521290846798",
+      "name": "maktx",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5125402051357651484",
+      "name": "name1",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8059255139051018152",
+      "name": "plifz",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "7063527058805991076",
+      "name": "shrt_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "1823634528884119872",
+      "name": "zsoft",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6371610289556815162",
+      "name": "zhtfg",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8515927260871534456",
+      "name": "ebeln",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1288082156172280686",
+      "name": "ebelp",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6595548439163059129",
+      "name": "etenr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4613215082882036253",
+      "name": "poqty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "3220839213084673339",
+      "name": "short_notes",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4397604377006426608",
+      "name": "sbm_comments",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2148054269496515772",
+      "name": "zneed_dt",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "5865028955649403140",
+      "name": "zmudt",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "1101004626093416117",
+      "name": "eindt",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "6319625213005797143",
+      "name": "zsupway",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5318683115347217507",
+      "name": "gap",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "5550288711655487349",
+      "name": "zdone_cd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "217058972509451641",
+      "name": "supkz",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "142736496266960892",
+      "name": "mfg_cmmt_dt",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "561331185805510841",
+      "name": "werks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8461911021402470663",
+      "name": "majmod_dsnam",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2607132108923508999",
+      "name": "customer",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1985802481510245908",
+      "name": "zerfg",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5820635136144111455",
+      "name": "vbeln",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7973762908277861058",
+      "name": "ztype",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4060815220261502525",
+      "name": "lifnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4719150961910683683",
+      "name": "posnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "787276879665048565",
+      "name": "vornr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8509118610924566898",
+      "name": "tsd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2105894316176000988",
+      "name": "sobsl",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7233846923087960753",
+      "name": "delkz",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7708427985266195509",
+      "name": "delnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1476265327871449461",
+      "name": "delps",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5259202461946837408",
+      "name": "shortdate",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "7338754210930162683",
+      "name": "pmatnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "51454920168838749",
+      "name": "majmod",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8544740190353044579",
+      "name": "majmod_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "13051236987749472",
+      "name": "sup_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "4423649465800569595",
+      "name": "menge",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "742734286144221839",
+      "name": "seqrel",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2827386512821546026",
+      "name": "knum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
     }
   ],
   "timeseriesProperties": [],
-  "description": "A predicted or detected shortage instance for a (material, supplier, plant) on a specific date, with severity, probability, and a recommended clearing path."
+  "description": "A confirmed or predicted part shortage, with all linkage to the upstream PO/MRP/sales/config records (ecc.zspm_shortages)."
 }

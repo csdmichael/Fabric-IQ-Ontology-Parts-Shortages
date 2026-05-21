@@ -1,0 +1,47 @@
+{
+  "id": "f8977469-3c4e-58ca-b773-7feac9599617",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "6460236848930073948"
+      },
+      {
+        "sourceColumnName": "aufnr",
+        "targetPropertyId": "789805262459712115"
+      },
+      {
+        "sourceColumnName": "plnum",
+        "targetPropertyId": "4991851521484703848"
+      },
+      {
+        "sourceColumnName": "rsnum",
+        "targetPropertyId": "9107962286082798224"
+      },
+      {
+        "sourceColumnName": "rspos",
+        "targetPropertyId": "5501707924874650964"
+      },
+      {
+        "sourceColumnName": "lgort",
+        "targetPropertyId": "8431704957460312311"
+      },
+      {
+        "sourceColumnName": "bdart",
+        "targetPropertyId": "3891644992996791829"
+      },
+      {
+        "sourceColumnName": "wempf",
+        "targetPropertyId": "6531383039406054284"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "resb",
+      "sourceSchema": "dbo"
+    }
+  }
+}

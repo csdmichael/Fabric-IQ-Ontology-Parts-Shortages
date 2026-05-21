@@ -1,0 +1,33 @@
+{
+  "name": "partOfConfig",
+  "description": "A configuration item is a component of its configuration header.",
+  "source": {
+    "entity": "MachineConfigItem"
+  },
+  "target": {
+    "entity": "MachineConfigHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "zpp_lpr_mch_item",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      },
+      {
+        "sourceColumn": "parentknum",
+        "targetProperty": "parentknum"
+      },
+      {
+        "sourceColumn": "ben",
+        "targetProperty": "ben"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "knum",
+        "targetProperty": "knum"
+      }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "name": "MachineConfigItem",
+  "description": "Component / part inside a machine configuration tree (ecc.zpp_lpr_mch_item).",
+  "displayNameProperty": "knum",
+  "idProperties": [
+    "knum",
+    "parentknum",
+    "ben"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zpp_lpr_mch_item",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "knum",
+      "valueType": "String",
+      "sourceColumn": "knum",
+      "description": "Configuration number this item belongs to."
+    },
+    {
+      "name": "parentknum",
+      "valueType": "String",
+      "sourceColumn": "parentknum",
+      "description": "Parent configuration node."
+    },
+    {
+      "name": "ben",
+      "valueType": "String",
+      "sourceColumn": "ben",
+      "description": "Bill of material position."
+    },
+    {
+      "name": "pom",
+      "valueType": "String",
+      "sourceColumn": "pom",
+      "description": "Production Operation Module identifier."
+    },
+    {
+      "name": "product",
+      "valueType": "String",
+      "sourceColumn": "product",
+      "description": "Product code installed at this position."
+    },
+    {
+      "name": "vbelp",
+      "valueType": "String",
+      "sourceColumn": "vbelp",
+      "description": "Sales document line linkage."
+    },
+    {
+      "name": "serialnum",
+      "valueType": "String",
+      "sourceColumn": "serialnum",
+      "description": "Serial number of the installed component."
+    },
+    {
+      "name": "ship_compl",
+      "valueType": "String",
+      "sourceColumn": "ship_compl",
+      "description": "Ship-complete flag."
+    },
+    {
+      "name": "zposition",
+      "valueType": "String",
+      "sourceColumn": "zposition",
+      "description": "Internal position code."
+    },
+    {
+      "name": "inactive",
+      "valueType": "String",
+      "sourceColumn": "inactive",
+      "description": "Inactive flag."
+    }
+  ]
+}

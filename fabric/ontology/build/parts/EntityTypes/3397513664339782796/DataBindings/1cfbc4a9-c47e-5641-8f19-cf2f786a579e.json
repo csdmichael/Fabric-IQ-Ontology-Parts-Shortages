@@ -1,0 +1,23 @@
+{
+  "id": "1cfbc4a9-c47e-5641-8f19-cf2f786a579e",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "zcode",
+        "targetPropertyId": "1627090477119620113"
+      },
+      {
+        "sourceColumnName": "zdesc",
+        "targetPropertyId": "1193280476838066849"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zsupp_code_mstr",
+      "sourceSchema": "dbo"
+    }
+  }
+}

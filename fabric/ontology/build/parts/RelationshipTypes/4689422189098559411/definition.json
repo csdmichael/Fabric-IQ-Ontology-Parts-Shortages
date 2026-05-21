@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "4689422189098559411",
+  "name": "reservesMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5300949426177667902"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A reservation reserves a quantity of a specific material."
+}

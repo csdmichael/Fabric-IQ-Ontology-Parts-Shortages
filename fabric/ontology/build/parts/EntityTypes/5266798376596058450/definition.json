@@ -1,0 +1,45 @@
+{
+  "id": "5266798376596058450",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MachineConfigDetail",
+  "entityIdParts": [
+    "3325149517258296014",
+    "2775024622380123122"
+  ],
+  "displayNamePropertyId": "3325149517258296014",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "4156145567857506182",
+      "name": "inactive",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3325149517258296014",
+      "name": "knum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2775024622380123122",
+      "name": "milestone",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4662910510151070524",
+      "name": "milestone_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Milestone / detail row attached to a machine configuration (ecc.zpp_lpr_mch_detl)."
+}

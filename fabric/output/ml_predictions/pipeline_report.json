@@ -1,0 +1,63 @@
+{
+  "scored_at": "2026-05-21T04:15:57+00:00",
+  "elapsed_seconds": 17.52,
+  "feature_rows": 100,
+  "risk_metrics": {
+    "accuracy": 0.64,
+    "f1": 0.638840579710145,
+    "train_rows": 75,
+    "test_rows": 25
+  },
+  "action_metrics": {
+    "accuracy": 0.4,
+    "f1": 0.3413333333333333,
+    "classes": [
+      "Path A: Expedite Alternate Source",
+      "Path B: Pull Regional Buffer Stock",
+      "Path C: Re-sequence Production",
+      "Path D: Monitor Only"
+    ]
+  },
+  "forecast_metrics": {
+    "mae": 1.647750487793185,
+    "r2": -1.0513419745222818,
+    "feature_columns": [
+      "plifz",
+      "mrbqoh",
+      "zsoft",
+      "days_until_need",
+      "days_open",
+      "supplier_health_score",
+      "marc_lead_time_days",
+      "forecast_mean_qty",
+      "forecast_max_qty",
+      "open_po_count",
+      "open_po_avg_age",
+      "quality_risk_score",
+      "lead_time_pressure"
+    ]
+  },
+  "table_row_counts": {
+    "shortages": 100,
+    "supplier": 25,
+    "marc": 41,
+    "mbew": 41,
+    "mdkp": 41,
+    "zmmforecast": 41,
+    "rpt_purchase_orders": 100,
+    "rpt_nci_legacy": 8
+  },
+  "prediction_row_counts": {
+    "pred_shortage_risk": 100,
+    "pred_action_recommendation": 100,
+    "pred_demand_forecast": 400,
+    "pred_shortage_insights": 100
+  },
+  "onelake_writes": {
+    "pred_shortage_risk": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_shortage_risk",
+    "pred_action_recommendation": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_action_recommendation",
+    "pred_demand_forecast": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_demand_forecast",
+    "pred_shortage_insights": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_shortage_insights"
+  },
+  "local_snapshot_dir": "C:\\Projects\\Fabric\\Fabric-IQ-Ontology-Parts-Shortages\\fabric\\output\\ml_predictions"
+}

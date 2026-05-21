@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6562279593537197793",
+  "name": "configuresSalesOrder",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "989299796693185706"
+  },
+  "target": {
+    "entityTypeId": "9050581791206955971"
+  },
+  "description": "A machine configuration header is anchored to its sales order line."
+}

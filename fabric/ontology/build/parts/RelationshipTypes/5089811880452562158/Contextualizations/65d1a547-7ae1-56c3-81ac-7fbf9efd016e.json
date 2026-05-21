@@ -1,0 +1,22 @@
+{
+  "id": "65d1a547-7ae1-56c3-81ac-7fbf9efd016e",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "rpt_nci_legacy",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "iqms_id",
+      "targetPropertyId": "8506028252926602878"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "part_number",
+      "targetPropertyId": "4102095974148022027"
+    }
+  ]
+}

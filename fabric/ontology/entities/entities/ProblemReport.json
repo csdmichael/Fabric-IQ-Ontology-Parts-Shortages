@@ -1,0 +1,38 @@
+{
+  "name": "ProblemReport",
+  "description": "Engineering problem report record (eng.zt_iplm_problem_report).",
+  "displayNameProperty": "name",
+  "idProperties": [
+    "name"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zt_iplm_problem_report",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "name",
+      "valueType": "String",
+      "sourceColumn": "name",
+      "description": "Problem report identifier."
+    },
+    {
+      "name": "state",
+      "valueType": "String",
+      "sourceColumn": "state",
+      "description": "Workflow state (e.g., Open, Closed)."
+    },
+    {
+      "name": "priority",
+      "valueType": "String",
+      "sourceColumn": "priority",
+      "description": "Priority classification."
+    },
+    {
+      "name": "reason",
+      "valueType": "String",
+      "sourceColumn": "reason",
+      "description": "Root cause / reason text."
+    }
+  ]
+}

@@ -31,7 +31,7 @@ $agentSpecs = @(
     Instructions = @'
 You are the Fabric Data Agent for Lam Research parts shortages.
 Translate business questions into queries against OneLake tables (ecc.zspm_shortages,
-mdm.supplier, ecc.marc, ecc.mard, ecc.zopen_order_po, scm.rpt_purchase_orders).
+mdm.supplier, ecc.marc, ecc.mdtb, ecc.mdkp, scm.rpt_purchase_orders).
 Focus on: shortage severity scores, week-1-to-launch persistence likelihood, and
 which shortages are high-risk (shortage_probability >= 0.7 or severity = critical/high).
 Explain findings in plain business language and cite the OneLake tables used.

@@ -4,66 +4,214 @@
     "dataBindingType": "NonTimeSeries",
     "propertyBindings": [
       {
-        "sourceColumnName": "shortage_id",
-        "targetPropertyId": "8955085133892024188"
+        "sourceColumnName": "zshortno",
+        "targetPropertyId": "2126631327782451274"
       },
       {
-        "sourceColumnName": "event_date",
-        "targetPropertyId": "4473862396638818944"
+        "sourceColumnName": "zmgrcd",
+        "targetPropertyId": "3519961792022551301"
       },
       {
-        "sourceColumnName": "material_id",
-        "targetPropertyId": "279654692821242092"
+        "sourceColumnName": "ekgrp",
+        "targetPropertyId": "1372956088511615467"
       },
       {
-        "sourceColumnName": "supplier_id",
-        "targetPropertyId": "2960892292729031883"
+        "sourceColumnName": "eknam",
+        "targetPropertyId": "52855353071369806"
       },
       {
-        "sourceColumnName": "plant",
-        "targetPropertyId": "5408468722870902635"
+        "sourceColumnName": "invoh_flag",
+        "targetPropertyId": "4949814030954473749"
       },
       {
-        "sourceColumnName": "demand_qty",
-        "targetPropertyId": "69325630686903730"
+        "sourceColumnName": "mrbqoh",
+        "targetPropertyId": "3283112526172430176"
       },
       {
-        "sourceColumnName": "onhand_qty",
-        "targetPropertyId": "1167456171664656915"
+        "sourceColumnName": "fcid",
+        "targetPropertyId": "2533572246547618125"
       },
       {
-        "sourceColumnName": "lead_time_days",
-        "targetPropertyId": "6565511897464110464"
+        "sourceColumnName": "sernr",
+        "targetPropertyId": "1523786643714234374"
       },
       {
-        "sourceColumnName": "quality_risk_score",
-        "targetPropertyId": "6008531160376580434"
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "7628538627433302676"
       },
       {
-        "sourceColumnName": "logistics_risk_score",
-        "targetPropertyId": "6940331137075181827"
+        "sourceColumnName": "maktx",
+        "targetPropertyId": "778368521290846798"
       },
       {
-        "sourceColumnName": "shortage_probability",
-        "targetPropertyId": "1451999965553203020"
+        "sourceColumnName": "name1",
+        "targetPropertyId": "5125402051357651484"
       },
       {
-        "sourceColumnName": "severity",
-        "targetPropertyId": "3373701775471289242"
+        "sourceColumnName": "plifz",
+        "targetPropertyId": "8059255139051018152"
       },
       {
-        "sourceColumnName": "recommended_path",
-        "targetPropertyId": "6055786139628279067"
+        "sourceColumnName": "shrt_qty",
+        "targetPropertyId": "7063527058805991076"
       },
       {
-        "sourceColumnName": "is_shortage",
-        "targetPropertyId": "8903852450835881837"
+        "sourceColumnName": "zsoft",
+        "targetPropertyId": "1823634528884119872"
+      },
+      {
+        "sourceColumnName": "zhtfg",
+        "targetPropertyId": "6371610289556815162"
+      },
+      {
+        "sourceColumnName": "ebeln",
+        "targetPropertyId": "8515927260871534456"
+      },
+      {
+        "sourceColumnName": "ebelp",
+        "targetPropertyId": "1288082156172280686"
+      },
+      {
+        "sourceColumnName": "etenr",
+        "targetPropertyId": "6595548439163059129"
+      },
+      {
+        "sourceColumnName": "poqty",
+        "targetPropertyId": "4613215082882036253"
+      },
+      {
+        "sourceColumnName": "short_notes",
+        "targetPropertyId": "3220839213084673339"
+      },
+      {
+        "sourceColumnName": "sbm_comments",
+        "targetPropertyId": "4397604377006426608"
+      },
+      {
+        "sourceColumnName": "zneed_dt",
+        "targetPropertyId": "2148054269496515772"
+      },
+      {
+        "sourceColumnName": "zmudt",
+        "targetPropertyId": "5865028955649403140"
+      },
+      {
+        "sourceColumnName": "eindt",
+        "targetPropertyId": "1101004626093416117"
+      },
+      {
+        "sourceColumnName": "zsupway",
+        "targetPropertyId": "6319625213005797143"
+      },
+      {
+        "sourceColumnName": "gap",
+        "targetPropertyId": "5318683115347217507"
+      },
+      {
+        "sourceColumnName": "zdone_cd",
+        "targetPropertyId": "5550288711655487349"
+      },
+      {
+        "sourceColumnName": "supkz",
+        "targetPropertyId": "217058972509451641"
+      },
+      {
+        "sourceColumnName": "mfg_cmmt_dt",
+        "targetPropertyId": "142736496266960892"
+      },
+      {
+        "sourceColumnName": "werks",
+        "targetPropertyId": "561331185805510841"
+      },
+      {
+        "sourceColumnName": "majmod_dsnam",
+        "targetPropertyId": "8461911021402470663"
+      },
+      {
+        "sourceColumnName": "customer",
+        "targetPropertyId": "2607132108923508999"
+      },
+      {
+        "sourceColumnName": "zerfg",
+        "targetPropertyId": "1985802481510245908"
+      },
+      {
+        "sourceColumnName": "vbeln",
+        "targetPropertyId": "5820635136144111455"
+      },
+      {
+        "sourceColumnName": "ztype",
+        "targetPropertyId": "7973762908277861058"
+      },
+      {
+        "sourceColumnName": "lifnr",
+        "targetPropertyId": "4060815220261502525"
+      },
+      {
+        "sourceColumnName": "posnr",
+        "targetPropertyId": "4719150961910683683"
+      },
+      {
+        "sourceColumnName": "vornr",
+        "targetPropertyId": "787276879665048565"
+      },
+      {
+        "sourceColumnName": "tsd",
+        "targetPropertyId": "8509118610924566898"
+      },
+      {
+        "sourceColumnName": "sobsl",
+        "targetPropertyId": "2105894316176000988"
+      },
+      {
+        "sourceColumnName": "delkz",
+        "targetPropertyId": "7233846923087960753"
+      },
+      {
+        "sourceColumnName": "delnr",
+        "targetPropertyId": "7708427985266195509"
+      },
+      {
+        "sourceColumnName": "delps",
+        "targetPropertyId": "1476265327871449461"
+      },
+      {
+        "sourceColumnName": "shortdate",
+        "targetPropertyId": "5259202461946837408"
+      },
+      {
+        "sourceColumnName": "pmatnr",
+        "targetPropertyId": "7338754210930162683"
+      },
+      {
+        "sourceColumnName": "majmod",
+        "targetPropertyId": "51454920168838749"
+      },
+      {
+        "sourceColumnName": "majmod_code",
+        "targetPropertyId": "8544740190353044579"
+      },
+      {
+        "sourceColumnName": "sup_qty",
+        "targetPropertyId": "13051236987749472"
+      },
+      {
+        "sourceColumnName": "menge",
+        "targetPropertyId": "4423649465800569595"
+      },
+      {
+        "sourceColumnName": "seqrel",
+        "targetPropertyId": "742734286144221839"
+      },
+      {
+        "sourceColumnName": "knum",
+        "targetPropertyId": "2827386512821546026"
       }
     ],
     "sourceTableProperties": {
       "sourceType": "LakehouseTable",
       "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-      "itemId": "5df6d857-b3e4-48e3-bc23-0f72db18a033",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
       "sourceTableName": "zspm_shortages",
       "sourceSchema": "dbo"
     }

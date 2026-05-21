@@ -1,0 +1,29 @@
+{
+  "name": "purchaseLineOfHeader",
+  "description": "A reporting purchase-order line aggregates against its PO header.",
+  "source": {
+    "entity": "PurchaseOrderLine"
+  },
+  "target": {
+    "entity": "PurchaseOrderHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "rpt_purchase_orders",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "po_number",
+        "targetProperty": "po_number"
+      },
+      {
+        "sourceColumn": "po_line",
+        "targetProperty": "po_line"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "po_number",
+        "targetProperty": "ebeln"
+      }
+    ]
+  }
+}

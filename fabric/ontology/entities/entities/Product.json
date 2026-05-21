@@ -1,0 +1,20 @@
+{
+  "name": "Product",
+  "description": "Product master record consumed by machine configurations (ecc.zpp_lpr_product).",
+  "displayNameProperty": "product",
+  "idProperties": [
+    "product"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zpp_lpr_product",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "product",
+      "valueType": "String",
+      "sourceColumn": "product",
+      "description": "Product code (primary key)."
+    }
+  ]
+}

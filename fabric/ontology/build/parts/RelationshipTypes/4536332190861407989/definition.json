@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "4536332190861407989",
+  "name": "plansMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5840856453951402680"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "An MRP header plans a specific material at a specific plant."
+}

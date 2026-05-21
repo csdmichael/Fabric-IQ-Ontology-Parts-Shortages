@@ -1,0 +1,31 @@
+{
+  "id": "3d250242-ca0a-5cbc-97e5-c6d9a5fc8f39",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "name",
+        "targetPropertyId": "3685073585751918650"
+      },
+      {
+        "sourceColumnName": "state",
+        "targetPropertyId": "3073362863946562645"
+      },
+      {
+        "sourceColumnName": "priority",
+        "targetPropertyId": "600220158312555813"
+      },
+      {
+        "sourceColumnName": "reason",
+        "targetPropertyId": "7063732024281164282"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "zt_iplm_problem_report",
+      "sourceSchema": "dbo"
+    }
+  }
+}

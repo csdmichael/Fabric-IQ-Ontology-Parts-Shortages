@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "7091450446975073758",
+  "name": "triggersPurchaseOrder",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "7965666683718312172"
+  },
+  "target": {
+    "entityTypeId": "1286739971328898711"
+  },
+  "description": "An MRP element line can refer to a purchase order in its source document fields."
+}

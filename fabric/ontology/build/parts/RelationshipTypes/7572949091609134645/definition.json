@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "7572949091609134645",
+  "name": "reportsProblem",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8317321629997519520"
+  },
+  "target": {
+    "entityTypeId": "1004525719731041362"
+  },
+  "description": "A part / problem-report link references a specific engineering problem report."
+}

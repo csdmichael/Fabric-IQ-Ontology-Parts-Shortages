@@ -3,59 +3,33 @@
 ## Source Schemas
 - `ecc`
 - `mdm`
-- `cdm`
 - `scm`
 - `eng`
 - `quality`
-- `plan`
 
 ## Required Tables
-The following tables are included in the table creation script:
+The following tables are included in the strict customer-contract creation script:
 
-- `ecc.afko`
-- `ecc.afpo`
-- `ecc.aufk`
-- `ecc.jest`
-- `ecc.eord`
-- `ecc.zmcmo_lifnr`
-- `ecc.zspo_location`
-- `ecc.t001w`
-- `ecc.zmmfg_plant`
-- `ecc.zopen_order_com`
-- `ecc.zmmrr_peg`
-- `ecc.vbuk`
-- `ecc.vekp`
-- `ecc.ztms_hu`
-- `mdm.supplier`
-- `mdm.material`
-- `mdm.functional_location`
-- `cdm.rpt_mast_snap`
-- `cdm.rpt_ww_inventory_onhand_snapshot`
-- `scm.rpt_purchase_orders`
-- `eng.rpt_matbom_flat`
-- `quality.rpt_nci_legacy`
-- `quality.rpt_nce_legacy`
-- `plan.vw_sobom_explosion`
-- `ecc.mard`
-- `ecc.mdtb`
-- `ecc.mdkp`
-- `ecc.marc`
-- `ecc.zpp_lpr_mch_head`
-- `ecc.zpp_lpr_mch_item`
-- `ecc.zpp_lpr_mch_detl`
-- `ecc.zpp_lpr_pom`
-- `ecc.zpp_lpr_product`
-- `ecc.zspm_shortages`
 - `ecc.ekko`
-- `ecc.zopen_order_po`
-- `ecc.zsupp_code_mstr`
+- `ecc.marc`
 - `ecc.mbew`
+- `ecc.mdkp`
+- `ecc.mdtb`
 - `ecc.resb`
 - `ecc.vbap`
 - `ecc.zmmforecast`
-- `ecc.b502`
-- `eng.zt_iplm_problem_report`
+- `ecc.zpp_lpr_mch_detl`
+- `ecc.zpp_lpr_mch_head`
+- `ecc.zpp_lpr_mch_item`
+- `ecc.zpp_lpr_pom`
+- `ecc.zpp_lpr_product`
+- `ecc.zspm_shortages`
+- `ecc.zsupp_code_mstr`
 - `eng.zt_iplm_part_pr`
+- `eng.zt_iplm_problem_report`
+- `mdm.supplier`
+- `quality.rpt_nci_legacy`
+- `scm.rpt_purchase_orders`
 
 ## Feature Set for Prediction
 - Demand and on-hand gap
@@ -68,11 +42,4 @@ The following tables are included in the table creation script:
 `is_shortage` is set to true where predicted probability and downstream outcomes indicate material shortage risk above operational threshold.
 
 ## Feedback Schema
-`ecc.zspm_shortages_feedback`
-- `feedback_id`
-- `shortage_id`
-- `approved_path`
-- `approved_by`
-- `comments`
-- `approved_at`
-- `outcome_status`
+Feedback is maintained through API stores and operational workflow telemetry rather than a dedicated OneLake feedback table in the strict 20-table customer contract.

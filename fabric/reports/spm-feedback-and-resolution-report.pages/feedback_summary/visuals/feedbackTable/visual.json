@@ -20,70 +20,112 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "zspm_shortages_feedback"
+                      "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "shortage_id"
+                  "Property": "zshortno"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.shortage_id",
-              "nativeQueryRef": "zspm_shortages_feedback.shortage_id"
+              "queryRef": "zspm_shortages.zshortno",
+              "nativeQueryRef": "zspm_shortages.zshortno"
             },
             {
               "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "zspm_shortages_feedback"
+                      "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "approved_path"
+                  "Property": "matnr"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.approved_path",
-              "nativeQueryRef": "zspm_shortages_feedback.approved_path"
+              "queryRef": "zspm_shortages.matnr",
+              "nativeQueryRef": "zspm_shortages.matnr"
             },
             {
               "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "zspm_shortages_feedback"
+                      "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "outcome_status"
+                  "Property": "lifnr"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.outcome_status",
-              "nativeQueryRef": "zspm_shortages_feedback.outcome_status"
+              "queryRef": "zspm_shortages.lifnr",
+              "nativeQueryRef": "zspm_shortages.lifnr"
             },
             {
               "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "zspm_shortages_feedback"
+                      "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "approved_by"
+                  "Property": "ztype"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.approved_by",
-              "nativeQueryRef": "zspm_shortages_feedback.approved_by"
+              "queryRef": "zspm_shortages.ztype",
+              "nativeQueryRef": "zspm_shortages.ztype"
             },
             {
               "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "zspm_shortages_feedback"
+                      "Entity": "zspm_shortages"
                     }
                   },
-                  "Property": "approved_at"
+                  "Property": "zdone_cd"
                 }
               },
-              "queryRef": "zspm_shortages_feedback.approved_at",
-              "nativeQueryRef": "zspm_shortages_feedback.approved_at"
+              "queryRef": "zspm_shortages.zdone_cd",
+              "nativeQueryRef": "zspm_shortages.zdone_cd"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "zsupway"
+                }
+              },
+              "queryRef": "zspm_shortages.zsupway",
+              "nativeQueryRef": "zspm_shortages.zsupway"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "short_notes"
+                }
+              },
+              "queryRef": "zspm_shortages.short_notes",
+              "nativeQueryRef": "zspm_shortages.short_notes"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zspm_shortages"
+                    }
+                  },
+                  "Property": "sbm_comments"
+                }
+              },
+              "queryRef": "zspm_shortages.sbm_comments",
+              "nativeQueryRef": "zspm_shortages.sbm_comments"
             }
           ]
         }

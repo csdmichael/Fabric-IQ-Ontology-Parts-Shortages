@@ -1,0 +1,81 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "machineConfigStatusTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zpp_lpr_mch_head"
+                    }
+                  },
+                  "Property": "knum"
+                }
+              },
+              "queryRef": "zpp_lpr_mch_head.knum",
+              "nativeQueryRef": "zpp_lpr_mch_head.knum"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zpp_lpr_mch_head"
+                    }
+                  },
+                  "Property": "fcid"
+                }
+              },
+              "queryRef": "zpp_lpr_mch_head.fcid",
+              "nativeQueryRef": "zpp_lpr_mch_head.fcid"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zpp_lpr_mch_head"
+                    }
+                  },
+                  "Property": "vbeln_vauf"
+                }
+              },
+              "queryRef": "zpp_lpr_mch_head.vbeln_vauf",
+              "nativeQueryRef": "zpp_lpr_mch_head.vbeln_vauf"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "zpp_lpr_mch_head"
+                    }
+                  },
+                  "Property": "configtype"
+                }
+              },
+              "queryRef": "zpp_lpr_mch_head.configtype",
+              "nativeQueryRef": "zpp_lpr_mch_head.configtype"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

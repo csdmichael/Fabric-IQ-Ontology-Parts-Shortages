@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5719392194215586278",
+  "name": "hasForecast",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "target": {
+    "entityTypeId": "2881181567969191798"
+  },
+  "description": "A material at a plant has a demand forecast record."
+}

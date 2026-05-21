@@ -1,0 +1,25 @@
+{
+  "name": "nonConformanceOnMaterial",
+  "description": "An NCI record is reported against a specific material.",
+  "source": {
+    "entity": "NonConformanceRecord"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "rpt_nci_legacy",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "iqms_id",
+        "targetProperty": "iqms_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

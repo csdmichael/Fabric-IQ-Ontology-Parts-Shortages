@@ -1,0 +1,123 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.4.0/schema.json",
+  "name": "mdtbRequirementsTable",
+  "position": {
+    "x": 16,
+    "y": 16,
+    "z": 0,
+    "width": 1248,
+    "height": 688,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "dtnum"
+                }
+              },
+              "queryRef": "mdtb.dtnum",
+              "nativeQueryRef": "mdtb.dtnum"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "wrk02"
+                }
+              },
+              "queryRef": "mdtb.wrk02",
+              "nativeQueryRef": "mdtb.wrk02"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "mng01"
+                }
+              },
+              "queryRef": "mdtb.mng01",
+              "nativeQueryRef": "mdtb.mng01"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "dat01"
+                }
+              },
+              "queryRef": "mdtb.dat01",
+              "nativeQueryRef": "mdtb.dat01"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "delnr"
+                }
+              },
+              "queryRef": "mdtb.delnr",
+              "nativeQueryRef": "mdtb.delnr"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "delps"
+                }
+              },
+              "queryRef": "mdtb.delps",
+              "nativeQueryRef": "mdtb.delps"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mdtb"
+                    }
+                  },
+                  "Property": "delkz"
+                }
+              },
+              "queryRef": "mdtb.delkz",
+              "nativeQueryRef": "mdtb.delkz"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "howCreated": "InsertVisualButton"
+}

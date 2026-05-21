@@ -1,6 +1,6 @@
 {
   "displayName": "on_part_shortages",
-  "description": "Fabric IQ business ontology for part shortages: entities, properties, and data bindings to the Direct Lake-backed lakehouse tables.",
+  "description": "Fabric IQ business ontology for part shortages \u2014 built directly from the 20 customer-provided lakehouse tables. Each entity binds to a real table in lh_part_shortages and each relationship is a verifiable join between real columns.",
   "namespace": "usertypes",
   "namespaceType": "Custom",
   "lakehouse": {

@@ -13,53 +13,29 @@ GLOBAL CONSTRAINTS
 - Keep UI, model, workflow, and deployment layers integrated end-to-end.
 - Keep README as single source of architecture and operations documentation.
 - Treat docs/customer-requirements/Data.docx and docs/customer-requirements/stellaris_synthetic as primary customer contract references for lakehouse schema/table naming.
-- Run customer sync scripts before table reload operations: scripts/sync_customer_contract.py then scripts/generate_missing_customer_data.py.
+- Run customer sync script before table reload operations: scripts/sync_customer_contract.py.
 
 SOURCE TABLES (ONE LAKE/FABRIC DOMAIN)
-- ecc.afko
-- ecc.afpo
-- ecc.aufk
-- ecc.jest
-- ecc.eord
-- ecc.zmcmo_lifnr
-- ecc.zspo_location
-- ecc.t001w
-- ecc.zmmfg_plant
-- ecc.zopen_order_com
-- ecc.zmmrr_peg
-- ecc.vbuk
-- ecc.vekp
-- ecc.ztms_hu
-- mdm.supplier
-- mdm.material
-- mdm.functional_location
-- cdm.rpt_mast_snap
-- cdm.rpt_ww_inventory_onhand_snapshot
-- scm.rpt_purchase_orders
-- eng.rpt_matbom_flat
-- quality.rpt_nci_legacy
-- quality.rpt_nce_legacy
-- plan.vw_sobom_explosion
-- ecc.mard
-- ecc.mdtb
-- ecc.mdkp
+- ecc.zspm_shortages
 - ecc.marc
+- ecc.zsupp_code_mstr
 - ecc.zpp_lpr_mch_head
 - ecc.zpp_lpr_mch_item
 - ecc.zpp_lpr_mch_detl
 - ecc.zpp_lpr_pom
 - ecc.zpp_lpr_product
-- ecc.zspm_shortages
-- ecc.ekko
-- ecc.zopen_order_po
-- ecc.zsupp_code_mstr
-- ecc.mbew
-- ecc.resb
-- ecc.vbap
-- ecc.zmmforecast
-- ecc.b502
 - eng.zt_iplm_problem_report
 - eng.zt_iplm_part_pr
+- ecc.ekko
+- ecc.mbew
+- ecc.resb
+- mdm.supplier
+- quality.rpt_nci_legacy
+- scm.rpt_purchase_orders
+- ecc.vbap
+- ecc.mdkp
+- ecc.mdtb
+- ecc.zmmforecast
 
 REGENERATION PROMPTS (RUN IN ORDER)
 
@@ -121,7 +97,7 @@ PROMPT 16 - WORKFLOW AUTOMATION
 "Implement numbered GitHub workflows by dataflow stage: validate, model-train, deploy-fabric, deploy-api, deploy-ui, smoke-test. Ensure optional components fail gracefully when absent."
 
 PROMPT 16A - CUSTOMER CONTRACT LAKEHOUSE RESET
-"Implement a destructive reset workflow for a target Fabric lakehouse: delete all existing tables, recreate/load tables from customer contract artifacts (Data.docx + stellaris_synthetic CSVs), generate synthetic backfill data for tables without customer CSV files, and propagate updated table metadata/manifests to downstream ML/API/UI components and documentation."
+"Implement a destructive reset workflow for a target Fabric lakehouse: delete all existing tables, recreate/load only the 20 customer CSV-backed tables from customer contract artifacts (Data.docx + stellaris_synthetic CSVs), prohibit synthetic/generated data, and propagate updated table metadata/manifests to downstream ML/API/UI components and documentation."
 
 PROMPT 17 - CONFIG-ONLY ONBOARDING
 "Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
@@ -222,28 +198,28 @@ Increase in-page sample prompt sets so each live agent page exposes more than 10
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
-2. Correlate ecc.mard and ecc.marc to detect low stock materials with high demand.
+2. Correlate ecc.marc and ecc.mdtb to detect low-buffer materials with high demand.
 3. List suppliers in mdm.supplier with rising lead time over the last 8 weeks.
-4. Join ecc.resb with ecc.afpo to identify component constraints by production order.
-5. Compare ecc.zopen_order_po against ecc.ekko to flag delayed purchase orders.
-6. Find pegged requirements from ecc.zmmrr_peg likely to fail this month.
-7. Summarize open order commitments in ecc.zopen_order_com by plant and week.
+4. Join ecc.resb with ecc.mdkp to identify component constraints by planning run.
+5. Compare ecc.vbap against ecc.ekko to flag delayed supply fulfillment.
+6. Summarize requirements pressure from ecc.mdtb likely to fail this month.
+7. Summarize open order volume in scm.rpt_purchase_orders by buyer group and week.
 8. Detect abnormal forecast shifts in ecc.zmmforecast versus prior month baseline.
 9. List material valuation anomalies from ecc.mbew for shortage-critical items.
-10. Map supplier to location using ecc.zmcmo_lifnr and ecc.zspo_location for risk routing.
+10. Map supplier signals using ecc.zsupp_code_mstr and mdm.supplier for risk routing.
 11. Show demand/onhand variance by material and plant for the last 30 days.
 12. Identify parts where lead time increased while onhand dropped week over week.
 
 Category: Reports and Dashboards
-13. Build weekly shortage severity dashboard from cdm.rpt_ww_inventory_onhand_snapshot.
-14. Create heatmap of shortage risk by plant using ecc.t001w and ecc.zmmfg_plant.
+13. Build weekly shortage severity dashboard from ecc.zspm_shortages.
+14. Create heatmap of shortage risk by plant using ecc.marc and ecc.zspm_shortages.
 15. Produce supplier performance trend report with mdm.supplier and scm.rpt_purchase_orders.
-16. Generate backlog pressure index from ecc.afko, ecc.afpo, and ecc.jest.
+16. Generate backlog pressure index from ecc.mdkp, ecc.mdtb, and ecc.resb.
 17. Rank top 25 parts likely to cause production slips in next 14 days.
 18. Create variance dashboard comparing forecast and actual usage by material family.
-19. Highlight quality-driven supply risks from quality.rpt_nci_legacy and quality.rpt_nce_legacy.
-20. Generate report of at-risk handling units from ecc.vekp and ecc.ztms_hu.
-21. Show BOM-level exposure from eng.rpt_matbom_flat for critical assemblies.
+19. Highlight quality-driven supply risks from quality.rpt_nci_legacy and ecc.zspm_shortages.
+20. Generate report of forecast-vs-shortage variance from ecc.zmmforecast and ecc.zspm_shortages.
+21. Show engineering issue exposure from eng.zt_iplm_problem_report and eng.zt_iplm_part_pr for critical assemblies.
 22. Provide executive summary of shortage paths and expected impact by site.
 23. Build supplier-plant reliability matrix with delay and quality penalty signals.
 24. Show weekly trend of critical shortages and approved mitigation paths.

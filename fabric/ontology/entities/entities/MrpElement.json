@@ -1,0 +1,87 @@
+{
+  "name": "MrpElement",
+  "description": "Line item of an MRP document representing a supply or demand element (SAP MDTB).",
+  "displayNameProperty": "dtnum",
+  "idProperties": [
+    "dtnum",
+    "dtpos"
+  ],
+  "dataBinding": {
+    "sourceTableName": "mdtb",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "dtnum",
+      "valueType": "String",
+      "sourceColumn": "dtnum",
+      "description": "MRP document number."
+    },
+    {
+      "name": "wrk02",
+      "valueType": "String",
+      "sourceColumn": "wrk02",
+      "description": "Plant of the MRP element."
+    },
+    {
+      "name": "mng01",
+      "valueType": "Double",
+      "sourceColumn": "mng01",
+      "description": "Quantity of the MRP element."
+    },
+    {
+      "name": "dat01",
+      "valueType": "DateTime",
+      "sourceColumn": "dat01",
+      "description": "Date of the MRP element."
+    },
+    {
+      "name": "dtpos",
+      "valueType": "String",
+      "sourceColumn": "dtpos",
+      "description": "MRP element line position."
+    },
+    {
+      "name": "plumi",
+      "valueType": "String",
+      "sourceColumn": "plumi",
+      "description": "Plus / minus sign for the quantity."
+    },
+    {
+      "name": "delnr",
+      "valueType": "String",
+      "sourceColumn": "delnr",
+      "description": "Source document number (matches ekko.ebeln when triggered by a PO)."
+    },
+    {
+      "name": "delps",
+      "valueType": "String",
+      "sourceColumn": "delps",
+      "description": "Source document line."
+    },
+    {
+      "name": "delet",
+      "valueType": "String",
+      "sourceColumn": "delet",
+      "description": "Source document schedule line."
+    },
+    {
+      "name": "umdat",
+      "valueType": "DateTime",
+      "sourceColumn": "umdat",
+      "description": "Date of last change."
+    },
+    {
+      "name": "delkz",
+      "valueType": "String",
+      "sourceColumn": "delkz",
+      "description": "MRP element category code."
+    },
+    {
+      "name": "baart",
+      "valueType": "String",
+      "sourceColumn": "baart",
+      "description": "Order type."
+    }
+  ]
+}

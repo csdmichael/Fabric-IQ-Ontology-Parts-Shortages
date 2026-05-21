@@ -1,0 +1,101 @@
+{
+  "id": "7965666683718312172",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MrpElement",
+  "entityIdParts": [
+    "3335061053223790097",
+    "7415543316932824806"
+  ],
+  "displayNamePropertyId": "3335061053223790097",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "3335061053223790097",
+      "name": "dtnum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2033518245228803659",
+      "name": "wrk02",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5433328213316325198",
+      "name": "mng01",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "7537798159295248699",
+      "name": "dat01",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "7415543316932824806",
+      "name": "dtpos",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8076513345817043778",
+      "name": "plumi",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1170215284968255428",
+      "name": "delnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "208100902999745475",
+      "name": "delps",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7367375957636111902",
+      "name": "delet",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5824835204764971404",
+      "name": "umdat",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "188941590065877287",
+      "name": "delkz",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2921805399541877385",
+      "name": "baart",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Line item of an MRP document representing a supply or demand element (SAP MDTB)."
+}

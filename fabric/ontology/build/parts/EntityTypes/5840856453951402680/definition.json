@@ -1,0 +1,51 @@
+{
+  "id": "5840856453951402680",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MrpHeader",
+  "entityIdParts": [
+    "6049513626466587943"
+  ],
+  "displayNamePropertyId": "6049513626466587943",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7678748385430013978",
+      "name": "dtart",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6049513626466587943",
+      "name": "dtnum",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5841680631126792905",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1099160052628322280",
+      "name": "plwrk",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1921155561239728507",
+      "name": "dsdat",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Header of an MRP planning document for a material at a plant (SAP MDKP)."
+}

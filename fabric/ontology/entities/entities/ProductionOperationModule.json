@@ -1,0 +1,26 @@
+{
+  "name": "ProductionOperationModule",
+  "description": "Production Operation Module referenced by configuration items (ecc.zpp_lpr_pom).",
+  "displayNameProperty": "pom",
+  "idProperties": [
+    "pom"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zpp_lpr_pom",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "pom",
+      "valueType": "String",
+      "sourceColumn": "pom",
+      "description": "Production Operation Module identifier."
+    },
+    {
+      "name": "description",
+      "valueType": "String",
+      "sourceColumn": "description",
+      "description": "Human-readable POM description."
+    }
+  ]
+}

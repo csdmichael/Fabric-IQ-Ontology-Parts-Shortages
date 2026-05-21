@@ -1,0 +1,44 @@
+{
+  "id": "1004525719731041362",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ProblemReport",
+  "entityIdParts": [
+    "3685073585751918650"
+  ],
+  "displayNamePropertyId": "3685073585751918650",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "3685073585751918650",
+      "name": "name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3073362863946562645",
+      "name": "state",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "600220158312555813",
+      "name": "priority",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7063732024281164282",
+      "name": "reason",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Engineering problem report record (eng.zt_iplm_problem_report)."
+}

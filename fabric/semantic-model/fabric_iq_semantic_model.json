@@ -1,55 +1,34 @@
 {
   "name": "sm_part_shortages",
-  "version": "1.0.0",
-  "description": "Fabric IQ semantic model for shortage prediction, recommendation, and feedback analytics.",
+  "version": "2.0.0",
+  "description": "Fabric IQ semantic model bound to the 20 customer-provided lakehouse tables. Tables and relationships are kept in sync with the on_part_shortages business ontology.",
   "tables": [
     {
-      "name": "fact_shortage_events",
-      "source": "ecc.zspm_shortages",
-      "grain": "zshortno",
+      "name": "ekko",
+      "source": "ekko",
+      "grain": "ebeln",
       "columns": [
-        "zshortno",
-        "matnr",
-        "lifnr",
-        "werks",
-        "shrt_qty",
-        "zneed_dt",
-        "eindt",
-        "ztype",
-        "gap",
-        "shortdate"
+        "ebeln"
       ]
     },
     {
-      "name": "fact_shortage_feedback",
-      "source": "ecc.zspm_shortages_feedback",
-      "grain": "feedback_id",
+      "name": "rpt_purchase_orders",
+      "source": "rpt_purchase_orders",
+      "grain": "po_number,po_line",
       "columns": [
-        "feedback_id",
-        "shortage_id",
-        "approved_path",
-        "approved_by",
-        "approved_at",
-        "outcome_status",
-        "comments"
+        "po_number",
+        "po_line",
+        "po_final_create_date",
+        "po_line_creation_date",
+        "buyer_group",
+        "buyer_group_name",
+        "loekz",
+        "open_qty"
       ]
     },
     {
-      "name": "dim_material",
-      "source": "ecc.marc",
-      "grain": "matnr",
-      "columns": [
-        "matnr",
-        "werks",
-        "eisbe",
-        "minbe",
-        "mabst",
-        "ekgrp"
-      ]
-    },
-    {
-      "name": "dim_supplier",
-      "source": "mdm.supplier",
+      "name": "supplier",
+      "source": "supplier",
       "grain": "supplier_code",
       "columns": [
         "supplier_code",
@@ -63,116 +42,461 @@
       ]
     },
     {
-      "name": "dim_plant",
-      "source": "ecc.t001w",
-      "grain": "plant",
+      "name": "zsupp_code_mstr",
+      "source": "zsupp_code_mstr",
+      "grain": "zcode",
       "columns": [
-        "plant",
-        "plant_name",
-        "region"
+        "zcode",
+        "zdesc"
       ]
     },
     {
-      "name": "dim_date",
-      "source": "derived.calendar",
-      "grain": "date",
+      "name": "marc",
+      "source": "marc",
+      "grain": "matnr",
       "columns": [
-        "date",
-        "year",
-        "quarter",
-        "month",
-        "week"
+        "matnr",
+        "werks",
+        "eisbe",
+        "minbe",
+        "mabst",
+        "ekgrp"
+      ]
+    },
+    {
+      "name": "mbew",
+      "source": "mbew",
+      "grain": "matnr",
+      "columns": [
+        "matnr",
+        "bwkey",
+        "lbkum"
+      ]
+    },
+    {
+      "name": "zmmforecast",
+      "source": "zmmforecast",
+      "grain": "matnr",
+      "columns": [
+        "matnr",
+        "werks",
+        "cons",
+        "eisbe"
+      ]
+    },
+    {
+      "name": "mdkp",
+      "source": "mdkp",
+      "grain": "dtnum",
+      "columns": [
+        "dtart",
+        "dtnum",
+        "matnr",
+        "plwrk",
+        "dsdat"
+      ]
+    },
+    {
+      "name": "mdtb",
+      "source": "mdtb",
+      "grain": "dtnum,dtpos",
+      "columns": [
+        "dtnum",
+        "wrk02",
+        "mng01",
+        "dat01",
+        "dtpos",
+        "plumi",
+        "delnr",
+        "delps",
+        "delet",
+        "umdat",
+        "delkz",
+        "baart"
+      ]
+    },
+    {
+      "name": "resb",
+      "source": "resb",
+      "grain": "rsnum,rspos",
+      "columns": [
+        "matnr",
+        "aufnr",
+        "plnum",
+        "rsnum",
+        "rspos",
+        "lgort",
+        "bdart",
+        "wempf"
+      ]
+    },
+    {
+      "name": "vbap",
+      "source": "vbap",
+      "grain": "vbeln",
+      "columns": [
+        "pstyv",
+        "vbeln",
+        "posnr"
+      ]
+    },
+    {
+      "name": "zpp_lpr_mch_head",
+      "source": "zpp_lpr_mch_head",
+      "grain": "knum",
+      "columns": [
+        "knum",
+        "fcid",
+        "vbeln_vauf",
+        "configtype"
+      ]
+    },
+    {
+      "name": "zpp_lpr_mch_item",
+      "source": "zpp_lpr_mch_item",
+      "grain": "knum,parentknum,ben",
+      "columns": [
+        "knum",
+        "parentknum",
+        "ben",
+        "pom",
+        "product",
+        "vbelp",
+        "serialnum",
+        "ship_compl",
+        "zposition",
+        "inactive"
+      ]
+    },
+    {
+      "name": "zpp_lpr_mch_detl",
+      "source": "zpp_lpr_mch_detl",
+      "grain": "knum,milestone",
+      "columns": [
+        "inactive",
+        "knum",
+        "milestone",
+        "milestone_date"
+      ]
+    },
+    {
+      "name": "zpp_lpr_product",
+      "source": "zpp_lpr_product",
+      "grain": "product",
+      "columns": [
+        "product"
+      ]
+    },
+    {
+      "name": "zpp_lpr_pom",
+      "source": "zpp_lpr_pom",
+      "grain": "pom",
+      "columns": [
+        "pom",
+        "description"
+      ]
+    },
+    {
+      "name": "zspm_shortages",
+      "source": "zspm_shortages",
+      "grain": "zshortno",
+      "columns": [
+        "zshortno",
+        "zmgrcd",
+        "ekgrp",
+        "eknam",
+        "invoh_flag",
+        "mrbqoh",
+        "fcid",
+        "sernr",
+        "matnr",
+        "maktx",
+        "name1",
+        "plifz",
+        "shrt_qty",
+        "zsoft",
+        "zhtfg",
+        "ebeln",
+        "ebelp",
+        "etenr",
+        "poqty",
+        "short_notes",
+        "sbm_comments",
+        "zneed_dt",
+        "zmudt",
+        "eindt",
+        "zsupway",
+        "gap",
+        "zdone_cd",
+        "supkz",
+        "mfg_cmmt_dt",
+        "werks",
+        "majmod_dsnam",
+        "customer",
+        "zerfg",
+        "vbeln",
+        "ztype",
+        "lifnr",
+        "posnr",
+        "vornr",
+        "tsd",
+        "sobsl",
+        "delkz",
+        "delnr",
+        "delps",
+        "shortdate",
+        "pmatnr",
+        "majmod",
+        "majmod_code",
+        "sup_qty",
+        "menge",
+        "seqrel",
+        "knum"
+      ]
+    },
+    {
+      "name": "rpt_nci_legacy",
+      "source": "rpt_nci_legacy",
+      "grain": "iqms_id",
+      "columns": [
+        "iqms_id",
+        "part_number",
+        "date_opened",
+        "is_closed"
+      ]
+    },
+    {
+      "name": "zt_iplm_problem_report",
+      "source": "zt_iplm_problem_report",
+      "grain": "name",
+      "columns": [
+        "name",
+        "state",
+        "priority",
+        "reason"
+      ]
+    },
+    {
+      "name": "zt_iplm_part_pr",
+      "source": "zt_iplm_part_pr",
+      "grain": "part_name,pr_name",
+      "columns": [
+        "part_name",
+        "pr_name"
       ]
     }
   ],
   "relationships": [
     {
-      "from": "fact_shortage_events.matnr",
-      "to": "dim_material.matnr",
-      "cardinality": "many-to-one"
+      "from": "zspm_shortages.matnr",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "forMaterial"
     },
     {
-      "from": "fact_shortage_events.lifnr",
-      "to": "dim_supplier.supplier_code",
-      "cardinality": "many-to-one"
+      "from": "zspm_shortages.lifnr",
+      "to": "supplier.supplier_code",
+      "cardinality": "many-to-one",
+      "name": "fromSupplier"
     },
     {
-      "from": "fact_shortage_events.werks",
-      "to": "dim_plant.plant",
-      "cardinality": "many-to-one"
+      "from": "zspm_shortages.ebeln",
+      "to": "ekko.ebeln",
+      "cardinality": "many-to-one",
+      "name": "againstPurchaseOrder"
     },
     {
-      "from": "fact_shortage_events.shortdate",
-      "to": "dim_date.date",
-      "cardinality": "many-to-one"
+      "from": "zspm_shortages.vbeln",
+      "to": "vbap.vbeln",
+      "cardinality": "many-to-one",
+      "name": "forSalesOrderItem"
     },
     {
-      "from": "fact_shortage_feedback.shortage_id",
-      "to": "fact_shortage_events.shortage_id",
-      "cardinality": "many-to-one"
+      "from": "zspm_shortages.knum",
+      "to": "zpp_lpr_mch_head.knum",
+      "cardinality": "many-to-one",
+      "name": "againstMachineConfig"
+    },
+    {
+      "from": "zspm_shortages.zdone_cd",
+      "to": "zsupp_code_mstr.zcode",
+      "cardinality": "many-to-one",
+      "name": "classifiedAs"
+    },
+    {
+      "from": "mbew.matnr",
+      "to": "mbew.matnr",
+      "cardinality": "many-to-one",
+      "name": "hasValuation"
+    },
+    {
+      "from": "zmmforecast.matnr",
+      "to": "zmmforecast.matnr",
+      "cardinality": "many-to-one",
+      "name": "hasForecast"
+    },
+    {
+      "from": "mdtb.dtnum",
+      "to": "mdkp.dtnum",
+      "cardinality": "many-to-one",
+      "name": "belongsToMrpHeader"
+    },
+    {
+      "from": "mdkp.matnr",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "plansMaterial"
+    },
+    {
+      "from": "mdtb.delnr",
+      "to": "ekko.ebeln",
+      "cardinality": "many-to-one",
+      "name": "triggersPurchaseOrder"
+    },
+    {
+      "from": "resb.matnr",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "reservesMaterial"
+    },
+    {
+      "from": "zpp_lpr_mch_head.vbeln_vauf",
+      "to": "vbap.vbeln",
+      "cardinality": "many-to-one",
+      "name": "configuresSalesOrder"
+    },
+    {
+      "from": "zpp_lpr_mch_item.knum",
+      "to": "zpp_lpr_mch_head.knum",
+      "cardinality": "many-to-one",
+      "name": "partOfConfig"
+    },
+    {
+      "from": "zpp_lpr_mch_item.product",
+      "to": "zpp_lpr_product.product",
+      "cardinality": "many-to-one",
+      "name": "forProduct"
+    },
+    {
+      "from": "zpp_lpr_mch_item.pom",
+      "to": "zpp_lpr_pom.pom",
+      "cardinality": "many-to-one",
+      "name": "usesPom"
+    },
+    {
+      "from": "zpp_lpr_mch_detl.knum",
+      "to": "zpp_lpr_mch_head.knum",
+      "cardinality": "many-to-one",
+      "name": "milestoneOfConfig"
+    },
+    {
+      "from": "zt_iplm_part_pr.part_name",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "aboutMaterial"
+    },
+    {
+      "from": "zt_iplm_part_pr.pr_name",
+      "to": "zt_iplm_problem_report.name",
+      "cardinality": "many-to-one",
+      "name": "reportsProblem"
+    },
+    {
+      "from": "rpt_nci_legacy.part_number",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "nonConformanceOnMaterial"
+    },
+    {
+      "from": "rpt_purchase_orders.po_number",
+      "to": "ekko.ebeln",
+      "cardinality": "many-to-one",
+      "name": "purchaseLineOfHeader"
     }
   ],
   "measures": [
     {
       "name": "Total Shortages",
-      "expression": "COUNTROWS(fact_shortage_events)",
+      "expression": "COUNTROWS(zspm_shortages)",
       "formatString": "#,0"
     },
     {
       "name": "Critical Shortages",
-      "expression": "CALCULATE([Total Shortages], fact_shortage_events[ztype] IN {\"BLACK\", \"BRICKRED\"})",
+      "expression": "CALCULATE([Total Shortages], zspm_shortages[ztype] IN {\"BLACK\", \"BRICKRED\"})",
       "formatString": "#,0"
     },
     {
-      "name": "Shortage Probability Avg",
-      "expression": "AVERAGE(fact_shortage_events[gap])",
+      "name": "Average Supply Gap",
+      "expression": "AVERAGE(zspm_shortages[gap])",
       "formatString": "0.00"
     },
     {
-      "name": "SPM Approval Rate",
-      "expression": "DIVIDE(CALCULATE(COUNTROWS(fact_shortage_feedback), NOT ISBLANK(fact_shortage_feedback[approved_path])), [Total Shortages])",
-      "formatString": "0.00%"
+      "name": "Open Quantity",
+      "expression": "SUM(rpt_purchase_orders[open_qty])",
+      "formatString": "#,0"
     },
     {
-      "name": "Recommendation Success Rate",
-      "expression": "DIVIDE(CALCULATE(COUNTROWS(fact_shortage_feedback), fact_shortage_feedback[outcome_status] = \"successful\"), COUNTROWS(fact_shortage_feedback))",
-      "formatString": "0.00%"
+      "name": "Open Non-Conformances",
+      "expression": "CALCULATE(COUNTROWS(rpt_nci_legacy), rpt_nci_legacy[is_closed] = FALSE())",
+      "formatString": "#,0"
     },
     {
-      "name": "Open Critical Exposure",
-      "expression": "CALCULATE([Critical Shortages], fact_shortage_feedback[outcome_status] <> \"closed\")",
+      "name": "Forecast Consumption",
+      "expression": "SUM(zmmforecast[cons])",
       "formatString": "#,0"
     }
   ],
   "perspectives": [
     {
-      "name": "Operations",
+      "name": "Shortage Operations",
       "tables": [
-        "fact_shortage_events",
-        "dim_material",
-        "dim_supplier",
-        "dim_plant",
-        "dim_date"
+        "zspm_shortages",
+        "marc",
+        "supplier",
+        "ekko",
+        "vbap",
+        "zpp_lpr_mch_head",
+        "zsupp_code_mstr"
       ]
     },
     {
-      "name": "SPM Feedback",
+      "name": "Planning & MRP",
       "tables": [
-        "fact_shortage_events",
-        "fact_shortage_feedback",
-        "dim_material",
-        "dim_supplier",
-        "dim_date"
+        "mdkp",
+        "mdtb",
+        "resb",
+        "marc",
+        "zmmforecast",
+        "mbew"
       ]
     },
     {
-      "name": "Agent Retrieval",
+      "name": "Quality",
       "tables": [
-        "fact_shortage_events",
-        "fact_shortage_feedback",
-        "dim_material",
-        "dim_supplier",
-        "dim_plant"
+        "rpt_nci_legacy",
+        "zt_iplm_part_pr",
+        "zt_iplm_problem_report",
+        "marc"
+      ]
+    },
+    {
+      "name": "Procurement",
+      "tables": [
+        "ekko",
+        "rpt_purchase_orders",
+        "supplier",
+        "zsupp_code_mstr"
+      ]
+    },
+    {
+      "name": "Configuration",
+      "tables": [
+        "zpp_lpr_mch_head",
+        "zpp_lpr_mch_item",
+        "zpp_lpr_mch_detl",
+        "zpp_lpr_product",
+        "zpp_lpr_pom",
+        "vbap"
       ]
     }
   ]

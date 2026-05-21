@@ -1,0 +1,39 @@
+{
+  "name": "MachineConfigDetail",
+  "description": "Milestone / detail row attached to a machine configuration (ecc.zpp_lpr_mch_detl).",
+  "displayNameProperty": "knum",
+  "idProperties": [
+    "knum",
+    "milestone"
+  ],
+  "dataBinding": {
+    "sourceTableName": "zpp_lpr_mch_detl",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "inactive",
+      "valueType": "String",
+      "sourceColumn": "inactive",
+      "description": "Inactive flag."
+    },
+    {
+      "name": "knum",
+      "valueType": "String",
+      "sourceColumn": "knum",
+      "description": "Configuration number."
+    },
+    {
+      "name": "milestone",
+      "valueType": "String",
+      "sourceColumn": "milestone",
+      "description": "Milestone identifier."
+    },
+    {
+      "name": "milestone_date",
+      "valueType": "DateTime",
+      "sourceColumn": "milestone_date",
+      "description": "Planned or actual milestone date."
+    }
+  ]
+}

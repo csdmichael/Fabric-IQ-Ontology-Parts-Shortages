@@ -1,0 +1,25 @@
+{
+  "name": "hasForecast",
+  "description": "A material at a plant has a demand forecast record.",
+  "source": {
+    "entity": "MaterialPlant"
+  },
+  "target": {
+    "entity": "DemandForecast"
+  },
+  "contextualization": {
+    "sourceTableName": "zmmforecast",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

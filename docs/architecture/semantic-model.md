@@ -1,37 +1,63 @@
 # Semantic Model
 
 ## Purpose
-The semantic model standardizes shortage analytics for Power BI, Foundry agent retrieval, and governance metrics.
+The semantic model standardises shortage analytics for Power BI, Foundry agent retrieval, and governance metrics. It is bound 1:1 to the 20 customer-provided OneLake tables loaded into `lh_part_shortages`; every table, relationship, and measure must trace back to a real column in those tables.
 
-## Logical Star Model
+## Logical Model
+The semantic model mirrors the `on_part_shortages` business ontology — see [docs/architecture/fabric-ontology.md](fabric-ontology.md) and [docs/architecture/erd-diagram.md](erd-diagram.md) for the full graph.
+
 ```mermaid
 flowchart LR
-  D1[dim_date]
-  D2[dim_material]
-  D3[dim_supplier]
-  D4[dim_plant]
-  F1[fact_shortage_events]
-  F2[fact_shortage_feedback]
+  ZSP[zspm_shortages]
+  MARC[marc]
+  SUP[supplier]
+  EKKO[ekko]
+  VBAP[vbap]
+  MCH[zpp_lpr_mch_head]
+  ZSC[zsupp_code_mstr]
+  MDKP[mdkp]
+  MDTB[mdtb]
+  RESB[resb]
+  ZMM[zmmforecast]
+  MBEW[mbew]
+  RPO[rpt_purchase_orders]
+  NCI[rpt_nci_legacy]
+  PR[zt_iplm_problem_report]
+  PPR[zt_iplm_part_pr]
 
-  D1 --> F1
-  D2 --> F1
-  D3 --> F1
-  D4 --> F1
-  F1 --> F2
+  ZSP --> MARC
+  ZSP --> SUP
+  ZSP --> EKKO
+  ZSP --> VBAP
+  ZSP --> MCH
+  ZSP --> ZSC
+  MARC --> MBEW
+  MARC --> ZMM
+  MDTB --> MDKP
+  MDKP --> MARC
+  RESB --> MARC
+  RPO --> EKKO
+  NCI --> MARC
+  PPR --> MARC
+  PPR --> PR
 ```
 
 ## Core Facts and Dimensions
-- Fact: `fact_shortage_events`
-- Fact: `fact_shortage_feedback`
-- Dimensions: `dim_date`, `dim_material`, `dim_supplier`, `dim_plant`
+- **Primary fact:** `zspm_shortages` — shortage events with severity (`ztype`), supply gap (`gap`), and supply-path / disposition codes (`zsupway`, `zdone_cd`).
+- **Procurement dimensions:** `ekko`, `rpt_purchase_orders`, `supplier`, `zsupp_code_mstr`.
+- **Material dimensions:** `marc`, `mbew`, `zmmforecast`.
+- **Planning facts:** `mdkp`, `mdtb`, `resb`.
+- **Sales / configuration:** `vbap`, `zpp_lpr_mch_head`, `zpp_lpr_mch_item`, `zpp_lpr_mch_detl`, `zpp_lpr_product`, `zpp_lpr_pom`.
+- **Quality:** `rpt_nci_legacy`, `zt_iplm_problem_report`, `zt_iplm_part_pr`.
 
 ## KPI Measures
-- Total Shortages
-- Critical Shortages
-- Shortage Probability Avg
-- SPM Approval Rate
-- Recommendation Success Rate
-- Open Critical Exposure
+- `Total Shortages` — `COUNTROWS(zspm_shortages)`
+- `Critical Shortages` — shortages where `ztype IN { "BLACK", "BRICKRED" }`
+- `Average Supply Gap` — `AVERAGE(zspm_shortages[gap])`
+- `Open Quantity` — `SUM(rpt_purchase_orders[open_qty])`
+- `Open Non-Conformances` — count of `rpt_nci_legacy` where `is_closed = FALSE()`
+- `Forecast Consumption` — `SUM(zmmforecast[cons])`
 
 ## Artifact
-- [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json)
+- [fabric/semantic-model/fabric_iq_semantic_model.json](../../fabric/semantic-model/fabric_iq_semantic_model.json)
+- Rebuild: `python scripts/build_ontology_artifacts.py` regenerates the JSON in lockstep with the ontology and UI catalog.

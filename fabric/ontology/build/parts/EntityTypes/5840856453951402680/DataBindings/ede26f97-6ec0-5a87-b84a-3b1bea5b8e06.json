@@ -1,0 +1,35 @@
+{
+  "id": "ede26f97-6ec0-5a87-b84a-3b1bea5b8e06",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "dtart",
+        "targetPropertyId": "7678748385430013978"
+      },
+      {
+        "sourceColumnName": "dtnum",
+        "targetPropertyId": "6049513626466587943"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "5841680631126792905"
+      },
+      {
+        "sourceColumnName": "plwrk",
+        "targetPropertyId": "1099160052628322280"
+      },
+      {
+        "sourceColumnName": "dsdat",
+        "targetPropertyId": "1921155561239728507"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "mdkp",
+      "sourceSchema": "dbo"
+    }
+  }
+}

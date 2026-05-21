@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "4306559230362846599",
+  "name": "milestoneOfConfig",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5266798376596058450"
+  },
+  "target": {
+    "entityTypeId": "989299796693185706"
+  },
+  "description": "A configuration milestone row attaches to its configuration header."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "triggersPurchaseOrder",
+  "description": "An MRP element line can refer to a purchase order in its source document fields.",
+  "source": {
+    "entity": "MrpElement"
+  },
+  "target": {
+    "entity": "PurchaseOrderHeader"
+  },
+  "contextualization": {
+    "sourceTableName": "mdtb",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "dtnum",
+        "targetProperty": "dtnum"
+      },
+      {
+        "sourceColumn": "dtpos",
+        "targetProperty": "dtpos"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "delnr",
+        "targetProperty": "ebeln"
+      }
+    ]
+  }
+}
