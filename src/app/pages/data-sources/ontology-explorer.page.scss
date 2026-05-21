@@ -9,6 +9,35 @@
   gap: 0.5rem;
 }
 
+.header-actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-actions ion-button {
+  --padding-start: 1rem;
+  --padding-end: 1rem;
+}
+
+.action-hint {
+  color: #5a7a9a;
+  font-size: 0.85rem;
+  max-width: 480px;
+  line-height: 1.35;
+}
+
+.doc-error {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(216, 59, 1, 0.08);
+  color: #a4262c;
+  font-size: 0.85rem;
+}
+
 .diagram-wrap {
   width: 100%;
   overflow-x: auto;

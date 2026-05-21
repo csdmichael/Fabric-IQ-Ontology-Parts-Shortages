@@ -1,6 +1,14 @@
 ﻿import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  ViewChild,
+  inject
+} from '@angular/core';
+import {
+  IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -10,14 +18,19 @@ import {
   IonCol,
   IonContent,
   IonGrid,
-  IonRow
+  IonIcon,
+  IonRow,
+  IonSpinner
 } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { documentTextOutline, downloadOutline } from 'ionicons/icons';
 
 import {
   ONTOLOGY_CATALOG,
   OntologyEntityMeta,
   OntologyRelationshipMeta
 } from './ontology-catalog.generated';
+import { OntologyDocumentService } from './ontology-document.service';
 
 @Component({
   selector: 'app-ontology-explorer-page',
@@ -33,13 +46,21 @@ import {
     IonCardTitle,
     IonCardSubtitle,
     IonCardContent,
-    IonChip
+    IonChip,
+    IonButton,
+    IonIcon,
+    IonSpinner
   ],
   templateUrl: './ontology-explorer.page.html',
   styleUrl: './ontology-explorer.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OntologyExplorerPage {
+  private readonly documentService = inject(OntologyDocumentService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  @ViewChild('erdSvg', { static: false }) erdSvgRef?: ElementRef<SVGSVGElement>;
+
   protected readonly ontologyName = ONTOLOGY_CATALOG.ontologyName;
   protected readonly ontologyDescription = ONTOLOGY_CATALOG.description;
   protected readonly namespace = ONTOLOGY_CATALOG.namespace;
@@ -54,6 +75,13 @@ export class OntologyExplorerPage {
   protected readonly entityBoxWidth = ONTOLOGY_CATALOG.entityBoxWidth;
   protected readonly entityBoxHeight = ONTOLOGY_CATALOG.entityBoxHeight;
 
+  protected isGeneratingDoc = false;
+  protected docError: string | null = null;
+
+  constructor() {
+    addIcons({ documentTextOutline, downloadOutline });
+  }
+
   protected getEntityColor(name: string): string {
     return this.entities.find((e) => e.name === name)?.color ?? '#0078d4';
   }
@@ -66,6 +94,23 @@ export class OntologyExplorerPage {
       case 'Double': return '#d83b01';
       case 'Boolean': return '#ca5010';
       default: return '#605e5c';
+    }
+  }
+
+  protected async downloadDocumentation(): Promise<void> {
+    if (this.isGeneratingDoc) {
+      return;
+    }
+    this.isGeneratingDoc = true;
+    this.docError = null;
+    this.cdr.markForCheck();
+    try {
+      await this.documentService.generateAndDownload(this.erdSvgRef?.nativeElement ?? null);
+    } catch (err: unknown) {
+      this.docError = err instanceof Error ? err.message : 'Failed to generate document.';
+    } finally {
+      this.isGeneratingDoc = false;
+      this.cdr.markForCheck();
     }
   }
 }

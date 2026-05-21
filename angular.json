@@ -37,6 +37,11 @@
                 "glob": "**/*.json",
                 "input": "configs/profiles",
                 "output": "/assets/config/profiles/"
+              },
+              {
+                "glob": "*.png",
+                "input": "docs/Screenshots/Fabric IQ Ontology",
+                "output": "/assets/ontology-screenshots/"
               }
             ],
             "styles": [
@@ -101,6 +106,11 @@
                 "glob": "**/*.json",
                 "input": "configs/profiles",
                 "output": "/assets/config/profiles/"
+              },
+              {
+                "glob": "*.png",
+                "input": "docs/Screenshots/Fabric IQ Ontology",
+                "output": "/assets/ontology-screenshots/"
               }
             ],
             "styles": [

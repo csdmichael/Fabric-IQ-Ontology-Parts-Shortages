@@ -18,6 +18,31 @@
             <ion-chip color="tertiary">Entities: {{ entities.length }}</ion-chip>
             <ion-chip color="success">Relationships: {{ relationships.length }}</ion-chip>
           </div>
+          <div class="header-actions">
+            <ion-button
+              color="primary"
+              size="default"
+              [disabled]="isGeneratingDoc"
+              (click)="downloadDocumentation()"
+              aria-label="Generate Word document for the Fabric IQ ontology"
+            >
+              @if (isGeneratingDoc) {
+                <ion-spinner slot="start" name="dots"></ion-spinner>
+                <span>Generating Word document…</span>
+              } @else {
+                <ion-icon slot="start" name="document-text-outline"></ion-icon>
+                <span>Generate Word Document</span>
+                <ion-icon slot="end" name="download-outline"></ion-icon>
+              }
+            </ion-button>
+            <span class="action-hint">
+              Downloads a .docx with the ERD diagram, Fabric screenshots, OneLake table bindings, and the
+              full entity / field catalog.
+            </span>
+          </div>
+          @if (docError) {
+            <p class="doc-error" role="alert">{{ docError }}</p>
+          }
         </section>
       </ion-col>
     </ion-row>
@@ -33,6 +58,7 @@
           <ion-card-content>
             <div class="diagram-wrap">
               <svg
+                #erdSvg
                 [attr.viewBox]="'0 0 ' + diagramWidth + ' ' + diagramHeight"
                 [attr.width]="diagramWidth"
                 [attr.height]="diagramHeight"
