@@ -88,18 +88,18 @@ Status legend:
 
 | Req ID | Requirement / Goal | Implementation Evidence | Status | Notes / Gaps |
 |---|---|---|---|---|
-| R1 | Predict part shortages before line impact | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb) | Implemented | Forecast + risk training pipelines are present and wired in model-train workflow. |
-| R2 | Classify severity and prescribe action | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) | Implemented | Severity classifier and recommendation policy/outcome models are implemented. |
+| R1 | Predict part shortages before line impact | [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb) | Implemented | OneLake-native pipeline reads 8 input tables via SQL endpoint and writes `mlout.pred_shortage_risk` + `mlout.pred_demand_forecast` Delta tables. |
+| R2 | Classify severity and prescribe action | [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) | Implemented | Severity classifier + recommender share `ml_pipeline.py` feature pipeline; writes `mlout.pred_action_recommendation` and `mlout.pred_shortage_insights`. |
 | R3 | Keep SPM in human approval loop | [docs/architecture/feedback-loop.md](docs/architecture/feedback-loop.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json), [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py), [api/main.py](api/main.py) | Implemented | Live approval capture is available through `POST /shortages/feedback`, with retrieval via `GET /shortages/feedback`. |
 | R4 | Use ontology context for business-aware AI recommendations | [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl), [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json) | Implemented | Ontology + semantic model artifacts are versioned and referenced by architecture/runtime config. |
-| R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
-| R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py) | Implemented | Weight definitions and recommendation score computation are present. |
+| R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
+| R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) | Implemented | Weight definitions and recommendation score computation are present. |
 | R7 | Private endpoint + private DNS for Foundry and data plane | [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [configs/app-config.json](configs/app-config.json) | Implemented | Workflow validates private endpoint and DNS resources before deployment promotion. |
 | R8 | Managed identity-based Foundry invocation | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [api/main.py](api/main.py) | Implemented | `POST /agents/chat` now performs runtime Foundry invocation with managed-identity token flow (and API-key fallback mode). |
 | R9 | UI remains public while data plane stays private | [configs/app-config.json](configs/app-config.json), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts) | Implemented | Public URL and private endpoint requirements are explicitly configured. |
 | R10 | Config-driven onboarding (no hardcoded tenant/runtime values) | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [configs/app-config.json](configs/app-config.json), [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) | Implemented | Runtime and environment values are externalized in config profiles and sync script. |
 | R11 | 730-day lookback synthetic/object generation fallback | [fabric/notebooks/generate_data_objects.py](fabric/notebooks/generate_data_objects.py), [fabric/config/runtime.config.json](fabric/config/runtime.config.json) | Implemented | Generator defaults to 730 days with data-quality and manifest outputs. |
-| R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | End-to-end pipelines, tunable CV/grid search, cache, and job parallelism are implemented. |
+| R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [api/onelake_sql.py](api/onelake_sql.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | Workflow 02 reads training data from OneLake (no CSV staging), trains RandomForest + GradientBoosting models in parallel, writes Delta predictions via `deltalake`. |
 | R13 | CI/CD staged numbered workflows with validation and smoke checks | [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml), [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml), [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Implemented | End-to-end sequence exists and is documented in deployment section. |
 | R14 | Integrate SAP, Kinaxis, MAST in phase 1 | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md) | Partial | Sources are declared in config/docs; concrete ingestion connector implementation is not fully represented in this repository. |
 | R15 | Prompt lab and Foundry agent UX (load/edit/copy/execute/history) | [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts), [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json), [api/main.py](api/main.py) | Implemented | Prompt execute route is wired to live Foundry runtime (`POST /agents/chat`) with session/trace metadata in responses. |
@@ -185,19 +185,17 @@ erDiagram
   MDM_SUPPLIER ||--o{ SCM_RPT_PURCHASE_ORDERS : fulfills
   MDM_SUPPLIER ||--o{ ECC_ZSPM_SHORTAGES : contributes_to
 
-  MDM_MATERIAL ||--o{ ECC_MARC : planned_in
-  MDM_MATERIAL ||--o{ ECC_MARD : stocked_in
-  MDM_MATERIAL ||--o{ SCM_RPT_PURCHASE_ORDERS : procured_as
-  MDM_MATERIAL ||--o{ ECC_ZOPEN_ORDER_PO : open_order_for
-  MDM_MATERIAL ||--o{ ECC_ZMMFORECAST : forecast_for
-  MDM_MATERIAL ||--o{ ECC_ZSPM_SHORTAGES : shortage_for
+  ECC_MARC ||--o{ ECC_ZSPM_SHORTAGES : shortage_for
+  ECC_ZMMFORECAST ||--o{ ECC_ZSPM_SHORTAGES : forecast_context
+  ECC_MDTB ||--o{ ECC_ZSPM_SHORTAGES : requirement_context
+  ECC_MDKP ||--o{ ECC_MDTB : planning_run
 
-  ECC_T001W ||--o{ ECC_MARC : planning_scope
-  ECC_T001W ||--o{ ECC_MARD : inventory_scope
-  ECC_T001W ||--o{ ECC_ZSPM_SHORTAGES : shortage_site
+  ECC_ZPP_LPR_MCH_HEAD ||--o{ ECC_ZPP_LPR_MCH_ITEM : defines
+  ECC_ZPP_LPR_MCH_ITEM ||--o{ ECC_ZPP_LPR_MCH_DETL : details
+  ECC_ZPP_LPR_POM ||--o{ ECC_ZPP_LPR_MCH_ITEM : classifies
+  ECC_ZPP_LPR_PRODUCT ||--o{ ECC_ZPP_LPR_MCH_ITEM : groups
 
-  SCM_RPT_PURCHASE_ORDERS ||--o{ ECC_ZOPEN_ORDER_PO : remains_open_as
-  ECC_ZSPM_SHORTAGES ||--o{ ECC_ZSPM_SHORTAGES_FEEDBACK : reviewed_by_spm
+  QUALITY_RPT_NCI_LEGACY ||--o{ ECC_ZSPM_SHORTAGES : quality_signal
 ```
 
 ### 4. Semantic Model Star
@@ -207,30 +205,70 @@ flowchart LR
   D2[dim_material] --> F1
   D3[dim_supplier] --> F1
   D4[dim_plant] --> F1
-  F1 --> F2[fact_shortage_feedback]
+  D5[dim_planning_run] --> F1
 ```
 
 ### 5. Fabric Ontology Concept Model
+The `on_part_shortages` ontology binds 20 entities to the 20 customer-provided OneLake tables and exposes 21 verifiable joins between them. The diagram below is a condensed view; see [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md) and [docs/architecture/erd-diagram.md](docs/architecture/erd-diagram.md) for the full graph and property catalog.
+
 ```mermaid
 flowchart LR
-  M[Material]
-  S[Supplier]
-  P[Plant]
-  O[ProductionOrder]
-  E[ShortageEvent]
-  R[RecommendationPath]
-  F[FeedbackEvent]
-  X[AgentExecution]
-  K[SemanticMeasure]
+  subgraph Shortage
+    SE[ShortageEvent<br/><small>zspm_shortages</small>]
+  end
+  subgraph Procurement
+    PO[PurchaseOrderHeader<br/><small>ekko</small>]
+    POL[PurchaseOrderLine<br/><small>rpt_purchase_orders</small>]
+    SUP[Supplier<br/><small>supplier</small>]
+    SAC[SupplierActionCode<br/><small>zsupp_code_mstr</small>]
+  end
+  subgraph Material
+    MP[MaterialPlant<br/><small>marc</small>]
+    MV[MaterialValuation<br/><small>mbew</small>]
+    DF[DemandForecast<br/><small>zmmforecast</small>]
+  end
+  subgraph Planning
+    MH[MrpHeader<br/><small>mdkp</small>]
+    ME[MrpElement<br/><small>mdtb</small>]
+    RES[Reservation<br/><small>resb</small>]
+  end
+  subgraph Sales
+    SOI[SalesOrderItem<br/><small>vbap</small>]
+  end
+  subgraph Configuration
+    MCH[MachineConfigHeader<br/><small>zpp_lpr_mch_head</small>]
+    MCI[MachineConfigItem<br/><small>zpp_lpr_mch_item</small>]
+    MCD[MachineConfigDetail<br/><small>zpp_lpr_mch_detl</small>]
+    PRD[Product<br/><small>zpp_lpr_product</small>]
+    POM[ProductionOperationModule<br/><small>zpp_lpr_pom</small>]
+  end
+  subgraph Quality
+    NCI[NonConformanceRecord<br/><small>rpt_nci_legacy</small>]
+    PR[ProblemReport<br/><small>zt_iplm_problem_report</small>]
+    PPR[PartProblemReportLink<br/><small>zt_iplm_part_pr</small>]
+  end
 
-  M -->|belongsToPlant| P
-  M -->|providedBySupplier| S
-  O -->|drivesShortageRisk| E
-  E -->|hasRecommendationPath| R
-  F -->|relatesToShortage| E
-  F -->|approvedBySPM| S
-  R -->|generatedByAgent| X
-  X -->|usesSemanticModel| K
+  SE -- forMaterial --> MP
+  SE -- fromSupplier --> SUP
+  SE -- againstPurchaseOrder --> PO
+  SE -- forSalesOrderItem --> SOI
+  SE -- againstMachineConfig --> MCH
+  SE -- classifiedAs --> SAC
+  MP -- hasValuation --> MV
+  MP -- hasForecast --> DF
+  ME -- belongsToMrpHeader --> MH
+  MH -- plansMaterial --> MP
+  ME -- triggersPurchaseOrder --> PO
+  RES -- reservesMaterial --> MP
+  MCH -- configuresSalesOrder --> SOI
+  MCI -- partOfConfig --> MCH
+  MCI -- forProduct --> PRD
+  MCI -- usesPom --> POM
+  MCD -- milestoneOfConfig --> MCH
+  PPR -- aboutMaterial --> MP
+  PPR -- reportsProblem --> PR
+  NCI -- nonConformanceOnMaterial --> MP
+  POL -- purchaseLineOfHeader --> PO
 ```
 
 ### 6. Foundry Private Endpoint Topology
@@ -329,8 +367,10 @@ Quality gates:
 
 ## Machine Learning Problems and Algorithms
 
-Implementation artifact:
-- [fabric/notebooks/train_shortage_model.py](fabric/notebooks/train_shortage_model.py)
+Implementation artifacts:
+- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`).
+- [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) — Fabric notebook wrappers that delegate into `ml_pipeline.py`.
+- Output tables (4): `mlout.pred_shortage_risk`, `mlout.pred_action_recommendation`, `mlout.pred_demand_forecast`, `mlout.pred_shortage_insights`. These are exposed in the **OneLake Tables** UI page (Data Sources -> OneLake Tables -> Output filter) and consumed by the `predictionsInsights` and `mlPerformance` API topics.
 
 ### Problem 1: Forecasting next-horizon shortage rate
 Goal:
@@ -481,32 +521,22 @@ Useful training parameters:
 Ontology deployment behavior:
 - A native Fabric **Ontology item** (preview) named `on_part_shortages` is deployed into the workspace via `scripts/deploy_fabric_ontology.py` (invoked by `fabric/deploy/deploy-fabric-components.ps1`).
 - The script is idempotent: it looks up the ontology by display name and either creates it or overwrites its definition (`updateDefinition?updateMetadata=True`), so re-runs converge to the source-of-truth tree under `fabric/ontology/entities/`.
-- The TTL artifact is also published as a OneLake file under `Files/deployment/ontology/` for downstream SPARQL/RDF tooling, and is materialized into the `ontology_triples` Lakehouse Delta table so Direct Lake reporting can browse the ontology alongside business data.
+- The TTL artifact is also published as a OneLake file under `Files/deployment/ontology/` for downstream SPARQL/RDF tooling.
 
 Fabric Ontology item contents:
-- 6 EntityTypes, each bound to a Lakehouse table for data context:
-  - `Material` → `material`
-  - `Supplier` → `supplier`
-  - `Plant` → `t001w`
-  - `ShortageEvent` → `zspm_shortages`
-  - `ShortageFeedback` → `zspm_shortages_feedback`
-  - `OntologyTriple` → `ontology_triples`
-- 6 RelationshipTypes (each contextualized through the join table that links the two entities):
-  - `ShortageEvent --forMaterial--> Material` (via `zspm_shortages`)
-  - `ShortageEvent --fromSupplier--> Supplier` (via `zspm_shortages`)
-  - `ShortageEvent --atPlant--> Plant` (via `zspm_shortages`)
-  - `ShortageFeedback --reviews--> ShortageEvent` (via `zspm_shortages_feedback`)
-  - `Material --providedBy--> Supplier` (via `zspm_shortages`)
-  - `Material --locatedAt--> Plant` (via `zspm_shortages`)
+- Ontology runtime context uses the active customer-contract table set (20 OneLake tables), with `ecc.zspm_shortages` as the primary event context and supplier/planning/quality enrichment from `mdm.supplier`, `scm.rpt_purchase_orders`, `ecc.marc`, `ecc.mdtb`, and `quality.rpt_nci_legacy`.
 - Manual deploy: `python scripts/deploy_fabric_ontology.py --workspace <workspaceId> --lakehouse <lakehouseId>` (token sourced via Azure CLI). Add `--dry-run` to emit the assembled definition under `fabric/ontology/build/` without calling the Fabric REST API.
 
 Canonical OneLake path format (for the TTL file):
 - https://onelake.dfs.fabric.microsoft.com/{workspaceId}/{lakehouseId}/Files/deployment/ontology/fabric_iq_ontology.ttl
 
 Semantic model coverage:
-- Facts: shortage events, shortage feedback
-- Dimensions: date, material, supplier, plant
-- KPIs: total shortages, critical shortages, average probability, SPM approval rate, recommendation success rate
+- Facts: `zspm_shortages` (shortage events)
+- Dimensions: `marc` (material @ plant), `supplier`, `ekko` / `rpt_purchase_orders` (POs), `vbap` (sales lines), `zpp_lpr_mch_head` (machine configs), `zsupp_code_mstr` (disposition codes)
+- Planning: `mdkp`, `mdtb`, `resb`, `zmmforecast`, `mbew`
+- Quality: `rpt_nci_legacy`, `zt_iplm_problem_report`, `zt_iplm_part_pr`
+- Measures: Total Shortages, Critical Shortages, Average Supply Gap, Open Quantity, Open Non-Conformances, Forecast Consumption
+- Rebuild: `python scripts/build_ontology_artifacts.py` keeps the ontology, TTL, semantic-model JSON, docs, and UI catalog in lockstep with the 20-table contract.
 
 ## AI Agents Layer (Foundry)
 Foundry project endpoint (live):
@@ -737,7 +767,6 @@ Execute the customer contract sync locally before any lakehouse reload:
 
 ```powershell
 python scripts/sync_customer_contract.py
-python scripts/generate_missing_customer_data.py
 ```
 
 The sync regenerates:
@@ -757,7 +786,7 @@ To wipe and rebuild a target Fabric lakehouse from the generated contract:
 Notes:
 
 - Script behavior is destructive by design: attempts to delete all current lakehouse tables before reload.
-- Any table without customer CSV input is backfilled with synthetic placeholder rows to keep downstream ML/API/UI paths non-empty.
+- Strict policy is enforced: only 20 customer CSV-backed tables are allowed, and synthetic/generated data is disabled.
 - Reload source path is `Files/deployment/output/objects/<table>.csv`; run Fabric component deployment first when refreshing OneLake Files content.
 
 ## Data Contracts and Topic Model

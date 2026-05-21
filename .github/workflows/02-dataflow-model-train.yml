@@ -2,39 +2,46 @@ name: 02 - Dataflow Model Train
 
 on:
   workflow_call:
-    inputs:
-      input_dir:
-        required: false
-        type: string
-        default: fabric/output/onelake_extract
-      output_dir:
-        required: false
-        type: string
-        default: fabric/output/model_artifacts
   workflow_dispatch:
     inputs:
-      input_dir:
-        description: Directory containing OneLake extract CSVs
+      predictions_dir:
+        description: Directory to write local pipeline snapshot (parquet + report)
         required: false
         type: string
-        default: fabric/output/onelake_extract
-      output_dir:
-        description: Directory to write model artifacts
+        default: fabric/output/ml_predictions
+      forecast_weeks:
+        description: Number of forward-looking weeks to forecast
         required: false
         type: string
-        default: fabric/output/model_artifacts
+        default: '4'
+      dry_run:
+        description: Train + predict locally without writing Delta tables to OneLake
+        required: false
+        type: choice
+        default: 'no'
+        options:
+          - 'yes'
+          - 'no'
   push:
     branches:
       - main
     paths:
-      - fabric/notebooks/**
-      - fabric/output/onelake_extract/**
-      - scripts/**
-      - requirements.txt
+      - fabric/notebooks/ml_pipeline.py
+      - fabric/notebooks/01_forecasting_pipeline.ipynb
+      - fabric/notebooks/02_risk_classification_pipeline.ipynb
+      - fabric/notebooks/03_action_recommender_pipeline.ipynb
+      - api/onelake_sql.py
+      - fabric/config/deployment.target.json
+      - api/requirements.txt
       - .github/workflows/02-dataflow-model-train.yml
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: fabriciq-model-train
+  cancel-in-progress: true
 
 jobs:
   train-models:
@@ -48,102 +55,97 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
+      - name: Install Microsoft ODBC Driver 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/apt/keyrings
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /etc/apt/keyrings/microsoft-prod.gpg
+          curl -sSL https://packages.microsoft.com/config/ubuntu/22.04/prod.list \
+            | sudo tee /etc/apt/sources.list.d/mssql-release.list >/dev/null
+          sudo apt-get update -y
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
+          odbcinst -q -d
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
-          pip install nbconvert nbformat ipykernel
+          # ml_pipeline.py + api/onelake_sql.py drive OneLake reads & writes;
+          # api/requirements.txt is the canonical set (pyodbc, deltalake,
+          # pyarrow, pandas, scikit-learn, azure-identity).
+          pip install -r api/requirements.txt
 
-      - name: Resolve data paths
-        id: paths
+      - name: Resolve runtime inputs
+        id: inputs
         shell: bash
         run: |
-          INPUT_DIR="${{ inputs.input_dir || 'fabric/output/onelake_extract' }}"
-          OUTPUT_DIR="${{ inputs.output_dir || 'fabric/output/model_artifacts' }}"
-          echo "input_dir=$INPUT_DIR" >> "$GITHUB_OUTPUT"
-          echo "output_dir=$OUTPUT_DIR" >> "$GITHUB_OUTPUT"
+          PREDICTIONS_DIR="${{ inputs.predictions_dir || 'fabric/output/ml_predictions' }}"
+          FORECAST_WEEKS="${{ inputs.forecast_weeks || '4' }}"
+          DRY_RUN="${{ inputs.dry_run || 'no' }}"
+          echo "predictions_dir=$PREDICTIONS_DIR" >> "$GITHUB_OUTPUT"
+          echo "forecast_weeks=$FORECAST_WEEKS" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
 
-      - name: Stage ML-ready training data
+      - name: Resolve Azure readiness
+        id: az-check
         shell: bash
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -n "$AZURE_CLIENT_ID" ] && [ -n "$AZURE_TENANT_ID" ] && [ -n "$AZURE_SUBSCRIPTION_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Azure OIDC secrets are not configured. Skipping live OneLake training run."
+          fi
+
+      - name: Azure login (OIDC)
+        if: ${{ steps.az-check.outputs.ready == 'true' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Train + score against live OneLake tables
+        if: ${{ steps.az-check.outputs.ready == 'true' }}
+        shell: bash
+        env:
+          PREDICTIONS_DIR: ${{ steps.inputs.outputs.predictions_dir }}
+          FORECAST_WEEKS: ${{ steps.inputs.outputs.forecast_weeks }}
+          DRY_RUN: ${{ steps.inputs.outputs.dry_run }}
         run: |
           set -euo pipefail
-          INPUT_DIR="${{ steps.paths.outputs.input_dir }}"
-
-          # Probe for ML-ready shortages CSV (must have 'event_date' column header)
-          STAGED="fabric/output/onelake_extract"
-          mkdir -p "$STAGED"
-
-          ML_CSV=""
-          for candidate in "$INPUT_DIR/ecc.zspm_shortages.csv" "fabric/output/ecc.zspm_shortages.csv"; do
-            if [ -f "$candidate" ] && head -1 "$candidate" | grep -q "event_date"; then
-              ML_CSV="$candidate"
-              break
-            fi
-          done
-
-          if [ -z "$ML_CSV" ]; then
-            echo "No ML-ready shortages CSV found. Skipping training."
-            exit 0
+          mkdir -p "$PREDICTIONS_DIR"
+          EXTRA_ARGS=()
+          if [ "$DRY_RUN" = "yes" ]; then
+            EXTRA_ARGS+=(--dry-run)
           fi
+          python fabric/notebooks/ml_pipeline.py \
+            --predictions-dir "$PREDICTIONS_DIR" \
+            --forecast-weeks "$FORECAST_WEEKS" \
+            "${EXTRA_ARGS[@]}"
 
-          echo "Using ML-ready shortages CSV: $ML_CSV"
-          cp "$ML_CSV" "$STAGED/ecc.zspm_shortages.csv"
-
-          echo "Staged files: $(ls -1 $STAGED)"
-
-      - name: Train models when OneLake extract is available
+      - name: Summarize pipeline report
+        if: ${{ always() && steps.az-check.outputs.ready == 'true' }}
         shell: bash
+        env:
+          PREDICTIONS_DIR: ${{ steps.inputs.outputs.predictions_dir }}
         run: |
-          INPUT_DIR="fabric/output/onelake_extract"
-          OUTPUT_DIR="${{ steps.paths.outputs.output_dir }}"
-          if [ -f "$INPUT_DIR/ecc.zspm_shortages.csv" ]; then
-            python fabric/notebooks/train_shortage_model.py --input-dir "$INPUT_DIR" --output-dir "$OUTPUT_DIR" --target-accuracy 0.95
+          REPORT="$PREDICTIONS_DIR/pipeline_report.json"
+          if [ -f "$REPORT" ]; then
+            echo "=== Pipeline Report ==="
+            cat "$REPORT"
           else
-            echo "OneLake extract not found in $INPUT_DIR. Skipping training run."
+            echo "No pipeline_report.json was produced at $REPORT"
           fi
 
-      - name: Execute ML notebooks end-to-end when data is available
-        shell: bash
-        run: |
-          set -euo pipefail
-          INPUT_DIR="fabric/output/onelake_extract"
-
-          if [ ! -f "$INPUT_DIR/ecc.zspm_shortages.csv" ]; then
-            echo "Required shortages input file is missing in $INPUT_DIR. Skipping notebook execution."
-            exit 0
-          fi
-
-          NB_OUT="fabric/output/model_artifacts"
-          NB_TIMEOUT="--ExecutePreprocessor.timeout=1200"
-          python -m nbconvert --to notebook --execute \
-            fabric/notebooks/01_forecasting_pipeline.ipynb \
-            --output executed-01-forecasting.ipynb \
-            --output-dir "$NB_OUT" $NB_TIMEOUT
-          python -m nbconvert --to notebook --execute \
-            fabric/notebooks/02_risk_classification_pipeline.ipynb \
-            --output executed-02-risk.ipynb \
-            --output-dir "$NB_OUT" $NB_TIMEOUT
-          python -m nbconvert --to notebook --execute \
-            fabric/notebooks/03_action_recommender_pipeline.ipynb \
-            --output executed-03-recommender.ipynb \
-            --output-dir "$NB_OUT" $NB_TIMEOUT
-
-      - name: Check model artifact directory
-        id: artifact-check
-        shell: bash
-        run: |
-          OUTPUT_DIR="${{ steps.paths.outputs.output_dir }}"
-          if [ -d "$OUTPUT_DIR" ] && [ -n "$(find "$OUTPUT_DIR" -type f -print -quit)" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload model artifacts when present
-        if: ${{ steps.artifact-check.outputs.exists == 'true' }}
+      - name: Upload prediction snapshots
+        if: ${{ steps.az-check.outputs.ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: fabric-iq-model-artifacts
-          path: ${{ steps.paths.outputs.output_dir }}/
+          name: fabric-iq-ml-predictions
+          path: ${{ steps.inputs.outputs.predictions_dir }}/
+          if-no-files-found: ignore
