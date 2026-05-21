@@ -1,0 +1,42 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Fabric IQ — Access denied</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding access-denied-page">
+  <section class="access-card">
+    <header class="access-card__header">
+      <ion-icon name="lock-closed-outline" aria-hidden="true" class="access-card__icon"></ion-icon>
+      <h1>Access not yet granted</h1>
+      <p>
+        @if (email()) {
+          The account <strong>{{ email() }}</strong> has not been added to Fabric IQ Ontology &amp;
+          Parts Shortages by an App Owner.
+        } @else {
+          Your account has not been added to Fabric IQ Ontology &amp; Parts Shortages by an App
+          Owner.
+        }
+      </p>
+    </header>
+
+    <ion-note class="access-card__instructions">
+      To request access, email
+      <strong>{{ contactEmail() }}</strong>
+      with your full name, business unit, and the role you need (Business User, IT User, or Admin).
+      Once you have been added you can sign in normally.
+    </ion-note>
+
+    <div class="access-card__actions">
+      <ion-button expand="block" [href]="mailtoLink()">
+        <ion-icon slot="start" name="mail-outline" aria-hidden="true"></ion-icon>
+        Email {{ contactEmail() }}
+      </ion-button>
+
+      <ion-button expand="block" fill="outline" (click)="returnToSignIn()">
+        <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
+        Sign out and return to sign-in
+      </ion-button>
+    </div>
+  </section>
+</ion-content>

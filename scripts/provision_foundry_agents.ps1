@@ -92,13 +92,26 @@ End with a one-line next action when possible.
   }
 )
 
-# Collection routes to try. Each entry pairs a base route (collection URI segment) with
-# the API versions known to support it. We try /assistants first (Foundry Agent Service v1
-# GA, the rebranded Assistants API), then /agents (newer Persistent Agents preview surface).
-$collectionRoutes = @(
-  @{ Route = 'assistants'; ApiVersions = @('v1', '2025-05-15-preview', '2024-12-01-preview', '2024-10-01-preview', '2024-05-01-preview') },
-  @{ Route = 'agents';     ApiVersions = @('v1', '2025-05-15-preview', '2025-01-01-preview') }
-)
+# Foundry Agent Service v1 — Persistent Agents API ("/agents" surface).
+#
+# This script uses the /agents route exclusively. The /assistants route (the legacy
+# Assistants API rebrand) does NOT accept the fabric_dataagent_preview tool type and
+# uses a flat tools payload incompatible with the Fabric data agent tool. The /agents
+# route uses PromptAgentDefinition shape:
+#   { name, description, definition: { kind: "prompt", model, instructions, tools } }
+#
+# Verbs:
+#   POST /agents                    -> create (version 1)
+#   POST /agents/{name}             -> push new version (definition update)
+#   GET  /agents/{name}             -> read
+#   DELETE /agents/{name}           -> remove agent
+#
+# Cleanup: any pre-existing items left behind on /assistants from earlier provisioning
+# runs are deleted to avoid duplicate / stale agent IDs surfacing in Foundry tooling.
+$AgentsApiVersion = 'v1'
+$AssistantsApiVersion = 'v1'
+$AssistantsRoute = 'assistants'
+$AgentsRoute = 'agents'
 
 function Get-HttpStatusCode {
   param([object]$Exception)
@@ -194,61 +207,35 @@ function Invoke-FoundryRequest {
   }
 }
 
-function Find-ExistingAssistant {
+function Find-ExistingAgent {
   param(
     [string]$AgentName,
     [string]$Token
   )
 
-  foreach ($routeSpec in $collectionRoutes) {
-    foreach ($apiVersion in $routeSpec.ApiVersions) {
-      $listUri = "$normalizedEndpoint/$($routeSpec.Route)?api-version=$apiVersion&limit=100"
-      $listResult = Invoke-FoundryRequest -Method 'GET' -Uri $listUri -Token $Token
-      if (-not $listResult.success) { continue }
-      if (-not $listResult.json) { continue }
-
-      $items = @()
-      $dataProp = $listResult.json.PSObject.Properties['data']
-      if ($dataProp -and $dataProp.Value) {
-        $items = @($dataProp.Value)
-      }
-      elseif ($listResult.json.PSObject.Properties['value']) {
-        $items = @($listResult.json.value)
-      }
-
-      foreach ($item in $items) {
-        if (-not $item) { continue }
-        $nameProp = $item.PSObject.Properties['name']
-        if (-not $nameProp) { continue }
-        if ([string]::Equals([string]$nameProp.Value, $AgentName, [System.StringComparison]::OrdinalIgnoreCase)) {
-          $idProp = $item.PSObject.Properties['id']
-          $assistantId = if ($idProp) { [string]$idProp.Value } else { '' }
-          return @{
-            exists = $true
-            route = $routeSpec.Route
-            apiVersion = $apiVersion
-            id = $assistantId
-            uri = "$normalizedEndpoint/$($routeSpec.Route)/$assistantId"
-          }
-        }
-      }
-
-      # List succeeded for this route/api-version; the agent just is not there yet.
-      break
+  $getUri = "$normalizedEndpoint/$AgentsRoute/$AgentName" + "?api-version=$AgentsApiVersion"
+  $result = Invoke-FoundryRequest -Method 'GET' -Uri $getUri -Token $Token
+  if ($result.success -and $result.json) {
+    $idProp = $result.json.PSObject.Properties['id']
+    $agentId = if ($idProp) { [string]$idProp.Value } else { $AgentName }
+    return @{
+      exists = $true
+      id = $agentId
+      uri = "$normalizedEndpoint/$AgentsRoute/$AgentName"
     }
   }
-
   return @{
     exists = $false
-    route = ''
-    apiVersion = ''
     id = ''
     uri = ''
   }
 }
 
 function New-AgentBody {
-  param([hashtable]$Agent)
+  param(
+    [hashtable]$Agent,
+    [switch]$IncludeName
+  )
 
   $tools = New-Object System.Collections.Generic.List[object]
 
@@ -259,7 +246,7 @@ function New-AgentBody {
 
   if ($fabricFlag) {
     if ([string]::IsNullOrWhiteSpace($FabricConnectionId)) {
-      Write-Warning "Agent '$($Agent.Name)' is flagged FabricTool=$true but FabricConnectionId is not set. Skipping Fabric tool attachment."
+      Write-Warning "Agent '$($Agent.Name)' is flagged FabricTool=`$true but FabricConnectionId is not set. Skipping Fabric tool attachment."
     }
     else {
       $tools.Add(@{
@@ -273,12 +260,19 @@ function New-AgentBody {
     }
   }
 
-  $payload = @{
-    name = $Agent.Name
-    description = $Agent.Description
-    instructions = $Agent.Instructions
+  $definition = @{
+    kind = 'prompt'
     model = $ModelDeployment
+    instructions = $Agent.Instructions
     tools = $tools.ToArray()
+  }
+
+  $payload = @{
+    description = $Agent.Description
+    definition = $definition
+  }
+  if ($IncludeName) {
+    $payload['name'] = $Agent.Name
   }
   return ($payload | ConvertTo-Json -Depth 10 -Compress)
 }
@@ -289,58 +283,53 @@ function Invoke-CreateAgent {
     [string]$Token
   )
 
-  $body = New-AgentBody -Agent $Agent
-  $errors = New-Object System.Collections.Generic.List[string]
+  $body = New-AgentBody -Agent $Agent -IncludeName
+  $createUri = "$normalizedEndpoint/$AgentsRoute" + "?api-version=$AgentsApiVersion"
 
-  foreach ($routeSpec in $collectionRoutes) {
-    foreach ($apiVersion in $routeSpec.ApiVersions) {
-      $createUri = "$normalizedEndpoint/$($routeSpec.Route)?api-version=$apiVersion"
-      if ($WhatIfOnly) {
-        return @{
-          success = $true
-          action = 'create-whatif'
-          method = 'POST'
-          route = $routeSpec.Route
-          apiVersion = $apiVersion
-          uri = $createUri
-          statusCode = 0
-          id = ''
-          errors = @()
-        }
-      }
-      $result = Invoke-FoundryRequest -Method 'POST' -Uri $createUri -Token $Token -Body $body
-      if ($result.success) {
-        $newId = ''
-        if ($result.json -and $result.json.PSObject.Properties['id']) {
-          $newId = [string]$result.json.id
-        }
-        return @{
-          success = $true
-          action = 'create'
-          method = 'POST'
-          route = $routeSpec.Route
-          apiVersion = $apiVersion
-          uri = $createUri
-          statusCode = $result.statusCode
-          id = $newId
-          errors = @()
-        }
-      }
-      $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
-      $errors.Add("POST $createUri => $($result.statusCode)$bodyDetail")
+  if ($WhatIfOnly) {
+    return @{
+      success = $true
+      action = 'create-whatif'
+      method = 'POST'
+      route = $AgentsRoute
+      apiVersion = $AgentsApiVersion
+      uri = $createUri
+      statusCode = 0
+      id = ''
+      errors = @()
     }
   }
 
+  $result = Invoke-FoundryRequest -Method 'POST' -Uri $createUri -Token $Token -Body $body
+  if ($result.success) {
+    $newId = ''
+    if ($result.json -and $result.json.PSObject.Properties['id']) {
+      $newId = [string]$result.json.id
+    }
+    return @{
+      success = $true
+      action = 'create'
+      method = 'POST'
+      route = $AgentsRoute
+      apiVersion = $AgentsApiVersion
+      uri = $createUri
+      statusCode = $result.statusCode
+      id = $newId
+      errors = @()
+    }
+  }
+
+  $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
   return @{
     success = $false
     action = 'create'
-    method = ''
-    route = ''
-    apiVersion = ''
-    uri = "$normalizedEndpoint/assistants"
-    statusCode = -1
+    method = 'POST'
+    route = $AgentsRoute
+    apiVersion = $AgentsApiVersion
+    uri = $createUri
+    statusCode = $result.statusCode
     id = ''
-    errors = $errors
+    errors = @("POST $createUri => $($result.statusCode)$bodyDetail")
   }
 }
 
@@ -351,54 +340,98 @@ function Invoke-UpdateAgent {
     [hashtable]$Existing
   )
 
+  # POST /agents/{name} pushes a new version with the supplied definition.
   $body = New-AgentBody -Agent $Agent
-  $errors = New-Object System.Collections.Generic.List[string]
+  $itemUri = "$normalizedEndpoint/$AgentsRoute/$($Agent.Name)" + "?api-version=$AgentsApiVersion"
 
-  # Modify uses POST to the item URI per Assistants API; PATCH/PUT are fallbacks for newer surfaces.
-  $itemUri = "$normalizedEndpoint/$($Existing.route)/$($Existing.id)?api-version=$($Existing.apiVersion)"
-  foreach ($method in @('POST', 'PATCH', 'PUT')) {
-    if ($WhatIfOnly) {
-      return @{
-        success = $true
-        action = 'update-whatif'
-        method = $method
-        route = $Existing.route
-        apiVersion = $Existing.apiVersion
-        uri = $itemUri
-        statusCode = 0
-        id = $Existing.id
-        errors = @()
-      }
+  if ($WhatIfOnly) {
+    return @{
+      success = $true
+      action = 'update-whatif'
+      method = 'POST'
+      route = $AgentsRoute
+      apiVersion = $AgentsApiVersion
+      uri = $itemUri
+      statusCode = 0
+      id = $Existing.id
+      errors = @()
     }
-    $result = Invoke-FoundryRequest -Method $method -Uri $itemUri -Token $Token -Body $body
-    if ($result.success) {
-      return @{
-        success = $true
-        action = 'update'
-        method = $method
-        route = $Existing.route
-        apiVersion = $Existing.apiVersion
-        uri = $itemUri
-        statusCode = $result.statusCode
-        id = $Existing.id
-        errors = @()
-      }
-    }
-    $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
-    $errors.Add("$method $itemUri => $($result.statusCode)$bodyDetail")
   }
 
+  $result = Invoke-FoundryRequest -Method 'POST' -Uri $itemUri -Token $Token -Body $body
+  if ($result.success) {
+    return @{
+      success = $true
+      action = 'update'
+      method = 'POST'
+      route = $AgentsRoute
+      apiVersion = $AgentsApiVersion
+      uri = $itemUri
+      statusCode = $result.statusCode
+      id = $Existing.id
+      errors = @()
+    }
+  }
+
+  $bodyDetail = if ($result.body) { " :: $($result.body.Trim())" } else { '' }
   return @{
     success = $false
     action = 'update'
-    method = ''
-    route = $Existing.route
-    apiVersion = $Existing.apiVersion
+    method = 'POST'
+    route = $AgentsRoute
+    apiVersion = $AgentsApiVersion
     uri = $itemUri
-    statusCode = -1
+    statusCode = $result.statusCode
     id = $Existing.id
-    errors = $errors
+    errors = @("POST $itemUri => $($result.statusCode)$bodyDetail")
   }
+}
+
+function Remove-LegacyAssistant {
+  param(
+    [string]$AgentName,
+    [string]$Token
+  )
+
+  # Best-effort cleanup of any pre-existing item created by previous runs on the
+  # /assistants surface (cannot carry the Fabric data agent tool). We list the
+  # collection, find by name, and DELETE. Failures are non-fatal.
+  $listUri = "$normalizedEndpoint/$AssistantsRoute" + "?api-version=$AssistantsApiVersion&limit=100"
+  $listResult = Invoke-FoundryRequest -Method 'GET' -Uri $listUri -Token $Token
+  if (-not $listResult.success -or -not $listResult.json) {
+    return @{ removed = $false; reason = 'list-skipped' }
+  }
+  $items = @()
+  if ($listResult.json.PSObject.Properties['data'] -and $listResult.json.data) {
+    $items = @($listResult.json.data)
+  }
+  $matches = @()
+  foreach ($item in $items) {
+    if (-not $item) { continue }
+    $nameProp = $item.PSObject.Properties['name']
+    if (-not $nameProp) { continue }
+    if ([string]::Equals([string]$nameProp.Value, $AgentName, [System.StringComparison]::OrdinalIgnoreCase)) {
+      $matches += $item
+    }
+  }
+  if ($matches.Count -eq 0) {
+    return @{ removed = $false; reason = 'not-found' }
+  }
+  $removedIds = New-Object System.Collections.Generic.List[string]
+  foreach ($match in $matches) {
+    $idProp = $match.PSObject.Properties['id']
+    if (-not $idProp) { continue }
+    $id = [string]$idProp.Value
+    $delUri = "$normalizedEndpoint/$AssistantsRoute/$id" + "?api-version=$AssistantsApiVersion"
+    $del = Invoke-FoundryRequest -Method 'DELETE' -Uri $delUri -Token $Token
+    if ($del.success) {
+      $removedIds.Add($id) | Out-Null
+    }
+  }
+  if ($removedIds.Count -gt 0) {
+    return @{ removed = $true; reason = 'deleted'; ids = $removedIds.ToArray() }
+  }
+  return @{ removed = $false; reason = 'delete-failed' }
 }
 
 $token = Get-AccessToken -Resource 'https://ai.azure.com/'
@@ -421,7 +454,17 @@ $summary = [ordered]@{
 
 $failed = 0
 foreach ($agent in $agentSpecs) {
-  $existing = Find-ExistingAssistant -AgentName $agent.Name -Token $token
+  $legacyCleanup = @{ removed = $false; reason = 'skipped' }
+  if (-not $WhatIfOnly) {
+    try {
+      $legacyCleanup = Remove-LegacyAssistant -AgentName $agent.Name -Token $token
+    }
+    catch {
+      $legacyCleanup = @{ removed = $false; reason = "exception: $($_.Exception.Message)" }
+    }
+  }
+
+  $existing = Find-ExistingAgent -AgentName $agent.Name -Token $token
   if ($existing.exists) {
     $result = Invoke-UpdateAgent -Agent $agent -Token $token -Existing $existing
   }
@@ -439,6 +482,7 @@ foreach ($agent in $agentSpecs) {
     uri = $result.uri
     statusCode = $result.statusCode
     id = $result.id
+    legacyAssistantCleanup = $legacyCleanup
     errors = $result.errors
   }
   if (-not $result.success) {

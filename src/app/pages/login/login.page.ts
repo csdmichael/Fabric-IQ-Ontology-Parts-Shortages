@@ -20,6 +20,7 @@ import { addIcons } from 'ionicons';
 import { mailOutline, keyOutline, logoMicrosoft, refreshOutline } from 'ionicons/icons';
 
 import { AuthService } from '../../services/auth.service';
+import { AuthApiError } from '../../services/auth.service';
 
 type LoginStep = 'email' | 'otp';
 
@@ -106,6 +107,9 @@ export class LoginPageComponent {
         );
       }
     } catch (err) {
+      if (this.routeIfUserNotAllowed(err, value)) {
+        return;
+      }
       this.errorMessage.set(this.toMessage(err));
     } finally {
       this.busy.set(false);
@@ -125,6 +129,9 @@ export class LoginPageComponent {
       const returnUrl = this.auth.consumePostLoginReturnUrl();
       await this.router.navigateByUrl(returnUrl || '/');
     } catch (err) {
+      if (this.routeIfUserNotAllowed(err, this.email())) {
+        return;
+      }
       this.errorMessage.set(this.toMessage(err));
     } finally {
       this.busy.set(false);
@@ -152,5 +159,23 @@ export class LoginPageComponent {
       return err;
     }
     return 'Sign-in failed. Please try again.';
+  }
+
+  /**
+   * When the API rejects the email/OTP with the App-Owner allow-list 403,
+   * navigate to /access-denied (with the email + contact pre-populated) and
+   * return true so the caller can short-circuit its inline error display.
+   */
+  private routeIfUserNotAllowed(err: unknown, attemptedEmail: string): boolean {
+    if (!(err instanceof AuthApiError) || err.code !== 'user_not_allowed') {
+      return false;
+    }
+    const params = new URLSearchParams();
+    params.set('email', err.email || attemptedEmail);
+    if (err.contactEmail) {
+      params.set('contact', err.contactEmail);
+    }
+    void this.router.navigateByUrl(`/access-denied?${params.toString()}`);
+    return true;
   }
 }

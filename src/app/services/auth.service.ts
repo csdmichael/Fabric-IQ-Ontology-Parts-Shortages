@@ -48,6 +48,32 @@ interface AuthMetaResponse {
   readonly postLogoutRedirectUris: ReadonlyArray<string>;
 }
 
+/**
+ * Error subclass that carries the structured FastAPI HTTPException detail. Used
+ * so callers (e.g. the login page) can detect the App-Owner allow-list rejection
+ * (code === 'user_not_allowed') without re-parsing the response body.
+ */
+export class AuthApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly contactEmail?: string;
+  readonly email?: string;
+
+  constructor(message: string, status: number, detail?: Record<string, unknown> | null) {
+    super(message);
+    this.name = 'AuthApiError';
+    this.status = status;
+    if (detail && typeof detail === 'object') {
+      const code = detail['code'];
+      const contactEmail = detail['contactEmail'];
+      const email = detail['email'];
+      if (typeof code === 'string') this.code = code;
+      if (typeof contactEmail === 'string') this.contactEmail = contactEmail;
+      if (typeof email === 'string') this.email = email;
+    }
+  }
+}
+
 interface PkceState {
   readonly verifier: string;
   readonly state: string;
@@ -117,7 +143,7 @@ export class AuthService {
       body: JSON.stringify({ email })
     });
     if (!response.ok) {
-      throw new Error(await this.extractError(response));
+      throw await this.buildAuthError(response);
     }
     return (await response.json()) as OtpRequestResult;
   }
@@ -130,7 +156,7 @@ export class AuthService {
       body: JSON.stringify({ email, code })
     });
     if (!response.ok) {
-      throw new Error(await this.extractError(response));
+      throw await this.buildAuthError(response);
     }
     const payload = (await response.json()) as OtpVerifyResponse;
     const session: PersistedSession = {
@@ -496,19 +522,37 @@ export class AuthService {
   }
 
   private async extractError(response: Response): Promise<string> {
+    const err = await this.buildAuthError(response);
+    return err.message;
+  }
+
+  private async buildAuthError(response: Response): Promise<AuthApiError> {
+    let detail: unknown = null;
+    let raw: unknown = null;
     try {
-      const body = await response.json();
-      const detail = body?.detail;
-      if (typeof detail === 'string' && detail) {
-        return detail;
-      }
-      const error = body?.error_description || body?.error;
-      if (typeof error === 'string' && error) {
-        return error;
-      }
+      raw = await response.json();
+      detail = (raw as { detail?: unknown })?.detail ?? raw;
     } catch {
       // Fall through to status-based message.
     }
-    return `Request failed (${response.status} ${response.statusText}).`;
+    let message = `Request failed (${response.status} ${response.statusText}).`;
+    let structured: Record<string, unknown> | null = null;
+    if (typeof detail === 'string' && detail) {
+      message = detail;
+    } else if (detail && typeof detail === 'object') {
+      structured = detail as Record<string, unknown>;
+      const detailMessage = structured['message'];
+      if (typeof detailMessage === 'string' && detailMessage) {
+        message = detailMessage;
+      }
+    } else if (raw && typeof raw === 'object') {
+      const errorDescription =
+        (raw as { error_description?: string }).error_description ||
+        (raw as { error?: string }).error;
+      if (typeof errorDescription === 'string' && errorDescription) {
+        message = errorDescription;
+      }
+    }
+    return new AuthApiError(message, response.status, structured);
   }
 }

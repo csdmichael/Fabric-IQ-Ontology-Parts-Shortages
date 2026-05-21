@@ -1,0 +1,53 @@
+.access-denied-page {
+  --background: var(--ion-color-light, #f4f5f8);
+}
+
+.access-card {
+  max-width: 520px;
+  margin: 4rem auto;
+  background: var(--ion-color-step-50, #ffffff);
+  border-radius: 16px;
+  padding: 2.25rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+  text-align: center;
+
+  &__header {
+    margin-bottom: 1.25rem;
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0.75rem 0 0.75rem;
+      line-height: 1.25;
+    }
+
+    p {
+      margin: 0;
+      color: var(--ion-color-medium, #92949c);
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+  }
+
+  &__icon {
+    font-size: 2.5rem;
+    color: var(--ion-color-warning, #ffc409);
+  }
+
+  &__instructions {
+    display: block;
+    margin: 1rem 0 1.5rem;
+    padding: 1rem;
+    background: var(--ion-color-step-100, #f4f5f8);
+    border-radius: 12px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--ion-color-dark, #222428);
+    text-align: left;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

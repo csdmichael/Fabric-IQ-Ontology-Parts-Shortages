@@ -56,6 +56,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 
+from users_store import SEED_USERS, get_user_by_email
+
 logger = logging.getLogger("fabriciq.auth")
 logger.setLevel(logging.INFO)
 
@@ -725,6 +727,87 @@ def _decode_unverified_header(token: str) -> dict[str, Any]:
         return {}
 
 
+# ---------------------------------------------------------------------------
+# App-Owner allow-list
+# ---------------------------------------------------------------------------
+#
+# Only users that have been added to the directory by an App Owner may access
+# the application. Any other authenticated identity (valid Entra token, valid
+# OTP-issued app JWT, etc.) is rejected with HTTP 403 and a structured detail
+# body so the UI can render an access-denied page.
+#
+# Bootstrap safety net: the hard-coded SEED_USERS list always passes the
+# check, so the seeded App Owner can always recover even if the directory
+# backend is empty or unreachable on cold start.
+#
+# Env vars:
+#   AUTH_DISABLE_ALLOWLIST=1                Bypass for dev / tests.
+#   AUTH_ALLOW_LIST_CONTACT_EMAIL=...       Address shown in the 403 message.
+
+
+def _allow_list_contact_email() -> str:
+    value = os.getenv("AUTH_ALLOW_LIST_CONTACT_EMAIL", "").strip()
+    if value and value.lower() not in _AUTH_PLACEHOLDER_VALUES:
+        return value
+    return "myaacoub@microsoft.com"
+
+
+def _seed_user_emails() -> set[str]:
+    emails: set[str] = set()
+    for u in SEED_USERS:
+        e = (u.get("email") or "").strip().lower()
+        if e:
+            emails.add(e)
+    return emails
+
+
+def _user_is_in_directory(email: str) -> bool:
+    if not email:
+        return False
+    normalized = email.strip().lower()
+    if not normalized:
+        return False
+    # Seed list acts as a bootstrap safety net so the App Owner can recover
+    # before maybe_seed_on_startup() has populated the live store.
+    if normalized in _seed_user_emails():
+        return True
+    try:
+        return get_user_by_email(normalized) is not None
+    except Exception as exc:  # pragma: no cover - directory backend errors
+        logger.warning("users_store lookup failed for %s: %s — denying.", normalized, exc)
+        return False
+
+
+def _raise_user_not_allowed(email: str) -> None:
+    contact = _allow_list_contact_email()
+    pretty_email = email or "this account"
+    detail = {
+        "code": "user_not_allowed",
+        "message": (
+            f"Access denied. The account {pretty_email} is not authorized for this "
+            f"application. Contact {contact} to request access."
+        ),
+        "contactEmail": contact,
+        "email": email,
+    }
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def _enforce_user_allowlist(user: AuthUser) -> None:
+    if user.provider == "anonymous":
+        return
+    if os.getenv("AUTH_DISABLE_ALLOWLIST", "0").strip() == "1":
+        return
+    if _user_is_in_directory(user.email):
+        return
+    logger.warning(
+        "allow-list denied: email=%s provider=%s",
+        user.email,
+        user.provider,
+    )
+    _raise_user_not_allowed(user.email)
+
+
 def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
@@ -732,7 +815,10 @@ def get_current_user(
     """FastAPI dependency that resolves the calling user from the Bearer token.
 
     Accepts either an HS256 app JWT (issued via /auth/otp/verify) or an RS256
-    Microsoft Entra ID JWT for the API's exposed scope.
+    Microsoft Entra ID JWT for the API's exposed scope. After token validation
+    the user is checked against the App-Owner allow-list (see
+    ``_enforce_user_allowlist``); identities not in the directory are rejected
+    with HTTP 403.
     """
     if os.getenv("AUTH_ALLOW_ANONYMOUS", "0").strip() == "1":
         return AuthUser(
@@ -756,10 +842,14 @@ def get_current_user(
     header = _decode_unverified_header(token)
     alg = (header.get("alg") or "").upper()
     if alg == "HS256":
-        return _verify_app_jwt(token)
-    if alg in ("RS256", "RS384", "RS512", "PS256"):
-        return _verify_entra_token(token)
-    raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Unsupported token algorithm: {alg}")
+        user = _verify_app_jwt(token)
+    elif alg in ("RS256", "RS384", "RS512", "PS256"):
+        user = _verify_entra_token(token)
+    else:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Unsupported token algorithm: {alg}")
+
+    _enforce_user_allowlist(user)
+    return user
 
 
 # ---------------------------------------------------------------------------
@@ -808,6 +898,13 @@ def otp_request(body: OtpRequestBody) -> dict[str, Any]:
             "email": email,
             "message": f"Internal users must sign in with Microsoft Entra ID.",
         }
+
+    # App-Owner allow-list gate. External (OTP) users must be in the directory
+    # before they may even request a verification code. This stops unknown
+    # email addresses from triggering email delivery and gives the UI an
+    # immediate, descriptive 403 to render the access-denied page.
+    if os.getenv("AUTH_DISABLE_ALLOWLIST", "0").strip() != "1" and not _user_is_in_directory(email):
+        _raise_user_not_allowed(email)
 
     otp_length = int(ext.get("otpLength", 6))
     ttl = int(ext.get("otpTtlSeconds", 600))

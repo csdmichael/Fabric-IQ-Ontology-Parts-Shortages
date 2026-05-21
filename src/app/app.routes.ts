@@ -98,6 +98,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/auth-callback.page').then((m) => m.AuthCallbackPageComponent)
   },
   {
+    path: 'access-denied',
+    loadComponent: () =>
+      import('./pages/access-denied/access-denied.page').then((m) => m.AccessDeniedPageComponent)
+  },
+  {
     path: '',
     redirectTo: 'shortages-cockpit',
     pathMatch: 'full'
