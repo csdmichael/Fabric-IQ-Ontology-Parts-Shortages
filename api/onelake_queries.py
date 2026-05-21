@@ -58,6 +58,18 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "pred_action_recommendation": "mlout.pred_action_recommendation",
     "pred_demand_forecast": "mlout.pred_demand_forecast",
     "pred_shortage_insights": "mlout.pred_shortage_insights",
+    # ML model registry + training artefacts (per model_version_id).
+    "ml_model_registry":     "mlout.ml_model_registry",
+    "ml_feature_importance": "mlout.ml_feature_importance",
+    "ml_coefficient_matrix": "mlout.ml_coefficient_matrix",
+    "ml_selected_features":  "mlout.ml_selected_features",
+    "ml_training_metrics":   "mlout.ml_training_metrics",
+    "ml_performance":        "mlout.ml_performance",
+    "ml_efficiency":         "mlout.ml_efficiency",
+    # Customer-editable ML configuration (driven by Admin UI).
+    "ml_config_model_selection":     "mlcfg.ml_config_model_selection",
+    "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
+    "ml_config_action_paths":        "mlcfg.ml_config_action_paths",
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}
