@@ -1,7 +1,6 @@
 param(
     [string]$TargetConfigPath = "fabric/config/deployment.target.json",
     [string]$RuntimeConfigPath = "fabric/config/runtime.config.json",
-    [switch]$EnableMockDataGeneration,
     [switch]$WhatIf
 )
 
@@ -1073,17 +1072,6 @@ Write-Host "Power BI URL: $($target.powerBiUrl)" -ForegroundColor DarkGray
 
 $dryRun = [bool]$WhatIf
 
-$mockDataEnv = [string]$env:FABRICIQ_ENABLE_MOCK_DATA
-$mockDataEnabled = $false
-if ($EnableMockDataGeneration) {
-    $mockDataEnabled = $true
-} elseif (-not [string]::IsNullOrWhiteSpace($mockDataEnv)) {
-    $normalizedMockDataEnv = $mockDataEnv.Trim().ToLowerInvariant()
-    if (($normalizedMockDataEnv -eq "true") -or ($normalizedMockDataEnv -eq "1") -or ($normalizedMockDataEnv -eq "yes")) {
-        $mockDataEnabled = $true
-    }
-}
-
 $artifactRoot = (Resolve-Path "fabric").Path
 $semanticModelPath = Join-Path $artifactRoot "semantic-model/fabric_iq_semantic_model.json"
 
@@ -1292,25 +1280,9 @@ if (-not $dryRun) {
     }
 }
 
-if ($mockDataEnabled) {
-    Write-Host "[NON-CUSTOMER/DEMO] Generating synthetic data objects for OneLake upload..." -ForegroundColor Cyan
-    if ($dryRun) {
-        Write-Host "[WhatIf] Would run: python fabric/notebooks/generate_data_objects.py --days $lookbackDays --output-dir fabric/output/objects" -ForegroundColor Yellow
-    } else {
-        if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-            throw "Python is required to generate data objects. Ensure Python 3 is available in PATH."
-        }
+Write-Host "[CUSTOMER-SAFE] Mock data generation is disabled in this workflow. Customer CSV ingestion is owned by workflow 08 (populate-demo-lakehouse-tables.ps1)." -ForegroundColor Green
 
-        & python "fabric/notebooks/generate_data_objects.py" --days $lookbackDays --output-dir "fabric/output/objects"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Data generation script failed with exit code $LASTEXITCODE"
-        }
-    }
-} else {
-    Write-Host "[CUSTOMER-SAFE] Mock data generation is disabled. Existing customer OneLake data will be preserved." -ForegroundColor Green
-}
-
-Write-Host "Publishing deployment artifacts and data files to OneLake..." -ForegroundColor Cyan
+Write-Host "Publishing deployment artifacts to OneLake..." -ForegroundColor Cyan
 $storageToken = ""
 if (-not $dryRun) {
     $storageToken = az account get-access-token --resource "https://storage.azure.com/" --query accessToken -o tsv
@@ -1333,16 +1305,10 @@ $oneLakeUploadFiles += $notebookFiles
 $oneLakeUploadFiles += $reportFiles
 $oneLakeUploadFiles += $dashboardFiles
 
-# OneLake CSV source objects (customer/mock data tables) are only published
-# when invoked from the demo lakehouse-population path (workflow 08), which
-# sets FABRICIQ_ENABLE_MOCK_DATA=true. Workflow 03 (Fabric items deploy)
-# intentionally skips CSV publication so it does not own OneLake data.
-if ($mockDataEnabled) {
-    $objectFiles = @(Get-FilesRecursively -Path $generatedObjectsDir | Where-Object { $_.Name -ne "ontology_triples.csv" })
-    $oneLakeUploadFiles += $objectFiles
-} else {
-    Write-Host "[CUSTOMER-SAFE] Skipping OneLake CSV source-object upload. Customer/mock CSV publication is owned by workflow 08 (populate-demo-lakehouse-tables.ps1)." -ForegroundColor Green
-}
+# CSV source-of-truth objects for OneLake tables are owned exclusively by
+# workflow 08 (populate-demo-lakehouse-tables.ps1). Workflow 03 deploys
+# Fabric items and archives non-CSV deployment artifacts; it never
+# publishes customer table CSVs.
 
 if (-not $oneLakeUploadFiles -or $oneLakeUploadFiles.Count -eq 0) {
     throw "No files were collected for OneLake publication."
@@ -1355,15 +1321,6 @@ foreach ($file in $oneLakeUploadFiles) {
 }
 
 Write-Host "Skipping ontology Lakehouse table registration (strict customer CSV table scope)." -ForegroundColor Yellow
-
-if ($mockDataEnabled -and -not $dryRun) {
-    $minimumDataFile = Join-Path $generatedObjectsDir "ecc.zspm_shortages.csv"
-    if (-not (Test-Path -Path $minimumDataFile)) {
-        throw "Expected generated data file was not found after generation: $minimumDataFile"
-    }
-
-    Write-Host "Verified generated data presence: $minimumDataFile" -ForegroundColor Green
-}
 
 if (-not [string]::IsNullOrWhiteSpace($semanticModelName) -or -not [string]::IsNullOrWhiteSpace($reportName)) {
     Write-Host "Verifying optional semantic/report items from config..." -ForegroundColor Cyan

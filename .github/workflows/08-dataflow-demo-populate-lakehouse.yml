@@ -1,4 +1,4 @@
-name: 08 - Dataflow Demo Populate Lakehouse
+name: 08 - Dataflow Populate Lakehouse From Customer CSVs
 
 on:
   workflow_call:
@@ -7,10 +7,10 @@ on:
         required: false
         type: boolean
         default: false
-      loader_notebook_name:
+      customer_csv_directory:
         required: false
         type: string
-        default: demo_load_mock_data_to_lakehouse_tables
+        default: docs/customer-requirements/stellaris_synthetic
       sync_warehouse:
         required: false
         type: boolean
@@ -26,11 +26,11 @@ on:
         required: false
         type: boolean
         default: false
-      loader_notebook_name:
-        description: Notebook name to create/reuse for loading CSVs into Lakehouse tables
+      customer_csv_directory:
+        description: Directory containing the 20 customer CSV files (NN_schema_table.csv) used as the source of truth for OneLake tables.
         required: false
         type: string
-        default: demo_load_mock_data_to_lakehouse_tables
+        default: docs/customer-requirements/stellaris_synthetic
       sync_warehouse:
         description: Synchronize Lakehouse tables into Warehouse after load
         required: false
@@ -47,7 +47,7 @@ permissions:
   id-token: write
 
 jobs:
-  populate-demo-lakehouse:
+  populate-lakehouse-from-customer-csvs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -65,29 +65,30 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies [NON-CUSTOMER/DEMO]
+      - name: Install dependencies
         shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Show mode tags
+      - name: Show scope
         shell: bash
         run: |
-          echo "[NON-CUSTOMER/DEMO] workflow 08 creates mock data and loads Lakehouse tables"
-          echo "[CUSTOMER-SAFE] do not run workflow 08 in customer production onboarding"
+          echo "Workflow 08 uploads the 20 contracted customer CSVs to OneLake and loads them into Lakehouse tables."
+          echo "Source directory: ${{ inputs.customer_csv_directory }}"
+          echo "No synthetic / mock data is generated. Workflow 03 owns Fabric items only."
 
-      - name: Populate Lakehouse tables from generated mock CSVs (what-if)
+      - name: Populate Lakehouse tables from customer CSVs (what-if)
         if: ${{ inputs.what_if == true }}
         shell: pwsh
         run: |
-          ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -WhatIf -LoaderNotebookName "${{ inputs.loader_notebook_name }}"
+          ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -WhatIf -CustomerCsvDirectory "${{ inputs.customer_csv_directory }}"
 
-      - name: Populate Lakehouse tables from generated mock CSVs
+      - name: Populate Lakehouse tables from customer CSVs
         if: ${{ inputs.what_if != true }}
         shell: pwsh
         run: |
-          ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -LoaderNotebookName "${{ inputs.loader_notebook_name }}"
+          ./fabric/deploy/populate-demo-lakehouse-tables.ps1 -CustomerCsvDirectory "${{ inputs.customer_csv_directory }}"
 
       - name: Refresh Azure login before Warehouse sync (OIDC)
         if: ${{ inputs.sync_warehouse == true }}
@@ -109,7 +110,7 @@ jobs:
         run: |
           ./fabric/deploy/sync-lakehouse-to-warehouse.ps1
 
-      - name: Verify demo deployment state and table registration
+      - name: Verify Lakehouse table registration
         if: ${{ inputs.what_if != true }}
         shell: pwsh
         run: |

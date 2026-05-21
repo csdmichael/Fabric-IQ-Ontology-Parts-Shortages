@@ -46,7 +46,6 @@ jobs:
     uses: ./.github/workflows/08-dataflow-demo-populate-lakehouse.yml
     with:
       what_if: false
-      loader_notebook_name: demo_load_mock_data_to_lakehouse_tables
       sync_warehouse: true
       require_powerbi_artifacts: ${{ inputs.require_powerbi_artifacts }}
     secrets: inherit
