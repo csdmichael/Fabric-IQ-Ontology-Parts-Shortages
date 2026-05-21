@@ -193,13 +193,25 @@ jobs:
           # We install requirements.txt into the standard App Service Linux vendored path
           # (.python_packages/lib/site-packages). The Python image automatically adds this
           # to sys.path, so /home/site/wwwroot needs neither Oryx pip install nor antenv
-          # activation. CI runner is Ubuntu x64 + Python 3.12 = same ABI as the Python|3.12
-          # App Service image, so wheels resolved here are binary-compatible.
+          # activation.
+          #
+          # IMPORTANT: the CI runner (Ubuntu 24.04, GLIBC 2.39) will, by default, pull
+          # manylinux_2_34 wheels for native packages like `cryptography`, but the App
+          # Service Python|3.12 image ships an older Debian (GLIBC < 2.33), which causes
+          # `ImportError: ... GLIBC_2.33 not found` at worker boot. Force pip to pick
+          # manylinux_2_28 wheels (GLIBC 2.28 floor, Debian 10+) for max portability.
           echo "Vendoring Python dependencies into .python_packages/lib/site-packages ..."
           python -m pip install --upgrade pip wheel >/dev/null
           python -m pip install \
             --target api-stage/.python_packages/lib/site-packages \
             --no-compile \
+            --platform manylinux_2_28_x86_64 \
+            --platform manylinux2014_x86_64 \
+            --platform any \
+            --python-version 3.12 \
+            --implementation cp \
+            --abi cp312 \
+            --only-binary=:all: \
             -r api-stage/requirements.txt
           vendor_count="$(find api-stage/.python_packages/lib/site-packages -mindepth 1 -maxdepth 1 -type d | wc -l)"
           vendor_size="$(du -sh api-stage/.python_packages | cut -f1)"
