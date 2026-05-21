@@ -8,9 +8,28 @@
 #
 # After the driver is present we exec gunicorn so PID 1 belongs to the web
 # worker (matches the previous "startup file" behaviour).
+#
+# IMPORTANT: This app ships *vendored* Python dependencies under
+# .python_packages/lib/site-packages (built by the CI workflow). Oryx and
+# antenv are intentionally disabled (SCM_DO_BUILD_DURING_DEPLOYMENT=false,
+# ENABLE_ORYX_BUILD=false) to cut deploy time from ~20min to ~3min. To make
+# the vendored deps visible we explicitly extend PYTHONPATH/PATH below and
+# invoke gunicorn via `python -m gunicorn` (the antenv-installed gunicorn
+# shim is not available without an Oryx build).
 set -euo pipefail
 
 log() { printf '[startup] %s\n' "$*"; }
+
+APP_DIR="/home/site/wwwroot"
+VENDOR_DIR="${APP_DIR}/.python_packages/lib/site-packages"
+
+if [ -d "$VENDOR_DIR" ]; then
+  log "Using vendored Python packages at ${VENDOR_DIR}"
+  export PYTHONPATH="${VENDOR_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+  export PATH="${VENDOR_DIR}/bin:${PATH}"
+else
+  log "WARN: ${VENDOR_DIR} not found; falling back to system Python packages."
+fi
 
 DRIVER_NAME="ODBC Driver 18 for SQL Server"
 
@@ -59,5 +78,6 @@ else
   fi
 fi
 
-log "Launching gunicorn (uvicorn worker)..."
-exec gunicorn --bind=0.0.0.0:8000 --timeout 600 -k uvicorn.workers.UvicornWorker main:app
+log "Launching gunicorn (uvicorn worker) via python -m..."
+cd "$APP_DIR"
+exec python -m gunicorn --bind=0.0.0.0:8000 --timeout 600 -k uvicorn.workers.UvicornWorker main:app

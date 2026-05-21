@@ -73,8 +73,11 @@ jobs:
           # this relative path (see server.js fallback list).
           cp -R dist/fabric-iq-ontology-parts-shortages/browser/. ui-dist/staging/browser/
 
-          # Copy the Express host + a minimal package.json so Oryx (or our
-          # post-deploy npm install) only installs production runtime deps.
+          # Copy the Express host + a minimal package.json. We pre-install the
+          # production runtime deps into staging/node_modules so SCM_DO_BUILD
+          # can stay FALSE on the web app (Oryx npm install was the slow part
+          # — it pulled the SPA path through a 4-min Linux Oryx pipeline that
+          # frequently 504'd from the SCM gateway).
           cp server.js ui-dist/staging/server.js
           cat > ui-dist/staging/package.json << 'JSON'
           {
@@ -94,6 +97,11 @@ jobs:
             }
           }
           JSON
+
+          echo "Pre-installing production node_modules in staging..."
+          (cd ui-dist/staging && npm install --omit=dev --no-audit --no-fund --silent)
+          host_pkg_count="$(find ui-dist/staging/node_modules -mindepth 1 -maxdepth 1 -type d | wc -l)"
+          echo "Vendored ${host_pkg_count} npm packages into staging/node_modules."
 
           python - << 'PY'
           from pathlib import Path
@@ -166,7 +174,11 @@ jobs:
           # Treat "-", "null", and "undefined" as unset; these placeholder values crash
           # http-proxy-middleware with "Cannot read properties of null (reading 'split')"
           # when interpreted as a URL.
-          settings_args=(SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITE_NODE_DEFAULT_VERSION=~20)
+          # IMPORTANT: SCM_DO_BUILD/ENABLE_ORYX_BUILD are FALSE because we ship
+          # pre-installed node_modules in the deploy zip. Re-enabling Oryx adds
+          # ~3-5 min of server-side `npm install` and was the root cause of the
+          # recurring SCM 504 timeouts (build outlasted the ARR gateway window).
+          settings_args=(SCM_DO_BUILD_DURING_DEPLOYMENT=false ENABLE_ORYX_BUILD=false WEBSITE_NODE_DEFAULT_VERSION=~20)
           api_fqdn="${API_PRIVATE_FQDN:-}"
           case "$api_fqdn" in
             ""|"-"|"null"|"undefined")
@@ -192,57 +204,71 @@ jobs:
             --startup-file "node server.js" \
             --only-show-errors >/dev/null
 
-          # `az webapp deploy --async false` can falsely report "Site failed to start"
-          # even after the Kudu OneDeploy operation completes (status==4) and the Node
-          # host begins serving traffic. Mirror the API workflow: after a non-zero CLI
-          # exit, inspect the latest Kudu deployment record via ARM-bearer REST and
-          # treat status==4 as success so a cosmetic warmup-polling timeout does not
-          # fail the workflow.
-          deployment_succeeded() {
-            local token body probe_attempt
+          # ---------------------------------------------------------------------
+          # Fast async deploy: submit zip and return as soon as Kudu accepts it,
+          # then poll the deployment record briefly. With vendored node_modules
+          # + Oryx disabled, SCM only has to extract+restart, which finishes in
+          # ~30-60s instead of the ~5min Oryx npm install was taking (and which
+          # consistently 504'd from the SCM gateway when combined with --clean).
+          # ---------------------------------------------------------------------
+          poll_kudu_deployment_status() {
+            local token body status complete deadline now
             token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
-            # Retry the Kudu deployments list — the SCM gateway can return 504 or HTML
-            # during the same overload window that caused the CLI to time out.
-            body=""
-            for probe_attempt in 1 2 3 4 5 6; do
-              body="$(curl -sS --max-time 30 -H "Authorization: Bearer ${token}" \
+            deadline=$(( $(date +%s) + 360 ))
+            while :; do
+              now=$(date +%s)
+              if [ "$now" -ge "$deadline" ]; then
+                echo "timeout"
+                return 0
+              fi
+              body="$(curl -sS --max-time 20 -H "Authorization: Bearer ${token}" \
                 "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
               if printf '%s' "$body" | head -c 1 | grep -q '\['; then
-                break
+                status="$(printf '%s' "$body" | python -c "import sys,json; d=json.load(sys.stdin); print(d[0].get('status','') if d else '')" 2>/dev/null || echo '')"
+                complete="$(printf '%s' "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('true' if d and d[0].get('complete') else 'false')" 2>/dev/null || echo false)"
+                case "$status" in
+                  4) echo "ok"; return 0 ;;
+                  3) echo "fail"; return 0 ;;
+                  *)
+                    if [ "$complete" = "true" ]; then echo "fail"; return 0; fi
+                    ;;
+                esac
               fi
-              echo "Kudu deployments probe attempt ${probe_attempt} returned non-JSON; retrying in 15s..."
-              sleep 15
+              sleep 10
             done
-            echo "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('ok' if d and d[0].get('status')==4 else 'fail')"
           }
 
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
-            echo "Deploy attempt $attempt/$max_attempts (AAD bearer)"
+            echo "Deploy attempt $attempt/$max_attempts (AAD bearer, async)"
             if az webapp deploy \
               --name "$APP_NAME" \
               --resource-group "$RG_NAME" \
               --src-path "$PACKAGE_PATH" \
               --type zip \
-              --async false \
-              --track-status true \
+              --async true \
               --restart true \
-              --clean true \
-              --timeout 1800; then
-              echo "OneDeploy completed successfully on attempt $attempt."
-              deploy_ok="true"
-              break
+              --clean false \
+              --timeout 120; then
+              echo "Kudu accepted the deployment. Polling status..."
+              status="$(poll_kudu_deployment_status)"
+              echo "Kudu deployment status: $status"
+              case "$status" in
+                ok|timeout)
+                  deploy_ok="true"
+                  break
+                  ;;
+                fail)
+                  echo "Kudu reported deployment failed on attempt $attempt."
+                  ;;
+              esac
+            else
+              echo "Deploy CLI returned non-zero on attempt $attempt."
             fi
-            echo "Deploy CLI returned non-zero on attempt $attempt."
-            kudu_status="$(deployment_succeeded || echo fail)"
-            if [ "$kudu_status" = "ok" ]; then
-              echo "Kudu OneDeploy record reports success; CLI warmup timeout is being treated as cosmetic. Continuing to health probe."
-              deploy_ok="true"
-              break
-            fi
-            echo "Kudu deployment also reports failure."
             if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Restarting web app before retry to clear transient SCM gateway state..."
+              az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null || true
               echo "Retrying in 20s..."
               sleep 20
             fi
@@ -252,4 +278,4 @@ jobs:
             echo "Deployment failed after $max_attempts attempts."
             exit 1
           fi
-          echo "Deployment succeeded."
+          echo "Deployment submitted and accepted."

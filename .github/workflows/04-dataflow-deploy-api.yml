@@ -189,7 +189,23 @@ jobs:
             echo "Skipping data payload (code-only deploy). Existing data files on the web app remain untouched."
           fi
 
-          (cd api-stage && zip -r ../api-dist/api-package.zip .)
+          # --- Vendor Python deps so Oryx can be disabled ----------------------------
+          # We install requirements.txt into the standard App Service Linux vendored path
+          # (.python_packages/lib/site-packages). The Python image automatically adds this
+          # to sys.path, so /home/site/wwwroot needs neither Oryx pip install nor antenv
+          # activation. CI runner is Ubuntu x64 + Python 3.12 = same ABI as the Python|3.12
+          # App Service image, so wheels resolved here are binary-compatible.
+          echo "Vendoring Python dependencies into .python_packages/lib/site-packages ..."
+          python -m pip install --upgrade pip wheel >/dev/null
+          python -m pip install \
+            --target api-stage/.python_packages/lib/site-packages \
+            --no-compile \
+            -r api-stage/requirements.txt
+          vendor_count="$(find api-stage/.python_packages/lib/site-packages -mindepth 1 -maxdepth 1 -type d | wc -l)"
+          vendor_size="$(du -sh api-stage/.python_packages | cut -f1)"
+          echo "Vendored ${vendor_count} top-level packages (${vendor_size})."
+
+          (cd api-stage && zip -qr ../api-dist/api-package.zip .)
           echo "Package layout (first 40 entries):"
           unzip -l api-dist/api-package.zip | head -40
           echo "Package size:"
@@ -260,7 +276,10 @@ jobs:
             --startup-file "bash /home/site/wwwroot/startup.sh" >/dev/null
 
           # Only update app settings if they differ to avoid an extra worker restart that races with Kudu OneDeploy.
-          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
+          # IMPORTANT: SCM_DO_BUILD/ENABLE_ORYX_BUILD are FALSE because we ship vendored
+          # dependencies in .python_packages/lib/site-packages. Re-enabling Oryx would add
+          # ~10 minutes of server-side pip install on every deploy.
+          desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=false ENABLE_ORYX_BUILD=false WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"
           current_settings_json="$(az webapp config appsettings list --name "$APP_NAME" --resource-group "$RG_NAME" -o json)"
           needs_update="false"
           for kv in $desired_settings; do
@@ -340,91 +359,75 @@ jobs:
               "FOUNDRY_MODEL_DEPLOYMENT=${FOUNDRY_MODEL_DEPLOYMENT_VAL}" \
               "FOUNDRY_INFERENCE_ENDPOINT=${FOUNDRY_INFERENCE_ENDPOINT_VAL}" >/dev/null
 
-          # Single AAD-authenticated deploy with vendored dependencies. Avoid Kudu status
-          # tracking/clean deploy paths that can hit transient gateway timeouts.
+          # ---------------------------------------------------------------------
+          # Fast async deploy: submit zip and return as soon as Kudu accepts it,
+          # then poll the deployment record briefly. With vendored deps + Oryx
+          # disabled, the SCM-side work is just "extract zip + restart", which
+          # completes in ~30-60s instead of the ~10-15 minutes Oryx build took.
           #
-          # NOTE: `az webapp deploy --async false` polls Kudu for both deployment success
-          # AND post-deploy site warmup. The warmup polling has been observed to time out
-          # ("Site failed to start. Time: 620(s)") even when:
-          #   * the Kudu OneDeploy operation itself succeeded (status 4)
-          #   * the gunicorn worker booted and reports "Application startup complete"
-          #   * /health returns 200 immediately after
-          # Treat such cases as success by inspecting the latest Kudu deployment record
-          # after the CLI returns non-zero. Only fail if Kudu also reports the deployment
-          # as failed.
-          deployment_succeeded() {
-            # Use ARM-bearer-authenticated REST call rather than the publishing creds (which
-            # require basicAuth, often disabled on hardened sites).
-            local token
+          # We deliberately DO NOT block on warmup here — the next step
+          # ("Verify API health after deployment") polls /health on the
+          # public hostname, which is the actual signal of readiness.
+          # ---------------------------------------------------------------------
+          poll_kudu_deployment_status() {
+            # Returns 'ok' once Kudu reports status==4 (success), 'fail' on status==3,
+            # or 'pending' while still in progress. Times out after ~6 minutes.
+            local token body status complete deadline now
             token="$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)"
-            # Retry the Kudu deployments list — the SCM gateway can return 504 or HTML
-            # during the same overload window that caused the CLI to time out.
-            local body=""
-            local probe_attempt
-            for probe_attempt in 1 2 3 4 5 6; do
-              body="$(curl -sS --max-time 30 -H "Authorization: Bearer ${token}" \
-                "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
-              # Quick check: body starts with '[' and contains "status"
-              if printf '%s' "$body" | head -c 1 | grep -q '\['; then
-                break
-              fi
-              echo "Kudu deployments probe attempt ${probe_attempt} returned non-JSON; retrying in 15s..."
-              sleep 15
-            done
-            # Kudu returns status:4 for success, 3 for failure. If we never got valid
-            # JSON, treat as "unknown" -> failure (caller's `|| echo fail` will kick in).
-            echo "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('ok' if d and d[0].get('status')==4 else 'fail')"
-          }
-
-          health_succeeded() {
-            local health_url="https://${APP_NAME}.azurewebsites.net/health"
-            local status
-            local i
-            # If SCM is timing out, the runtime plane may still be healthy after deploy.
-            for i in $(seq 1 18); do
-              status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$health_url" || true)"
-              if [ "$status" = "200" ]; then
-                echo "ok"
+            deadline=$(( $(date +%s) + 360 ))
+            while :; do
+              now=$(date +%s)
+              if [ "$now" -ge "$deadline" ]; then
+                echo "timeout"
                 return 0
+              fi
+              body="$(curl -sS --max-time 20 -H "Authorization: Bearer ${token}" \
+                "https://${APP_NAME}.scm.azurewebsites.net/api/deployments?\$top=1" || true)"
+              if printf '%s' "$body" | head -c 1 | grep -q '\['; then
+                status="$(printf '%s' "$body" | python -c "import sys,json; d=json.load(sys.stdin); print(d[0].get('status','') if d else '')" 2>/dev/null || echo '')"
+                complete="$(printf '%s' "$body" | python -c "import sys,json; d=json.load(sys.stdin); print('true' if d and d[0].get('complete') else 'false')" 2>/dev/null || echo false)"
+                case "$status" in
+                  4) echo "ok"; return 0 ;;
+                  3) echo "fail"; return 0 ;;
+                  *)
+                    if [ "$complete" = "true" ]; then echo "fail"; return 0; fi
+                    ;;
+                esac
               fi
               sleep 10
             done
-            echo "fail"
           }
 
           max_attempts=2
           deploy_ok="false"
           for attempt in $(seq 1 "$max_attempts"); do
-            echo "Deploy attempt $attempt/$max_attempts (AAD bearer)"
+            echo "Deploy attempt $attempt/$max_attempts (AAD bearer, async)"
             if az webapp deploy \
               --name "$APP_NAME" \
               --resource-group "$RG_NAME" \
               --src-path "$PACKAGE_PATH" \
               --type zip \
-              --async false \
+              --async true \
               --restart true \
               --clean false \
-              --timeout 1800; then
-              echo "OneDeploy completed successfully on attempt $attempt."
-              deploy_ok="true"
-              break
+              --timeout 120; then
+              echo "Kudu accepted the deployment. Polling status..."
+              status="$(poll_kudu_deployment_status)"
+              echo "Kudu deployment status: $status"
+              case "$status" in
+                ok|timeout)
+                  # 'timeout' here means we stopped polling Kudu — the runtime
+                  # /health probe in the next step is the real readiness gate.
+                  deploy_ok="true"
+                  break
+                  ;;
+                fail)
+                  echo "Kudu reported deployment failed on attempt $attempt."
+                  ;;
+              esac
+            else
+              echo "Deploy CLI returned non-zero on attempt $attempt."
             fi
-            echo "Deploy CLI returned non-zero on attempt $attempt."
-            kudu_status="$(deployment_succeeded || echo fail)"
-            if [ "$kudu_status" = "ok" ]; then
-              echo "Kudu OneDeploy record reports success; CLI warmup timeout is being treated as cosmetic. Continuing to health probe."
-              deploy_ok="true"
-              break
-            fi
-
-            health_status="$(health_succeeded || echo fail)"
-            if [ "$health_status" = "ok" ]; then
-              echo "Kudu probe is unavailable, but /health is returning 200. Treating deploy as successful."
-              deploy_ok="true"
-              break
-            fi
-
-            echo "Kudu deployment also reports failure."
             if [ "$attempt" -lt "$max_attempts" ]; then
               echo "Restarting web app before retry to clear transient SCM gateway state..."
               az webapp restart --name "$APP_NAME" --resource-group "$RG_NAME" >/dev/null || true
@@ -437,7 +440,7 @@ jobs:
             echo "Deployment failed after $max_attempts attempts."
             exit 1
           fi
-          echo "Deployment succeeded."
+          echo "Deployment submitted and accepted."
 
       - name: Verify API health after deployment
         if: ${{ steps.api-check.outputs.exists == 'true' && steps.deploy-ready.outputs.deploy == 'true' }}
