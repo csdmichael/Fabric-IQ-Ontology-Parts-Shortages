@@ -372,7 +372,7 @@ jobs:
               "FOUNDRY_INFERENCE_ENDPOINT=${FOUNDRY_INFERENCE_ENDPOINT_VAL}" >/dev/null
 
           # ---------------------------------------------------------------------
-          # Fast deploy via raw Kudu /api/zipdeploy?isAsync=true.
+          # Fast deploy via raw Kudu /api/zipdeploy?isAsync=true&clean=true.
           #
           # We bypass `az webapp deploy` entirely. Even with --async true, the
           # az CLI does a synchronous Kudu warmup probe (~2 min) and then sits
@@ -386,6 +386,13 @@ jobs:
           # disabled + vendored deps in the zip, the extraction-only phase is
           # ~30-60s; runtime /health probe in the next step is the real
           # readiness gate.
+          #
+          # clean=true tells Kudu to wipe /home/site/wwwroot before extracting
+          # the zip. Without it, stale packages from previous deploy layouts
+          # linger at the wwwroot root and shadow our vendored
+          # .python_packages/ copies on sys.path — which historically caused
+          # GLIBC ImportError boot failures on cryptography after we switched
+          # to manylinux_2_28 wheels.
           # ---------------------------------------------------------------------
           submit_zipdeploy() {
             # Returns 0 if Kudu accepts (HTTP 200/202), non-zero otherwise.
@@ -398,7 +405,7 @@ jobs:
               -H "Content-Type: application/zip" \
               --data-binary "@${PACKAGE_PATH}" \
               --max-time 300 \
-              "https://${APP_NAME}.scm.azurewebsites.net/api/zipdeploy?isAsync=true" || echo 000)"
+              "https://${APP_NAME}.scm.azurewebsites.net/api/zipdeploy?isAsync=true&clean=true" || echo 000)"
             echo "Kudu zipdeploy responded with HTTP ${http_code}"
             case "$http_code" in
               200|202) return 0 ;;
