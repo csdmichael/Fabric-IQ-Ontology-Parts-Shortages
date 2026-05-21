@@ -139,20 +139,20 @@ export class AppComponent {
       ]
     },
     {
-      title: 'Power BI',
+      title: 'Operational Insights',
       items: [
-        { label: 'Fabric Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
-        { label: 'Fabric Dashboards', path: '/powerbi-dashboards', icon: 'analytics-sharp' },
+        { label: 'Operational Reports', path: '/powerbi-reports', icon: 'pie-chart-outline' },
+        { label: 'Executive Dashboards', path: '/powerbi-dashboards', icon: 'analytics-sharp' },
         { label: 'Predictions & Recommendations', path: '/powerbi-predictions', icon: 'bulb-outline' },
         { label: 'Feedback Learning', path: '/powerbi-feedback', icon: 'infinite-outline' }
       ]
     },
     {
-      title: 'AI Agents',
+      title: 'AI Assistants',
       items: [
-        { label: 'Fabric Data Agent 🚧', path: '/fabric-data-agent', icon: 'cloud-outline' },
+        { label: 'Operations Data Assistant 🚧', path: '/fabric-data-agent', icon: 'cloud-outline' },
         { label: 'Recommendation Copilot 🚧', path: '/recommendation-copilot', icon: 'chatbubbles-outline' },
-        { label: 'Foundry Orchestration Agent', path: '/ai-agents', icon: 'shield-checkmark-outline' },
+        { label: 'Operations Orchestration Assistant', path: '/ai-agents', icon: 'shield-checkmark-outline' },
         { label: 'Agent Prompt Lab (50)', path: '/prompts', icon: 'sparkles-outline' }
       ]
     },

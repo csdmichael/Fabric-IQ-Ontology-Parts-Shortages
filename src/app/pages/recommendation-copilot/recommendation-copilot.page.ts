@@ -93,6 +93,11 @@ export class RecommendationCopilotPage implements OnInit {
 
   protected drillPart: string | null = null;
   protected drillPath: string | null = null;
+  protected drillRisk: string | null = null;
+  protected drillCriticality: string | null = null;
+  protected drillPathReason: string | null = null;
+  protected drillAgentSuggestions: ReadonlyArray<string> = [];
+  protected drillAutoPrompt: string | undefined;
 
   toggleCard(index: number): void {
     if (this.expandedCards.has(index)) {
@@ -120,7 +125,55 @@ export class RecommendationCopilotPage implements OnInit {
   ngOnInit(): void {
     const part = this.route.snapshot.queryParamMap.get('part');
     const path = this.route.snapshot.queryParamMap.get('path');
+    const risk = this.route.snapshot.queryParamMap.get('risk');
+    const criticality = this.route.snapshot.queryParamMap.get('criticality');
     this.drillPart = part;
     this.drillPath = path;
+    this.drillRisk = risk;
+    this.drillCriticality = criticality;
+    this.drillPathReason = this.resolvePathReason(path);
+    this.drillAgentSuggestions = this.buildDrillAgentSuggestions(part, path, risk, criticality);
+    this.drillAutoPrompt = this.drillAgentSuggestions.length > 0 ? this.drillAgentSuggestions[0] : undefined;
+  }
+
+  private resolvePathReason(path: string | null): string | null {
+    if (!path) {
+      return null;
+    }
+
+    if (path.startsWith('Path A')) {
+      return 'Path A is typically favored when launch timelines are tight and alternate sourcing can reduce immediate shortage exposure fastest.';
+    }
+    if (path.startsWith('Path B')) {
+      return 'Path B is typically favored when materials pull-in or buffer stock can stabilize near-term demand while avoiding major schedule disruption.';
+    }
+    if (path.startsWith('Path C')) {
+      return 'Path C is typically favored when production resequencing can protect critical builds with lower supplier intervention risk.';
+    }
+    if (path.startsWith('Path D')) {
+      return 'Path D is typically favored when active intervention cost outweighs impact and monitored demand or supply changes are likely to self-correct.';
+    }
+    return 'This path is ranked highest by the recommendation model based on predicted success likelihood and expected time-to-impact.';
+  }
+
+  private buildDrillAgentSuggestions(
+    part: string | null,
+    path: string | null,
+    risk: string | null,
+    criticality: string | null
+  ): ReadonlyArray<string> {
+    if (!part || !path) {
+      return [];
+    }
+
+    const riskText = risk ? `${risk} risk` : 'the current risk score';
+    const criticalityText = criticality ? `${criticality} criticality` : 'the current criticality level';
+
+    return [
+      `For shortage ${part}, explain why ${path} is ranked first using ${riskText} and ${criticalityText}.`,
+      `For shortage ${part}, provide top 3 actions to execute ${path} this week and expected resolution impact.`,
+      `For shortage ${part}, compare ${path} versus the next best path and explain trade-offs in time-to-impact and likelihood.`,
+      `Draft an SPM decision note for shortage ${part} recommending ${path}, including reason, assumptions, and fallback trigger.`
+    ];
   }
 }

@@ -39,6 +39,30 @@
     padding: 0.6rem 0.9rem;
     margin: 0;
   }
+
+  .drill-meta {
+    margin-top: 0.5rem;
+  }
+
+  .drill-reason {
+    margin-top: 0.5rem;
+    color: #5c4510;
+  }
+}
+
+.drill-agent-card {
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #1b2f2b;
+  }
+
+  p {
+    margin: 0 0 1rem;
+    font-size: 0.92rem;
+    color: #4f615d;
+  }
 }
 
 .placeholder-badge-row {

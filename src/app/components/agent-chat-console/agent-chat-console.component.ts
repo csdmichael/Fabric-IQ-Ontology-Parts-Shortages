@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -50,12 +50,19 @@ interface ConsoleTurn {
   styleUrl: './agent-chat-console.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AgentChatConsoleComponent {
+export class AgentChatConsoleComponent implements OnChanges {
   private readonly chatService = inject(AgentChatService);
+  private readonly defaultToolLabels: Readonly<Record<AgentTool, string>> = {
+    'fabric-data-agent': 'Operations Data Assistant',
+    'foundry-orchestrator': 'Operations Orchestration Assistant',
+    'chat-assistant': 'Recommendation Copilot Assistant'
+  };
 
   @Input({ required: true }) tool!: AgentTool;
   @Input() surface = 'inline-page';
   @Input() title = 'Live Chat Console';
+  @Input() toolLabel?: string;
+  @Input() autoSendPrompt?: string;
   @Input() placeholder = 'Ask a question…';
   @Input() emptyHint = 'No conversation yet. Type a question or trigger one from the Agent Prompt Lab.';
   @Input() suggestions: ReadonlyArray<string> = [];
@@ -64,9 +71,24 @@ export class AgentChatConsoleComponent {
   protected readonly sending = signal(false);
   protected readonly draft = signal('');
   protected readonly sessionId = signal<string | undefined>(undefined);
+  private lastAutoSentPrompt: string | null = null;
+
+  protected get displayToolLabel(): string {
+    const explicitLabel = this.toolLabel?.trim();
+    if (explicitLabel) {
+      return explicitLabel;
+    }
+    return this.defaultToolLabels[this.tool] ?? 'Assistant';
+  }
 
   constructor() {
     registerAgentChatIcons();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if ('autoSendPrompt' in changes) {
+      void this.tryAutoSendPrompt();
+    }
   }
 
   protected onDraftChange(value: string | number | null | undefined): void {
@@ -84,6 +106,23 @@ export class AgentChatConsoleComponent {
   protected clearHistory(): void {
     this.turns.set([]);
     this.sessionId.set(undefined);
+  }
+
+  private async tryAutoSendPrompt(): Promise<void> {
+    const prompt = (this.autoSendPrompt ?? '').trim();
+    if (!prompt) {
+      return;
+    }
+    if (this.turns().length > 0 || this.sending()) {
+      return;
+    }
+    if (this.lastAutoSentPrompt === prompt) {
+      return;
+    }
+
+    this.lastAutoSentPrompt = prompt;
+    this.draft.set(prompt);
+    await this.sendCurrent();
   }
 
   protected async sendCurrent(): Promise<void> {

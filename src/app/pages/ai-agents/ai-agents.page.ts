@@ -52,16 +52,16 @@ export class AiAgentsPage {
 
   protected readonly rbacRoles: ReadonlyArray<{ role: string; scope: string }> = [
     {
-      role: 'Cognitive Services OpenAI User',
-      scope: 'Azure AI Foundry resource scope'
+      role: 'AI Service User',
+      scope: 'Enterprise AI service scope'
     },
     {
       role: 'Reader',
-      scope: 'Foundry project resource group scope'
+      scope: 'AI project resource scope'
     },
     {
-      role: 'Fabric Workspace Contributor',
-      scope: 'Fabric workspace with lakehouse, warehouse, semantic model, and feedback dataset access'
+      role: 'Operations Data Contributor',
+      scope: 'Operational data workspace with shortage, semantic, and feedback datasets'
     }
   ];
 

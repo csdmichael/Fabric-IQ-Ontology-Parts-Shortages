@@ -8,12 +8,12 @@
               <ion-icon name="sparkles-outline"></ion-icon>
               Live
             </ion-badge>
-            <ion-badge color="medium">Private endpoint · Managed identity</ion-badge>
+            <ion-badge color="medium">Secure endpoint · Managed access</ion-badge>
           </div>
           <p class="construction-note">
-            The Foundry Orchestration Agent routes shortage reasoning through Azure AI Foundry over a private endpoint
-            with managed identity. Use the live chat console below to coordinate multi-step responses, draft escalations,
-            or compare mitigation paths. The same agent backs the floating chat assistant across business operations.
+            The Operations Orchestration Assistant coordinates shortage reasoning through secure enterprise AI access.
+            Use the live chat console below to coordinate multi-step responses, draft escalations,
+            or compare mitigation paths. The same assistant powers the floating chat experience across business operations.
           </p>
         </section>
       </ion-col>
@@ -24,9 +24,10 @@
         <app-agent-chat-console
           tool="foundry-orchestrator"
           surface="foundry-orchestration-page"
-          title="Foundry Orchestration Agent — Live Chat"
+          toolLabel="Operations Orchestration Assistant"
+          title="Operations Orchestration Assistant — Live Chat"
           placeholder="Coordinate a shortage response, draft an escalation, or compare mitigation paths…"
-          emptyHint="Use this console to orchestrate multi-step shortage responses with Azure AI Foundry."
+          emptyHint="Use this console to orchestrate multi-step shortage responses with secure enterprise AI access."
           [suggestions]="chatSuggestions"
         ></app-agent-chat-console>
       </ion-col>
@@ -35,12 +36,12 @@
     <ion-row>
       <ion-col size="12" sizeLg="8">
         <section class="glass-card intro">
-          <h1>Foundry Orchestration Agent</h1>
+          <h1>Operations Orchestration Assistant</h1>
           <p>
-            This layer routes shortage reasoning through Azure AI Foundry over private endpoints and managed identity.
-            Prompts are executed through the agent API contract and enriched with Fabric OneLake and semantic model context.
+            This layer routes shortage reasoning through secure enterprise AI access with managed identity.
+            Prompts are executed through the assistant API contract and enriched with operational data and business context.
           </p>
-          <ion-badge color="primary">Foundry Project: {{ config.aiAgent.foundryProjectEndpoint }}</ion-badge>
+          <ion-badge color="primary">AI Endpoint: {{ config.aiAgent.foundryProjectEndpoint }}</ion-badge>
         </section>
       </ion-col>
       <ion-col size="12" sizeLg="4">
