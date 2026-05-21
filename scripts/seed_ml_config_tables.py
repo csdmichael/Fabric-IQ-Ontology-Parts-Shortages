@@ -219,6 +219,80 @@ def _stamp(rows: list[dict[str, Any]], updated_by: str) -> pd.DataFrame:
     return pd.DataFrame(enriched)
 
 
+def _refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
+    """Force the lakehouse SQL analytics endpoint to discover newly-written
+    Delta tables. Without this, fresh ``Tables/<name>/`` folders can take many
+    minutes (or never) to appear in INFORMATION_SCHEMA, so any immediate
+    pipeline query against ``dbo.<table>`` fails with 42S02.
+
+    Uses the Fabric REST API:
+      GET  /v1/workspaces/{ws}/lakehouses/{lh}                 # discover sqlEndpointId
+      POST /v1/workspaces/{ws}/sqlEndpoints/{se}/refreshMetadata?preview=true
+    """
+    import json as _json
+    import urllib.request
+    import urllib.error
+
+    from azure.identity import DefaultAzureCredential
+
+    workspace_id = str(deployment.get("workspaceId", "")).strip()
+    items = deployment.get("fabricItems") or {}
+    lakehouse_id = str(items.get("lakehouseId", "")).strip()
+    if not workspace_id or not lakehouse_id:
+        return "skipped (workspaceId or lakehouseId missing)"
+
+    cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
+    token = cred.get_token("https://api.fabric.microsoft.com/.default").token
+    auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    def _call(url: str, method: str = "GET", body: bytes | None = None,
+              timeout: int = 120) -> tuple[int, str]:
+        req = urllib.request.Request(url, data=body, method=method, headers=auth)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+                return resp.status, resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8", errors="replace")
+
+    # 1. Discover the SQL analytics endpoint id for this lakehouse.
+    lh_url = (
+        f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}"
+        f"/lakehouses/{lakehouse_id}"
+    )
+    status, body = _call(lh_url)
+    if status != 200:
+        return f"discover SQL endpoint HTTP {status}: {body[:200]}"
+    try:
+        se_id = (
+            _json.loads(body)
+            .get("properties", {})
+            .get("sqlEndpointProperties", {})
+            .get("id")
+        )
+    except Exception as exc:  # noqa: BLE001
+        return f"parse SQL endpoint id failed: {exc}"
+    if not se_id:
+        return "SQL endpoint id missing on lakehouse"
+
+    # 2. Trigger metadata refresh (synchronous; returns per-table status).
+    refresh_url = (
+        f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}"
+        f"/sqlEndpoints/{se_id}/refreshMetadata?preview=true"
+    )
+    status, body = _call(refresh_url, method="POST", body=b"{}")
+    if status == 200:
+        # Count tables that actually picked up our new writes.
+        try:
+            entries = _json.loads(body)
+            mlcfg = [e for e in entries
+                     if str(e.get("tableName", "")).startswith("ml_config_")]
+            return (f"refresh HTTP 200 ({len(entries)} tables synced; "
+                    f"{len(mlcfg)} mlcfg_*)")
+        except Exception:
+            return "refresh HTTP 200"
+    return f"refresh HTTP {status}: {body[:200]}"
+
+
 def seed(force: bool = False, updated_by: str = "system:seed") -> dict[str, str]:
     deployment = _load_deployment_target()
     client = get_client()
@@ -237,6 +311,11 @@ def seed(force: bool = False, updated_by: str = "system:seed") -> dict[str, str]
         df = _stamp(rows, updated_by)
         uri = _write_table(deployment, table, df)
         results[table] = f"wrote {len(df)} rows -> {uri}"
+
+    # If anything was written (or --force), kick the SQL endpoint so the
+    # next query against dbo.* can see the new tables. Idempotent / cheap.
+    if any(msg.startswith("wrote ") for msg in results.values()) or force:
+        results["__sql_refresh__"] = _refresh_sql_endpoint_metadata(deployment)
     return results
 
 
