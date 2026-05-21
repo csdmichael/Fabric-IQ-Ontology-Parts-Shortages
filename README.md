@@ -725,6 +725,41 @@ Runtime table discovery behavior:
 - API OneLake endpoints resolve table files from both `fabric/output/objects` and `output/objects` (first existing path wins).
 - If CSV artifacts are unavailable, table cards still render from the canonical catalog in [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json) so the OneLake Tables page is not limited to a tiny fallback set.
 
+### Customer Contract Sync and Lakehouse Reset
+
+Customer-shared artifacts under [docs/customer-requirements](docs/customer-requirements) are now treated as the primary schema contract for lakehouse rebuild operations:
+
+- `Data.docx` (authoritative table naming signal)
+- `Tables.txt` (table descriptions)
+- `stellaris_synthetic/*.csv` (customer sample data and column definitions)
+
+Execute the customer contract sync locally before any lakehouse reload:
+
+```powershell
+python scripts/sync_customer_contract.py
+python scripts/generate_missing_customer_data.py
+```
+
+The sync regenerates:
+
+- [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json)
+- [fabric/output/objects/object_generation_manifest.json](fabric/output/objects/object_generation_manifest.json)
+- staged table CSVs in [fabric/output/objects](fabric/output/objects)
+- summary report [docs/customer-requirements/CUSTOMER_CONTRACT_SYNC.md](docs/customer-requirements/CUSTOMER_CONTRACT_SYNC.md)
+
+To wipe and rebuild a target Fabric lakehouse from the generated contract:
+
+```powershell
+./fabric/deploy/reset-lakehouse-from-contract.ps1 \
+  -LakehouseUrl "https://app.powerbi.com/groups/<workspaceId>/lakehouses/<lakehouseId>?ctid=<tenantId>&experience=power-bi"
+```
+
+Notes:
+
+- Script behavior is destructive by design: attempts to delete all current lakehouse tables before reload.
+- Any table without customer CSV input is backfilled with synthetic placeholder rows to keep downstream ML/API/UI paths non-empty.
+- Reload source path is `Files/deployment/output/objects/<table>.csv`; run Fabric component deployment first when refreshing OneLake Files content.
+
 ## Data Contracts and Topic Model
 The UI and orchestration pages are topic-driven through API contracts.
 

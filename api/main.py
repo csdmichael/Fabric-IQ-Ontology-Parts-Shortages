@@ -131,11 +131,6 @@ FALLBACK_ONELAKE_ROWS: dict[str, list[dict[str, str]]] = {
         {"zshortno": "SH-1002", "matnr": "MAT-VLV-1098", "lifnr": "SUP-08", "werks": "MYJB", "shrt_qty": "80", "zneed_dt": "2026-05-10", "eindt": "2026-05-19", "ztype": "YELLOW", "gap": "9"},
         {"zshortno": "SH-1003", "matnr": "MAT-PMP-6015", "lifnr": "SUP-22", "werks": "USOR", "shrt_qty": "240", "zneed_dt": "2026-05-08", "eindt": "2026-06-01", "ztype": "BRICKRED", "gap": "24"},
     ],
-    "mdm.material": [
-        {"materialId": "MAT-AXL-4421", "description": "Axle Bearing Assembly", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
-        {"materialId": "MAT-VLV-1098", "description": "Hydraulic Valve", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
-        {"materialId": "MAT-PMP-6015", "description": "Pressure Pump", "baseUom": "EA", "lifecycle": "Active", "ontologyClass": "Part"},
-    ],
 }
 
 FALLBACK_ONTOLOGY_ROWS: list[dict[str, str]] = [
@@ -316,9 +311,11 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
     "fabric-data-agent": (
         "You are the Fabric Data Agent for the Fabric IQ Parts Shortages workspace. "
         "Translate plain-business-language questions into reasoning that maps to OneLake "
-        "tables (ecc.zspm_shortages, mdm.supplier, ecc.marc, ecc.mard, ecc.zopen_order_po, "
-        "ecc.zmmrr_peg, cdm.rpt_ww_inventory_onhand_snapshot, scm.rpt_purchase_orders, "
-        "ontology_triples). When the question implies a SQL pattern, also produce a short, "
+        "tables (ecc.zspm_shortages, ecc.marc, ecc.ekko, ecc.mbew, ecc.mdkp, ecc.mdtb, "
+        "ecc.resb, ecc.vbap, ecc.zmmforecast, ecc.zsupp_code_mstr, ecc.zpp_lpr_mch_head, "
+        "ecc.zpp_lpr_mch_item, ecc.zpp_lpr_mch_detl, ecc.zpp_lpr_pom, ecc.zpp_lpr_product, "
+        "eng.zt_iplm_problem_report, eng.zt_iplm_part_pr, mdm.supplier, quality.rpt_nci_legacy, "
+        "scm.rpt_purchase_orders). When the question implies a SQL pattern, also produce a short, "
         "read-only SQL snippet targeting the Fabric warehouse `wh_part_shortages`. "
         "Cite the table names you used. Be concise and factual."
     ),
@@ -629,10 +626,6 @@ class AgentFeedbackEntry(BaseModel):
 
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
     "ecc.zspm_shortages",
-    "ecc.zspm_shortages_feedback",
-    "cdm.rpt_mast_snap",
-    "cdm.rpt_ww_inventory_onhand_snapshot",
-    "ontology_triples",
 })
 
 

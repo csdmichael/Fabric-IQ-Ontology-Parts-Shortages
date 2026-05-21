@@ -21,15 +21,17 @@ import uuid
 from pathlib import Path
 
 
-# (logical name in the model, lakehouse delta table name, csv file name in fabric/output/objects)
-TABLES = [
-    ("zspm_shortages",          "zspm_shortages",          "ecc.zspm_shortages.csv"),
-    ("zspm_shortages_feedback", "zspm_shortages_feedback", "ecc.zspm_shortages_feedback.csv"),
-    ("material",                "material",                "mdm.material.csv"),
-    ("supplier",                "supplier",                "mdm.supplier.csv"),
-    ("t001w",                   "t001w",                   "ecc.t001w.csv"),
-    ("ontology_triples",        "ontology_triples",        "ontology_triples.csv"),
-]
+def _table_specs_from_objects(objects_dir: Path) -> list[tuple[str, str, str]]:
+    specs: list[tuple[str, str, str]] = []
+    for csv_path in sorted(objects_dir.glob("*.csv")):
+        table_name = csv_path.stem
+        # Skip non-table helper artifacts if any appear in the objects dir.
+        if table_name in {"dataset_manifest", "object_generation_manifest"}:
+            continue
+        logical_name = table_name.replace(".", "_")
+        lakehouse_table = table_name.replace(".", "_")
+        specs.append((logical_name, lakehouse_table, csv_path.name))
+    return specs
 
 # Tables/columns assumed to be numeric for measures and visuals.
 NUMERIC_HINTS = {
@@ -112,8 +114,12 @@ def _build_table(logical: str, lakehouse_table: str, columns: list[str]) -> dict
 
 
 def _build_model(model_name: str, sql_server: str, lakehouse_name: str, objects_dir: Path) -> dict:
+    table_specs = _table_specs_from_objects(objects_dir)
+    if not table_specs:
+        raise RuntimeError(f"No CSV table files found in {objects_dir}")
+
     tables = []
-    for logical, lh_table, csv_file in TABLES:
+    for logical, lh_table, csv_file in table_specs:
         cols = _columns_from_csv(objects_dir / csv_file)
         tables.append(_build_table(logical, lh_table, cols))
 

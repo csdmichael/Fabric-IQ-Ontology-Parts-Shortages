@@ -1,686 +1,352 @@
-﻿{
-    "generatedAtUtc":  "2026-05-20T22:04:52Z",
-    "seed":  null,
-    "days":  null,
-    "totalTables":  46,
-    "requiredTables":  [
-                           "ecc.zspm_shortages",
-                           "ecc.mdkp",
-                           "ecc.mdtb",
-                           "ecc.zmmforecast",
-                           "ecc.marc",
-                           "ecc.mbew",
-                           "ecc.ekko",
-                           "ecc.resb",
-                           "ecc.vbap",
-                           "ecc.zsupp_code_mstr",
-                           "ecc.zpp_lpr_mch_head",
-                           "ecc.zpp_lpr_mch_detl",
-                           "ecc.zpp_lpr_mch_item",
-                           "ecc.zpp_lpr_pom",
-                           "ecc.zpp_lpr_product",
-                           "scm.rpt_purchase_orders",
-                           "mdm.supplier",
-                           "quality.rpt_nci_legacy",
-                           "eng.zt_iplm_problem_report",
-                           "eng.zt_iplm_part_pr",
-                           "ecc.afko",
-                           "ecc.afpo",
-                           "ecc.aufk",
-                           "ecc.b502",
-                           "ecc.eord",
-                           "ecc.jest",
-                           "ecc.mard",
-                           "ecc.t001w",
-                           "ecc.vbuk",
-                           "ecc.vekp",
-                           "ecc.zmcmo_lifnr",
-                           "ecc.zmmfg_plant",
-                           "ecc.zmmrr_peg",
-                           "ecc.zopen_order_com",
-                           "ecc.zopen_order_po",
-                           "ecc.zspo_location",
-                           "ecc.ztms_hu",
-                           "mdm.functional_location",
-                           "mdm.material",
-                           "eng.rpt_matbom_flat",
-                           "plan.vw_sobom_explosion",
-                           "quality.rpt_nce_legacy"
-                       ],
-    "objects":  [
-                    {
-                        "table":  "cdm.rpt_mast_snap",
-                        "file":  "cdm.rpt_mast_snap.csv",
-                        "rows":  20000,
-                        "columns":  [
-                                        "snapshot_date",
-                                        "material_id",
-                                        "plant",
-                                        "available_qty",
-                                        "demand_qty"
-                                    ],
-                        "sha256":  "b3d2cde3b7725cfccf5da0817c049af4c752fa0d71e9179ac56c8323c46930fc"
-                    },
-                    {
-                        "table":  "cdm.rpt_ww_inventory_onhand_snapshot",
-                        "file":  "cdm.rpt_ww_inventory_onhand_snapshot.csv",
-                        "rows":  12000,
-                        "columns":  [
-                                        "snapshot_week",
-                                        "material_id",
-                                        "plant",
-                                        "onhand_qty"
-                                    ],
-                        "sha256":  "9191140d5af921c6605451f1ab248d30b6cda02487f41fee5f49e0450282b9ee"
-                    },
-                    {
-                        "table":  "ecc.afko",
-                        "file":  "ecc.afko.csv",
-                        "rows":  4380,
-                        "columns":  [
-                                        "order_id",
-                                        "plant",
-                                        "material_id",
-                                        "start_date",
-                                        "finish_date"
-                                    ],
-                        "sha256":  "3ee857f1b5d0d700fb75ab0162eb013cd3689b0522766fd6a993db47c7beedea"
-                    },
-                    {
-                        "table":  "ecc.afpo",
-                        "file":  "ecc.afpo.csv",
-                        "rows":  8760,
-                        "columns":  [
-                                        "order_id",
-                                        "item_id",
-                                        "material_id",
-                                        "req_qty",
-                                        "uom"
-                                    ],
-                        "sha256":  "296231e8f6cfa80c94fac8639a0c872d88a57f2b8c05aeda667188c08cbddc39"
-                    },
-                    {
-                        "table":  "ecc.aufk",
-                        "file":  "ecc.aufk.csv",
-                        "rows":  4380,
-                        "columns":  [
-                                        "order_id",
-                                        "order_type",
-                                        "planner_group",
-                                        "status",
-                                        "created_on"
-                                    ],
-                        "sha256":  "b51de60bded6c26ff1d39d70af6c1e4e6c3a3fc56fc2a67ff1c60f8fe12085b4"
-                    },
-                    {
-                        "table":  "ecc.b502",
-                        "file":  "ecc.b502.csv",
-                        "rows":  8000,
-                        "columns":  [
-                                        "condition_record",
-                                        "material_id",
-                                        "valid_from",
-                                        "valid_to",
-                                        "condition_value"
-                                    ],
-                        "sha256":  "a648b1c1d840d8fe87dd89cb6207a9ef5c4e59a4e36b546700ab458f56cd35ca"
-                    },
-                    {
-                        "table":  "ecc.ekko",
-                        "file":  "ecc.ekko.csv",
-                        "rows":  0,
-                        "columns":  [
-                                        "ebeln"
-                                    ],
-                        "sha256":  "eaaf0f372176ab6811fbe0e4384935f3889b473e0eeb84b20e16c37846941931"
-                    },
-                    {
-                        "table":  "ecc.eord",
-                        "file":  "ecc.eord.csv",
-                        "rows":  800,
-                        "columns":  [
-                                        "material_id",
-                                        "supplier_id",
-                                        "valid_from",
-                                        "valid_to",
-                                        "source_rank"
-                                    ],
-                        "sha256":  "477660c0e2b0423de7f858f3228028dfb448fbfcbfcf17682c354e48d1c3ae84"
-                    },
-                    {
-                        "table":  "ecc.jest",
-                        "file":  "ecc.jest.csv",
-                        "rows":  4380,
-                        "columns":  [
-                                        "object_number",
-                                        "status_code",
-                                        "status_text",
-                                        "is_inactive",
-                                        "status_date"
-                                    ],
-                        "sha256":  "2ced59eadfb46c7384c516d83ba8316d15c4fc86d310293410ec7a72f06fbfeb"
-                    },
-                    {
-                        "table":  "ecc.marc",
-                        "file":  "ecc.marc.csv",
-                        "rows":  41,
-                        "columns":  [
-                                        "matnr",
-                                        "werks",
-                                        "eisbe",
-                                        "minbe",
-                                        "mabst",
-                                        "ekgrp"
-                                    ],
-                        "sha256":  "0776c65a1ecb705a56bf0fccca4e9065fe10eaa968839e56716e467d0c73bdbd"
-                    },
-                    {
-                        "table":  "ecc.mard",
-                        "file":  "ecc.mard.csv",
-                        "rows":  25000,
-                        "columns":  [
-                                        "material_id",
-                                        "plant",
-                                        "storage_location",
-                                        "unrestricted_stock",
-                                        "blocked_stock"
-                                    ],
-                        "sha256":  "328d7ae7fbc4c3f2aa347c52e46d44b5e39bdb369fcd3dfa360eea6637496810"
-                    },
-                    {
-                        "table":  "ecc.mbew",
-                        "file":  "ecc.mbew.csv",
-                        "rows":  41,
-                        "columns":  [
-                                        "matnr",
-                                        "bwkey",
-                                        "lbkum"
-                                    ],
-                        "sha256":  "dd2428ce14cc5826129380c8386574da559e13c519b23f02c8b358c91c4d385a"
-                    },
-                    {
-                        "table":  "ecc.mdkp",
-                        "file":  "ecc.mdkp.csv",
-                        "rows":  41,
-                        "columns":  [
-                                        "dtart",
-                                        "dtnum",
-                                        "matnr",
-                                        "plwrk",
-                                        "dsdat"
-                                    ],
-                        "sha256":  "e488931ea3d62132c7c89dc839ff3a8dcaa9c1cc33c7370bc37ce7c8cd66e070"
-                    },
-                    {
-                        "table":  "ecc.mdtb",
-                        "file":  "ecc.mdtb.csv",
-                        "rows":  200,
-                        "columns":  [
-                                        "dtnum",
-                                        "wrk02",
-                                        "mng01",
-                                        "dat01",
-                                        "dtpos",
-                                        "plumi",
-                                        "delnr",
-                                        "delps",
-                                        "delet",
-                                        "umdat",
-                                        "delkz",
-                                        "baart"
-                                    ],
-                        "sha256":  "8fa772fb6c0c38c8afe04497586e3e2ec2e8160f2a241f60a2b16d32506c6314"
-                    },
-                    {
-                        "table":  "ecc.resb",
-                        "file":  "ecc.resb.csv",
-                        "rows":  100,
-                        "columns":  [
-                                        "matnr",
-                                        "aufnr",
-                                        "plnum",
-                                        "rsnum",
-                                        "rspos",
-                                        "lgort",
-                                        "bdart",
-                                        "wempf"
-                                    ],
-                        "sha256":  "543d8bf2d1f29dab3ae73a4346df97641543925f5555f4ff980174698aa0f0fc"
-                    },
-                    {
-                        "table":  "ecc.t001w",
-                        "file":  "ecc.t001w.csv",
-                        "rows":  5,
-                        "columns":  [
-                                        "plant",
-                                        "plant_name",
-                                        "region",
-                                        "country"
-                                    ],
-                        "sha256":  "00f4e2518313f3303a2303260a4edac773643100355a73799341b3473511eae7"
-                    },
-                    {
-                        "table":  "ecc.vbap",
-                        "file":  "ecc.vbap.csv",
-                        "rows":  100,
-                        "columns":  [
-                                        "pstyv",
-                                        "vbeln",
-                                        "posnr"
-                                    ],
-                        "sha256":  "09846a0503b8a3b955f7389d8c3924320a165532c7ca11ebe2eec20f394c0cd5"
-                    },
-                    {
-                        "table":  "ecc.vbuk",
-                        "file":  "ecc.vbuk.csv",
-                        "rows":  4380,
-                        "columns":  [
-                                        "sales_doc",
-                                        "overall_status",
-                                        "delivery_status",
-                                        "billing_status"
-                                    ],
-                        "sha256":  "bae5595ff475775596b109e38a1507e10f7bd58fb6d50eb1a24e6f427a61083e"
-                    },
-                    {
-                        "table":  "ecc.vekp",
-                        "file":  "ecc.vekp.csv",
-                        "rows":  7000,
-                        "columns":  [
-                                        "handling_unit",
-                                        "material_id",
-                                        "qty",
-                                        "warehouse"
-                                    ],
-                        "sha256":  "04ffd00bf240906ef6d2a935752b41eb40c4ae93abe225ab1e79689035d5ad95"
-                    },
-                    {
-                        "table":  "ecc.zmcmo_lifnr",
-                        "file":  "ecc.zmcmo_lifnr.csv",
-                        "rows":  160,
-                        "columns":  [
-                                        "supplier_id",
-                                        "commodity_code",
-                                        "managed_by"
-                                    ],
-                        "sha256":  "323e08d41c7815d1c6e6ac4a1de333622d899a2fe160dc735aefdb23064c9203"
-                    },
-                    {
-                        "table":  "ecc.zmmfg_plant",
-                        "file":  "ecc.zmmfg_plant.csv",
-                        "rows":  5,
-                        "columns":  [
-                                        "plant",
-                                        "business_unit",
-                                        "manufacturing_group"
-                                    ],
-                        "sha256":  "080aac3ea566f68e56cb8de42b9b151c5b7e8ed6119804ce71114e789972777c"
-                    },
-                    {
-                        "table":  "ecc.zmmforecast",
-                        "file":  "ecc.zmmforecast.csv",
-                        "rows":  41,
-                        "columns":  [
-                                        "matnr",
-                                        "werks",
-                                        "cons",
-                                        "eisbe"
-                                    ],
-                        "sha256":  "4f79e765b82442ce21d44ad08fec610f03c5b50ac4e2fdf0524ea96c94ce95c0"
-                    },
-                    {
-                        "table":  "ecc.zmmrr_peg",
-                        "file":  "ecc.zmmrr_peg.csv",
-                        "rows":  8760,
-                        "columns":  [
-                                        "peg_id",
-                                        "material_id",
-                                        "demand_ref",
-                                        "pegged_qty"
-                                    ],
-                        "sha256":  "f89ed8fdcb9a1f956cb424fd87bdc1f978d994b4d3d5a19997378045c69abb24"
-                    },
-                    {
-                        "table":  "ecc.zopen_order_com",
-                        "file":  "ecc.zopen_order_com.csv",
-                        "rows":  8760,
-                        "columns":  [
-                                        "order_id",
-                                        "line_id",
-                                        "commit_date",
-                                        "commit_qty"
-                                    ],
-                        "sha256":  "4b347f68b84638e70959b8903ebbaa69f4cc21d5cb2b1a2397f2e45eaafe5569"
-                    },
-                    {
-                        "table":  "ecc.zopen_order_po",
-                        "file":  "ecc.zopen_order_po.csv",
-                        "rows":  3960,
-                        "columns":  [
-                                        "po_number",
-                                        "line_id",
-                                        "material_id",
-                                        "open_qty",
-                                        "due_date"
-                                    ],
-                        "sha256":  "c7bab4f8d03ddf376f234b6aa5b987ecbbc853acdfe09ef73981ff72f624b3dd"
-                    },
-                    {
-                        "table":  "ecc.zpp_lpr_mch_detl",
-                        "file":  "ecc.zpp_lpr_mch_detl.csv",
-                        "rows":  200,
-                        "columns":  [
-                                        "inactive",
-                                        "knum",
-                                        "milestone",
-                                        "milestone_date"
-                                    ],
-                        "sha256":  "59247bea4b0e0ebc8108255492e8f8ee734d8ef2274ab32336124f873fd96edc"
-                    },
-                    {
-                        "table":  "ecc.zpp_lpr_mch_head",
-                        "file":  "ecc.zpp_lpr_mch_head.csv",
-                        "rows":  100,
-                        "columns":  [
-                                        "knum",
-                                        "fcid",
-                                        "vbeln_vauf",
-                                        "configtype"
-                                    ],
-                        "sha256":  "482098144deac23c1664d4fd223b3f3d751f03f6e5b29deb7047de99d04e8d17"
-                    },
-                    {
-                        "table":  "ecc.zpp_lpr_mch_item",
-                        "file":  "ecc.zpp_lpr_mch_item.csv",
-                        "rows":  223,
-                        "columns":  [
-                                        "knum",
-                                        "parentknum",
-                                        "ben",
-                                        "pom",
-                                        "product",
-                                        "vbelp",
-                                        "serialnum",
-                                        "ship_compl",
-                                        "zposition",
-                                        "inactive"
-                                    ],
-                        "sha256":  "c4cdcf30ad88a7a50b14105b5c0cd4e9d24635aa738e97a58eaaf09bc3383633"
-                    },
-                    {
-                        "table":  "ecc.zpp_lpr_pom",
-                        "file":  "ecc.zpp_lpr_pom.csv",
-                        "rows":  44,
-                        "columns":  [
-                                        "pom",
-                                        "description"
-                                    ],
-                        "sha256":  "ecbe479af7350052da0292087475eb613f13879b744e1ddf85b4dcd08d5666fe"
-                    },
-                    {
-                        "table":  "ecc.zpp_lpr_product",
-                        "file":  "ecc.zpp_lpr_product.csv",
-                        "rows":  4,
-                        "columns":  [
-                                        "product"
-                                    ],
-                        "sha256":  "2314114b0e16cc587ad0fadc88018612ce00f5609ae939ff3aee9687790e2f28"
-                    },
-                    {
-                        "table":  "ecc.zspm_shortages",
-                        "file":  "ecc.zspm_shortages.csv",
-                        "rows":  100,
-                        "columns":  [
-                                        "zshortno",
-                                        "zmgrcd",
-                                        "ekgrp",
-                                        "eknam",
-                                        "invoh_flag",
-                                        "mrbqoh",
-                                        "fcid",
-                                        "sernr",
-                                        "matnr",
-                                        "maktx",
-                                        "name1",
-                                        "plifz",
-                                        "shrt_qty",
-                                        "zsoft",
-                                        "zhtfg",
-                                        "ebeln",
-                                        "ebelp",
-                                        "etenr",
-                                        "poqty",
-                                        "short_notes",
-                                        "sbm_comments",
-                                        "zneed_dt",
-                                        "zmudt",
-                                        "eindt",
-                                        "zsupway",
-                                        "gap",
-                                        "zdone_cd",
-                                        "supkz",
-                                        "mfg_cmmt_dt",
-                                        "werks",
-                                        "majmod_dsnam",
-                                        "customer",
-                                        "zerfg",
-                                        "vbeln",
-                                        "ztype",
-                                        "lifnr",
-                                        "posnr",
-                                        "vornr",
-                                        "tsd",
-                                        "sobsl",
-                                        "delkz",
-                                        "delnr",
-                                        "delps",
-                                        "shortdate",
-                                        "pmatnr",
-                                        "majmod",
-                                        "majmod_code",
-                                        "sup_qty",
-                                        "menge",
-                                        "seqrel",
-                                        "knum"
-                                    ],
-                        "sha256":  "0d36aa0dae677722eecaca0b0ca4ed5e73c0cff5a4fb99a64e29e9f83aa1877b"
-                    },
-                    {
-                        "table":  "ecc.zspm_shortages_feedback",
-                        "file":  "ecc.zspm_shortages_feedback.csv",
-                        "rows":  3504,
-                        "columns":  [
-                                        "feedback_id",
-                                        "shortage_id",
-                                        "approved_path",
-                                        "approved_by",
-                                        "comments",
-                                        "approved_at",
-                                        "outcome_status"
-                                    ],
-                        "sha256":  "1d0e0d7e008221b792a97693c148d50478c7a010681e9c214cc6c40809611c79"
-                    },
-                    {
-                        "table":  "ecc.zspo_location",
-                        "file":  "ecc.zspo_location.csv",
-                        "rows":  160,
-                        "columns":  [
-                                        "supplier_id",
-                                        "location_code",
-                                        "region",
-                                        "country"
-                                    ],
-                        "sha256":  "cb8efe72380057d828f031159b7ab78c66106b9c5bd68dd1a05d1ea9df36c0b7"
-                    },
-                    {
-                        "table":  "ecc.zsupp_code_mstr",
-                        "file":  "ecc.zsupp_code_mstr.csv",
-                        "rows":  25,
-                        "columns":  [
-                                        "zcode",
-                                        "zdesc"
-                                    ],
-                        "sha256":  "c6edc44e82cf47562b063f65e758467292281eaeee54d98c4f3121f158518c0d"
-                    },
-                    {
-                        "table":  "ecc.ztms_hu",
-                        "file":  "ecc.ztms_hu.csv",
-                        "rows":  7000,
-                        "columns":  [
-                                        "handling_unit",
-                                        "shipment_id",
-                                        "planned_departure",
-                                        "eta"
-                                    ],
-                        "sha256":  "433d37baf815b9cee1c6e7a9e4f528638423259acb12587e8eb2af9b9f55ffe2"
-                    },
-                    {
-                        "table":  "eng.rpt_matbom_flat",
-                        "file":  "eng.rpt_matbom_flat.csv",
-                        "rows":  6000,
-                        "columns":  [
-                                        "assembly_material",
-                                        "component_material",
-                                        "component_qty",
-                                        "effective_from",
-                                        "effective_to"
-                                    ],
-                        "sha256":  "8f2ab7f47535a1802d16854bbf0170f98253c72c5647dcd3d29f34bae619fddc"
-                    },
-                    {
-                        "table":  "eng.zt_iplm_part_pr",
-                        "file":  "eng.zt_iplm_part_pr.csv",
-                        "rows":  23,
-                        "columns":  [
-                                        "part_name",
-                                        "pr_name"
-                                    ],
-                        "sha256":  "a4302c67a72539d43582e47d854296b483ed1ba36036bd2fae584b2b4ccb4bab"
-                    },
-                    {
-                        "table":  "eng.zt_iplm_problem_report",
-                        "file":  "eng.zt_iplm_problem_report.csv",
-                        "rows":  23,
-                        "columns":  [
-                                        "name",
-                                        "state",
-                                        "priority",
-                                        "reason"
-                                    ],
-                        "sha256":  "2ebacd4d119bcdb590fde7591075872c2c61f719b9377607eb3bad04beb92b79"
-                    },
-                    {
-                        "table":  "mdm.functional_location",
-                        "file":  "mdm.functional_location.csv",
-                        "rows":  80,
-                        "columns":  [
-                                        "location_id",
-                                        "plant",
-                                        "area_code",
-                                        "work_center"
-                                    ],
-                        "sha256":  "8c80bdec40cd66a2649b81b0631cbe74ea00ddeef0a589df37c528286f613f4a"
-                    },
-                    {
-                        "table":  "mdm.material",
-                        "file":  "mdm.material.csv",
-                        "rows":  800,
-                        "columns":  [
-                                        "material_id",
-                                        "material_desc",
-                                        "commodity",
-                                        "abc_class",
-                                        "shelf_life_days"
-                                    ],
-                        "sha256":  "d36a98bd8c7ba03f4b7aba9573002c9a668f96c3a9e8b001f884ddfcac2309bf"
-                    },
-                    {
-                        "table":  "mdm.supplier",
-                        "file":  "mdm.supplier.csv",
-                        "rows":  25,
-                        "columns":  [
-                                        "supplier_code",
-                                        "supplier_business_mgr_text",
-                                        "sqad_grp_lead_text",
-                                        "commodity_head_text",
-                                        "commodity_sub_head_text",
-                                        "scm_lead_text",
-                                        "strat_commodity_mgr_text",
-                                        "supplier_engnr_text"
-                                    ],
-                        "sha256":  "5214b198c880866bd26699808d3f4f000672e14f785e3cfdfa5328d208620604"
-                    },
-                    {
-                        "table":  "ontology_triples",
-                        "file":  "ontology_triples.csv",
-                        "rows":  184,
-                        "columns":  [
-                                        "triple_id",
-                                        "subject",
-                                        "predicate",
-                                        "object",
-                                        "object_type",
-                                        "subject_prefix",
-                                        "predicate_prefix",
-                                        "object_prefix",
-                                        "ontology_name",
-                                        "loaded_at_utc"
-                                    ],
-                        "sha256":  "5b080b179c25985ddd40a471524842d7416ea5520fd011c32d619aa047852847"
-                    },
-                    {
-                        "table":  "plan.vw_sobom_explosion",
-                        "file":  "plan.vw_sobom_explosion.csv",
-                        "rows":  6000,
-                        "columns":  [
-                                        "demand_id",
-                                        "parent_material",
-                                        "component_material",
-                                        "required_qty",
-                                        "due_date"
-                                    ],
-                        "sha256":  "7648ac9a18ebd683bfa0eddd6f2c4d7bc7474608fb6cb65baf704eef7f92647c"
-                    },
-                    {
-                        "table":  "quality.rpt_nce_legacy",
-                        "file":  "quality.rpt_nce_legacy.csv",
-                        "rows":  2200,
-                        "columns":  [
-                                        "event_id",
-                                        "material_id",
-                                        "defect_type",
-                                        "event_date",
-                                        "disposition"
-                                    ],
-                        "sha256":  "83af23034775ce8f2c894ac33648f594d79ade5f8ec4d235b19fd9f72da1271e"
-                    },
-                    {
-                        "table":  "quality.rpt_nci_legacy",
-                        "file":  "quality.rpt_nci_legacy.csv",
-                        "rows":  8,
-                        "columns":  [
-                                        "iqms_id",
-                                        "part_number",
-                                        "date_opened",
-                                        "is_closed"
-                                    ],
-                        "sha256":  "cc772ecd558e1887d78041392d615e69f6c274287b3e5da6e34b6faeca24521c"
-                    },
-                    {
-                        "table":  "scm.rpt_purchase_orders",
-                        "file":  "scm.rpt_purchase_orders.csv",
-                        "rows":  100,
-                        "columns":  [
-                                        "po_number",
-                                        "po_line",
-                                        "po_final_create_date",
-                                        "po_line_creation_date",
-                                        "buyer_group",
-                                        "buyer_group_name",
-                                        "loekz",
-                                        "open_qty"
-                                    ],
-                        "sha256":  "414af237e358069d40d8fa4c03b173381b1e479ea57685d35c3ade1b742a4ec2"
-                    }
-                ]
+{
+  "generatedAtUtc": "2026-05-21T02:38:14Z",
+  "seed": null,
+  "days": null,
+  "totalTables": 20,
+  "requiredTables": [
+    "ecc.ekko",
+    "ecc.marc",
+    "ecc.mbew",
+    "ecc.mdkp",
+    "ecc.mdtb",
+    "ecc.resb",
+    "ecc.vbap",
+    "ecc.zmmforecast",
+    "ecc.zpp_lpr_mch_detl",
+    "ecc.zpp_lpr_mch_head",
+    "ecc.zpp_lpr_mch_item",
+    "ecc.zpp_lpr_pom",
+    "ecc.zpp_lpr_product",
+    "ecc.zspm_shortages",
+    "ecc.zsupp_code_mstr",
+    "eng.zt_iplm_part_pr",
+    "eng.zt_iplm_problem_report",
+    "mdm.supplier",
+    "quality.rpt_nci_legacy",
+    "scm.rpt_purchase_orders"
+  ],
+  "objects": [
+    {
+      "table": "ecc.ekko",
+      "file": "ecc.ekko.csv",
+      "rows": 0,
+      "columns": [
+        "ebeln"
+      ],
+      "sha256": "eaaf0f372176ab6811fbe0e4384935f3889b473e0eeb84b20e16c37846941931",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.marc",
+      "file": "ecc.marc.csv",
+      "rows": 41,
+      "columns": [
+        "matnr",
+        "werks",
+        "eisbe",
+        "minbe",
+        "mabst",
+        "ekgrp"
+      ],
+      "sha256": "0776c65a1ecb705a56bf0fccca4e9065fe10eaa968839e56716e467d0c73bdbd",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.mbew",
+      "file": "ecc.mbew.csv",
+      "rows": 41,
+      "columns": [
+        "matnr",
+        "bwkey",
+        "lbkum"
+      ],
+      "sha256": "dd2428ce14cc5826129380c8386574da559e13c519b23f02c8b358c91c4d385a",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.mdkp",
+      "file": "ecc.mdkp.csv",
+      "rows": 41,
+      "columns": [
+        "dtart",
+        "dtnum",
+        "matnr",
+        "plwrk",
+        "dsdat"
+      ],
+      "sha256": "e488931ea3d62132c7c89dc839ff3a8dcaa9c1cc33c7370bc37ce7c8cd66e070",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.mdtb",
+      "file": "ecc.mdtb.csv",
+      "rows": 200,
+      "columns": [
+        "dtnum",
+        "wrk02",
+        "mng01",
+        "dat01",
+        "dtpos",
+        "plumi",
+        "delnr",
+        "delps",
+        "delet",
+        "umdat",
+        "delkz",
+        "baart"
+      ],
+      "sha256": "288716ace168a637a552d7f0cc31aa93c662dcabd8cc01c40f95fedc2dbdd03f",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.resb",
+      "file": "ecc.resb.csv",
+      "rows": 100,
+      "columns": [
+        "matnr",
+        "aufnr",
+        "plnum",
+        "rsnum",
+        "rspos",
+        "lgort",
+        "bdart",
+        "wempf"
+      ],
+      "sha256": "e22ccba9cf3b5664ef1eabf32a287b92c1be51eea74652791ffc4b76751aaf59",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.vbap",
+      "file": "ecc.vbap.csv",
+      "rows": 100,
+      "columns": [
+        "pstyv",
+        "vbeln",
+        "posnr"
+      ],
+      "sha256": "a5ea452480516df85562de3d029a590ad574f5204237961fb3357107feb52802",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zmmforecast",
+      "file": "ecc.zmmforecast.csv",
+      "rows": 41,
+      "columns": [
+        "matnr",
+        "werks",
+        "cons",
+        "eisbe"
+      ],
+      "sha256": "4f79e765b82442ce21d44ad08fec610f03c5b50ac4e2fdf0524ea96c94ce95c0",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_detl",
+      "file": "ecc.zpp_lpr_mch_detl.csv",
+      "rows": 200,
+      "columns": [
+        "inactive",
+        "knum",
+        "milestone",
+        "milestone_date"
+      ],
+      "sha256": "59247bea4b0e0ebc8108255492e8f8ee734d8ef2274ab32336124f873fd96edc",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_head",
+      "file": "ecc.zpp_lpr_mch_head.csv",
+      "rows": 100,
+      "columns": [
+        "knum",
+        "fcid",
+        "vbeln_vauf",
+        "configtype"
+      ],
+      "sha256": "482098144deac23c1664d4fd223b3f3d751f03f6e5b29deb7047de99d04e8d17",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zpp_lpr_mch_item",
+      "file": "ecc.zpp_lpr_mch_item.csv",
+      "rows": 223,
+      "columns": [
+        "knum",
+        "parentknum",
+        "ben",
+        "pom",
+        "product",
+        "vbelp",
+        "serialnum",
+        "ship_compl",
+        "zposition",
+        "inactive"
+      ],
+      "sha256": "6fe2c9076239e913ccb3e2660a2d5b31a061de3161edff5b34bc90599d609d96",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zpp_lpr_pom",
+      "file": "ecc.zpp_lpr_pom.csv",
+      "rows": 44,
+      "columns": [
+        "pom",
+        "description"
+      ],
+      "sha256": "ecbe479af7350052da0292087475eb613f13879b744e1ddf85b4dcd08d5666fe",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zpp_lpr_product",
+      "file": "ecc.zpp_lpr_product.csv",
+      "rows": 4,
+      "columns": [
+        "product"
+      ],
+      "sha256": "2314114b0e16cc587ad0fadc88018612ce00f5609ae939ff3aee9687790e2f28",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zspm_shortages",
+      "file": "ecc.zspm_shortages.csv",
+      "rows": 100,
+      "columns": [
+        "zshortno",
+        "zmgrcd",
+        "ekgrp",
+        "eknam",
+        "invoh_flag",
+        "mrbqoh",
+        "fcid",
+        "sernr",
+        "matnr",
+        "maktx",
+        "name1",
+        "plifz",
+        "shrt_qty",
+        "zsoft",
+        "zhtfg",
+        "ebeln",
+        "ebelp",
+        "etenr",
+        "poqty",
+        "short_notes",
+        "sbm_comments",
+        "zneed_dt",
+        "zmudt",
+        "eindt",
+        "zsupway",
+        "gap",
+        "zdone_cd",
+        "supkz",
+        "mfg_cmmt_dt",
+        "werks",
+        "majmod_dsnam",
+        "customer",
+        "zerfg",
+        "vbeln",
+        "ztype",
+        "lifnr",
+        "posnr",
+        "vornr",
+        "tsd",
+        "sobsl",
+        "delkz",
+        "delnr",
+        "delps",
+        "shortdate",
+        "pmatnr",
+        "majmod",
+        "majmod_code",
+        "sup_qty",
+        "menge",
+        "seqrel",
+        "knum"
+      ],
+      "sha256": "1afc67c422639240c6c79dee320970fe9db0fcc552f378eb78574ba9a69197c4",
+      "source": "customer_csv"
+    },
+    {
+      "table": "ecc.zsupp_code_mstr",
+      "file": "ecc.zsupp_code_mstr.csv",
+      "rows": 25,
+      "columns": [
+        "zcode",
+        "zdesc"
+      ],
+      "sha256": "c6edc44e82cf47562b063f65e758467292281eaeee54d98c4f3121f158518c0d",
+      "source": "customer_csv"
+    },
+    {
+      "table": "eng.zt_iplm_part_pr",
+      "file": "eng.zt_iplm_part_pr.csv",
+      "rows": 23,
+      "columns": [
+        "part_name",
+        "pr_name"
+      ],
+      "sha256": "a4302c67a72539d43582e47d854296b483ed1ba36036bd2fae584b2b4ccb4bab",
+      "source": "customer_csv"
+    },
+    {
+      "table": "eng.zt_iplm_problem_report",
+      "file": "eng.zt_iplm_problem_report.csv",
+      "rows": 23,
+      "columns": [
+        "name",
+        "state",
+        "priority",
+        "reason"
+      ],
+      "sha256": "2ebacd4d119bcdb590fde7591075872c2c61f719b9377607eb3bad04beb92b79",
+      "source": "customer_csv"
+    },
+    {
+      "table": "mdm.supplier",
+      "file": "mdm.supplier.csv",
+      "rows": 25,
+      "columns": [
+        "supplier_code",
+        "supplier_business_mgr_text",
+        "sqad_grp_lead_text",
+        "commodity_head_text",
+        "commodity_sub_head_text",
+        "scm_lead_text",
+        "strat_commodity_mgr_text",
+        "supplier_engnr_text"
+      ],
+      "sha256": "5214b198c880866bd26699808d3f4f000672e14f785e3cfdfa5328d208620604",
+      "source": "customer_csv"
+    },
+    {
+      "table": "quality.rpt_nci_legacy",
+      "file": "quality.rpt_nci_legacy.csv",
+      "rows": 8,
+      "columns": [
+        "iqms_id",
+        "part_number",
+        "date_opened",
+        "is_closed"
+      ],
+      "sha256": "cc772ecd558e1887d78041392d615e69f6c274287b3e5da6e34b6faeca24521c",
+      "source": "customer_csv"
+    },
+    {
+      "table": "scm.rpt_purchase_orders",
+      "file": "scm.rpt_purchase_orders.csv",
+      "rows": 100,
+      "columns": [
+        "po_number",
+        "po_line",
+        "po_final_create_date",
+        "po_line_creation_date",
+        "buyer_group",
+        "buyer_group_name",
+        "loekz",
+        "open_qty"
+      ],
+      "sha256": "f343f09de9df46441088fef3a0eb0f1cae4332158cbc24dbcf60acb4db61508d",
+      "source": "customer_csv"
+    }
+  ]
 }

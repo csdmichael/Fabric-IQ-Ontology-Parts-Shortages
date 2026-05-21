@@ -12,6 +12,8 @@ GLOBAL CONSTRAINTS
 - Use Microsoft Fabric OneLake + Warehouse as system of record.
 - Keep UI, model, workflow, and deployment layers integrated end-to-end.
 - Keep README as single source of architecture and operations documentation.
+- Treat docs/customer-requirements/Data.docx and docs/customer-requirements/stellaris_synthetic as primary customer contract references for lakehouse schema/table naming.
+- Run customer sync scripts before table reload operations: scripts/sync_customer_contract.py then scripts/generate_missing_customer_data.py.
 
 SOURCE TABLES (ONE LAKE/FABRIC DOMAIN)
 - ecc.afko
@@ -117,6 +119,9 @@ PROMPT 15 - MANAGED IDENTITY AND RBAC
 
 PROMPT 16 - WORKFLOW AUTOMATION
 "Implement numbered GitHub workflows by dataflow stage: validate, model-train, deploy-fabric, deploy-api, deploy-ui, smoke-test. Ensure optional components fail gracefully when absent."
+
+PROMPT 16A - CUSTOMER CONTRACT LAKEHOUSE RESET
+"Implement a destructive reset workflow for a target Fabric lakehouse: delete all existing tables, recreate/load tables from customer contract artifacts (Data.docx + stellaris_synthetic CSVs), generate synthetic backfill data for tables without customer CSV files, and propagate updated table metadata/manifests to downstream ML/API/UI components and documentation."
 
 PROMPT 17 - CONFIG-ONLY ONBOARDING
 "Ensure onboarding a new customer requires only updating config files and loading customer data in OneLake. No code edits should be needed for tenant changes."
