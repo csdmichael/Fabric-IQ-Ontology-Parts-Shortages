@@ -69,14 +69,18 @@ jobs:
       - name: Verify Foundry and private networking resources
         shell: bash
         run: |
+          # Pin to a supported API version. The Azure CLI auto-picks the newest
+          # API for the resource type, and the privateEndpoints provider in
+          # eastus still maxes out at 2025-07-01 (the auto-pick of 2025-09-01
+          # would return NoRegisteredProviderFound).
           az resource show --ids "${{ secrets.AZURE_FOUNDRY_PROJECT_RESOURCE_ID }}" --query id --output tsv
           if [ -n "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" ]; then
-            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" --query id --output tsv
+            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID }}" --api-version 2024-10-01 --query id --output tsv
           else
             echo "Skipping private endpoint check — secret not configured."
           fi
           if [ -n "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" ]; then
-            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" --query id --output tsv
+            az resource show --ids "${{ secrets.AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID }}" --api-version 2024-06-01 --query id --output tsv
           else
             echo "Skipping private DNS zone check — secret not configured."
           fi
