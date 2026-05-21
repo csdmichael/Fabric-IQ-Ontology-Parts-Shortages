@@ -83,6 +83,33 @@ ion-card {
   font-style: italic;
 }
 
+// Scroll wrapper so long user / audit lists don't get visually clipped by
+// the surrounding ion-card-content. Vertical cap keeps the page readable
+// while still showing every row via the inner scroll.
+.table-scroll {
+  width: 100%;
+  overflow: auto;
+  max-height: 60vh;
+  border: 1px solid rgba(13, 90, 93, 0.08);
+  border-radius: 6px;
+  background: #fff;
+
+  // Sticky header so the column labels stay visible while scrolling rows.
+  table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+.users-table-scroll {
+  // Audit table can be very long once role migrations accumulate; a slightly
+  // smaller cap on smaller viewports keeps things from dominating the page.
+  @media (max-height: 800px) {
+    max-height: 45vh;
+  }
+}
+
 .users-table {
   width: 100%;
   border-collapse: collapse;

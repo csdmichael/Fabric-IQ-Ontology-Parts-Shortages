@@ -149,8 +149,15 @@ ul {
 }
 
 .table-scroll {
-  overflow-x: auto;
+  overflow: auto;
   width: 100%;
+  max-height: 60vh;
+
+  table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
 }
 
 .feature-table {

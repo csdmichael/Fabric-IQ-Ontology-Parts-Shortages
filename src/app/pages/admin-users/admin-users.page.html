@@ -194,44 +194,46 @@
                 "Re-run seed" to provision the initial admin records.
               </p>
             }
-            <table class="users-table" *ngIf="users().length > 0">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Provider</th>
-                  <th>Updated</th>
-                  <th class="actions-col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (user of users(); track trackUser($index, user)) {
-                  <tr [class.row-active]="isEditing(user.email)">
-                    <td>{{ user.name }}</td>
-                    <td>{{ user.email }}</td>
-                    <td>
-                      <ion-badge [color]="getRoleColor(user.role)">{{ getRoleLabel(user.role) }}</ion-badge>
-                    </td>
-                    <td>{{ user.provider }}</td>
-                    <td>{{ user.updatedAt }}</td>
-                    <td class="actions-col">
-                      @if (canQuickMigrate(user)) {
-                        <ion-button fill="clear" size="small" color="tertiary" (click)="quickMigrate(user)" [title]="quickMigrateLabel(user)">
-                          <ion-icon slot="icon-only" name="swap-vertical-outline"></ion-icon>
-                        </ion-button>
-                      }
-                      <ion-button fill="clear" size="small" (click)="beginEdit(user)" title="Edit">
-                        <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
-                      </ion-button>
-                      <ion-button fill="clear" size="small" color="danger" (click)="remove(user)" title="Delete">
-                        <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-                      </ion-button>
-                    </td>
+            <div class="table-scroll users-table-scroll" *ngIf="users().length > 0">
+              <table class="users-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Provider</th>
+                    <th>Updated</th>
+                    <th class="actions-col">Actions</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (user of users(); track trackUser($index, user)) {
+                    <tr [class.row-active]="isEditing(user.email)">
+                      <td>{{ user.name }}</td>
+                      <td>{{ user.email }}</td>
+                      <td>
+                        <ion-badge [color]="getRoleColor(user.role)">{{ getRoleLabel(user.role) }}</ion-badge>
+                      </td>
+                      <td>{{ user.provider }}</td>
+                      <td>{{ user.updatedAt }}</td>
+                      <td class="actions-col">
+                        @if (canQuickMigrate(user)) {
+                          <ion-button fill="clear" size="small" color="tertiary" (click)="quickMigrate(user)" [title]="quickMigrateLabel(user)">
+                            <ion-icon slot="icon-only" name="swap-vertical-outline"></ion-icon>
+                          </ion-button>
+                        }
+                        <ion-button fill="clear" size="small" (click)="beginEdit(user)" title="Edit">
+                          <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
+                        </ion-button>
+                        <ion-button fill="clear" size="small" color="danger" (click)="remove(user)" title="Delete">
+                          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+                        </ion-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           </ion-card-content>
         </ion-card>
 
@@ -263,28 +265,30 @@
             @if (!roleAuditLoading() && roleAudit().length === 0) {
               <p class="empty-state">No role migrations recorded yet.</p>
             }
-            <table class="users-table" *ngIf="roleAudit().length > 0">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>User</th>
-                  <th>Change</th>
-                  <th>By</th>
-                  <th>Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of roleAudit(); track entry.auditId) {
+            <div class="table-scroll users-table-scroll" *ngIf="roleAudit().length > 0">
+              <table class="users-table">
+                <thead>
                   <tr>
-                    <td>{{ entry.changedAtUtc }}</td>
-                    <td>{{ entry.email }}</td>
-                    <td>{{ getRoleLabel(entry.previousRole) }} -> {{ getRoleLabel(entry.newRole) }}</td>
-                    <td>{{ entry.changedBy }}</td>
-                    <td>{{ entry.reason }}</td>
+                    <th>When</th>
+                    <th>User</th>
+                    <th>Change</th>
+                    <th>By</th>
+                    <th>Reason</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (entry of roleAudit(); track entry.auditId) {
+                    <tr>
+                      <td>{{ entry.changedAtUtc }}</td>
+                      <td>{{ entry.email }}</td>
+                      <td>{{ getRoleLabel(entry.previousRole) }} -> {{ getRoleLabel(entry.newRole) }}</td>
+                      <td>{{ entry.changedBy }}</td>
+                      <td>{{ entry.reason }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           </ion-card-content>
         </ion-card>
       </ion-col>
