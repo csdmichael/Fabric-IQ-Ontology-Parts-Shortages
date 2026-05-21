@@ -100,31 +100,7 @@ jobs:
           # Generate synthetic feedback CSV from the ML shortages CSV if still missing
           if [ ! -f "$STAGED/ecc.zspm_shortages_feedback.csv" ]; then
             echo "Generating synthetic feedback CSV from shortages data..."
-            python - <<'PYEOF'
-import os, sys
-import pandas as pd
-import numpy as np
-from pathlib import Path
-
-staged = Path("fabric/output/onelake_extract")
-df = pd.read_csv(staged / "ecc.zspm_shortages.csv")
-rng = np.random.default_rng(42)
-sample = df.sample(frac=0.25, random_state=42).reset_index(drop=True)
-feedback = pd.DataFrame({
-    "feedback_id": [f"FB-{i:08d}" for i in range(1, len(sample) + 1)],
-    "shortage_id": sample["shortage_id"],
-    "approved_path": sample["recommended_path"],
-    "approved_by": rng.choice(["SPM-US", "SPM-APAC", "SPM-EMEA"], size=len(sample)),
-    "comments": rng.choice(["Approved", "Approved with expedite", "Need follow-up"], size=len(sample)),
-    "approved_at": (
-        pd.to_datetime(sample["event_date"]) +
-        pd.to_timedelta(rng.integers(1, 96, size=len(sample)), unit="h")
-    ),
-    "outcome_status": rng.choice(["resolved", "partially_resolved", "pending"], size=len(sample)),
-})
-feedback.to_csv(staged / "ecc.zspm_shortages_feedback.csv", index=False)
-print(f"Generated {len(feedback)} synthetic feedback rows.")
-PYEOF
+            python scripts/generate_feedback_csv.py "$STAGED"
           fi
 
           echo "Staged files: $(ls -1 $STAGED)"
@@ -151,9 +127,20 @@ PYEOF
             exit 0
           fi
 
-          python -m nbconvert --to notebook --execute fabric/notebooks/01_forecasting_pipeline.ipynb --output executed-01-forecasting.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
-          python -m nbconvert --to notebook --execute fabric/notebooks/02_risk_classification_pipeline.ipynb --output executed-02-risk.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
-          python -m nbconvert --to notebook --execute fabric/notebooks/03_action_recommender_pipeline.ipynb --output executed-03-recommender.ipynb --output-dir fabric/output/model_artifacts --ExecutePreprocessor.timeout=1200
+          NB_OUT="fabric/output/model_artifacts"
+          NB_TIMEOUT="--ExecutePreprocessor.timeout=1200"
+          python -m nbconvert --to notebook --execute \
+            fabric/notebooks/01_forecasting_pipeline.ipynb \
+            --output executed-01-forecasting.ipynb \
+            --output-dir "$NB_OUT" $NB_TIMEOUT
+          python -m nbconvert --to notebook --execute \
+            fabric/notebooks/02_risk_classification_pipeline.ipynb \
+            --output executed-02-risk.ipynb \
+            --output-dir "$NB_OUT" $NB_TIMEOUT
+          python -m nbconvert --to notebook --execute \
+            fabric/notebooks/03_action_recommender_pipeline.ipynb \
+            --output executed-03-recommender.ipynb \
+            --output-dir "$NB_OUT" $NB_TIMEOUT
 
       - name: Check model artifact directory
         id: artifact-check
