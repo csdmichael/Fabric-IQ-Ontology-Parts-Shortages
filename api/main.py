@@ -1126,17 +1126,14 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             {"week": "W-1", "precision": 0.92, "recall": 0.84, "approvedRate": 0.79},
         ],
         # ----------------------------------------------------------------------
-        # Operations Cockpit topics — shortageKpi, shortageSeverity,
-        # shortagesByPlant, shortageTrend, topAtRiskParts, supplierHealth, and
-        # pipelineHealth are all served from live OneLake SQL above via
-        # `sql_topics`. They are intentionally absent from this fallback dict.
+        # Operations Cockpit + AI Action Queue topics — shortageKpi,
+        # shortageSeverity, shortagesByPlant, shortageTrend, topAtRiskParts,
+        # supplierHealth, pipelineHealth, actionMixQueue, predictionsInsights
+        # and mlPerformance are all served from live OneLake SQL above via
+        # `sql_topics`. They are intentionally absent from this fallback dict
+        # so a lakehouse outage surfaces HTTP 503 instead of stale CSV-era
+        # sample data.
         # ----------------------------------------------------------------------
-        "actionMixQueue": [
-            {"path": "Path A — Expedite PO", "queued": 11, "approved7d": 38, "rejected7d": 4, "successRate": 0.86, "avgCycleHours": 6.4},
-            {"path": "Path B — Substitute material", "queued": 7,  "approved7d": 22, "rejected7d": 6, "successRate": 0.74, "avgCycleHours": 11.2},
-            {"path": "Path C — Re-plan window", "queued": 5,  "approved7d": 19, "rejected7d": 3, "successRate": 0.81, "avgCycleHours": 18.6},
-            {"path": "Path D — Escalate planner", "queued": 3,  "approved7d": 12, "rejected7d": 5, "successRate": 0.62, "avgCycleHours": 24.8},
-        ],
         "powerBiAssets": power_bi_assets,
     }
 
