@@ -175,6 +175,34 @@ export interface TopAtRiskPart {
   readonly impactUsd: number;
 }
 
+export interface ShortageBySeverityRow {
+  readonly shortageId: string;
+  readonly partNumber: string;
+  readonly description: string;
+  readonly plant: string;
+  readonly supplier: string;
+  readonly supplierCode: string;
+  readonly severity: string; // Critical | High | Medium | Low
+  readonly severityBand: string; // BRICKRED | RED | ORANGE | YELLOW | GREEN
+  readonly severityColor: string;
+  readonly severityWeight: number;
+  readonly slaHours: number;
+  readonly shortageQty: number;
+  readonly supplyQty: number;
+  readonly demandQty: number;
+  readonly gapQty: number;
+  readonly leadTimeDays: number;
+  readonly needDateIso: string;
+  readonly daysUntilNeeded: number;
+  readonly isOpen: boolean;
+  readonly doneCode: string;
+  readonly riskScore: number;
+  readonly recommendedPath: string;
+  readonly recommendationExplanation: string;
+  readonly recommendationSource: 'ml' | 'heuristic' | string;
+  readonly expectedImpactUsd: number;
+}
+
 export type SupplierRiskBand = 'healthy' | 'watch' | 'critical' | string;
 
 export interface SupplierHealthRow {
@@ -564,6 +592,10 @@ export class IntegrationDataService {
 
   async getTopAtRiskParts(): Promise<ReadonlyArray<TopAtRiskPart>> {
     return this.queryLakehouseTopic<TopAtRiskPart>('topAtRiskParts');
+  }
+
+  async getShortagesBySeverity(): Promise<ReadonlyArray<ShortageBySeverityRow>> {
+    return this.queryLakehouseTopic<ShortageBySeverityRow>('shortagesBySeverity');
   }
 
   async getSupplierHealth(): Promise<ReadonlyArray<SupplierHealthRow>> {

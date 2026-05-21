@@ -3,6 +3,12 @@
 /out-tsc
 /.angular
 
+# Local deploy staging/packaging output (created by 04/05 workflows when run locally)
+/ui-dist
+/api-dist
+/ui-stage
+/api-stage
+
 # Node modules
 /node_modules
 

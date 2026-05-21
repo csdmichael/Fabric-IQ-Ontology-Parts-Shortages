@@ -719,6 +719,7 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
         "shortagesByPlant": lambda: onelake_queries.get_shortages_by_plant(),
         "shortageTrend": lambda: onelake_queries.get_shortage_trend(),
         "topAtRiskParts": lambda: onelake_queries.get_top_at_risk_parts(limit=20),
+        "shortagesBySeverity": lambda: onelake_queries.get_shortages_by_severity(limit=500),
         "supplierHealth": lambda: onelake_queries.get_supplier_health(),
         "pipelineHealth": lambda: onelake_queries.get_pipeline_health(),
         "predictionsInsights": lambda: onelake_queries.get_predictions_insights(

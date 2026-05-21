@@ -1,0 +1,258 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Shortages · Drill-through report</p>
+          <h1>Shortages by Severity</h1>
+          <p>
+            Every open shortage ranked by severity band, with the ML-recommended clearing path
+            and expected USD impact. Select any row to inspect the full recommendation context.
+          </p>
+          <div class="persona-card">
+            <div class="persona-row">
+              <span class="persona-label">For:</span>
+              <span class="persona-chip">Factory Support</span>
+              <span class="persona-chip">SBM / Procurement</span>
+              <span class="persona-chip">Supply Chain Leaders</span>
+              <span class="mvp-chip">MVP · Severity-driven triage with drill-through</span>
+            </div>
+            <p class="persona-use" [class.expanded]="descExpanded">
+              Replaces the colour-coded MAST spreadsheet that drives the daily HTL triage. Every
+              shortage is grouped by severity band (BRICKRED → GREEN), enriched with the ML
+              recommendation path and expected dollar impact, and clickable to a recommendation
+              detail panel that explains <em>why</em> the path was chosen and what action to take.
+            </p>
+            <button class="desc-toggle" (click)="descExpanded = !descExpanded">
+              {{ descExpanded ? 'Show less' : 'Show more' }}
+            </button>
+          </div>
+          <p class="cross-links">
+            <a routerLink="/shortages-cockpit">Cockpit overview</a>
+            <a routerLink="/shortages-top-at-risk">Top at-risk parts</a>
+            <a routerLink="/shortages-action-queue">AI Action Queue</a>
+            <a routerLink="/shortages-by-plant">By plant</a>
+          </p>
+          <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (loadError) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card color="danger">
+            <ion-card-content>{{ loadError }}</ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <section class="kpi-strip">
+          <article class="kpi-card bad">
+            <p class="kpi-label">Critical</p>
+            <p class="kpi-value">{{ countFor('Critical') }}</p>
+            <p class="kpi-meta-text">RED / BRICKRED · SLA ≤ 4h</p>
+          </article>
+          <article class="kpi-card warn">
+            <p class="kpi-label">High</p>
+            <p class="kpi-value">{{ countFor('High') }}</p>
+            <p class="kpi-meta-text">ORANGE · SLA ≤ 24h</p>
+          </article>
+          <article class="kpi-card">
+            <p class="kpi-label">Medium</p>
+            <p class="kpi-value">{{ countFor('Medium') }}</p>
+            <p class="kpi-meta-text">YELLOW · SLA ≤ 72h</p>
+          </article>
+          <article class="kpi-card good">
+            <p class="kpi-label">Low</p>
+            <p class="kpi-value">{{ countFor('Low') }}</p>
+            <p class="kpi-meta-text">GREEN · monitor only</p>
+          </article>
+          <article class="kpi-card bad">
+            <p class="kpi-label">Total revenue at risk</p>
+            <p class="kpi-value">{{ currency(totalImpactUsd) }}</p>
+            <p class="kpi-meta-text">{{ openCount }} open · {{ totalCount }} total</p>
+          </article>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" sizeXl="4">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Severity mix</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="chart-wrap small">
+              <canvas #severityChartCanvas></canvas>
+            </div>
+            <div class="severity-legend">
+              @for (bucket of severityBuckets; track bucket.severity) {
+                <div class="severity-legend__row">
+                  <span class="severity-swatch" [style.background-color]="bucket.color"></span>
+                  <span class="severity-legend__name">{{ bucket.severity }}</span>
+                  <span class="severity-legend__count">{{ bucket.count }}</span>
+                  <span class="severity-legend__impact">{{ currency(bucket.impactUsd) }}</span>
+                </div>
+              }
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" sizeXl="8">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Recommendation detail</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @if (selectedShortage; as row) {
+              <div class="detail-panel">
+                <header class="detail-panel__header">
+                  <div>
+                    <p class="detail-panel__eyebrow">{{ row.shortageId }} · {{ row.plant }}</p>
+                    <h2 class="detail-panel__title">{{ row.partNumber }} — {{ row.description }}</h2>
+                    <p class="detail-panel__supplier">Supplier: <strong>{{ row.supplier }}</strong> ({{ row.supplierCode }})</p>
+                  </div>
+                  <div class="detail-panel__chips">
+                    <ion-badge [color]="severityTone(row.severity)">{{ row.severity }} · {{ row.severityBand }}</ion-badge>
+                    <ion-badge [color]="urgencyTone(row.daysUntilNeeded)">{{ urgencyLabel(row.daysUntilNeeded) }}</ion-badge>
+                    <ion-chip class="src-chip" [class.src-chip--ml]="row.recommendationSource === 'ml'">
+                      {{ recommendationSourceLabel(row.recommendationSource) }}
+                    </ion-chip>
+                  </div>
+                </header>
+
+                <section class="detail-panel__path">
+                  <p class="detail-panel__path-label">Recommended path</p>
+                  <p class="detail-panel__path-value">{{ row.recommendedPath }}</p>
+                  <p class="detail-panel__explanation">{{ row.recommendationExplanation }}</p>
+                </section>
+
+                <section class="detail-panel__metrics">
+                  <div class="metric">
+                    <p class="metric__label">Expected impact</p>
+                    <p class="metric__value bad">{{ currency(row.expectedImpactUsd) }}</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Risk score</p>
+                    <p class="metric__value">{{ percent(row.riskScore) }}</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Shortage qty</p>
+                    <p class="metric__value">{{ row.shortageQty }}</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Demand qty</p>
+                    <p class="metric__value">{{ row.demandQty }}</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Lead time</p>
+                    <p class="metric__value">{{ row.leadTimeDays }}d</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Need date</p>
+                    <p class="metric__value">{{ row.needDateIso || '—' }}</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">SLA</p>
+                    <p class="metric__value">{{ row.slaHours }}h</p>
+                  </div>
+                  <div class="metric">
+                    <p class="metric__label">Status</p>
+                    <p class="metric__value">{{ row.isOpen ? 'Open' : 'Closed (' + row.doneCode + ')' }}</p>
+                  </div>
+                </section>
+              </div>
+            } @else {
+              <p class="empty">Select a shortage from the table below to see the recommendation detail.</p>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Shortage list</ion-card-title>
+            <div class="severity-filter">
+              <button
+                class="severity-filter__btn"
+                [class.is-active]="severityFilter === 'all'"
+                (click)="setSeverityFilter('all')">
+                All ({{ totalCount }})
+              </button>
+              @for (bucket of severityBuckets; track bucket.severity) {
+                <button
+                  class="severity-filter__btn"
+                  [class.is-active]="severityFilter === bucket.severity"
+                  [style.--swatch]="bucket.color"
+                  (click)="setSeverityFilter($any(bucket.severity))">
+                  <span class="severity-filter__swatch"></span>
+                  {{ bucket.severity }} ({{ bucket.count }})
+                </button>
+              }
+            </div>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="table-scroll">
+              <table class="parts-table shortages-table">
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Shortage</th>
+                    <th>Plant</th>
+                    <th>Supplier</th>
+                    <th>Qty (short / demand)</th>
+                    <th>Need</th>
+                    <th>Recommended path</th>
+                    <th>Impact</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of filteredShortages; track trackByShortage($index, row)) {
+                    <tr
+                      class="row-clickable"
+                      [class.row-selected]="isSelected(row)"
+                      (click)="selectShortage(row)">
+                      <td>
+                        <span class="severity-pill" [style.background-color]="row.severityColor">
+                          {{ row.severity }}
+                        </span>
+                      </td>
+                      <td>
+                        <p class="part-name">{{ row.partNumber }}</p>
+                        <p class="part-desc">{{ row.description }}</p>
+                        <p class="shortage-id">{{ row.shortageId }}</p>
+                      </td>
+                      <td>{{ row.plant }}</td>
+                      <td>{{ row.supplier }}</td>
+                      <td class="num">{{ row.shortageQty }} / {{ row.demandQty }}</td>
+                      <td>
+                        <p>{{ row.needDateIso || '—' }}</p>
+                        <ion-badge [color]="urgencyTone(row.daysUntilNeeded)">
+                          {{ urgencyLabel(row.daysUntilNeeded) }}
+                        </ion-badge>
+                      </td>
+                      <td>{{ row.recommendedPath }}</td>
+                      <td class="num">{{ currency(row.expectedImpactUsd) }}</td>
+                    </tr>
+                  }
+                  @if (filteredShortages.length === 0 && !loadError) {
+                    <tr><td colspan="8">No shortages match the current filter.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

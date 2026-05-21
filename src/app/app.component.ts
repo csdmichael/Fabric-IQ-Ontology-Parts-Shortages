@@ -133,6 +133,7 @@ export class AppComponent {
       items: [
         { label: 'Shortages Cockpit (overview)', path: '/shortages-cockpit', icon: 'pulse-outline' },
         { label: 'Top At-Risk Parts', path: '/shortages-top-at-risk', icon: 'warning-outline' },
+        { label: 'Shortages by Severity', path: '/shortages-by-severity', icon: 'layers-outline' },
         { label: 'AI Action Queue', path: '/shortages-action-queue', icon: 'flash-outline' },
         { label: 'Shortages by Plant', path: '/shortages-by-plant', icon: 'business-outline' },
         { label: 'Supplier Health', path: '/shortages-supplier-health', icon: 'people-outline' }

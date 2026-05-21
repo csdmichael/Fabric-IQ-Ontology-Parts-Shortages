@@ -7,6 +7,7 @@ type PageKey =
   | 'home'
   | 'shortages-cockpit'
   | 'shortages-top-at-risk'
+  | 'shortages-by-severity'
   | 'shortages-action-queue'
   | 'shortages-by-plant'
   | 'shortages-supplier-health'
@@ -37,6 +38,8 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
     import('./pages/shortages-cockpit/shortages-cockpit.page').then((module) => module.ShortagesCockpitPage),
   'shortages-top-at-risk': () =>
     import('./pages/shortages-top-at-risk/shortages-top-at-risk.page').then((module) => module.ShortagesTopAtRiskPage),
+  'shortages-by-severity': () =>
+    import('./pages/shortages-by-severity/shortages-by-severity.page').then((module) => module.ShortagesBySeverityPage),
   'shortages-action-queue': () =>
     import('./pages/shortages-action-queue/shortages-action-queue.page').then((module) => module.ShortagesActionQueuePage),
   'shortages-by-plant': () =>
@@ -119,6 +122,7 @@ export const routes: Routes = [
   },
   createRoute('shortages-cockpit', 'shortages-cockpit', 'business'),
   createRoute('shortages-top-at-risk', 'shortages-top-at-risk', 'business'),
+  createRoute('shortages-by-severity', 'shortages-by-severity', 'business'),
   createRoute('shortages-action-queue', 'shortages-action-queue', 'business'),
   createRoute('shortages-by-plant', 'shortages-by-plant', 'business'),
   createRoute('shortages-supplier-health', 'shortages-supplier-health', 'business'),

@@ -607,6 +607,163 @@ def get_shortage_kpis() -> list[dict[str, Any]]:
     ]
 
 
+# ---------------------------------------------------------------------------
+# Per-shortage drill-through list (Shortages by Severity report)
+# ---------------------------------------------------------------------------
+
+# Human-readable explanations for each clearing path. Surfaced in the
+# drill-through detail panel so an operator can understand *why* the path
+# was recommended and what action to take next.
+PATH_EXPLANATION: dict[str, str] = {
+    "RED": (
+        "Critical severity (RED). Demand cannot be met from current supply within SLA. "
+        "Expedite an alternate source — engage SBM to pull from a qualified dual-source "
+        "supplier, or accelerate the next-best-supplier shipment via air freight."
+    ),
+    "BRICKRED": (
+        "Highest severity (BRICKRED). Production line stoppage imminent. "
+        "Immediately expedite from an alternate source AND escalate to executive supply chain "
+        "for cross-tier intervention."
+    ),
+    "ORANGE": (
+        "High severity (ORANGE). Open POs may be pull-in candidates, or regional buffer stock "
+        "can cover the gap. Engage SCSP / Procurement to negotiate pull-in dates and verify "
+        "buffer stock availability across plants."
+    ),
+    "YELLOW": (
+        "Medium severity (YELLOW). Production schedule can absorb a small slip — re-sequence "
+        "the production order (PPO) or issue a Production Plan Override. Engage MFG / PMO."
+    ),
+    "GREEN": (
+        "Low severity (GREEN). No immediate action required. Monitor sub-tier issue resolution "
+        "and watch for demand-side changes; PMO may reprioritize the part mix."
+    ),
+}
+
+
+def _path_explanation(ztype: Any) -> str:
+    key = str(ztype or "").strip().upper() or "YELLOW"
+    return PATH_EXPLANATION.get(key, PATH_EXPLANATION["YELLOW"])
+
+
+def _days_between_yyyymmdd(value: Any) -> int:
+    """Return integer days from today (UTC) to a yyyymmdd / ISO date value.
+
+    Positive when the date is in the future, negative when overdue, 0 if
+    the value can't be parsed.
+    """
+    dt = _parse_yyyymmdd(value)
+    if dt is None:
+        return 0
+    today = datetime.now(UTC).date()
+    return (dt.date() - today).days
+
+
+def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
+    """Return every open shortage joined with its ML recommendation.
+
+    Drives the Shortages-by-Severity drill-through report. Each row has both
+    the operational facts (part, plant, supplier, qty gap, need date) and
+    the ML-derived recommendation (path, expected USD impact, risk score)
+    when available. When the ML output table has no row for a shortage we
+    fall back to a deterministic, ztype-based path so the operator still
+    sees a defensible next action.
+
+    Ordering: severity weight (most severe first) → days-until-need (most
+    urgent first) → impact (largest first). This matches the daily HTL
+    triage workflow described in the customer's MVP scope.
+    """
+    client = get_client()
+    safe_limit = max(1, min(2000, int(limit)))
+    sql = """
+        SELECT TOP (?)
+            s.zshortno     AS shortage_id,
+            s.matnr        AS part_number,
+            s.maktx        AS description,
+            s.werks        AS plant,
+            s.lifnr        AS supplier_code,
+            s.name1        AS supplier,
+            UPPER(ISNULL(s.ztype, ''))   AS ztype,
+            ISNULL(s.shrt_qty, 0)        AS shortage_qty,
+            ISNULL(s.sup_qty, 0)         AS supply_qty,
+            ISNULL(s.menge, 0)           AS demand_qty,
+            ISNULL(s.gap, 0)             AS gap_qty,
+            ISNULL(s.plifz, 0)           AS lead_time_days,
+            s.eindt                       AS need_date,
+            ISNULL(s.zdone_cd, '')       AS done_code,
+            i.risk_score                  AS risk_score,
+            i.recommended_path            AS ml_recommended_path,
+            i.expected_impact_usd         AS ml_expected_impact_usd
+        FROM dbo.zspm_shortages AS s
+        LEFT JOIN dbo.pred_shortage_insights AS i
+            ON i.shortage_id = s.zshortno
+        ORDER BY
+            CASE UPPER(ISNULL(s.ztype, ''))
+                WHEN 'BRICKRED' THEN 0
+                WHEN 'RED'      THEN 1
+                WHEN 'ORANGE'   THEN 2
+                WHEN 'YELLOW'   THEN 3
+                WHEN 'GREEN'    THEN 4
+                ELSE 5
+            END,
+            s.eindt,
+            ISNULL(s.shrt_qty, 0) DESC
+    """
+    rows = client.query(sql, params=[safe_limit], ttl=60)
+
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        ztype = str(r.get("ztype") or "").strip().upper()
+        rec = _severity_record(ztype)
+        ml_path = str(r.get("ml_recommended_path") or "").strip()
+        heuristic_path = _recommended_path(ztype)
+        recommended_path = ml_path if ml_path else heuristic_path
+        recommendation_source = "ml" if ml_path else "heuristic"
+        shortage_qty = _to_float(r.get("shortage_qty", 0))
+        gap_qty = _to_float(r.get("gap_qty", 0))
+        ml_impact = r.get("ml_expected_impact_usd")
+        if ml_impact is not None:
+            expected_impact_usd = round(_to_float(ml_impact), 2)
+        else:
+            expected_impact_usd = round(max(shortage_qty, gap_qty) * UNIT_COST_USD, 2)
+        risk_score = r.get("risk_score")
+        risk_score_value = round(_to_float(risk_score), 3) if risk_score is not None else round(rec["weight"], 3)
+        need_dt = _parse_yyyymmdd(r.get("need_date"))
+        days_until_need = _days_between_yyyymmdd(r.get("need_date"))
+        status_code = str(r.get("done_code") or "").strip()
+        is_open = status_code == ""
+        out.append(
+            {
+                "shortageId": str(r.get("shortage_id") or ""),
+                "partNumber": str(r.get("part_number") or ""),
+                "description": str(r.get("description") or ""),
+                "plant": str(r.get("plant") or ""),
+                "supplier": str(r.get("supplier") or "").strip() or "(unknown supplier)",
+                "supplierCode": str(r.get("supplier_code") or ""),
+                "severity": rec["severity"],
+                "severityBand": ztype or "YELLOW",
+                "severityColor": rec["color"],
+                "severityWeight": round(rec["weight"], 2),
+                "slaHours": int(rec["slaHours"]),
+                "shortageQty": round(shortage_qty, 2),
+                "supplyQty": round(_to_float(r.get("supply_qty", 0)), 2),
+                "demandQty": round(_to_float(r.get("demand_qty", 0)), 2),
+                "gapQty": round(gap_qty, 2),
+                "leadTimeDays": _to_int(r.get("lead_time_days", 0)),
+                "needDateIso": need_dt.date().isoformat() if need_dt else "",
+                "daysUntilNeeded": int(days_until_need),
+                "isOpen": is_open,
+                "doneCode": status_code,
+                "riskScore": risk_score_value,
+                "recommendedPath": recommended_path,
+                "recommendationExplanation": _path_explanation(ztype),
+                "recommendationSource": recommendation_source,
+                "expectedImpactUsd": expected_impact_usd,
+            }
+        )
+    return out
+
+
 def get_shortage_severity() -> list[dict[str, Any]]:
     client = get_client()
     rows = client.query(
