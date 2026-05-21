@@ -615,13 +615,34 @@ function Try-Ensure-NotebookItemFromIpynb {
         [Parameter(Mandatory = $true)][string]$NotebookName,
         [Parameter(Mandatory = $true)][string]$NotebookPath,
         [Parameter(Mandatory = $true)][string]$Token,
-        [bool]$DryRun
+        [bool]$DryRun,
+        [bool]$UpdateIfExists = $true
     )
 
     try {
+        $notebookPy = Convert-IpynbToFabricNotebookPy -NotebookPath $NotebookPath
+        $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($notebookPy))
+        $parts = @(
+            @{
+                path = "notebook-content.py"
+                payload = $payload
+                payloadType = "InlineBase64"
+            }
+        )
+
         $existing = Get-FabricItemByName -WorkspaceId $WorkspaceId -DisplayName $NotebookName -Type "Notebook" -Token $Token
         if ($null -ne $existing) {
-            Write-Host "Exists: Notebook '$NotebookName' (id: $($existing.id))" -ForegroundColor Green
+            if (-not $UpdateIfExists) {
+                Write-Host "Exists: Notebook '$NotebookName' (id: $($existing.id))" -ForegroundColor Green
+                return $true
+            }
+
+            if ($DryRun) {
+                Write-Host "[WhatIf] Would update Notebook '$NotebookName' (id: $($existing.id)) from $NotebookPath" -ForegroundColor Yellow
+                return $true
+            }
+
+            Update-FabricItemDefinitionParts -WorkspaceId $WorkspaceId -ItemId $existing.id -Token $Token -DefinitionParts $parts -DisplayContext "Notebook '$NotebookName'"
             return $true
         }
 
@@ -630,20 +651,11 @@ function Try-Ensure-NotebookItemFromIpynb {
             return $true
         }
 
-        $notebookPy = Convert-IpynbToFabricNotebookPy -NotebookPath $NotebookPath
-        $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($notebookPy))
-
         $body = @{
             displayName = $NotebookName
             type = "Notebook"
             definition = @{
-                parts = @(
-                    @{
-                        path = "notebook-content.py"
-                        payload = $payload
-                        payloadType = "InlineBase64"
-                    }
-                )
+                parts = $parts
             }
         }
 
@@ -1270,20 +1282,13 @@ if ($runtime.training -and ($runtime.training.PSObject.Properties.Name -contains
 }
 
 $generatedObjectsDir = Join-Path $artifactRoot "output/objects"
-$ontologySourcePath = Join-Path $artifactRoot "ontology/fabric_iq_ontology.ttl"
-$ontologyTriplesCsvPath = Join-Path $generatedObjectsDir "ontology_triples.csv"
 
-Write-Host "Materializing ontology triples table artifact..." -ForegroundColor Cyan
-if ($dryRun) {
-    Write-Host "[WhatIf] Would run: python scripts/parse_ontology_to_table.py --ontology $ontologySourcePath --output $ontologyTriplesCsvPath --name fabric_iq_ontology" -ForegroundColor Yellow
-} else {
-    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-        throw "Python is required to parse ontology to table CSV. Ensure Python 3 is available in PATH."
-    }
-
-    & python "scripts/parse_ontology_to_table.py" --ontology $ontologySourcePath --output $ontologyTriplesCsvPath --name "fabric_iq_ontology"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Ontology parse-to-table step failed with exit code $LASTEXITCODE"
+Write-Host "Skipping ontology triples materialization (strict customer CSV table scope)." -ForegroundColor Yellow
+if (-not $dryRun) {
+    $ontologyTriplesCsvPath = Join-Path $generatedObjectsDir "ontology_triples.csv"
+    if (Test-Path -Path $ontologyTriplesCsvPath) {
+        Remove-Item -Path $ontologyTriplesCsvPath -Force
+        Write-Host "Removed generated ontology_triples.csv from deployment objects." -ForegroundColor Yellow
     }
 }
 
@@ -1320,7 +1325,7 @@ $semanticFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "semantic-m
 $sqlFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "sql")
 $reportFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "reports")
 $dashboardFiles = Get-FilesRecursively -Path (Join-Path $artifactRoot "dashboards")
-$objectFiles = Get-FilesRecursively -Path $generatedObjectsDir
+$objectFiles = @(Get-FilesRecursively -Path $generatedObjectsDir | Where-Object { $_.Name -ne "ontology_triples.csv" })
 
 $oneLakeUploadFiles += $ontologyFiles
 $oneLakeUploadFiles += $semanticFiles
@@ -1340,39 +1345,7 @@ foreach ($file in $oneLakeUploadFiles) {
     Publish-OneLakeFile -WorkspaceId $target.workspaceId -LakehouseId $lakehouseId -RelativeDestinationPath $destination -SourcePath $file.FullName -Token $storageToken -DryRun $dryRun
 }
 
-# Register ontology triples CSV as a Lakehouse Delta table so it is visible in the workspace Lakehouse explorer.
-Write-Host "Registering ontology Lakehouse table (ontology.ontology_triples)..." -ForegroundColor Cyan
-$ontologySchemaName = "ontology"
-$ontologyTableName = "ontology_triples"
-$ontologyRelativePath = "Files/deployment/output/objects/ontology_triples.csv"
-$ontologyLoadUrl = "https://api.fabric.microsoft.com/v1/workspaces/$workspaceId/lakehouses/$lakehouseId/tables/$([Uri]::EscapeDataString($ontologyTableName))/load?schema=$([Uri]::EscapeDataString($ontologySchemaName))"
-$ontologyLoadBody = @{
-    relativePath = $ontologyRelativePath
-    pathType = "File"
-    mode = "Overwrite"
-    recursive = $false
-    formatOptions = @{
-        format = "Csv"
-        header = $true
-        delimiter = ","
-    }
-}
-
-if ($dryRun) {
-    Write-Host "[WhatIf] Would POST Lakehouse Load Table API: $ontologyLoadUrl with relativePath=$ontologyRelativePath" -ForegroundColor Yellow
-} else {
-    try {
-        $ontologyLoadResponse = Invoke-PowerBiApiRaw -Method "POST" -Url $ontologyLoadUrl -Token $token -Body $ontologyLoadBody
-        $ontologyOperationUrl = Resolve-FabricOperationUrl -Response $ontologyLoadResponse -WorkspaceId $workspaceId
-        if (-not [string]::IsNullOrWhiteSpace([string]$ontologyOperationUrl)) {
-            Wait-FabricOperation -OperationUrl $ontologyOperationUrl -Token $token -TimeoutSeconds 600 | Out-Null
-        }
-        Write-Host "Ontology Lakehouse table registered: $ontologySchemaName.$ontologyTableName" -ForegroundColor Green
-    } catch {
-        Write-Warning "Ontology Lakehouse table registration failed: $($_.Exception.Message)"
-        $artifactItemDeploymentWarnings += "Ontology Lakehouse table '$ontologySchemaName.$ontologyTableName' was not registered. Ontology CSV is still published to OneLake at $ontologyRelativePath."
-    }
-}
+Write-Host "Skipping ontology Lakehouse table registration (strict customer CSV table scope)." -ForegroundColor Yellow
 
 if ($mockDataEnabled -and -not $dryRun) {
     $minimumDataFile = Join-Path $generatedObjectsDir "ecc.zspm_shortages.csv"
@@ -1453,25 +1426,46 @@ if ($dryRun) {
     }
 }
 
-# Deploy/overwrite the Fabric Ontology item (preview) with business entities + relationships.
-Write-Host "Deploying Fabric Ontology item (on_part_shortages) entities and relationships..." -ForegroundColor Cyan
-$ontologyEntitiesDir = Join-Path (Resolve-Path "fabric/ontology").Path "entities"
-if (-not (Test-Path -Path $ontologyEntitiesDir)) {
-    Write-Warning "Ontology entities source dir not found: $ontologyEntitiesDir. Skipping ontology item deployment."
-} else {
-    if ($dryRun) {
-        Write-Host "[WhatIf] Would run: python scripts/deploy_fabric_ontology.py --workspace $($target.workspaceId) --lakehouse $lakehouseId --source $ontologyEntitiesDir --dry-run" -ForegroundColor Yellow
+# Deploy the native Fabric Ontology item (preview) so the on_part_shortages graph is registered alongside
+# the lakehouse, warehouse, semantic model, and reports. The Python script is idempotent: it discovers the
+# item by display name and either creates or overwrites its definition with the curated entities under
+# fabric/ontology/entities/.
+$ontologyScript = Join-Path (Resolve-Path ".").Path "scripts/deploy_fabric_ontology.py"
+if (Test-Path -Path $ontologyScript) {
+    Write-Host "Deploying Fabric Ontology item (on_part_shortages)..." -ForegroundColor Cyan
+    $pythonExe = $null
+    $venvPython = Join-Path (Resolve-Path ".").Path ".venv\Scripts\python.exe"
+    if (Test-Path -Path $venvPython) { $pythonExe = $venvPython }
+    if ($null -eq $pythonExe) {
+        $pyCmd = Get-Command -Name "python" -ErrorAction SilentlyContinue
+        if ($null -ne $pyCmd) { $pythonExe = $pyCmd.Source }
+    }
+    if ($null -eq $pythonExe) {
+        Write-Warning "Python executable not found; skipping Fabric Ontology item deployment."
     } else {
-        if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-            throw "Python is required to deploy the Fabric Ontology item. Ensure Python 3 is available in PATH."
-        }
-        $env:FABRIC_WORKSPACE_ID = $target.workspaceId
-        $env:FABRIC_LAKEHOUSE_ID = $lakehouseId
-        & python "scripts/deploy_fabric_ontology.py" --source $ontologyEntitiesDir
-        if ($LASTEXITCODE -ne 0) {
-            throw "Fabric Ontology item deployment failed with exit code $LASTEXITCODE"
+        $fabricApiToken = az account get-access-token --resource "https://api.fabric.microsoft.com" --query accessToken -o tsv
+        if ([string]::IsNullOrWhiteSpace($fabricApiToken)) {
+            Write-Warning "Unable to acquire Fabric API token; skipping Fabric Ontology item deployment."
+        } else {
+            $env:FABRIC_ACCESS_TOKEN = $fabricApiToken
+            $env:FABRIC_WORKSPACE_ID = $target.workspaceId
+            $lakehouseLookup = Get-FabricItemByName -WorkspaceId $target.workspaceId -DisplayName $runtime.workspace.lakehouse -Type "Lakehouse" -Token $token
+            if ($null -ne $lakehouseLookup) {
+                $env:FABRIC_LAKEHOUSE_ID = [string]$lakehouseLookup.id
+            }
+            try {
+                & $pythonExe $ontologyScript --workspace $target.workspaceId --lakehouse $env:FABRIC_LAKEHOUSE_ID
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warning "Fabric Ontology item deployment exited with code $LASTEXITCODE."
+                }
+            }
+            finally {
+                Remove-Item Env:FABRIC_ACCESS_TOKEN -ErrorAction SilentlyContinue
+            }
         }
     }
+} else {
+    Write-Warning "scripts/deploy_fabric_ontology.py not found; skipping Fabric Ontology item deployment."
 }
 
 Write-Host "Fabric deployment complete: core items plus OneLake artifact/data publication succeeded." -ForegroundColor Green

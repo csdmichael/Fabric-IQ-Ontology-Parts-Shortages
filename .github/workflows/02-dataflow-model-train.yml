@@ -91,18 +91,6 @@ jobs:
           echo "Using ML-ready shortages CSV: $ML_CSV"
           cp "$ML_CSV" "$STAGED/ecc.zspm_shortages.csv"
 
-          # Copy feedback CSV if it exists alongside the ML shortages CSV
-          ML_DIR="$(dirname "$ML_CSV")"
-          if [ -f "$ML_DIR/ecc.zspm_shortages_feedback.csv" ]; then
-            cp "$ML_DIR/ecc.zspm_shortages_feedback.csv" "$STAGED/"
-          fi
-
-          # Generate synthetic feedback CSV from the ML shortages CSV if still missing
-          if [ ! -f "$STAGED/ecc.zspm_shortages_feedback.csv" ]; then
-            echo "Generating synthetic feedback CSV from shortages data..."
-            python scripts/generate_feedback_csv.py "$STAGED"
-          fi
-
           echo "Staged files: $(ls -1 $STAGED)"
 
       - name: Train models when OneLake extract is available
@@ -110,8 +98,8 @@ jobs:
         run: |
           INPUT_DIR="fabric/output/onelake_extract"
           OUTPUT_DIR="${{ steps.paths.outputs.output_dir }}"
-          if [ -f "$INPUT_DIR/ecc.zspm_shortages.csv" ] && [ -f "$INPUT_DIR/ecc.zspm_shortages_feedback.csv" ]; then
-            python fabric/notebooks/train_shortage_model.py --input-dir "$INPUT_DIR" --output-dir "$OUTPUT_DIR" --target-accuracy 0.95 --min-feedback-rows 500
+          if [ -f "$INPUT_DIR/ecc.zspm_shortages.csv" ]; then
+            python fabric/notebooks/train_shortage_model.py --input-dir "$INPUT_DIR" --output-dir "$OUTPUT_DIR" --target-accuracy 0.95
           else
             echo "OneLake extract not found in $INPUT_DIR. Skipping training run."
           fi
@@ -122,8 +110,8 @@ jobs:
           set -euo pipefail
           INPUT_DIR="fabric/output/onelake_extract"
 
-          if [ ! -f "$INPUT_DIR/ecc.zspm_shortages.csv" ] || [ ! -f "$INPUT_DIR/ecc.zspm_shortages_feedback.csv" ]; then
-            echo "Required ML notebook input files are missing in $INPUT_DIR. Skipping notebook execution."
+          if [ ! -f "$INPUT_DIR/ecc.zspm_shortages.csv" ]; then
+            echo "Required shortages input file is missing in $INPUT_DIR. Skipping notebook execution."
             exit 0
           fi
 

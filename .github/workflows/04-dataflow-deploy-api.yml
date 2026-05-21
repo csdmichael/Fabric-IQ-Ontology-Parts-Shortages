@@ -127,11 +127,26 @@ jobs:
           cp api/requirements.txt   api-stage/requirements.txt
           [ -f api/README.md ] && cp api/README.md api-stage/README.md || true
 
+          # Custom startup script: installs Microsoft ODBC Driver 18 on cold start
+          # (needed by pyodbc for the Fabric Lakehouse SQL endpoint) then execs gunicorn.
+          if [ -f api/startup.sh ]; then
+            cp api/startup.sh api-stage/startup.sh
+            chmod +x api-stage/startup.sh
+          fi
+
           # Always ship the canonical OneLake table description catalog (small JSON, single
           # source of truth shared by the API endpoint and the UI page).
           if [ -f fabric/config/onelake-table-descriptions.json ]; then
             mkdir -p api-stage/fabric/config
             cp fabric/config/onelake-table-descriptions.json api-stage/fabric/config/onelake-table-descriptions.json
+          fi
+
+          # Always ship the deployment target metadata so api/onelake_sql.py can
+          # discover the Fabric Lakehouse SQL endpoint at runtime without needing
+          # env vars to be wired up.
+          if [ -f fabric/config/deployment.target.json ]; then
+            mkdir -p api-stage/fabric/config
+            cp fabric/config/deployment.target.json api-stage/fabric/config/deployment.target.json
           fi
 
           # Always ship the canonical Entra/OTP runtime auth config so /auth/meta returns
@@ -235,11 +250,14 @@ jobs:
           az webapp show --name "$APP_NAME" --resource-group "$RG_NAME" --query id -o tsv >/dev/null
 
           # Ensure Linux Python runtime is correct so Oryx picks 3.12 (auto-detection can pick the wrong version).
+          # Startup file points to our wrapper script, which installs Microsoft ODBC
+          # Driver 18 before launching gunicorn so pyodbc can connect to the Fabric
+          # Lakehouse SQL endpoint.
           az webapp config set \
             --name "$APP_NAME" \
             --resource-group "$RG_NAME" \
             --linux-fx-version "PYTHON|3.12" \
-            --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 main:app -k uvicorn.workers.UvicornWorker" >/dev/null
+            --startup-file "bash /home/site/wwwroot/startup.sh" >/dev/null
 
           # Only update app settings if they differ to avoid an extra worker restart that races with Kudu OneDeploy.
           desired_settings="SCM_DO_BUILD_DURING_DEPLOYMENT=true ENABLE_ORYX_BUILD=true WEBSITES_CONTAINER_START_TIME_LIMIT=1800 WEBSITES_PORT=8000"

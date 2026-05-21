@@ -14,12 +14,14 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from auth import AuthUser, get_current_user, router as auth_router
 from users_api import require_admin, router as users_router
 from users_store import maybe_seed_on_startup
+from onelake_sql import OneLakeUnavailable
+import onelake_queries
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -35,30 +37,22 @@ elif _HERE.parent.name == "api":
 else:
     ROOT = _HERE.parent
 PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
-SHORTAGES_FILE = ROOT / "src" / "assets" / "data" / "sample-shortages.json"
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 AGENT_FEEDBACK_STORE = ROOT / "api" / "data" / "agent-feedback-store.json"
 ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
 
-ONELAKE_OBJECTS_DIR_CANDIDATES: tuple[Path, ...] = (
-    ROOT / "fabric" / "output" / "objects",
-    ROOT / "output" / "objects",
+ONTOLOGY_SPEC_DIR_CANDIDATES: tuple[Path, ...] = (
+    ROOT / "fabric" / "ontology" / "entities",
 )
 
+ONTOLOGY_NAME = "on_part_shortages"
 
-def _resolve_onelake_objects_dir() -> Path:
-    for candidate in ONELAKE_OBJECTS_DIR_CANDIDATES:
+
+def _resolve_ontology_spec_dir() -> Path | None:
+    for candidate in ONTOLOGY_SPEC_DIR_CANDIDATES:
         if candidate.exists() and candidate.is_dir():
             return candidate
-    return ONELAKE_OBJECTS_DIR_CANDIDATES[0]
-
-
-def _resolve_ontology_triples_file() -> Path:
-    for candidate_dir in ONELAKE_OBJECTS_DIR_CANDIDATES:
-        candidate_file = candidate_dir / "ontology_triples.csv"
-        if candidate_file.exists() and candidate_file.is_file():
-            return candidate_file
-    return _resolve_onelake_objects_dir() / "ontology_triples.csv"
+    return None
 
 TABLE_DESCRIPTION_HINTS: dict[str, str] = {
     "ecc": "Operational SAP ECC transactional records used for shortages and execution telemetry.",
@@ -125,38 +119,30 @@ def _load_onelake_table_catalog() -> dict[str, dict[str, Any]]:
     _ONELAKE_TABLE_CATALOG_MTIME = current_mtime
     return catalog
 
-FALLBACK_ONELAKE_ROWS: dict[str, list[dict[str, str]]] = {
-    "ecc.zspm_shortages": [
-        {"zshortno": "SH-1001", "matnr": "MAT-AXL-4421", "lifnr": "SUP-17", "werks": "USFR", "shrt_qty": "120", "zneed_dt": "2026-05-12", "eindt": "2026-05-28", "ztype": "RED", "gap": "16"},
-        {"zshortno": "SH-1002", "matnr": "MAT-VLV-1098", "lifnr": "SUP-08", "werks": "MYJB", "shrt_qty": "80", "zneed_dt": "2026-05-10", "eindt": "2026-05-19", "ztype": "YELLOW", "gap": "9"},
-        {"zshortno": "SH-1003", "matnr": "MAT-PMP-6015", "lifnr": "SUP-22", "werks": "USOR", "shrt_qty": "240", "zneed_dt": "2026-05-08", "eindt": "2026-06-01", "ztype": "BRICKRED", "gap": "24"},
-    ],
-}
-
 FALLBACK_ONTOLOGY_ROWS: list[dict[str, str]] = [
     {
-        "triple_id": "triple-1001",
-        "subject": "material:MAT-AXL-4421",
-        "predicate": "rdf:type",
-        "object": "ontology:CriticalPart",
+        "triple_id": "triple-fallback-001",
+        "subject": "entity:ShortageEvent",
+        "predicate": "fiq:boundTo",
+        "object": "lakehouseTable:zspm_shortages",
         "object_type": "iri",
-        "ontology_name": "fabric_iq_ontology",
+        "ontology_name": ONTOLOGY_NAME,
     },
     {
-        "triple_id": "triple-1002",
-        "subject": "supplier:SUP-17",
-        "predicate": "ontology:providesPart",
-        "object": "material:MAT-AXL-4421",
+        "triple_id": "triple-fallback-002",
+        "subject": "entity:ShortageEvent",
+        "predicate": "fiq:forMaterial",
+        "object": "entity:MaterialPlant",
         "object_type": "iri",
-        "ontology_name": "fabric_iq_ontology",
+        "ontology_name": ONTOLOGY_NAME,
     },
     {
-        "triple_id": "triple-1003",
-        "subject": "plant:P100",
-        "predicate": "ontology:atRiskPart",
-        "object": "material:MAT-PMP-6015",
+        "triple_id": "triple-fallback-003",
+        "subject": "entity:ShortageEvent",
+        "predicate": "fiq:fromSupplier",
+        "object": "entity:Supplier",
         "object_type": "iri",
-        "ontology_name": "fabric_iq_ontology",
+        "ontology_name": ONTOLOGY_NAME,
     },
 ]
 
@@ -390,10 +376,6 @@ def _allowed_cors_origins() -> list[str]:
     return defaults
 
 
-def _table_name_for_path(path: Path) -> str:
-    return path.stem.strip().lower()
-
-
 def _table_namespace(table_name: str) -> str:
     if "." in table_name:
         return table_name.split(".", 1)[0].lower()
@@ -445,133 +427,96 @@ def _table_data_source(table_name: str) -> str:
     return "SILK Prod" if _table_category(normalized) == "input" else "Fabric IQ Pipeline"
 
 
-def _get_table_files() -> list[Path]:
-    objects_dir = _resolve_onelake_objects_dir()
-    if not objects_dir.exists():
+def _derive_ontology_triples_from_spec() -> list[dict[str, str]]:
+    """Project the curated entity/relationship JSON spec into RDF-style triples.
+
+    Each entity binds to a real OneLake table; each property maps to a real column;
+    each relationship is a verifiable join. The projection is deterministic and
+    matches what `python scripts/build_ontology_artifacts.py` writes to disk.
+    """
+    spec_dir = _resolve_ontology_spec_dir()
+    if spec_dir is None:
         return []
-    files = [path for path in objects_dir.glob("*.csv") if path.is_file()]
-    files.sort(key=lambda path: path.name.lower())
-    return files
 
+    rows: list[dict[str, str]] = []
+    counter = [0]
 
-def _fallback_table_names() -> list[str]:
-    names = set(FALLBACK_ONELAKE_ROWS.keys())
-    names.update(_load_onelake_table_catalog().keys())
-    return sorted(names)
+    def _emit(subject: str, predicate: str, obj: str, object_type: str) -> None:
+        counter[0] += 1
+        rows.append(
+            {
+                "triple_id": f"triple-{counter[0]:05d}",
+                "subject": subject,
+                "predicate": predicate,
+                "object": obj,
+                "object_type": object_type,
+                "ontology_name": ONTOLOGY_NAME,
+            }
+        )
 
+    entity_dir = spec_dir / "entities"
+    relationship_dir = spec_dir / "relationships"
 
-def _fallback_rows_for_table(table_name: str) -> list[dict[str, str]] | None:
-    return FALLBACK_ONELAKE_ROWS.get(table_name.strip().lower())
+    if entity_dir.is_dir():
+        for entity_file in sorted(entity_dir.glob("*.json")):
+            try:
+                payload = json.loads(entity_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            name = str(payload.get("name", "")).strip()
+            if not name:
+                continue
+            subject = f"entity:{name}"
+            _emit(subject, "rdf:type", "fiq:Entity", "iri")
+            binding = payload.get("dataBinding") or {}
+            source_table = str(binding.get("sourceTableName", "")).strip()
+            if source_table:
+                _emit(subject, "fiq:boundTo", f"lakehouseTable:{source_table}", "iri")
+            display = str(payload.get("displayNameProperty", "")).strip()
+            if display:
+                _emit(subject, "fiq:displayProperty", display, "literal")
+            for prop in payload.get("properties", []) or []:
+                if not isinstance(prop, dict):
+                    continue
+                prop_name = str(prop.get("name", "")).strip()
+                if not prop_name:
+                    continue
+                _emit(subject, "fiq:hasProperty", f"property:{name}.{prop_name}", "iri")
+                value_type = str(prop.get("valueType", "")).strip()
+                if value_type:
+                    _emit(f"property:{name}.{prop_name}", "fiq:valueType", value_type, "literal")
 
+    if relationship_dir.is_dir():
+        for rel_file in sorted(relationship_dir.glob("*.json")):
+            try:
+                payload = json.loads(rel_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            name = str(payload.get("name", "")).strip()
+            source = (payload.get("source") or {}).get("entity")
+            target = (payload.get("target") or {}).get("entity")
+            if not (name and source and target):
+                continue
+            subject = f"entity:{source}"
+            _emit(subject, f"fiq:{name}", f"entity:{target}", "iri")
 
-def _resolve_table_file(table_name: str) -> Path:
-    normalized = table_name.strip().lower()
-    if not normalized:
-        raise HTTPException(status_code=400, detail="tableName is required.")
-
-    for path in _get_table_files():
-        if _table_name_for_path(path) == normalized:
-            return path
-
-    raise HTTPException(status_code=404, detail=f"OneLake table CSV was not found for '{table_name}'.")
-
-
-def _read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        columns = [str(item) for item in (reader.fieldnames or []) if item is not None]
-        rows: list[dict[str, str]] = []
-        for row in reader:
-            normalized_row: dict[str, str] = {}
-            for key in columns:
-                value = row.get(key)
-                normalized_row[key] = "" if value is None else str(value)
-            rows.append(normalized_row)
-    return columns, rows
-
-
-def _count_csv_rows(path: Path) -> tuple[int, list[str]]:
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        columns = [str(item) for item in (reader.fieldnames or []) if item is not None]
-        count = sum(1 for _ in reader)
-    return count, columns
-
-
-def _append_or_replace_table(*, table_path: Path, upload_content: bytes, mode: str) -> dict[str, int]:
-    parsed_mode = mode.strip().lower()
-    if parsed_mode not in {"replace", "append"}:
-        raise HTTPException(status_code=400, detail="mode must be either 'replace' or 'append'.")
-
-    upload_text = upload_content.decode("utf-8-sig")
-    incoming_reader = csv.DictReader(io.StringIO(upload_text))
-    incoming_columns = [str(item) for item in (incoming_reader.fieldnames or []) if item is not None]
-    if not incoming_columns:
-        raise HTTPException(status_code=400, detail="Uploaded CSV must include a header row.")
-
-    incoming_rows: list[dict[str, str]] = []
-    for row in incoming_reader:
-        normalized_row: dict[str, str] = {}
-        for key in incoming_columns:
-            value = row.get(key)
-            normalized_row[key] = "" if value is None else str(value)
-        incoming_rows.append(normalized_row)
-
-    if parsed_mode == "replace":
-        existing_rows: list[dict[str, str]] = []
-        output_columns = incoming_columns
-    else:
-        output_columns, existing_rows = _read_csv_rows(table_path)
-        if output_columns != incoming_columns:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "CSV schema mismatch for append mode. "
-                    f"Expected columns: {output_columns}, uploaded columns: {incoming_columns}."
-                ),
-            )
-
-    existing_keys = {
-        tuple(existing_row.get(column, "") for column in output_columns)
-        for existing_row in existing_rows
-    }
-
-    inserted = 0
-    for incoming_row in incoming_rows:
-        row_key = tuple(incoming_row.get(column, "") for column in output_columns)
-        if row_key in existing_keys:
-            continue
-        existing_rows.append(incoming_row)
-        existing_keys.add(row_key)
-        inserted += 1
-
-    with table_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=output_columns)
-        writer.writeheader()
-        writer.writerows(existing_rows)
-
-    return {
-        "rowsInUpload": len(incoming_rows),
-        "rowsInserted": inserted,
-        "rowsIgnored": len(incoming_rows) - inserted,
-        "finalRowCount": len(existing_rows),
-    }
+    return rows
 
 
 def _read_ontology_triples() -> tuple[list[str], list[dict[str, str]]]:
-    ontology_file = _resolve_ontology_triples_file()
-    if not ontology_file.exists():
-        if FALLBACK_ONTOLOGY_ROWS:
-            columns = ["triple_id", "subject", "predicate", "object", "object_type", "ontology_name"]
-            return columns, FALLBACK_ONTOLOGY_ROWS
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                "Ontology triples artifact was not found. "
-                "Run deployment to generate fabric/output/objects/ontology_triples.csv."
-            ),
-        )
-    return _read_csv_rows(ontology_file)
+    columns = ["triple_id", "subject", "predicate", "object", "object_type", "ontology_name"]
+    rows = _derive_ontology_triples_from_spec()
+    if rows:
+        return columns, rows
+    if FALLBACK_ONTOLOGY_ROWS:
+        return columns, FALLBACK_ONTOLOGY_ROWS
+    raise HTTPException(
+        status_code=404,
+        detail=(
+            "Ontology spec was not found. "
+            "Run `python scripts/build_ontology_artifacts.py` to regenerate fabric/ontology/entities/."
+        ),
+    )
 
 
 class PromptRequest(BaseModel):
@@ -626,6 +571,10 @@ class AgentFeedbackEntry(BaseModel):
 
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
     "ecc.zspm_shortages",
+    "mlout.pred_shortage_risk",
+    "mlout.pred_action_recommendation",
+    "mlout.pred_demand_forecast",
+    "mlout.pred_shortage_insights",
 })
 
 
@@ -720,7 +669,10 @@ def get_prompts(_user: AuthUser = Depends(get_current_user)) -> list[dict[str, A
 
 @app.get("/shortages/signals")
 def get_shortage_signals(_user: AuthUser = Depends(get_current_user)) -> list[dict[str, Any]]:
-    return _safe_read_json(SHORTAGES_FILE, [])
+    try:
+        return onelake_queries.get_shortage_signals(limit=500)
+    except OneLakeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
 
 
 @app.post("/shortages/feedback")
@@ -757,8 +709,31 @@ def get_shortage_feedback(
 
 
 def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[str, Any]]:
-    shortage_signals = _safe_read_json(SHORTAGES_FILE, [])
     feedback_entries = _get_feedback_entries()
+
+    # Topics backed by live Fabric OneLake SQL — always query the lakehouse so
+    # the UI reflects the real customer dataset and never the stale CSV mocks.
+    sql_topics = {
+        "shortageKpi": lambda: onelake_queries.get_shortage_kpis(),
+        "shortageSeverity": lambda: onelake_queries.get_shortage_severity(),
+        "shortagesByPlant": lambda: onelake_queries.get_shortages_by_plant(),
+        "shortageTrend": lambda: onelake_queries.get_shortage_trend(),
+        "topAtRiskParts": lambda: onelake_queries.get_top_at_risk_parts(limit=20),
+        "supplierHealth": lambda: onelake_queries.get_supplier_health(),
+        "pipelineHealth": lambda: onelake_queries.get_pipeline_health(),
+        "predictionsInsights": lambda: onelake_queries.get_predictions_insights(
+            part_number=part_number, limit=100
+        ),
+        "mlPerformance": lambda: onelake_queries.get_ml_performance(),
+    }
+    if topic in sql_topics:
+        try:
+            return sql_topics[topic]()
+        except OneLakeUnavailable as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"OneLake SQL endpoint unavailable while resolving topic '{topic}': {exc}",
+            ) from exc
 
     if topic == "recentFeedback":
         if part_number:
@@ -766,26 +741,6 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             filtered = [f for f in feedback_entries if str(f.get("partNumber", "")).lower() == lower]
             return filtered[:50]
         return feedback_entries[:50]
-
-    if topic == "predictionsInsights":
-        rows: list[dict[str, Any]] = []
-        for signal in shortage_signals[:40]:
-            demand = float(signal.get("demandQty", 0) or 0)
-            on_hand = float(signal.get("onHandQty", 0) or 0)
-            gap_ratio = max(0.0, (demand - on_hand) / max(demand, 1.0))
-            rows.append(
-                {
-                    "partNumber": signal.get("partNumber", ""),
-                    "risk": round(min(1.0, gap_ratio + 0.15), 3),
-                    "forecastRate": round(min(1.0, gap_ratio + 0.08), 3),
-                    "recommendation": "Path A: Expedite Alternate Source" if gap_ratio >= 0.6 else "Path B: Materials Pull-in / Buffer Stock",
-                    "impactDays": int(round(float(signal.get("leadTimeDays", 0) or 0))),
-                }
-            )
-        if part_number:
-            lower = part_number.lower()
-            return [row for row in rows if str(row.get("partNumber", "")).lower() == lower]
-        return rows
 
     reports_dir = ROOT / "fabric" / "reports"
     dashboards_dir = ROOT / "fabric" / "dashboards"
@@ -847,15 +802,6 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             "kind": "dashboard",
             "category": "feedback-spm",
             "primaryTopic": "feedbackLearning",
-            "embedUrl": power_bi_group_url,
-            "visualContracts": [],
-        },
-        {
-            "title": "Report: Ontology Explorer Demo",
-            "description": "Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse.",
-            "kind": "report",
-            "category": "ontology",
-            "primaryTopic": "ontologyTriples",
             "embedUrl": power_bi_group_url,
             "visualContracts": [],
         },
@@ -926,11 +872,6 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
                 entry["visualContracts"] = normalized_contracts
             asset_index[full_title] = entry
 
-    if _resolve_ontology_triples_file().exists():
-        title = "Report: Ontology Explorer Demo"
-        if title in asset_index:
-            asset_index[title]["description"] = "Demo-focused ontology relationship report over materialized ontology_triples data in the Fabric Lakehouse."
-
     power_bi_assets = list(asset_index.values())
 
     fallback: dict[str, list[dict[str, Any]]] = {
@@ -994,20 +935,20 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             {"xFeature": "demand_qty_lag_7", "yFeature": "demand_qty_lag_7", "coefficient": 1.00},
         ],
         "selectedFeatures": [
-            {"name": "lead_time_days", "dataType": "numeric", "source": "ecc.marc + ecc.eord", "transformation": "max(planned_delivery_time_days, supplier_quoted_lead_time_days)", "importance": 0.184, "retained": True, "model": "forecast,risk,recommender"},
-            {"name": "onhand_ratio", "dataType": "numeric", "source": "ecc.mard / cdm.rpt_ww_inventory_onhand_snapshot", "transformation": "available_qty / nullif(demand_qty, 0)", "importance": 0.162, "retained": True, "model": "forecast,risk"},
-            {"name": "quality_risk_score", "dataType": "numeric", "source": "ecc.jest + ecc.b502", "transformation": "weighted_sum(defect_rate_30d, rejection_rate_30d, scrap_qty)", "importance": 0.131, "retained": True, "model": "forecast,risk"},
-            {"name": "supplier_otd_rate", "dataType": "numeric", "source": "ecc.ekko + ecc.eord", "transformation": "1 - late_deliveries_90d / total_deliveries_90d", "importance": 0.108, "retained": True, "model": "forecast,risk,recommender"},
+            {"name": "lead_time_days", "dataType": "numeric", "source": "ecc.marc + scm.rpt_purchase_orders", "transformation": "estimate lead time from requirement and open PO cadence", "importance": 0.184, "retained": True, "model": "forecast,risk,recommender"},
+            {"name": "onhand_ratio", "dataType": "numeric", "source": "ecc.mbew + ecc.zspm_shortages", "transformation": "available valuation stock proxy / shortage demand proxy", "importance": 0.162, "retained": True, "model": "forecast,risk"},
+            {"name": "quality_risk_score", "dataType": "numeric", "source": "quality.rpt_nci_legacy", "transformation": "weighted_sum(open_incidents, closure_lag)", "importance": 0.131, "retained": True, "model": "forecast,risk"},
+            {"name": "supplier_otd_rate", "dataType": "numeric", "source": "ecc.ekko + scm.rpt_purchase_orders", "transformation": "1 - late_deliveries_90d / total_deliveries_90d", "importance": 0.108, "retained": True, "model": "forecast,risk,recommender"},
             {"name": "demand_qty_lag_7", "dataType": "numeric", "source": "ecc.zspm_shortages", "transformation": "lag(7) over (partition by part_number order by snapshot_date)", "importance": 0.092, "retained": True, "model": "forecast"},
-            {"name": "open_po_qty", "dataType": "numeric", "source": "ecc.ekko + ecc.afko", "transformation": "sum(open_qty) where doc_status in ('OPEN','PARTIAL')", "importance": 0.081, "retained": True, "model": "forecast,risk"},
-            {"name": "plant_capacity_util", "dataType": "numeric", "source": "ecc.aufk", "transformation": "scheduled_hours_7d / available_hours_7d", "importance": 0.063, "retained": True, "model": "forecast"},
-            {"name": "defect_rate_30d", "dataType": "numeric", "source": "ecc.jest", "transformation": "rolling_mean(rejection_qty/inspection_qty, window=30d)", "importance": 0.051, "retained": True, "model": "risk"},
-            {"name": "bom_explosion_depth", "dataType": "integer", "source": "ecc.afpo + ecc.marc", "transformation": "max_recursive_depth(bom_tree)", "importance": 0.044, "retained": True, "model": "recommender"},
-            {"name": "mrp_signal_strength", "dataType": "numeric", "source": "ecc.afko + ecc.afpo", "transformation": "normalized(mrp_run_signal_count_7d)", "importance": 0.038, "retained": True, "model": "forecast,recommender"},
+            {"name": "open_po_qty", "dataType": "numeric", "source": "scm.rpt_purchase_orders", "transformation": "sum(open_qty) where loekz not closed", "importance": 0.081, "retained": True, "model": "forecast,risk"},
+            {"name": "plant_capacity_util", "dataType": "numeric", "source": "ecc.marc + ecc.mdtb", "transformation": "planned_requirements_7d / safety_stock_proxy", "importance": 0.063, "retained": True, "model": "forecast"},
+            {"name": "defect_rate_30d", "dataType": "numeric", "source": "quality.rpt_nci_legacy", "transformation": "rolling_mean(open_incidents, window=30d)", "importance": 0.051, "retained": True, "model": "risk"},
+            {"name": "bom_explosion_depth", "dataType": "integer", "source": "ecc.zpp_lpr_mch_item + ecc.zpp_lpr_mch_detl", "transformation": "max depth inferred from parentknum chain", "importance": 0.044, "retained": True, "model": "recommender"},
+            {"name": "mrp_signal_strength", "dataType": "numeric", "source": "ecc.mdkp + ecc.mdtb", "transformation": "normalized(mrp_signal_count_7d)", "importance": 0.038, "retained": True, "model": "forecast,recommender"},
             {"name": "planner_priority", "dataType": "categorical", "source": "ecc.zspm_shortages", "transformation": "encode_ordinal(priority_band)", "importance": 0.027, "retained": True, "model": "recommender"},
             {"name": "weekday_seasonality", "dataType": "categorical", "source": "ecc.zspm_shortages", "transformation": "extract_dow(snapshot_date)", "importance": 0.019, "retained": True, "model": "forecast"},
             {"name": "supplier_region_code", "dataType": "categorical", "source": "ecc.ekko", "transformation": "one_hot(region_code)", "importance": 0.008, "retained": False, "model": "(dropped: high cardinality, low gain)"},
-            {"name": "raw_unit_cost", "dataType": "numeric", "source": "ecc.mast_snap", "transformation": "raw value (no transform)", "importance": 0.004, "retained": False, "model": "(dropped: correlated with onhand_ratio)"},
+            {"name": "raw_unit_cost", "dataType": "numeric", "source": "ecc.mbew", "transformation": "raw value (no transform)", "importance": 0.004, "retained": False, "model": "(dropped: correlated with onhand_ratio)"},
         ],
         "trainingMetrics": [
             # Forecasting
@@ -1142,87 +1083,16 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             {"week": "W-1", "precision": 0.92, "recall": 0.84, "approvedRate": 0.79},
         ],
         # ----------------------------------------------------------------------
-        # Operations Cockpit topics — business-facing real-time monitoring view.
+        # Operations Cockpit topics — shortageKpi, shortageSeverity,
+        # shortagesByPlant, shortageTrend, topAtRiskParts, supplierHealth, and
+        # pipelineHealth are all served from live OneLake SQL above via
+        # `sql_topics`. They are intentionally absent from this fallback dict.
         # ----------------------------------------------------------------------
-        "shortageKpi": [
-            {"id": "open_shortages", "label": "Open Shortages", "value": 318, "unit": "parts", "delta": -12, "deltaUnit": "vs last week", "trend": "down", "polarity": "good", "target": 250, "format": "integer"},
-            {"id": "at_risk_24h", "label": "At-Risk in 24h", "value": 47, "unit": "parts", "delta": +6, "deltaUnit": "vs last week", "trend": "up", "polarity": "bad", "target": 30, "format": "integer"},
-            {"id": "mttr_hours", "label": "Mean Time to Resolve", "value": 18.4, "unit": "hours", "delta": -2.1, "deltaUnit": "vs last week", "trend": "down", "polarity": "good", "target": 16, "format": "decimal"},
-            {"id": "supplier_otd", "label": "Supplier OTD", "value": 0.934, "unit": "rate", "delta": +0.012, "deltaUnit": "vs last week", "trend": "up", "polarity": "good", "target": 0.95, "format": "percent"},
-            {"id": "approval_rate", "label": "AI Recommendation Approval", "value": 0.812, "unit": "rate", "delta": +0.027, "deltaUnit": "vs last week", "trend": "up", "polarity": "good", "target": 0.80, "format": "percent"},
-            {"id": "actions_queue", "label": "Actions Awaiting Approval", "value": 26, "unit": "actions", "delta": -4, "deltaUnit": "vs yesterday", "trend": "down", "polarity": "good", "target": 20, "format": "integer"},
-            {"id": "ai_value_capture_usd", "label": "AI Value Captured (MTD)", "value": 1240000, "unit": "USD", "delta": +185000, "deltaUnit": "vs prior month", "trend": "up", "polarity": "good", "target": 1000000, "format": "currency"},
-            {"id": "line_down_avoidance", "label": "Line-Down Events Avoided", "value": 11, "unit": "events", "delta": +3, "deltaUnit": "vs last week", "trend": "up", "polarity": "good", "target": 8, "format": "integer"},
-        ],
-        "shortageSeverity": [
-            {"severity": "Critical", "count": 22, "color": "#b6322e", "slaHours": 4},
-            {"severity": "High", "count": 58, "color": "#d97328", "slaHours": 12},
-            {"severity": "Medium", "count": 134, "color": "#d6a824", "slaHours": 48},
-            {"severity": "Low", "count": 104, "color": "#179a8c", "slaHours": 120},
-        ],
-        "shortagesByPlant": [
-            {"plant": "Plant 1010 — Dresden", "open": 64, "atRisk": 11, "resolved7d": 38},
-            {"plant": "Plant 1020 — Munich", "open": 47, "atRisk": 7, "resolved7d": 41},
-            {"plant": "Plant 2010 — Austin TX", "open": 58, "atRisk": 9, "resolved7d": 33},
-            {"plant": "Plant 2020 — Atlanta GA", "open": 41, "atRisk": 6, "resolved7d": 29},
-            {"plant": "Plant 3010 — Singapore", "open": 52, "atRisk": 8, "resolved7d": 25},
-            {"plant": "Plant 3020 — Shanghai", "open": 36, "atRisk": 4, "resolved7d": 22},
-            {"plant": "Plant 4010 — Guadalajara", "open": 20, "atRisk": 2, "resolved7d": 14},
-        ],
-        "shortageTrend": [
-            {"period": "W-13", "openShortages": 412, "atRisk": 72, "resolved": 31, "forecast": 405},
-            {"period": "W-12", "openShortages": 398, "atRisk": 68, "resolved": 41, "forecast": 392},
-            {"period": "W-11", "openShortages": 386, "atRisk": 61, "resolved": 35, "forecast": 380},
-            {"period": "W-10", "openShortages": 371, "atRisk": 58, "resolved": 44, "forecast": 369},
-            {"period": "W-9", "openShortages": 364, "atRisk": 55, "resolved": 38, "forecast": 360},
-            {"period": "W-8", "openShortages": 355, "atRisk": 51, "resolved": 42, "forecast": 351},
-            {"period": "W-7", "openShortages": 349, "atRisk": 49, "resolved": 40, "forecast": 344},
-            {"period": "W-6", "openShortages": 341, "atRisk": 46, "resolved": 47, "forecast": 338},
-            {"period": "W-5", "openShortages": 335, "atRisk": 44, "resolved": 43, "forecast": 332},
-            {"period": "W-4", "openShortages": 332, "atRisk": 48, "resolved": 39, "forecast": 327},
-            {"period": "W-3", "openShortages": 326, "atRisk": 45, "resolved": 50, "forecast": 322},
-            {"period": "W-2", "openShortages": 322, "atRisk": 43, "resolved": 48, "forecast": 318},
-            {"period": "W-1", "openShortages": 320, "atRisk": 41, "resolved": 51, "forecast": 315},
-            {"period": "W0",  "openShortages": 318, "atRisk": 47, "resolved": 52, "forecast": 312},
-        ],
-        "topAtRiskParts": [
-            {"partNumber": "WAFR-018", "description": "Wafer fab control board", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.92, "forecastRate": 0.88, "leadTimeDays": 21, "onHandDays": 2, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 285000},
-            {"partNumber": "VALV-204", "description": "High-purity gas valve", "plant": "Plant 2010", "supplier": "Northwind Fluidics", "risk": 0.87, "forecastRate": 0.82, "leadTimeDays": 18, "onHandDays": 3, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 162000},
-            {"partNumber": "CAPA-330", "description": "Tantalum capacitor 330uF", "plant": "Plant 3010", "supplier": "Lumen Components", "risk": 0.83, "forecastRate": 0.79, "leadTimeDays": 14, "onHandDays": 4, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 98000},
-            {"partNumber": "PUMP-077", "description": "Vacuum pump assembly", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.81, "forecastRate": 0.76, "leadTimeDays": 28, "onHandDays": 5, "recommendedPath": "Path C: PPO Re-sequence / Production Reschedule", "impactUsd": 220000},
-            {"partNumber": "SENS-512", "description": "Pressure sensor module", "plant": "Plant 2020", "supplier": "Helix Process", "risk": 0.77, "forecastRate": 0.71, "leadTimeDays": 12, "onHandDays": 6, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 74000},
-            {"partNumber": "OPTC-090", "description": "Optical alignment lens", "plant": "Plant 3020", "supplier": "Photonix", "risk": 0.74, "forecastRate": 0.69, "leadTimeDays": 35, "onHandDays": 7, "recommendedPath": "Path D: Monitor / Demand Change", "impactUsd": 145000},
-            {"partNumber": "PCBA-441", "description": "Controller PCBA", "plant": "Plant 1010", "supplier": "Acme Microsystems", "risk": 0.71, "forecastRate": 0.66, "leadTimeDays": 16, "onHandDays": 8, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 56000},
-            {"partNumber": "MOTR-119", "description": "Servo motor 24V", "plant": "Plant 4010", "supplier": "Northwind Fluidics", "risk": 0.69, "forecastRate": 0.64, "leadTimeDays": 22, "onHandDays": 9, "recommendedPath": "Path A: Expedite Alternate Source", "impactUsd": 41000},
-            {"partNumber": "FILT-203", "description": "HEPA filter cartridge", "plant": "Plant 2010", "supplier": "Lumen Components", "risk": 0.66, "forecastRate": 0.62, "leadTimeDays": 10, "onHandDays": 10, "recommendedPath": "Path C: PPO Re-sequence / Production Reschedule", "impactUsd": 28000},
-            {"partNumber": "GASK-018", "description": "Process chamber gasket", "plant": "Plant 1020", "supplier": "Helix Process", "risk": 0.63, "forecastRate": 0.59, "leadTimeDays": 8, "onHandDays": 12, "recommendedPath": "Path B: Materials Pull-in / Buffer Stock", "impactUsd": 22000},
-        ],
-        "supplierHealth": [
-            {"supplier": "Acme Microsystems", "otd": 0.962, "qualityScore": 0.94, "openShortages": 52, "leadTimeDays": 18, "riskBand": "watch"},
-            {"supplier": "Northwind Fluidics", "otd": 0.918, "qualityScore": 0.90, "openShortages": 48, "leadTimeDays": 22, "riskBand": "watch"},
-            {"supplier": "Lumen Components", "otd": 0.973, "qualityScore": 0.96, "openShortages": 31, "leadTimeDays": 12, "riskBand": "healthy"},
-            {"supplier": "Helix Process", "otd": 0.881, "qualityScore": 0.85, "openShortages": 67, "leadTimeDays": 26, "riskBand": "critical"},
-            {"supplier": "Photonix", "otd": 0.905, "qualityScore": 0.88, "openShortages": 24, "leadTimeDays": 31, "riskBand": "watch"},
-            {"supplier": "Stellar Precision", "otd": 0.988, "qualityScore": 0.97, "openShortages": 9,  "leadTimeDays": 9,  "riskBand": "healthy"},
-            {"supplier": "Vertex Polymers", "otd": 0.947, "qualityScore": 0.92, "openShortages": 18, "leadTimeDays": 14, "riskBand": "healthy"},
-            {"supplier": "Atlas Metalworks", "otd": 0.929, "qualityScore": 0.89, "openShortages": 27, "leadTimeDays": 19, "riskBand": "watch"},
-        ],
         "actionMixQueue": [
             {"path": "Path A — Expedite PO", "queued": 11, "approved7d": 38, "rejected7d": 4, "successRate": 0.86, "avgCycleHours": 6.4},
             {"path": "Path B — Substitute material", "queued": 7,  "approved7d": 22, "rejected7d": 6, "successRate": 0.74, "avgCycleHours": 11.2},
             {"path": "Path C — Re-plan window", "queued": 5,  "approved7d": 19, "rejected7d": 3, "successRate": 0.81, "avgCycleHours": 18.6},
             {"path": "Path D — Escalate planner", "queued": 3,  "approved7d": 12, "rejected7d": 5, "successRate": 0.62, "avgCycleHours": 24.8},
-        ],
-        "pipelineHealth": [
-            # IT-facing operational telemetry rows for the dataflow + agent layer.
-            {"stage": "OneLake ingestion (ECC)", "slaPct": 99.4, "lastRunUtc": "2026-05-17T02:15:00Z", "status": "healthy",  "latencyMin": 14, "freshnessMin": 38},
-            {"stage": "OneLake ingestion (MDM)", "slaPct": 99.8, "lastRunUtc": "2026-05-17T02:32:00Z", "status": "healthy",  "latencyMin": 9,  "freshnessMin": 22},
-            {"stage": "Feature engineering",     "slaPct": 98.7, "lastRunUtc": "2026-05-17T03:01:00Z", "status": "healthy",  "latencyMin": 24, "freshnessMin": 65},
-            {"stage": "Forecast model scoring",  "slaPct": 99.1, "lastRunUtc": "2026-05-17T03:15:00Z", "status": "healthy",  "latencyMin": 7,  "freshnessMin": 81},
-            {"stage": "Risk classifier scoring", "slaPct": 99.5, "lastRunUtc": "2026-05-17T03:17:00Z", "status": "healthy",  "latencyMin": 5,  "freshnessMin": 79},
-            {"stage": "Recommender scoring",     "slaPct": 97.4, "lastRunUtc": "2026-05-17T03:22:00Z", "status": "degraded", "latencyMin": 11, "freshnessMin": 74},
-            {"stage": "Foundry agent routing",   "slaPct": 99.9, "lastRunUtc": "2026-05-17T03:31:00Z", "status": "healthy",  "latencyMin": 1,  "freshnessMin": 65},
-            {"stage": "Power BI semantic refresh","slaPct": 98.2, "lastRunUtc": "2026-05-17T03:45:00Z", "status": "healthy", "latencyMin": 6, "freshnessMin": 51},
         ],
         "powerBiAssets": power_bi_assets,
     }
@@ -1232,44 +1102,65 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
 def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[OneLakeTableSummary]:
-    summaries: list[OneLakeTableSummary] = []
-    table_files = _get_table_files()
-    if table_files:
-        for table_file in table_files:
-            row_count, columns = _count_csv_rows(table_file)
-            updated_at = datetime.fromtimestamp(table_file.stat().st_mtime, tz=UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-            table_name = _table_name_for_path(table_file)
-            summaries.append(
-                OneLakeTableSummary(
-                    tableName=table_name,
-                    fileName=table_file.name,
-                    description=_table_description(table_name),
-                    rowCount=row_count,
-                    columns=columns,
-                    updatedAtUtc=updated_at,
-                    tableCategory=_table_category(table_name),
-                    sourceDomain=_table_source_domain(table_name),
-                    dataSource=_table_data_source(table_name),
-                )
-            )
-        return summaries
+    """List every table that lives in the Fabric Lakehouse SQL endpoint.
 
+    The lakehouse is queried directly; there is no local CSV fallback. The
+    UI-facing logical name (`ecc.zspm_shortages`, `mdm.supplier`, ...) is
+    derived from the catalog mapping while the row count and columns come
+    straight from `INFORMATION_SCHEMA`.
+    """
+    try:
+        summaries_raw = onelake_queries.list_known_tables()
+    except OneLakeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
+
+    catalog = _load_onelake_table_catalog()
+    seen: set[str] = set()
+    summaries: list[OneLakeTableSummary] = []
     updated_at = _utc_now_iso()
-    for table_name in _fallback_table_names():
-        rows = _fallback_rows_for_table(table_name) or []
+
+    for entry in summaries_raw:
+        physical_name = str(entry.get("physicalName", "")).strip().lower()
+        if not physical_name:
+            continue
+        logical_name = str(entry.get("logicalName", physical_name)).strip().lower()
+        seen.add(logical_name)
         summaries.append(
             OneLakeTableSummary(
-                tableName=table_name,
-                fileName=f"{table_name}.csv",
-                description="Fallback sample dataset returned because OneLake object files are currently unavailable.",
-                rowCount=len(rows),
-                columns=list(rows[0].keys()) if rows else [],
+                tableName=logical_name,
+                fileName=f"{physical_name}.delta",
+                description=_table_description(logical_name),
+                rowCount=int(entry.get("rowCount", 0) or 0),
+                columns=list(entry.get("columns", []) or []),
                 updatedAtUtc=updated_at,
-                tableCategory=_table_category(table_name),
-                sourceDomain=_table_source_domain(table_name),
-                dataSource=_table_data_source(table_name),
+                tableCategory=_table_category(logical_name),
+                sourceDomain=_table_source_domain(logical_name),
+                dataSource=_table_data_source(logical_name),
             )
         )
+
+    # Surface catalog entries that don't (yet) exist physically — most
+    # commonly the ML output tables before the notebooks have written to them.
+    # They're shown with rowCount=0 so the UI can render the placeholder card.
+    for catalog_name in sorted(catalog.keys()):
+        normalized = catalog_name.strip().lower()
+        if normalized in seen:
+            continue
+        summaries.append(
+            OneLakeTableSummary(
+                tableName=normalized,
+                fileName=f"{normalized.split('.', 1)[-1]}.delta",
+                description=_table_description(normalized),
+                rowCount=0,
+                columns=[],
+                updatedAtUtc=updated_at,
+                tableCategory=_table_category(normalized),
+                sourceDomain=_table_source_domain(normalized),
+                dataSource=_table_data_source(normalized),
+            )
+        )
+
+    summaries.sort(key=lambda s: s.tableName)
     return summaries
 
 
@@ -1280,40 +1171,21 @@ def get_onelake_table_rows(
     pageSize: int = 25,
     _user: AuthUser = Depends(get_current_user),
 ) -> OneLakeTableRowsResponse:
-    safe_page = max(1, page)
-    safe_page_size = min(200, max(5, pageSize))
-    rows: list[dict[str, str]]
-    columns: list[str]
-    resolved_table_name: str
     try:
-        table_path = _resolve_table_file(table_name)
-        columns, rows = _read_csv_rows(table_path)
-        resolved_table_name = _table_name_for_path(table_path)
-    except HTTPException:
-        fallback_rows = _fallback_rows_for_table(table_name)
-        if fallback_rows is None:
-            raise
-        rows = fallback_rows
-        columns = list(rows[0].keys()) if rows else []
-        resolved_table_name = table_name.strip().lower()
-
-    total_rows = len(rows)
-    total_pages = max(1, (total_rows + safe_page_size - 1) // safe_page_size)
-    if safe_page > total_pages:
-        safe_page = total_pages
-
-    start_index = (safe_page - 1) * safe_page_size
-    end_index = start_index + safe_page_size
-    page_rows = rows[start_index:end_index]
+        result = onelake_queries.read_table_rows(table_name, page=page, page_size=pageSize)
+    except OneLakeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return OneLakeTableRowsResponse(
-        tableName=resolved_table_name,
-        page=safe_page,
-        pageSize=safe_page_size,
-        totalRows=total_rows,
-        totalPages=total_pages,
-        columns=columns,
-        rows=page_rows,
+        tableName=str(result.get("tableName") or table_name).lower(),
+        page=int(result.get("page", page)),
+        pageSize=int(result.get("pageSize", pageSize)),
+        totalRows=int(result.get("totalRows", 0)),
+        totalPages=int(result.get("totalPages", 1)),
+        columns=list(result.get("columns", [])),
+        rows=list(result.get("rows", [])),
     )
 
 
@@ -1321,9 +1193,27 @@ def get_onelake_table_rows(
 def download_onelake_table(
     table_name: str,
     _user: AuthUser = Depends(get_current_user),
-) -> FileResponse:
-    table_path = _resolve_table_file(table_name)
-    return FileResponse(path=table_path, media_type="text/csv", filename=table_path.name)
+) -> StreamingResponse:
+    try:
+        physical_name, columns, rows = onelake_queries.stream_table_rows(table_name)
+    except OneLakeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    def _generator() -> Any:
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=columns)
+        writer.writeheader()
+        yield buffer.getvalue()
+        for row in rows:
+            buffer.seek(0)
+            buffer.truncate()
+            writer.writerow({c: ("" if row.get(c) is None else str(row.get(c))) for c in columns})
+            yield buffer.getvalue()
+
+    headers = {"Content-Disposition": f'attachment; filename="{physical_name}.csv"'}
+    return StreamingResponse(_generator(), media_type="text/csv", headers=headers)
 
 
 @app.post("/onelake/tables/{table_name}/import")
@@ -1333,18 +1223,21 @@ async def import_onelake_table_csv(
     mode: str = Form("append"),
     _user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Only CSV files are supported for import.")
+    """Write paths are intentionally disabled in this fail-fast OneLake build.
 
-    table_path = _resolve_table_file(table_name)
-    content = await file.read()
-    stats = _append_or_replace_table(table_path=table_path, upload_content=content, mode=mode)
-    return {
-        "status": "ok",
-        "tableName": _table_name_for_path(table_path),
-        "mode": mode.strip().lower(),
-        **stats,
-    }
+    The lakehouse is the single source of truth and must be written via the
+    Fabric notebooks / data pipelines so the change is captured by lineage and
+    governance. Inline UI uploads would bypass that.
+    """
+    _ = (file, mode, table_name)
+    raise HTTPException(
+        status_code=501,
+        detail=(
+            "Inline CSV import is disabled. Load data into the OneLake lakehouse via "
+            "fabric/notebooks or fabric/deploy/populate-demo-lakehouse-tables.ps1 so "
+            "OneLake remains the single source of truth."
+        ),
+    )
 
 
 @app.get("/ontology/browse", response_model=OntologyBrowseResponse)

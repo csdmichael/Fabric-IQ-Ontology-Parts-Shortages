@@ -6,7 +6,11 @@
   "deploymentMode": "create-or-update",
   "fabricItems": {
     "lakehouse": "lh_part_shortages",
+    "lakehouseId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "lakehouseSqlEndpoint": "hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com",
     "warehouse": "wh_part_shortages",
-    "semanticModel": "sm_part_shortages"
+    "warehouseId": "4ed01805-71a4-4ca6-8aaf-4af7518db6c6",
+    "semanticModel": "sm_part_shortages",
+    "semanticModelId": "96cabc5e-0c2a-453d-9ded-b2ec5046ee63"
   }
 }
