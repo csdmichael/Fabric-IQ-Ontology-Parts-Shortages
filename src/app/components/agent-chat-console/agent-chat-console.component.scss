@@ -45,6 +45,34 @@
   gap: 8px;
 }
 
+.acc-suggestion-preview {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  background: rgba(31, 111, 235, 0.06);
+  border-left: 3px solid var(--ion-color-primary, #1f6feb);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ion-color-medium-shade, #4a4a4a);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.acc-suggestion-preview-label {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.acc-suggestion-preview-text {
+  color: var(--ion-text-color, #1a1a1a);
+}
+
 .acc-suggestion-label {
   font-size: 12px;
   text-transform: uppercase;

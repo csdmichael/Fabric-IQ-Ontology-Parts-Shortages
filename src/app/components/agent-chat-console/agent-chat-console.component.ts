@@ -83,6 +83,7 @@ export class AgentChatConsoleComponent implements OnChanges {
   protected readonly sending = signal(false);
   protected readonly draft = signal('');
   protected readonly sessionId = signal<string | undefined>(undefined);
+  protected readonly selectedSuggestion = signal('');
   private lastAutoSentPrompt: string | null = null;
 
   protected get displayToolLabel(): string {
@@ -116,6 +117,7 @@ export class AgentChatConsoleComponent implements OnChanges {
     if (!value) {
       return;
     }
+    this.selectedSuggestion.set(value);
     this.draft.set(value);
     void this.sendCurrent();
   }

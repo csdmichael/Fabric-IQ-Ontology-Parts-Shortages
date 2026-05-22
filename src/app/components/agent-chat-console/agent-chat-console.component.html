@@ -18,12 +18,19 @@
         labelPlacement="stacked"
         interface="popover"
         placeholder="Pick a suggestion…"
+        [value]="selectedSuggestion()"
         (ionChange)="useSuggestion($any($event.detail.value))"
       >
         @for (suggestion of suggestions; track suggestion) {
           <ion-select-option [value]="suggestion">{{ suggestion }}</ion-select-option>
         }
       </ion-select>
+      @if (selectedSuggestion()) {
+        <p class="acc-suggestion-preview" aria-live="polite" title="Selected prompt">
+          <span class="acc-suggestion-preview-label">Selected prompt:</span>
+          <span class="acc-suggestion-preview-text">{{ selectedSuggestion() }}</span>
+        </p>
+      }
     </div>
   }
 
