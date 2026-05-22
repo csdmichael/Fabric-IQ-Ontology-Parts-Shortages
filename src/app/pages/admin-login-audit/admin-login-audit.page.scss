@@ -127,29 +127,32 @@
 .audit-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  color: #e2e8f0;
+  font-size: 14px;
+  color: #0f172a;
+  font-weight: 600;
 
   thead th {
-    background: rgba(15, 23, 42, 0.65);
+    background: #1e293b;
     text-align: left;
-    padding: 10px 12px;
-    font-weight: 600;
-    color: #94a3b8;
+    padding: 11px 12px;
+    font-weight: 700;
+    color: #f8fafc;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-size: 11px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    letter-spacing: 0.05em;
+    font-size: 12px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.35);
   }
 
   tbody td {
-    padding: 10px 12px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.12);
     vertical-align: top;
+    color: #0f172a;
+    font-weight: 600;
   }
 
   tbody tr:hover td {
-    background: rgba(56, 189, 248, 0.05);
+    background: rgba(56, 189, 248, 0.12);
   }
 
   .details-cell {
@@ -157,12 +160,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: #1e293b;
+    font-weight: 600;
   }
 
   .empty-row {
     text-align: center;
-    color: #64748b;
+    color: #334155;
     padding: 24px;
+    font-weight: 600;
   }
 }
 
@@ -175,8 +181,9 @@
   gap: 10px;
 
   .pager-info {
-    color: #94a3b8;
+    color: #1e293b;
     font-size: 13px;
+    font-weight: 600;
   }
 
   .pager-actions {
@@ -189,7 +196,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #94a3b8;
+  color: #1e293b;
+  font-weight: 600;
   margin-bottom: 10px;
 }
 

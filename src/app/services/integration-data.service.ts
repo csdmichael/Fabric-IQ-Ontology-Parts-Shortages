@@ -385,12 +385,56 @@ interface OnelakeTableCatalogConfig {
 // Output tables = tables where ML algorithms and analytics pipelines write their results.
 // Input tables are sourced from ECC, MDM, SCM, ENG, PLAN, QUALITY systems and are read-only
 // from this UI's perspective.
+//
+// Kept in sync with api/main.py:OUTPUT_TABLE_NAMES so the chip counts match
+// regardless of which side filled in the category.
 const OUTPUT_TABLE_NAMES: ReadonlySet<string> = new Set([
   'mlout.pred_shortage_risk',
   'mlout.pred_action_recommendation',
   'mlout.pred_demand_forecast',
-  'mlout.pred_shortage_insights'
+  'mlout.pred_shortage_insights',
+  'mlout.ml_model_registry',
+  'mlout.ml_feature_importance',
+  'mlout.ml_coefficient_matrix',
+  'mlout.ml_selected_features',
+  'mlout.ml_training_metrics',
+  'mlout.ml_performance',
+  'mlout.ml_efficiency'
 ]);
+
+// Prefix-based fallback so the OneLake Tables admin page still renders
+// mlout.* / mlcfg.* / audit.* under the right chip when the canonical
+// JSON catalog (assets/config/onelake-table-descriptions.json) failed to
+// load or the API response is missing tableCategory.
+function categoryFromTableName(rawName: string): OneLakeTableCategory {
+  const name = rawName.trim().toLowerCase();
+  if (!name) {
+    return 'input';
+  }
+  if (OUTPUT_TABLE_NAMES.has(name)) {
+    return 'output';
+  }
+  const namespace = name.includes('.') ? name.split('.', 1)[0] : name.split('_', 1)[0];
+  if (namespace === 'mlout') {
+    return 'output';
+  }
+  if (namespace === 'mlcfg') {
+    return 'config';
+  }
+  if (namespace === 'audit' || name === 'login_audit_log') {
+    return 'system';
+  }
+  if (name.startsWith('pred_') || name.startsWith('ml_model_') || name.startsWith('ml_feature_') ||
+      name.startsWith('ml_coefficient_') || name.startsWith('ml_selected_') ||
+      name.startsWith('ml_training_') || name.startsWith('ml_performance') ||
+      name.startsWith('ml_efficiency')) {
+    return 'output';
+  }
+  if (name.startsWith('ml_config_')) {
+    return 'config';
+  }
+  return 'input';
+}
 
 const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }> = [
   { tableName: 'ecc.ekko', description: 'Purchase order header from SAP ECC (EKKO).', tableCategory: 'input', sampleColumns: ['ebeln'] },
@@ -785,11 +829,11 @@ export class IntegrationDataService {
   }
 
   private annotateTableCategory(table: OneLakeTableSummary): OneLakeTableSummary {
-    if (table.tableCategory) {
-      return table;
+    const supplied = (table.tableCategory ?? '').toString().trim().toLowerCase();
+    if (supplied === 'input' || supplied === 'output' || supplied === 'config' || supplied === 'system') {
+      return { ...table, tableCategory: supplied as OneLakeTableCategory };
     }
-    const cat = OUTPUT_TABLE_NAMES.has(table.tableName.trim().toLowerCase()) ? 'output' : 'input';
-    return { ...table, tableCategory: cat as OneLakeTableCategory };
+    return { ...table, tableCategory: categoryFromTableName(table.tableName) };
   }
 
   private overlayCatalog(

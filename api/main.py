@@ -614,6 +614,77 @@ def _table_namespace(table_name: str) -> str:
     return table_name.split("_", 1)[0].lower()
 
 
+# Prefix-based category fallback so the OneLake Tables admin page renders
+# tables under the right chip (Input / Output / Config / System) even when
+# the canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
+# fails to load on the deployed App Service (missing file, IO error, etc.).
+#
+# Every namespace/prefix used by the Fabric IQ pipeline is mapped to a
+# concrete category here; physical names that the SQL endpoint exposes
+# without a dotted prefix are mapped via their leading token.
+_NAMESPACE_CATEGORY: dict[str, str] = {
+    "mlout": "output",
+    "mlcfg": "config",
+    "audit": "system",
+    "ecc":   "input",
+    "mdm":   "input",
+    "cdm":   "input",
+    "scm":   "input",
+    "eng":   "input",
+    "quality": "input",
+    "plan":  "input",
+}
+
+_NAMESPACE_DATA_SOURCE: dict[str, str] = {
+    "mlout": "Fabric IQ ML Pipeline",
+    "mlcfg": "Fabric IQ ML Config (Admin)",
+    "audit": "Fabric IQ Operations",
+    "ecc":   "SILK Prod",
+    "mdm":   "SILK Prod",
+    "cdm":   "SILK Prod",
+    "scm":   "SILK Prod",
+    "eng":   "SILK Prod",
+    "quality": "SILK Prod",
+    "plan":  "SILK Prod",
+}
+
+_NAMESPACE_DOMAIN_FALLBACK: dict[str, str] = {
+    "mlout": "Fabric IQ ML Pipeline",
+    "mlcfg": "Fabric IQ ML Config",
+    "audit": "Fabric IQ Operations",
+}
+
+
+def _category_from_prefix(normalized: str) -> str | None:
+    """Resolve the category from a table name's namespace prefix.
+
+    Returns ``None`` only when neither the dotted-prefix lookup nor the
+    physical-name prefix sniff produces a hit. Callers should treat a
+    ``None`` result as "no opinion" and continue with their default.
+    """
+    namespace = _table_namespace(normalized)
+    cat = _NAMESPACE_CATEGORY.get(namespace)
+    if cat:
+        return cat
+    # Physical-name prefixes for tables that don't carry a dotted namespace
+    # (e.g. the SQL endpoint returns ``ml_model_registry`` rather than the
+    # logical ``mlout.ml_model_registry``).
+    if normalized.startswith(("pred_", "ml_model_", "ml_feature_", "ml_coefficient_",
+                              "ml_selected_", "ml_training_", "ml_performance",
+                              "ml_efficiency")):
+        return "output"
+    if normalized.startswith("ml_config_"):
+        return "config"
+    if normalized == "login_audit_log":
+        return "system"
+    return None
+
+
+def _data_source_from_prefix(normalized: str) -> str | None:
+    namespace = _table_namespace(normalized)
+    return _NAMESPACE_DATA_SOURCE.get(namespace)
+
+
 def _table_description(table_name: str) -> str:
     normalized = table_name.strip().lower()
     catalog = _load_onelake_table_catalog()
@@ -634,9 +705,16 @@ def _table_category(table_name: str) -> str:
         category = str(entry.get("category", "")).strip().lower()
         if category in ("input", "output", "config", "system"):
             return category
-    if normalized.startswith("audit.") or normalized == "login_audit_log":
-        return "system"
-    return "output" if normalized in OUTPUT_TABLE_NAMES else "input"
+    # Defensive prefix-based fallback: kicks in when the JSON catalog is
+    # missing/unreadable on the deployed App Service so mlout.*, mlcfg.*
+    # and audit.* still render under the correct chip on the OneLake
+    # Tables admin page.
+    by_prefix = _category_from_prefix(normalized)
+    if by_prefix:
+        return by_prefix
+    if normalized in OUTPUT_TABLE_NAMES:
+        return "output"
+    return "input"
 
 
 
@@ -648,7 +726,12 @@ def _table_source_domain(table_name: str) -> str:
         domain = str(entry.get("domain", "")).strip()
         if domain:
             return domain
-    return NAMESPACE_DOMAIN_HINTS.get(_table_namespace(normalized), "Fabric IQ Pipeline")
+    namespace = _table_namespace(normalized)
+    if namespace in NAMESPACE_DOMAIN_HINTS:
+        return NAMESPACE_DOMAIN_HINTS[namespace]
+    if namespace in _NAMESPACE_DOMAIN_FALLBACK:
+        return _NAMESPACE_DOMAIN_FALLBACK[namespace]
+    return "Fabric IQ Pipeline"
 
 
 def _table_data_source(table_name: str) -> str:
@@ -659,6 +742,9 @@ def _table_data_source(table_name: str) -> str:
         source = str(entry.get("dataSource", "")).strip()
         if source:
             return source
+    by_prefix = _data_source_from_prefix(normalized)
+    if by_prefix:
+        return by_prefix
     return "SILK Prod" if _table_category(normalized) == "input" else "Fabric IQ Pipeline"
 
 
@@ -804,11 +890,21 @@ class AgentFeedbackEntry(BaseModel):
 
 
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
+    # Operational shortage stream (re-published by the pipeline).
     "ecc.zspm_shortages",
+    # Prediction tables written by fabric/notebooks/ml_pipeline.py.
     "mlout.pred_shortage_risk",
     "mlout.pred_action_recommendation",
     "mlout.pred_demand_forecast",
     "mlout.pred_shortage_insights",
+    # ML model registry + training artefacts per model_version_id.
+    "mlout.ml_model_registry",
+    "mlout.ml_feature_importance",
+    "mlout.ml_coefficient_matrix",
+    "mlout.ml_selected_features",
+    "mlout.ml_training_metrics",
+    "mlout.ml_performance",
+    "mlout.ml_efficiency",
 })
 
 
@@ -1203,11 +1299,22 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
             )
         )
 
-    # Surface catalog entries that don't (yet) exist physically â€” most
-    # commonly the ML output tables before the notebooks have written to them.
-    # They're shown with rowCount=0 so the UI can render the placeholder card.
-    for catalog_name in sorted(catalog.keys()):
-        normalized = catalog_name.strip().lower()
+    # Surface every known logical table even when its underlying Delta table
+    # hasn't been materialised yet, so admins always see the full catalogue.
+    # Two sources of placeholders, merged in priority order:
+    #   1. The canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
+    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py — guarantees
+    #      mlout.* / mlcfg.* / audit.* tables still appear when the catalog
+    #      file is missing or unreadable on the deployed App Service.
+    placeholder_names: set[str] = set()
+    placeholder_names.update(name.strip().lower() for name in catalog.keys() if name)
+    placeholder_names.update(
+        logical.strip().lower()
+        for logical in onelake_queries.PHYSICAL_TO_LOGICAL.values()
+        if logical
+    )
+
+    for normalized in sorted(placeholder_names):
         if normalized in seen:
             continue
         summaries.append(
