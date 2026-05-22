@@ -26,6 +26,7 @@ import { addIcons } from 'ionicons';
 import { documentTextOutline, downloadOutline } from 'ionicons/icons';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
+import { exportFromTrigger } from '../_shared/asset-export.util';
 import {
   ONTOLOGY_CATALOG,
   OntologyEntityMeta,
@@ -57,6 +58,8 @@ import { OntologyDocumentService } from './ontology-document.service';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OntologyExplorerPage {
+  protected exportFromTrigger = exportFromTrigger;
+
   private readonly documentService = inject(OntologyDocumentService);
   private readonly cdr = inject(ChangeDetectorRef);
 

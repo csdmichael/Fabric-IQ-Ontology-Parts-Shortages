@@ -40,6 +40,7 @@ import { PartSelectionService } from '../../services/part-selection.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
+import { exportFromTrigger } from '../_shared/asset-export.util';
 Chart.register(...registerables);
 
 @Component({
@@ -68,6 +69,8 @@ Chart.register(...registerables);
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PowerBiDashboardsPage implements OnInit, AfterViewInit, OnDestroy {
+  protected exportFromTrigger = exportFromTrigger;
+
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly configService: AppConfigService = inject(AppConfigService);

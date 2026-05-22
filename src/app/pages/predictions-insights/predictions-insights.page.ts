@@ -9,6 +9,7 @@ import { ShortageInsightsService } from '../../services/shortage-insights.servic
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
+import { exportFromTrigger } from '../_shared/asset-export.util';
 Chart.register(...registerables);
 
 @Component({
@@ -20,6 +21,8 @@ Chart.register(...registerables);
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy {
+  protected exportFromTrigger = exportFromTrigger;
+
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly shortageInsightsService: ShortageInsightsService = inject(ShortageInsightsService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);

@@ -201,6 +201,24 @@
   color: #0b4f52;
   font-size: 0.76rem;
   font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.1;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+
+  &:hover {
+    background: rgba(14, 120, 121, 0.16);
+    border-color: rgba(14, 120, 121, 0.45);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0e7879;
+    outline-offset: 2px;
+  }
 
   ion-icon {
     font-size: 1rem;

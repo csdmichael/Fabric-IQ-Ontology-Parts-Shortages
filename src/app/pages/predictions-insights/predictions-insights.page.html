@@ -8,9 +8,9 @@
           <p>Operational outputs blend risk, forecast trajectory, recommendation path, and expected impact window.</p>
           <div class="export-format-icons" aria-label="Available export formats">
             <span class="export-format-label">Export:</span>
-            <span class="export-format-chip"><ion-icon name="grid-outline"></ion-icon> Excel</span>
-            <span class="export-format-chip"><ion-icon name="document-outline"></ion-icon> PDF</span>
-            <span class="export-format-chip"><ion-icon name="document-text-outline"></ion-icon> Word</span>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Predictions Insights', 'excel')" aria-label="Export Predictions Insights to Excel"><ion-icon name="grid-outline"></ion-icon> Excel</button>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Predictions Insights', 'pdf')" aria-label="Export Predictions Insights to PDF"><ion-icon name="document-outline"></ion-icon> PDF</button>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Predictions Insights', 'word')" aria-label="Export Predictions Insights to Word"><ion-icon name="document-text-outline"></ion-icon> Word</button>
           </div>
         </section>
       </ion-col>

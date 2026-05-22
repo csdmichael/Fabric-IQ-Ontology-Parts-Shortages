@@ -25,9 +25,9 @@
           </p>
           <div class="export-format-icons" aria-label="Available export formats">
             <span class="export-format-label">Export:</span>
-            <span class="export-format-chip"><ion-icon name="grid-outline"></ion-icon> Excel</span>
-            <span class="export-format-chip"><ion-icon name="document-outline"></ion-icon> PDF</span>
-            <span class="export-format-chip"><ion-icon name="document-text-outline"></ion-icon> Word</span>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Power BI Predictions', 'excel')" aria-label="Export Power BI Predictions to Excel"><ion-icon name="grid-outline"></ion-icon> Excel</button>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Power BI Predictions', 'pdf')" aria-label="Export Power BI Predictions to PDF"><ion-icon name="document-outline"></ion-icon> PDF</button>
+            <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Power BI Predictions', 'word')" aria-label="Export Power BI Predictions to Word"><ion-icon name="document-text-outline"></ion-icon> Word</button>
           </div>
           <p class="refresh">Last refreshed: <strong>{{ lastRefresh }}</strong></p>
         </section>

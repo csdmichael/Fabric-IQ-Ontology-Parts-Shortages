@@ -31,6 +31,7 @@ import {
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
+import { exportFromTrigger } from '../_shared/asset-export.util';
 Chart.register(...registerables);
 
 @Component({
@@ -56,6 +57,8 @@ Chart.register(...registerables);
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PowerBiPredictionsPage implements OnInit, AfterViewInit, OnDestroy {
+  protected exportFromTrigger = exportFromTrigger;
+
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
   private readonly _exportIcons = registerExportChipIcons();

@@ -39,6 +39,12 @@ import {
 import { PartSelectionService } from '../../services/part-selection.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
+import {
+  ExportTable,
+  exportTableToExcel,
+  exportTableToPdf,
+  exportTableToWord
+} from '../_shared/asset-export.util';
 
 Chart.register(...registerables);
 
@@ -193,6 +199,61 @@ export class PowerBiReportsPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected shouldShowCriticalityDrill(asset: PowerBiAsset): boolean {
     return asset.category === 'shortages-criticality';
+  }
+
+  protected exportAsset(asset: PowerBiAsset, format: 'excel' | 'pdf' | 'word'): void {
+    const table = this.buildExportTable(asset);
+    switch (format) {
+      case 'excel':
+        exportTableToExcel(table);
+        break;
+      case 'word':
+        exportTableToWord(table);
+        break;
+      case 'pdf':
+        exportTableToPdf(table);
+        break;
+    }
+  }
+
+  private buildExportTable(asset: PowerBiAsset): ExportTable {
+    const subtitle = `${asset.title} · generated ${new Date().toLocaleString()}${this.selectedPart ? ` · filtered to ${this.selectedPart}` : ''}`;
+    if (asset.category === 'shortages-criticality') {
+      return {
+        title: asset.title,
+        subtitle,
+        headers: ['Part number', 'Criticality', 'Risk', 'Recommended path'],
+        rows: this.criticalityRows.map((row) => [
+          row.partNumber,
+          row.criticality,
+          this.riskPercent(row.risk),
+          row.recommendedPath
+        ])
+      };
+    }
+    if (asset.category === 'shortages-executive') {
+      return {
+        title: asset.title,
+        subtitle,
+        headers: ['Period', 'Open shortages', 'At-risk'],
+        rows: this.trendRows.map((row) => [row.period, row.openShortages, row.atRisk])
+      };
+    }
+    if (asset.category === 'feedback-spm') {
+      return {
+        title: asset.title,
+        subtitle,
+        headers: ['Action path', 'Queued', 'Approved (7d)'],
+        rows: this.actionMix.map((row) => [row.path, row.queued, row.approved7d])
+      };
+    }
+    // Fallback: dump metric chips for asset categories without a primary table.
+    return {
+      title: asset.title,
+      subtitle,
+      headers: ['Metric', 'Value'],
+      rows: this.metricChips(asset).map((chip) => [chip.label, chip.value])
+    };
   }
 
   protected riskPercent(risk: number): string {
