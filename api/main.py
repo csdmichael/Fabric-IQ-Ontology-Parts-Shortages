@@ -21,6 +21,7 @@ from auth import AuthUser, get_current_user, router as auth_router
 from users_api import require_admin, router as users_router
 from users_store import maybe_seed_on_startup
 from onelake_sql import OneLakeUnavailable
+import ml_config_store
 import onelake_queries
 
 # ROOT resolution:
@@ -1404,3 +1405,162 @@ def get_agent_status(_admin: AuthUser = Depends(require_admin)) -> AgentConnecti
         authCredentialConfigured=auth_credential_configured,
         issues=issues,
     )
+
+
+# ---------------------------------------------------------------------------
+# Admin: ML configuration editor (staged edits + active-model selector)
+# ---------------------------------------------------------------------------
+#
+# The OneLake SQL endpoint is read-only, so admin edits are staged into
+# api/data/ml-config-pending.json and merged into the mlcfg.* Delta tables by
+# the next fabric/notebooks/ml_config.py run. Each GET returns three views:
+#
+#   - committed: the latest snapshot read from OneLake (mlcfg.*).
+#   - pending:   the staged replacement set (null when no edits queued).
+#   - effective: pending if present, else committed (what the notebook will
+#                merge / what the UI should display).
+
+_ML_CONFIG_KINDS: dict[str, dict[str, Any]] = {
+    "model-selection": {
+        "store_kind": "model_selection",
+        "reader": lambda: onelake_queries.get_ml_config_model_selection(),
+    },
+    "feature-engineering": {
+        "store_kind": "feature_engineering",
+        "reader": lambda: onelake_queries.get_ml_config_feature_engineering(),
+    },
+    "action-paths": {
+        "store_kind": "action_paths",
+        "reader": lambda: onelake_queries.get_ml_config_action_paths(),
+    },
+}
+
+
+class MlConfigUpdate(BaseModel):
+    """Replacement row set for a staged ml-config edit. Use ``rows=None`` to clear."""
+
+    rows: list[dict[str, Any]] | None = Field(default=None)
+
+
+def _ml_config_kind_or_404(kind: str) -> dict[str, Any]:
+    if kind not in _ML_CONFIG_KINDS:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown ml-config kind '{kind}'. Expected one of: {sorted(_ML_CONFIG_KINDS)}",
+        )
+    return _ML_CONFIG_KINDS[kind]
+
+
+def _ml_config_snapshot(kind: str) -> dict[str, Any]:
+    entry = _ml_config_kind_or_404(kind)
+    try:
+        committed = entry["reader"]()
+    except OneLakeUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"OneLake SQL endpoint unavailable while reading ml-config '{kind}': {exc}",
+        ) from exc
+    pending = ml_config_store.pending_for_kind(entry["store_kind"])
+    pending_payload = ml_config_store.load_pending()
+    return {
+        "kind": kind,
+        "committed": committed,
+        "pending": pending,
+        "effective": pending if pending is not None else committed,
+        "hasPendingEdit": pending is not None,
+        "lastEditedAt": pending_payload.get("lastEditedAt"),
+        "lastEditedBy": pending_payload.get("lastEditedBy"),
+    }
+
+
+@app.get("/admin/ml-config/{kind}")
+def get_admin_ml_config(
+    kind: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    return _ml_config_snapshot(kind)
+
+
+@app.put("/admin/ml-config/{kind}")
+def put_admin_ml_config(
+    kind: str,
+    payload: MlConfigUpdate,
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    entry = _ml_config_kind_or_404(kind)
+    ml_config_store.set_pending_kind(
+        entry["store_kind"],
+        payload.rows,
+        user_email=admin.email or admin.name or "unknown",
+    )
+    return _ml_config_snapshot(kind)
+
+
+@app.get("/admin/model-registry")
+def get_admin_model_registry(
+    limit: int = 50,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    try:
+        rows = onelake_queries.get_model_registry(limit=max(1, min(500, limit)))
+    except OneLakeUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"OneLake SQL endpoint unavailable while reading model registry: {exc}",
+        ) from exc
+    pending_active = ml_config_store.pending_active_model()
+    payload = ml_config_store.load_pending()
+    return {
+        "rows": rows,
+        "pendingActiveModelVersionId": pending_active,
+        "hasPendingActivate": pending_active is not None,
+        "lastEditedAt": payload.get("lastEditedAt"),
+        "lastEditedBy": payload.get("lastEditedBy"),
+    }
+
+
+@app.post("/admin/model-registry/{model_version_id}/activate")
+def activate_admin_model(
+    model_version_id: str,
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    candidate = (model_version_id or "").strip()
+    if not candidate:
+        raise HTTPException(status_code=400, detail="model_version_id is required")
+    # Sanity-check that the requested version exists in the registry.
+    try:
+        registry = onelake_queries.get_model_registry(limit=500)
+    except OneLakeUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"OneLake SQL endpoint unavailable while reading model registry: {exc}",
+        ) from exc
+    known_versions = {str(r.get("modelVersionId", "")).strip() for r in registry}
+    if candidate not in known_versions:
+        raise HTTPException(
+            status_code=404,
+            detail=f"model_version_id '{candidate}' not found in ml_model_registry",
+        )
+    ml_config_store.set_pending_active_model(
+        candidate,
+        user_email=admin.email or admin.name or "unknown",
+    )
+    return {
+        "status": "staged",
+        "pendingActiveModelVersionId": candidate,
+        "message": (
+            "Activation staged. The Fabric ml_config notebook will flip the "
+            "active model on its next run."
+        ),
+    }
+
+
+@app.delete("/admin/model-registry/pending-activate")
+def clear_admin_pending_activate(
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    ml_config_store.set_pending_active_model(
+        None,
+        user_email=admin.email or admin.name or "unknown",
+    )
+    return {"status": "cleared", "pendingActiveModelVersionId": None}

@@ -1,0 +1,360 @@
+<ion-content class="ml-config-page">
+  <div class="page-shell">
+    <header class="page-header">
+      <div>
+        <h1>ML Configuration</h1>
+        <p>
+          Customer-editable ML pipeline configuration. Edits are <strong>staged</strong> here and merged into
+          the OneLake <code>mlcfg.*</code> Delta tables on the next Fabric <code>ml_config</code> notebook run.
+        </p>
+      </div>
+      <div class="header-meta" *ngIf="lastEditedAt() as ts">
+        <ion-chip color="medium">
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+          <span>Last staged {{ ts }}{{ lastEditedBy() ? ' by ' + lastEditedBy() : '' }}</span>
+        </ion-chip>
+      </div>
+    </header>
+
+    <div class="banner banner-warning" *ngIf="hasAnyPendingEdit()">
+      <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+      <span>
+        You have <strong>unsaved staged edits</strong> in one or more tabs. Save to queue them for the next
+        notebook run, or discard to revert to the committed OneLake values.
+      </span>
+    </div>
+
+    <div class="banner banner-success" *ngIf="successMessage() as msg">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ msg }}</span>
+    </div>
+
+    <div class="banner banner-error" *ngIf="error() as err">
+      <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+      <span>HTTP {{ err.status }}<ng-container *ngIf="err.code"> &middot; {{ err.code }}</ng-container> &middot; {{ err.message }}</span>
+    </div>
+
+    <ion-segment [value]="activeTab()" (ionChange)="onTabChange($any($event.detail.value))" scrollable>
+      <ion-segment-button value="model-selection">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <span>Model Selection<span class="pending-dot" *ngIf="pendingFlags()['model-selection']"></span></span>
+      </ion-segment-button>
+      <ion-segment-button value="feature-engineering">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <span>Feature Engineering<span class="pending-dot" *ngIf="pendingFlags()['feature-engineering']"></span></span>
+      </ion-segment-button>
+      <ion-segment-button value="action-paths">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <span>Action Paths<span class="pending-dot" *ngIf="pendingFlags()['action-paths']"></span></span>
+      </ion-segment-button>
+      <ion-segment-button value="model-registry">
+        <ion-icon name="star-outline" aria-hidden="true"></ion-icon>
+        <span>Model Registry</span>
+      </ion-segment-button>
+    </ion-segment>
+
+    <!-- ===== Model Selection ===== -->
+    <section *ngIf="activeTab() === 'model-selection'">
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            <span>mlcfg.ml_config_model_selection</span>
+            <ion-badge color="warning" *ngIf="pendingFlags()['model-selection']">staged</ion-badge>
+          </ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="loading-row" *ngIf="loading()['model-selection']">
+            <ion-spinner name="dots"></ion-spinner>
+            <span>Loading from OneLake&hellip;</span>
+          </div>
+
+          <div class="table-wrap" *ngIf="!loading()['model-selection']">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th>Config Version</th>
+                  <th>Task</th>
+                  <th>Model ID</th>
+                  <th>Algorithm</th>
+                  <th>Hyperparams (JSON)</th>
+                  <th>Ensemble Weight</th>
+                  <th>Active</th>
+                  <th>Notes</th>
+                  <th aria-label="actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of modelSelection(); let i = index; trackBy: trackByIndex">
+                  <td><ion-input [(ngModel)]="row.configVersion" (ionInput)="onCellEdit('model-selection')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.task" (ionInput)="onCellEdit('model-selection')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.modelId" (ionInput)="onCellEdit('model-selection')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.algorithm" (ionInput)="onCellEdit('model-selection')" fill="outline"></ion-input></td>
+                  <td><ion-textarea [(ngModel)]="row.hyperparams" (ionInput)="onCellEdit('model-selection')" fill="outline" autoGrow></ion-textarea></td>
+                  <td><ion-input type="number" [(ngModel)]="row.ensembleWeight" (ionInput)="onCellEdit('model-selection')" fill="outline" step="0.01"></ion-input></td>
+                  <td class="cell-toggle"><ion-toggle [(ngModel)]="row.isActive" (ionChange)="onCellEdit('model-selection')"></ion-toggle></td>
+                  <td><ion-textarea [(ngModel)]="row.notes" (ionInput)="onCellEdit('model-selection')" fill="outline" autoGrow></ion-textarea></td>
+                  <td>
+                    <ion-button color="medium" fill="clear" size="small" (click)="removeRow('model-selection', i)" aria-label="Remove row">
+                      <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+                    </ion-button>
+                  </td>
+                </tr>
+                <tr *ngIf="modelSelection().length === 0">
+                  <td colspan="9" class="empty-cell">No model selection rows. Use &ldquo;Add row&rdquo; below to create one.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <ion-button color="medium" fill="outline" (click)="addModelRow()">
+              <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+              Add row
+            </ion-button>
+            <ion-button color="medium" fill="outline" (click)="reload('model-selection')" [disabled]="loading()['model-selection']">
+              <ion-icon name="refresh-outline" slot="start"></ion-icon>
+              Reload
+            </ion-button>
+            <ion-button color="warning" fill="outline" (click)="discardPending('model-selection')" [disabled]="saving()['model-selection']">
+              Discard staged
+            </ion-button>
+            <ion-button color="primary" (click)="save('model-selection')" [disabled]="saving()['model-selection']">
+              <ion-icon name="save-outline" slot="start"></ion-icon>
+              <ion-spinner *ngIf="saving()['model-selection']" name="dots"></ion-spinner>
+              <span *ngIf="!saving()['model-selection']">Save staged edit</span>
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    </section>
+
+    <!-- ===== Feature Engineering ===== -->
+    <section *ngIf="activeTab() === 'feature-engineering'">
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            <span>mlcfg.ml_config_feature_engineering</span>
+            <ion-badge color="warning" *ngIf="pendingFlags()['feature-engineering']">staged</ion-badge>
+          </ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="loading-row" *ngIf="loading()['feature-engineering']">
+            <ion-spinner name="dots"></ion-spinner>
+            <span>Loading from OneLake&hellip;</span>
+          </div>
+
+          <div class="table-wrap" *ngIf="!loading()['feature-engineering']">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th>Config Version</th>
+                  <th>Task</th>
+                  <th>Feature</th>
+                  <th>Source Table</th>
+                  <th>Transform Expr</th>
+                  <th>Include</th>
+                  <th>Fill Default</th>
+                  <th>Active</th>
+                  <th aria-label="actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of featureEngineering(); let i = index; trackBy: trackByIndex">
+                  <td><ion-input [(ngModel)]="row.configVersion" (ionInput)="onCellEdit('feature-engineering')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.task" (ionInput)="onCellEdit('feature-engineering')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.featureName" (ionInput)="onCellEdit('feature-engineering')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.sourceTable" (ionInput)="onCellEdit('feature-engineering')" fill="outline"></ion-input></td>
+                  <td><ion-textarea [(ngModel)]="row.transformExpr" (ionInput)="onCellEdit('feature-engineering')" fill="outline" autoGrow></ion-textarea></td>
+                  <td class="cell-toggle"><ion-toggle [(ngModel)]="row.includeInModel" (ionChange)="onCellEdit('feature-engineering')"></ion-toggle></td>
+                  <td><ion-input type="number" [(ngModel)]="row.fillDefault" (ionInput)="onCellEdit('feature-engineering')" fill="outline" step="0.01"></ion-input></td>
+                  <td class="cell-toggle"><ion-toggle [(ngModel)]="row.isActive" (ionChange)="onCellEdit('feature-engineering')"></ion-toggle></td>
+                  <td>
+                    <ion-button color="medium" fill="clear" size="small" (click)="removeRow('feature-engineering', i)" aria-label="Remove row">
+                      <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+                    </ion-button>
+                  </td>
+                </tr>
+                <tr *ngIf="featureEngineering().length === 0">
+                  <td colspan="9" class="empty-cell">No feature engineering rows.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <ion-button color="medium" fill="outline" (click)="addFeatureRow()">
+              <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+              Add row
+            </ion-button>
+            <ion-button color="medium" fill="outline" (click)="reload('feature-engineering')" [disabled]="loading()['feature-engineering']">
+              <ion-icon name="refresh-outline" slot="start"></ion-icon>
+              Reload
+            </ion-button>
+            <ion-button color="warning" fill="outline" (click)="discardPending('feature-engineering')" [disabled]="saving()['feature-engineering']">
+              Discard staged
+            </ion-button>
+            <ion-button color="primary" (click)="save('feature-engineering')" [disabled]="saving()['feature-engineering']">
+              <ion-icon name="save-outline" slot="start"></ion-icon>
+              <ion-spinner *ngIf="saving()['feature-engineering']" name="dots"></ion-spinner>
+              <span *ngIf="!saving()['feature-engineering']">Save staged edit</span>
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    </section>
+
+    <!-- ===== Action Paths ===== -->
+    <section *ngIf="activeTab() === 'action-paths'">
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            <span>mlcfg.ml_config_action_paths</span>
+            <ion-badge color="warning" *ngIf="pendingFlags()['action-paths']">staged</ion-badge>
+          </ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="loading-row" *ngIf="loading()['action-paths']">
+            <ion-spinner name="dots"></ion-spinner>
+            <span>Loading from OneLake&hellip;</span>
+          </div>
+
+          <div class="table-wrap" *ngIf="!loading()['action-paths']">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th>Config Version</th>
+                  <th>Severity</th>
+                  <th>Path Code</th>
+                  <th>Path Label</th>
+                  <th>Expected Impact USD</th>
+                  <th>Active</th>
+                  <th aria-label="actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of actionPaths(); let i = index; trackBy: trackByIndex">
+                  <td><ion-input [(ngModel)]="row.configVersion" (ionInput)="onCellEdit('action-paths')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.severity" (ionInput)="onCellEdit('action-paths')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.pathCode" (ionInput)="onCellEdit('action-paths')" fill="outline"></ion-input></td>
+                  <td><ion-input [(ngModel)]="row.pathLabel" (ionInput)="onCellEdit('action-paths')" fill="outline"></ion-input></td>
+                  <td><ion-input type="number" [(ngModel)]="row.expectedImpactUsd" (ionInput)="onCellEdit('action-paths')" fill="outline" step="0.01"></ion-input></td>
+                  <td class="cell-toggle"><ion-toggle [(ngModel)]="row.isActive" (ionChange)="onCellEdit('action-paths')"></ion-toggle></td>
+                  <td>
+                    <ion-button color="medium" fill="clear" size="small" (click)="removeRow('action-paths', i)" aria-label="Remove row">
+                      <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+                    </ion-button>
+                  </td>
+                </tr>
+                <tr *ngIf="actionPaths().length === 0">
+                  <td colspan="7" class="empty-cell">No action path rows.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <ion-button color="medium" fill="outline" (click)="addActionRow()">
+              <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+              Add row
+            </ion-button>
+            <ion-button color="medium" fill="outline" (click)="reload('action-paths')" [disabled]="loading()['action-paths']">
+              <ion-icon name="refresh-outline" slot="start"></ion-icon>
+              Reload
+            </ion-button>
+            <ion-button color="warning" fill="outline" (click)="discardPending('action-paths')" [disabled]="saving()['action-paths']">
+              Discard staged
+            </ion-button>
+            <ion-button color="primary" (click)="save('action-paths')" [disabled]="saving()['action-paths']">
+              <ion-icon name="save-outline" slot="start"></ion-icon>
+              <ion-spinner *ngIf="saving()['action-paths']" name="dots"></ion-spinner>
+              <span *ngIf="!saving()['action-paths']">Save staged edit</span>
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    </section>
+
+    <!-- ===== Model Registry ===== -->
+    <section *ngIf="activeTab() === 'model-registry'">
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>
+            <ion-icon name="star-outline" aria-hidden="true"></ion-icon>
+            <span>dbo.ml_model_registry</span>
+            <ion-badge color="warning" *ngIf="modelRegistry()?.hasPendingActivate">activation staged</ion-badge>
+          </ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="loading-row" *ngIf="loading()['model-registry']">
+            <ion-spinner name="dots"></ion-spinner>
+            <span>Loading model registry&hellip;</span>
+          </div>
+
+          <div class="pending-row" *ngIf="modelRegistry()?.pendingActiveModelVersionId as pending">
+            <ion-chip color="warning">
+              <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+              <span>Pending active: {{ pending }}</span>
+            </ion-chip>
+            <ion-button color="medium" fill="outline" size="small" (click)="clearActivate()" [disabled]="saving()['model-registry']">
+              Cancel pending activation
+            </ion-button>
+          </div>
+
+          <div class="table-wrap" *ngIf="!loading()['model-registry'] && modelRegistry() as snap">
+            <table class="config-table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Model Version</th>
+                  <th>Task</th>
+                  <th>Algorithm</th>
+                  <th>Train / Val</th>
+                  <th>Primary Metric</th>
+                  <th aria-label="actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let entry of snap.rows; trackBy: trackByVersion">
+                  <td>
+                    <ion-chip color="success" *ngIf="entry.status === 'active' && !isPendingActive(entry)">active</ion-chip>
+                    <ion-chip color="warning" *ngIf="isPendingActive(entry)">pending active</ion-chip>
+                    <ion-chip color="medium" *ngIf="entry.status !== 'active' && !isPendingActive(entry)">{{ entry.status }}</ion-chip>
+                  </td>
+                  <td><code>{{ entry.modelVersionId }}</code></td>
+                  <td>{{ entry.task }}</td>
+                  <td>{{ entry.algorithm }}</td>
+                  <td>{{ entry.samplesTrain }} / {{ entry.samplesValidation }}</td>
+                  <td>{{ entry.primaryMetric }}: {{ entry.primaryValue | number:'1.0-4' }}</td>
+                  <td>
+                    <ion-button
+                      size="small"
+                      fill="outline"
+                      color="primary"
+                      (click)="activateModel(entry)"
+                      [disabled]="saving()['model-registry'] || entry.status === 'active' || isPendingActive(entry)">
+                      <ion-icon name="star-outline" slot="start"></ion-icon>
+                      Activate
+                    </ion-button>
+                  </td>
+                </tr>
+                <tr *ngIf="snap.rows.length === 0">
+                  <td colspan="7" class="empty-cell">Model registry is empty.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <ion-button color="medium" fill="outline" (click)="reload('model-registry')" [disabled]="loading()['model-registry']">
+              <ion-icon name="refresh-outline" slot="start"></ion-icon>
+              Reload
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    </section>
+  </div>
+</ion-content>

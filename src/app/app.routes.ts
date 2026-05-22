@@ -30,7 +30,8 @@ type PageKey =
   | 'packaging'
   | 'fabric-data-agent'
   | 'recommendation-copilot'
-  | 'admin-users';
+  | 'admin-users'
+  | 'ml-config';
 
 const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
@@ -82,7 +83,9 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   'recommendation-copilot': () =>
     import('./pages/recommendation-copilot/recommendation-copilot.page').then((module) => module.RecommendationCopilotPage),
   'admin-users': () =>
-    import('./pages/admin-users/admin-users.page').then((module) => module.AdminUsersPage)
+    import('./pages/admin-users/admin-users.page').then((module) => module.AdminUsersPage),
+  'ml-config': () =>
+    import('./pages/ml-config/ml-config.page').then((module) => module.MlConfigPage)
 };
 
 const createRoute = (path: string, page: PageKey, ...sections: SiteSection[]): Route => ({
@@ -147,6 +150,7 @@ export const routes: Routes = [
   createRoute('admin/visualization-layer', 'visualization-layer', 'admin'),
   createRoute('admin/feedback-learning', 'feedback-learning', 'admin'),
   createRoute('admin/users', 'admin-users', 'admin', 'users_admin'),
+  createRoute('admin/ml-config', 'ml-config', 'admin'),
   {
     path: 'home',
     redirectTo: 'docs/home',
@@ -205,6 +209,11 @@ export const routes: Routes = [
   {
     path: 'feedback-learning',
     redirectTo: 'admin/feedback-learning',
+    pathMatch: 'full'
+  },
+  {
+    path: 'ml-config',
+    redirectTo: 'admin/ml-config',
     pathMatch: 'full'
   },
   {
