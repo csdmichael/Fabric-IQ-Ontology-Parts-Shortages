@@ -9,6 +9,26 @@
             This solution unifies ingestion, feature engineering, forecasting, classification, recommendation,
             AI agent orchestration, and Power BI visualization with a closed-loop learning system.
           </p>
+          <div class="hero-actions">
+            <ion-button
+              type="button"
+              fill="solid"
+              color="primary"
+              [disabled]="isGeneratingGuide()"
+              (click)="downloadUserGuide()"
+              aria-label="Download the Fabric IQ users guide as a Word document"
+            >
+              @if (isGeneratingGuide()) {
+                <ion-spinner slot="start" name="dots"></ion-spinner>
+              } @else {
+                <ion-icon slot="start" name="cloud-download-outline" aria-hidden="true"></ion-icon>
+              }
+              {{ isGeneratingGuide() ? 'Generating users guide…' : 'Download Users Guide (DOCX)' }}
+            </ion-button>
+            @if (userGuideError(); as err) {
+              <span class="hero-action-error" role="alert">{{ err }}</span>
+            }
+          </div>
         </section>
       </ion-col>
     </ion-row>

@@ -92,20 +92,75 @@ ML_OUTPUT_PHYSICAL: frozenset[str] = frozenset(
 # from user input directly, but this still protects against any accidental
 # injection if the mapping is extended.
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+# Lakehouse table names: some tables are stored with a literal dot in their
+# name (e.g. ``audit.login_audit_log`` -- created by Spark ``saveAsTable``
+# with the qualified name as the table id). We allow a single optional
+# dot-separated prefix here so those tables resolve to ``dbo.[a.b]`` in T-SQL
+# (square brackets safely escape the inner dot).
+_PHYSICAL_NAME_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]{0,127}(\.[A-Za-z_][A-Za-z0-9_]{0,127})?$"
+)
+
+
+def _known_physical_names() -> frozenset[str]:
+    """Return the set of physical table names present in the lakehouse.
+
+    Used by :func:`physical_table` to disambiguate between the short form
+    (``login_audit_log``) and the qualified form (``audit.login_audit_log``)
+    when both could plausibly be valid. Returns an empty set if the lakehouse
+    isn't reachable -- callers must tolerate that and fall back to the input.
+    """
+    try:
+        client = get_client()
+        rows = client.query(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo'",
+            ttl=60,
+        )
+    except OneLakeUnavailable:
+        return frozenset()
+    return frozenset(
+        str(r.get("TABLE_NAME", "")).strip().lower()
+        for r in rows
+        if str(r.get("TABLE_NAME", "")).strip()
+    )
 
 
 def physical_table(logical_or_physical: str) -> str:
+    """Resolve a UI/logical table name to the actual lakehouse SQL identifier.
+
+    The lakehouse stores some tables with a literal dot in their name
+    (e.g. ``audit.login_audit_log``) and others as flat identifiers
+    (e.g. ``zspm_shortages``). Callers may pass either the dotted display
+    form or the flat short form; we return whichever variant is actually
+    present in the lakehouse catalogue, falling back to the safest candidate
+    if the catalogue is offline.
+    """
     name = (logical_or_physical or "").strip().lower()
     if not name:
         raise ValueError("Empty table name")
+    candidates: list[str] = [name]
     if name in LOGICAL_TO_PHYSICAL:
-        return LOGICAL_TO_PHYSICAL[name]
-    # Strip leading namespace prefix (e.g. "ecc.foo" -> "foo") and accept as-is.
+        candidates.append(LOGICAL_TO_PHYSICAL[name])  # dotted -> short
+    if name in PHYSICAL_TO_LOGICAL:
+        candidates.append(PHYSICAL_TO_LOGICAL[name])  # short  -> dotted
     if "." in name:
-        name = name.split(".", 1)[1]
-    if not _IDENT_RE.match(name):
-        raise ValueError(f"Unsafe table identifier: {logical_or_physical!r}")
-    return name
+        candidates.append(name.split(".", 1)[1])
+    # De-dupe while preserving order.
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for c in candidates:
+        if c and c not in seen:
+            ordered.append(c)
+            seen.add(c)
+    known = _known_physical_names()
+    for candidate in ordered:
+        if candidate in known and _PHYSICAL_NAME_RE.match(candidate):
+            return candidate
+    # Catalogue offline or no match -- fall back to the first safe candidate.
+    for candidate in ordered:
+        if _PHYSICAL_NAME_RE.match(candidate):
+            return candidate
+    raise ValueError(f"Unsafe table identifier: {logical_or_physical!r}")
 
 
 def logical_table(physical_name: str) -> str:
@@ -113,7 +168,7 @@ def logical_table(physical_name: str) -> str:
 
 
 def _qualified(physical_name: str) -> str:
-    if not _IDENT_RE.match(physical_name):
+    if not _PHYSICAL_NAME_RE.match(physical_name):
         raise ValueError(f"Unsafe table identifier: {physical_name!r}")
     return f"dbo.[{physical_name}]"
 
@@ -217,7 +272,7 @@ def list_known_tables() -> list[dict[str, Any]]:
                     ttl=60,
                     default=0,
                 )
-            except OneLakeUnavailable:
+            except (OneLakeUnavailable, ValueError):
                 row_count = 0
         summaries.append(
             {
@@ -231,15 +286,27 @@ def list_known_tables() -> list[dict[str, Any]]:
 
 
 def _batched_row_counts(physical_names: list[str]) -> dict[str, int]:
-    """Single-roundtrip row counter using UNION ALL over all tables."""
+    """Single-roundtrip row counter using UNION ALL over all tables.
+
+    Names that fail the identifier guard (or that the lakehouse rejects) are
+    silently skipped so a single bad table never 500s the whole catalogue
+    endpoint -- the caller fills in 0 for any missing entries.
+    """
     if not physical_names:
         return {}
     client = get_client()
     # Names come from INFORMATION_SCHEMA so they are safe to inline.
-    union_parts = [
-        f"SELECT '{name}' AS t, COUNT_BIG(*) AS n FROM {_qualified(name)}"
-        for name in physical_names
-    ]
+    union_parts: list[str] = []
+    for name in physical_names:
+        try:
+            qualified = _qualified(name)
+        except ValueError:
+            continue
+        # Escape any single quotes in the table-name literal defensively.
+        literal = name.replace("'", "''")
+        union_parts.append(f"SELECT '{literal}' AS t, COUNT_BIG(*) AS n FROM {qualified}")
+    if not union_parts:
+        return {}
     sql = " UNION ALL ".join(union_parts)
     try:
         rows = client.query(sql, ttl=60)

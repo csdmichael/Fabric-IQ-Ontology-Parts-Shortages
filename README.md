@@ -564,6 +564,25 @@ Implementation:
 
 Output file name pattern: `fabric-iq-ontology-on_part_shortages-<utc-timestamp>.docx`.
 
+### Users Guide Word Document Export
+The Home page (`/home`) hero card ships with a **Download Users Guide (DOCX)** button that produces a portable, fully branded users guide in the browser — no API call, no server round-trip. Every page carries a right-aligned **Microsoft logo header** and a centered footer with the system name plus *“prepared by Michael Yaacoub | Sr Solution Engineer”* and live **Page X of Y** numbering. The exported document includes:
+
+1. **Title page** with system name, tagline, and generation timestamp.
+2. **Login & Authentication** — sign-in flow screenshot, role matrix (Admin / Business User / Read-Only / Auditor) and the supported authentication methods (Email + One-Time Password, Microsoft Entra ID).
+3. **Business Operations** — every business-side surface (Operations Cockpit, Shortage Insights, At-Risk Parts, Supplier Health, Pipeline Health, Action Recommendations, Feedback Learning, Fabric Data Agent, Recommendation Copilot, Foundry Orchestrator, Prompt Lab, ...) with a captioned screenshot for each page.
+4. **Admin Operations** — User Management, ML Configuration (Model Selection, Feature Engineering, Action Paths), Login Audit, OneLake Tables browser, and the Packaging Center.
+5. **System Documentation** — Architecture diagram, Solution Dataflow, ML Algorithms tab, Ontology Explorer, Application URLs, and the bundled README/Prompts surfaces.
+6. **Foundry Agents** — three captures from the Foundry portal (Fabric Data Agent skill, Foundry orchestrator project, Recommendation Copilot deployment).
+7. **Fabric Items** — Fabric workspace items capture and three Ontology captures (`ShortageEvent`, `MaterialPlant`, `MachineConfigHeader`).
+
+Implementation:
+- Browser-side generator: [src/app/pages/home/user-guide.service.ts](src/app/pages/home/user-guide.service.ts) (uses [`docx`](https://docx.js.org/) `Header`/`Footer` + [`file-saver`](https://github.com/eligrey/FileSaver.js)).
+- UI wiring: [src/app/pages/home/home.page.ts](src/app/pages/home/home.page.ts) / [.html](src/app/pages/home/home.page.html) / [.scss](src/app/pages/home/home.page.scss).
+- Screenshot assets exposed at runtime under `/assets/docs-screenshots/` via the build-time copy rule in [angular.json](angular.json); Microsoft logo at `/assets/images/microsoft-logo.png`.
+- Page numbers rendered via `docx` `PageNumber.CURRENT` / `PageNumber.TOTAL_PAGES` field codes (Word recomputes them on open).
+
+Output file name pattern: `fabric-iq-user-guide-<utc-timestamp>.docx`.
+
 ## AI Agents Layer (Foundry)
 Foundry project endpoint (live):
 - `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default`
