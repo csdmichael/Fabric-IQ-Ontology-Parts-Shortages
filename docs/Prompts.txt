@@ -720,3 +720,97 @@ Each row links to the concrete source files and notes the staged-edits
 contract (api/data/ml-config-pending.json) and the read-only SQL endpoint
 constraint.
 -----
+
+
+================================================================================
+PROMPT AUD1 - LOGIN AUDIT LOG + APP-OWNER ONLY ADMIN PAGE
+================================================================================
+
+Add an audit log that records every step of the user sign-in flow on the
+FastAPI backend, expose a per-page admin UI under Admin Operations that
+is accessible by the App Owner role only, and mirror the audit table to
+OneLake.
+
+Backend (api/):
+- New module audit_store.py with:
+  * Append-only JSON ring buffer at api/data/login-audit-log.json
+    (bounded to 5000 entries, written via a process-wide lock).
+  * record_login_event(event_type, email, provider, success, message,
+    request) helper that auth.py calls from each step of the flow.
+  * Event type catalog: email_entered, otp_requested, otp_verified,
+    entra_signin, allowlist_denied, signin_failed.
+  * Best-effort OneLake mirror to Delta table dbo.login_audit_log when
+    FABRIC_AUDIT_ONELAKE_ENABLED=1, FABRIC_AUDIT_WORKSPACE_ID, and
+    FABRIC_AUDIT_LAKEHOUSE_ID are set. Uses DefaultAzureCredential token
+    for https://storage.azure.com/.default and deltalake.write_deltalake
+    with use_fabric_endpoint=true. Buffered + flushed off the request
+    thread; auth path must never block or fail because of audit writes.
+  * list_events() and summarize_events() helpers powering the admin UI
+    (pagination + filter by event type, success, email substring, date).
+- New router audit_api.py mounted under /audit, gated by users_api
+  require_app_owner: GET /audit/login (paginated), GET /audit/login/summary,
+  POST /audit/login/flush.
+- Wire api/main.py to include the new router after the users router.
+- Instrument api/auth.py:
+  * otp_request -> emit email_entered; emit otp_requested success on
+    delivery, failure on HTTPException; emit allowlist_denied on
+    allow-list rejection.
+  * otp_verify -> emit otp_verified success/failure (missing code,
+    wrong code, too many attempts, dev bypass).
+  * get_current_user -> on RS256 (Entra) tokens, dedupe per-sub in a
+    1h in-memory window and emit entra_signin success; emit
+    signin_failed if _verify_entra_token raises; emit allowlist_denied
+    if _enforce_user_allowlist raises 403.
+
+Frontend (src/app/):
+- Extend services/user-management.service.ts with LoginAuditEntry,
+  LoginAuditPage, LoginAuditSummary types plus listLoginAudit() and
+  getLoginAuditSummary().
+- New page pages/admin-login-audit/admin-login-audit.page.{ts,html,scss}
+  - signals + OnPush, Chart.js doughnut (success vs failed) and stacked
+    bar chart (daily site visits)
+  - paginated, filterable audit table (25 rows/page, filters: outcome
+    segment, event type select, email contains)
+  - export chips (Excel/PDF/Word) reusing exportFromTrigger
+- Move addIcons() into pages/admin-login-audit/admin-login-audit.icons.ts
+  so the VS Code Ionic extension auto-formatter cannot inject duplicate
+  shorthand+kebab keys into the @Component file.
+- Register the route in app.routes.ts as
+  createRoute('admin/login-audit', 'admin-login-audit', 'admin', 'users_admin')
+  and add the nav item plus PATH_TO_REQUIRED_SECTION entry in
+  app.component.ts.
+
+Notes:
+- Page is App Owner only by reusing the users_admin SiteSection (only the
+  app_owner role carries that section per users_api.SECTIONS_BY_ROLE).
+- The OneLake mirror requires the API web app's system-assigned MI to be
+  a Workspace Member on the target Fabric workspace.
+
+-----
+
+
+================================================================================
+PROMPT AUD2 - EXPORT-FROM-TRIGGER SCOPE FIX
+================================================================================
+
+Fix the bug where the Excel/PDF/Word export chips downloaded the same
+payload regardless of which page they were clicked on.
+
+Root cause: exportFromTrigger in src/app/pages/_shared/asset-export.util.ts
+walked up to the nearest ancestor matching
+"closest('.page-section, section, ion-content, .page-wrapper, .ion-page')"
+after the ion-card check failed. Page-level export chips live inside a
+<section class="glass-card header-card"> at the top of every page, so the
+fallback matched the header section first and only scraped the eyebrow,
+title, persona chips, and description -- the same shape on every page.
+
+Fix: change the scope-resolution chain to prefer
+- [data-export-scope] explicit opt-in
+- closest('ion-card') for in-card export buttons
+- closest('ion-content') for page-level export chips (the full page body)
+- document.querySelector('ion-content') fallback
+- document.body last
+This skips the local header <section> entirely so the scraper sees the
+whole page's tables, KPIs, and chart legends.
+
+-----

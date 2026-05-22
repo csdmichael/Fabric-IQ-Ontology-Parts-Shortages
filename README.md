@@ -885,7 +885,8 @@ The UI is separated into three subsites under the same application service and b
    ├─ /admin/packaging
    ├─ /admin/visualization-layer
    ├─ /admin/feedback-learning
-   └─ /admin/users (requires sections: admin + users_admin)
+   ├─ /admin/users (requires sections: admin + users_admin)
+   └─ /admin/login-audit (App Owner only — login & site-visit audit log)
 ```
 
 ### Business Portal (`/`)
@@ -952,6 +953,15 @@ Every Business Portal page renders this context inline (the **"For:"** chips and
 - **Agent Packaging**
 - **Visualization Layer**
 - **Feedback & Learning**
+- **Login Audit & Site Visits** *(App Owner only)* — records every step of the
+  sign-in flow (email entered, OTP requested, OTP verified, Entra ID sign-in,
+  allow-list denials) with a success/failure outcome plus client IP and user
+  agent. Renders a Successful-vs-Failed doughnut, a daily site-visits bar
+  chart, and a paginated, filterable audit table. Backed by
+  `api/data/login-audit-log.json` and, when `FABRIC_AUDIT_ONELAKE_ENABLED=1`
+  plus `FABRIC_AUDIT_WORKSPACE_ID`/`FABRIC_AUDIT_LAKEHOUSE_ID` are set,
+  mirrored to the OneLake Delta table `dbo.login_audit_log` via the API's
+  system-assigned managed identity.
 
 ### No-data diagnostics (UI reports/charts)
 Primary causes for empty visualization/report pages:

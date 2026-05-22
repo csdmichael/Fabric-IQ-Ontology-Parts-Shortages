@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from auth import AuthUser, get_current_user, router as auth_router
 from users_api import require_admin, router as users_router
+from audit_api import router as audit_router
 from users_store import maybe_seed_on_startup
 from onelake_sql import OneLakeUnavailable
 import ml_config_store
@@ -884,6 +885,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(audit_router)
 
 # Idempotent seed of the initial admin directory entries. Safe to run on every
 # startup: existing records are not overwritten. Errors are swallowed so the

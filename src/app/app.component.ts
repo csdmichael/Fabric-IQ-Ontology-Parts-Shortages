@@ -203,7 +203,8 @@ export class AppComponent {
         { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },
         { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
         { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' },
-        { label: 'Users', path: '/admin/users', icon: 'people-outline' }
+        { label: 'Users', path: '/admin/users', icon: 'people-outline' },
+        { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' }
       ]
     },
     {
@@ -255,7 +256,8 @@ export class AppComponent {
     '/shortages-cockpit': 'business',
     '/docs/home': 'docs',
     '/admin/data-ingestion': 'admin',
-    '/admin/users': 'users_admin'
+    '/admin/users': 'users_admin',
+    '/admin/login-audit': 'users_admin'
   };
 
   protected get portalTitle(): string {

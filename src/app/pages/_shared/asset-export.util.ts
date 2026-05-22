@@ -141,9 +141,17 @@ export function exportFromTrigger(
   format: ExportFormat
 ): void {
   const trigger = event.currentTarget as HTMLElement | null;
+  // Resolution order is intentional: explicit opt-in via [data-export-scope]
+  // wins, then an enclosing card (per-asset export buttons), then the page's
+  // full ion-content body. We deliberately do NOT match generic <section>
+  // ancestors here — the page header itself is usually a <section> and
+  // matching it would scrape only the eyebrow/title/persona chips, making
+  // every page's export look identical (the original bug).
   const scope =
+    (trigger?.closest('[data-export-scope]') as HTMLElement | null) ||
     (trigger?.closest('ion-card') as HTMLElement | null) ||
-    (trigger?.closest('.page-section, section, ion-content, .page-wrapper, .ion-page') as HTMLElement | null) ||
+    (trigger?.closest('ion-content') as HTMLElement | null) ||
+    (document.querySelector('ion-content') as HTMLElement | null) ||
     document.body;
   const table = scrapeTableFromDom(scope, title);
   dispatchExport(table, format);

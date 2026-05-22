@@ -65,6 +65,59 @@ export interface RoleAuditEntry {
   readonly changedAtUtc: string;
 }
 
+export interface LoginAuditEntry {
+  readonly eventId: string;
+  readonly eventType: string;
+  readonly occurredAtUtc: string;
+  readonly email: string;
+  readonly provider: string;
+  readonly success: boolean;
+  readonly message: string;
+  readonly clientIp: string;
+  readonly userAgent: string;
+  readonly sessionHint: string;
+}
+
+export interface LoginAuditPage {
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+  readonly items: ReadonlyArray<LoginAuditEntry>;
+}
+
+export interface LoginAuditQuery {
+  readonly limit?: number;
+  readonly offset?: number;
+  readonly eventType?: string;
+  readonly success?: boolean;
+  readonly email?: string;
+  readonly sinceIso?: string;
+}
+
+export interface LoginAuditDailyBucket {
+  readonly day: string;
+  readonly success: number;
+  readonly failure: number;
+}
+
+export interface LoginAuditBreakdown {
+  readonly eventType?: string;
+  readonly provider?: string;
+  readonly success: number;
+  readonly failure: number;
+}
+
+export interface LoginAuditSummary {
+  readonly windowDays: number;
+  readonly successTotal: number;
+  readonly failureTotal: number;
+  readonly uniqueEmails: number;
+  readonly totalEvents: number;
+  readonly daily: ReadonlyArray<LoginAuditDailyBucket>;
+  readonly byEventType: ReadonlyArray<LoginAuditBreakdown>;
+  readonly byProvider: ReadonlyArray<LoginAuditBreakdown>;
+}
+
 export interface AgentConnectivityStatus {
   readonly checkedAtUtc: string;
   readonly foundryProjectEndpoint: string;
@@ -206,6 +259,43 @@ export class UserManagementService {
   async listRoleAudit(limit = 100): Promise<ReadonlyArray<RoleAuditEntry>> {
     const safeLimit = Math.max(1, Math.min(500, limit));
     return this.request<RoleAuditEntry[]>('GET', `/users/role-audit?limit=${safeLimit}`);
+  }
+
+  async listLoginAudit(
+    params: LoginAuditQuery = {}
+  ): Promise<LoginAuditPage> {
+    const search = new URLSearchParams();
+    if (params.limit != null) {
+      search.set('limit', String(Math.max(1, Math.min(500, params.limit))));
+    }
+    if (params.offset != null) {
+      search.set('offset', String(Math.max(0, params.offset)));
+    }
+    if (params.eventType) {
+      search.set('eventType', params.eventType);
+    }
+    if (params.success != null) {
+      search.set('success', params.success ? 'true' : 'false');
+    }
+    if (params.email) {
+      search.set('email', params.email);
+    }
+    if (params.sinceIso) {
+      search.set('sinceIso', params.sinceIso);
+    }
+    const qs = search.toString();
+    return this.request<LoginAuditPage>(
+      'GET',
+      `/audit/login${qs ? `?${qs}` : ''}`
+    );
+  }
+
+  async getLoginAuditSummary(days = 14): Promise<LoginAuditSummary> {
+    const safe = Math.max(1, Math.min(90, days));
+    return this.request<LoginAuditSummary>(
+      'GET',
+      `/audit/login/summary?days=${safe}`
+    );
   }
 
   async getAgentConnectivityStatus(): Promise<AgentConnectivityStatus> {
