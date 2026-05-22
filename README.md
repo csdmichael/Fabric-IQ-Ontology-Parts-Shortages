@@ -108,6 +108,10 @@ Status legend:
 | R18 | End-user authentication: OTP-by-email for external users, Microsoft Entra ID for internal users | [api/auth.py](api/auth.py), [api/main.py](api/main.py), [api/config/auth.config.json](api/config/auth.config.json), [src/app/services/auth.service.ts](src/app/services/auth.service.ts), [src/app/services/auth.interceptor.ts](src/app/services/auth.interceptor.ts), [src/app/guards/auth.guard.ts](src/app/guards/auth.guard.ts), [src/app/pages/login/login.page.ts](src/app/pages/login/login.page.ts), [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1) | Implemented | All non-public API endpoints are guarded by `Depends(get_current_user)`; UI guards/interceptors enforce session; Entra app registrations + GitHub secrets are provisioned by the bootstrap script. |
 | R19 | Role-based user directory (App Owner / Admin / Business User / IT User) backed by Cosmos DB, managed from the IT/Admin UI | [api/users_store.py](api/users_store.py), [api/users_api.py](api/users_api.py), [src/app/pages/admin-users/admin-users.page.ts](src/app/pages/admin-users/admin-users.page.ts), [src/app/services/user-management.service.ts](src/app/services/user-management.service.ts), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) | Implemented | Directory stored in Cosmos DB (file fallback for local dev); users maintenance at `/admin/users` is restricted to App Owner; Admin no longer has Users maintenance permission. |
 | R20 | API reachable only through the private VNet (UI proxies `/api/*` via App Service VNet Integration; Cosmos behind private endpoint) | [server.js](server.js), [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Implemented | UI runs a Node Express host that serves the SPA and proxies `/api/*` to the API over Regional VNet Integration; networking script provisions VNet integration, private endpoints for API + Cosmos, DNS zones, and optional public-network lockdown. |
+| R21 | Customer-editable ML configuration (algorithm + hyperparameters per task, feature inclusion list, severity-to-action-path mapping) without code changes | [fabric/sql/create_ml_config_tables.sql](fabric/sql/create_ml_config_tables.sql), [fabric/notebooks/ml_config.py](fabric/notebooks/ml_config.py), [api/onelake_queries.py](api/onelake_queries.py), [api/ml_config_store.py](api/ml_config_store.py), [api/main.py](api/main.py), [src/app/services/ml-config-admin.service.ts](src/app/services/ml-config-admin.service.ts), [src/app/pages/ml-config/ml-config.page.ts](src/app/pages/ml-config/ml-config.page.ts) | Implemented | Three Delta tables under `mlcfg.*` (`ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`) drive `ml_pipeline.py` at runtime. The `/admin/ml-config` page in the Admin Zone exposes editable tables (read-only SQL endpoint means writes stage to `api/data/ml-config-pending.json`; the next notebook run merges and clears them). |
+| R22 | No hardcoded data fallbacks â€” UI and API must always reflect live OneLake data and surface an explicit error banner when it is unavailable | [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/components/data-availability-banner/data-availability-banner.component.ts](src/app/components/data-availability-banner/data-availability-banner.component.ts), [src/app/services/data-availability.service.ts](src/app/services/data-availability.service.ts) | Implemented | API raises `503 ONELAKE_UNAVAILABLE` / `ONELAKE_TOPIC_UNAVAILABLE` instead of serving stale JSON. UI removed `getFallbackTopicData()`, the `powerBiAssets`/`feedbackLearning` mock catalogs, and the `FALLBACK_ONTOLOGY_ROWS` array. Pages now render the shared `<app-data-availability-banner>` with retry when a topic 503s. |
+| R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/sql/create_ml_output_tables.sql](fabric/sql/create_ml_output_tables.sql), [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Eight `mlout.*` tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`, plus `pred_*` outputs) write per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with status chip and an Activate action (staged via `api/data/ml-config-pending.json`). |
+| R24 | OneLake Tables admin page must distinguish input vs ML output vs customer-editable config tables | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts) | Implemented | `OneLakeTableCategory = 'input' \| 'output' \| 'config'`. The Data Sources â†’ OneLake Tables page provides three filter chips (Input, Output (ML), Config) and renders a purple `Config` badge plus a colored left border on `mlcfg.*` cards. Catalog file is the single source of truth. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -368,9 +372,12 @@ Quality gates:
 ## Machine Learning Problems and Algorithms
 
 Implementation artifacts:
-- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`).
-- [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) — Fabric notebook wrappers that delegate into `ml_pipeline.py`.
-- Output tables (4): `mlout.pred_shortage_risk`, `mlout.pred_action_recommendation`, `mlout.pred_demand_forecast`, `mlout.pred_shortage_insights`. These are exposed in the **OneLake Tables** UI page (Data Sources -> OneLake Tables -> Output filter) and consumed by the `predictionsInsights` and `mlPerformance` API topics.
+- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) â€” canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`).
+- [fabric/notebooks/ml_config.py](fabric/notebooks/ml_config.py) â€” loads the customer-editable `mlcfg.*` tables (model selection, feature inclusion, action paths) at the start of every pipeline run so retraining honors UI edits without code changes.
+- [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) â€” Fabric notebook wrappers that delegate into `ml_pipeline.py`.
+- Output tables (4 predictions + 7 ML diagnostics): `mlout.pred_shortage_risk`, `mlout.pred_action_recommendation`, `mlout.pred_demand_forecast`, `mlout.pred_shortage_insights`, plus `mlout.ml_model_registry`, `mlout.ml_training_metrics`, `mlout.ml_feature_importance`, `mlout.ml_coefficient_matrix`, `mlout.ml_selected_features`, `mlout.ml_performance`, `mlout.ml_efficiency`. Every row carries `model_version_id` so the registry's active version determines what the UI surfaces.
+- Customer-editable config tables: `mlcfg.ml_config_model_selection`, `mlcfg.ml_config_feature_engineering`, `mlcfg.ml_config_action_paths`. The Admin Zone **ML Configuration** page (`/admin/ml-config`) edits these directly. Because the Fabric SQL endpoint is read-only, edits stage to `api/data/ml-config-pending.json` and `ml_config.py` merges them into Delta on the next notebook run before clearing the queue.
+- All of the above tables are exposed in the **OneLake Tables** UI page (Data Sources â†’ OneLake Tables â†’ Input / Output / Config filter chips).
 
 ### Problem 1: Forecasting next-horizon shortage rate
 Goal:
@@ -539,15 +546,15 @@ Semantic model coverage:
 - Rebuild: `python scripts/build_ontology_artifacts.py` keeps the ontology, TTL, semantic-model JSON, docs, and UI catalog in lockstep with the 20-table contract.
 
 ### Ontology Word Document Export
-The Ontology Explorer page (`/docs/data-sources/ontology-explorer`) ships with a **Generate Word Document** action that produces a portable `.docx` of the entire ontology directly in the browser — no API call, no server round-trip. The exported document includes:
+The Ontology Explorer page (`/docs/data-sources/ontology-explorer`) ships with a **Generate Word Document** action that produces a portable `.docx` of the entire ontology directly in the browser ï¿½ no API call, no server round-trip. The exported document includes:
 
 1. **Title page** with ontology name, namespace, lakehouse, entity / relationship counts, and generation timestamp.
-2. **Overview** — the catalog description.
-3. **Entity Relationship Diagram** — the live ERD SVG from the page is rasterized to PNG and embedded as Figure 1.
-4. **Fabric IQ screenshots** — the three reference captures from [`docs/Screenshots/Fabric IQ Ontology/`](docs/Screenshots/Fabric%20IQ%20Ontology/) (`ShortageEvent.png`, `MaterialPlant.png`, `MachineConfigHeader.png`), each captioned.
-5. **Bound OneLake Tables** — entity ? source-table ? domain ? description mapping for all 20 entities.
-6. **Relationships** — every directed relationship with from/to entity, source table, description, and join keys.
-7. **Entities and Attributes** — one section per entity with description, source-table binding, and a full field table (name, type, description) with primary-key fields flagged.
+2. **Overview** ï¿½ the catalog description.
+3. **Entity Relationship Diagram** ï¿½ the live ERD SVG from the page is rasterized to PNG and embedded as Figure 1.
+4. **Fabric IQ screenshots** ï¿½ the three reference captures from [`docs/Screenshots/Fabric IQ Ontology/`](docs/Screenshots/Fabric%20IQ%20Ontology/) (`ShortageEvent.png`, `MaterialPlant.png`, `MachineConfigHeader.png`), each captioned.
+5. **Bound OneLake Tables** ï¿½ entity ? source-table ? domain ? description mapping for all 20 entities.
+6. **Relationships** ï¿½ every directed relationship with from/to entity, source table, description, and join keys.
+7. **Entities and Attributes** ï¿½ one section per entity with description, source-table binding, and a full field table (name, type, description) with primary-key fields flagged.
 
 Implementation:
 - Browser-side generator: [src/app/pages/data-sources/ontology-document.service.ts](src/app/pages/data-sources/ontology-document.service.ts) (uses [`docx`](https://docx.js.org/) + [`file-saver`](https://github.com/eligrey/FileSaver.js)).
@@ -593,7 +600,7 @@ UI integration:
 - Cross-component chat bus: [src/app/services/chat-bus.service.ts](src/app/services/chat-bus.service.ts)
 
 Agent interaction model:
-- Prompt lab supports load, edit, copy, execute, history — and now **Try in Chat** (pushes the prompt into the floating chat assistant and auto-sends).
+- Prompt lab supports load, edit, copy, execute, history ï¿½ and now **Try in Chat** (pushes the prompt into the floating chat assistant and auto-sends).
 - API call includes prompt, optional session identifier, model metadata, auth mode, and a `tool` key that selects the system prompt persona.
 - Response contract includes assistant output with optional session and trace identifiers and the `tool` echo.
 
@@ -608,14 +615,14 @@ The business operations subsite hosts three production agent surfaces plus a flo
 
 ### Surfaces
 
-1. **Fabric Data Agent** (`/fabric-data-agent`) — live chat console for natural-language access to Microsoft Fabric OneLake. Uses `tool: "fabric-data-agent"`. The page now includes 12 quick-start prompts and a direct **Open Fabric AI Skill** link that opens the managed Power BI AI Skill URL in a new tab.
-2. **Foundry Orchestration Agent** (`/ai-agents`) — live chat console for multi-step shortage response coordination, escalation drafting, and mitigation path comparison. Uses `tool: "foundry-orchestrator"`.
-3. **Agent Prompt Lab** (`/prompts`) — 50 curated shortage intelligence prompts organized into 4 categories (Source Data, Reports/Dashboards, Prediction/Prescriptive, Feedback/Continuous Learning). Each prompt card now exposes **Load**, **Copy**, and **Try in Chat** buttons. **Try in Chat** opens the floating chat assistant, sets the prompt, and auto-sends.
-4. **Floating Chat Assistant** — a persistent launcher in the bottom-right corner of every business-operations screen (only rendered when `siteMode === 'business'`). Click to expand into a 420×640 panel that supports tool switching (Shortage Assistant / Fabric Data Agent / Foundry Orchestrator), chat history (25 turns), copy-response, and per-turn thumbs up / thumbs down feedback with an optional comment.
+1. **Fabric Data Agent** (`/fabric-data-agent`) ï¿½ live chat console for natural-language access to Microsoft Fabric OneLake. Uses `tool: "fabric-data-agent"`. The page now includes 12 quick-start prompts and a direct **Open Fabric AI Skill** link that opens the managed Power BI AI Skill URL in a new tab.
+2. **Foundry Orchestration Agent** (`/ai-agents`) ï¿½ live chat console for multi-step shortage response coordination, escalation drafting, and mitigation path comparison. Uses `tool: "foundry-orchestrator"`.
+3. **Agent Prompt Lab** (`/prompts`) ï¿½ 50 curated shortage intelligence prompts organized into 4 categories (Source Data, Reports/Dashboards, Prediction/Prescriptive, Feedback/Continuous Learning). Each prompt card now exposes **Load**, **Copy**, and **Try in Chat** buttons. **Try in Chat** opens the floating chat assistant, sets the prompt, and auto-sends.
+4. **Floating Chat Assistant** ï¿½ a persistent launcher in the bottom-right corner of every business-operations screen (only rendered when `siteMode === 'business'`). Click to expand into a 420ï¿½640 panel that supports tool switching (Shortage Assistant / Fabric Data Agent / Foundry Orchestrator), chat history (25 turns), copy-response, and per-turn thumbs up / thumbs down feedback with an optional comment.
 
 ### Feedback Loop
 
-Every agent response — in either the inline consoles or the floating chat — has a thumbs up / thumbs down control. Choosing one reveals an optional comment box; submitting calls `POST /api/agents/feedback` which appends a row to `api/data/agent-feedback-store.json` (capped at 2000 rows). Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=…&rating=…` for analysis or fine-tuning datasets.
+Every agent response ï¿½ in either the inline consoles or the floating chat ï¿½ has a thumbs up / thumbs down control. Choosing one reveals an optional comment box; submitting calls `POST /api/agents/feedback` which appends a row to `api/data/agent-feedback-store.json` (capped at 2000 rows). Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=ï¿½&rating=ï¿½` for analysis or fine-tuning datasets.
 
 ### API Contract
 
@@ -635,7 +642,7 @@ Every agent response — in either the inline consoles or the floating chat — has 
 
 // response
 {
-  "response": "…assistant text…",
+  "response": "ï¿½assistant textï¿½",
   "sessionId": "uuid",
   "traceId": "trace-id",
   "tool": "fabric-data-agent",
@@ -649,8 +656,8 @@ Every agent response — in either the inline consoles or the floating chat — has 
 // request
 {
   "rating": "up" | "down",
-  "prompt": "…",
-  "response": "…",
+  "prompt": "ï¿½",
+  "response": "ï¿½",
   "tool": "fabric-data-agent",
   "sessionId": "uuid",
   "traceId": "trace-id",
@@ -658,7 +665,7 @@ Every agent response — in either the inline consoles or the floating chat — has 
   "surface": "fabric-data-agent-page" | "floating-chat" | "agent-lab"
 }
 
-// response — 200 OK; persisted to api/data/agent-feedback-store.json
+// response ï¿½ 200 OK; persisted to api/data/agent-feedback-store.json
 ```
 
 ### Deploy Automation
@@ -670,7 +677,7 @@ The API deploy workflow ([.github/workflows/04-dataflow-deploy-api.yml](.github/
 | `FOUNDRY_PROJECT_ENDPOINT` | GitHub Actions variable (optional) | `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default` |
 | `FOUNDRY_MODEL_DEPLOYMENT` | GitHub Actions variable (optional) | `gpt-4.1-shortages` |
 
-RBAC requirement — the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
+RBAC requirement ï¿½ the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
 
 Foundry provisioning note:
 - Hosted prompt-agent creation is automated when the Foundry project endpoint follows `https://{account}.services.ai.azure.com/api/projects/{project}` and the account name satisfies Azure naming rules (starts with a letter).
@@ -731,15 +738,15 @@ Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) tha
 ### SAP ECC (15 tables)
 | # | Table | Description |
 |---|-------|-------------|
-| 1 | `ecc.zspm_shortages` | Shortage records — primary input that seeds the whole pipeline. |
+| 1 | `ecc.zspm_shortages` | Shortage records ï¿½ primary input that seeds the whole pipeline. |
 | 2 | `ecc.mdkp` | MRP run header (snapshot metadata for each planning run). |
-| 3 | `ecc.mdtb` | MRP run line items — supply and demand elements. |
+| 3 | `ecc.mdtb` | MRP run line items ï¿½ supply and demand elements. |
 | 4 | `ecc.zmmforecast` | Material forecast / planned demand. |
-| 5 | `ecc.marc` | Material plant master — per-plant material attributes. |
+| 5 | `ecc.marc` | Material plant master ï¿½ per-plant material attributes. |
 | 6 | `ecc.mbew` | Material valuation / standard cost data. |
 | 7 | `ecc.ekko` | Purchase order headers. |
 | 8 | `ecc.resb` | Reservations / dependent requirements (BOM allocations). |
-| 9 | `ecc.vbap` | Sales order line items — downstream customer demand. |
+| 9 | `ecc.vbap` | Sales order line items ï¿½ downstream customer demand. |
 | 10 | `ecc.zsupp_code_mstr` | Supplier code master (Lam-internal supplier classification). |
 | 11 | `ecc.zpp_lpr_mch_head` | Production order header (machine / work-center routing). |
 | 12 | `ecc.zpp_lpr_mch_detl` | Production order detail rows. |
@@ -750,7 +757,7 @@ Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) tha
 ### Supply Chain Reporting (1 table)
 | # | Table | Description |
 |---|-------|-------------|
-| 16 | `scm.rpt_purchase_orders` | Reporting view of POs with supplier comms, confirmed dates and qty — the "communications" the Triage Agent actually classifies. |
+| 16 | `scm.rpt_purchase_orders` | Reporting view of POs with supplier comms, confirmed dates and qty ï¿½ the "communications" the Triage Agent actually classifies. |
 
 ### Master Data Management (1 table)
 | # | Table | Description |
@@ -765,7 +772,7 @@ Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) tha
 ### Engineering / IPLM (2 tables)
 | # | Table | Description |
 |---|-------|-------------|
-| 19 | `eng.zt_iplm_problem_report` | Engineering problem reports — drives "sub-tier issue" routing. |
+| 19 | `eng.zt_iplm_problem_report` | Engineering problem reports ï¿½ drives "sub-tier issue" routing. |
 | 20 | `eng.zt_iplm_part_pr` | Part-to-problem-report linkage table. |
 
 > To update a description, edit only [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json). The API hot-reloads on file-mtime change; the UI picks it up at the next build via the Angular asset glob defined in [angular.json](angular.json).
@@ -830,15 +837,15 @@ Core topics powering the experience:
 - `agentStages`, `feedbackLearning`
 - `powerBiAssets`, `recentFeedback`
 
-Operations cockpit topics (new — see the Shortages Operations Cockpit page):
-- `shortageKpi` – 8 KPI tiles (open shortages, at-risk 24h, MTTR, supplier OTD, approval rate, action queue, AI value-capture, line-down avoidance) with delta, polarity, target, and format hints for client formatting.
-- `shortageSeverity` – distribution by severity tier with color and SLA hours.
-- `shortagesByPlant` – open / at-risk / resolved-7d per plant for stacked breakdown.
-- `shortageTrend` – 14-week rolling trend of open, at-risk, resolved, and forecast horizon.
-- `topAtRiskParts` – top at-risk parts with risk score, forecast rate, lead time, on-hand days, recommended path, and impact USD.
-- `supplierHealth` – per-supplier OTD, quality, open shortages, lead time, and `healthy|watch|critical` risk band.
-- `actionMixQueue` – queued/approved/rejected/success-rate per remediation Path (A/B/C/D).
-- `pipelineHealth` – IT-facing per-stage SLA, last run, status, latency, and freshness (e.g. ingestion, feature build, training, recommender scoring, agent orchestration).
+Operations cockpit topics (new ï¿½ see the Shortages Operations Cockpit page):
+- `shortageKpi` ï¿½ 8 KPI tiles (open shortages, at-risk 24h, MTTR, supplier OTD, approval rate, action queue, AI value-capture, line-down avoidance) with delta, polarity, target, and format hints for client formatting.
+- `shortageSeverity` ï¿½ distribution by severity tier with color and SLA hours.
+- `shortagesByPlant` ï¿½ open / at-risk / resolved-7d per plant for stacked breakdown.
+- `shortageTrend` ï¿½ 14-week rolling trend of open, at-risk, resolved, and forecast horizon.
+- `topAtRiskParts` ï¿½ top at-risk parts with risk score, forecast rate, lead time, on-hand days, recommended path, and impact USD.
+- `supplierHealth` ï¿½ per-supplier OTD, quality, open shortages, lead time, and `healthy|watch|critical` risk band.
+- `actionMixQueue` ï¿½ queued/approved/rejected/success-rate per remediation Path (A/B/C/D).
+- `pipelineHealth` ï¿½ IT-facing per-stage SLA, last run, status, latency, and freshness (e.g. ingestion, feature build, training, recommender scoring, agent orchestration).
 
 Contract design rules:
 - Version topic payloads without breaking existing consumers.
@@ -852,16 +859,16 @@ The UI is separated into three subsites under the same application service and b
 The Business & Operations subsite is split into priority-driven views so SBMs and planners do not need to vertically scroll a single mega-dashboard. Each page has cross-links to its siblings in the same group.
 
 - **Business & Operations**
-  - **Shortages Cockpit (overview)** — `/shortages-cockpit` — KPI strip, severity mix, 13-week trend
-  - **Top At-Risk Parts** — `/shortages-top-at-risk` — Critical / Watch / Monitor bands, top-10 by USD impact, full parts detail table
-  - **AI Action Queue** — `/shortages-action-queue` — Path distribution (expedite, substitute, transfer, escalate), 7-day throughput, success rate per path
-  - **Shortages by Plant** — `/shortages-by-plant` — Open / At-risk / Resolved per plant, exposure share donut, per-plant table
-  - **Supplier Health** — `/shortages-supplier-health` — OTD by supplier (colored by risk band), risk-band mix, supplier scorecard table
+  - **Shortages Cockpit (overview)** ï¿½ `/shortages-cockpit` ï¿½ KPI strip, severity mix, 13-week trend
+  - **Top At-Risk Parts** ï¿½ `/shortages-top-at-risk` ï¿½ Critical / Watch / Monitor bands, top-10 by USD impact, full parts detail table
+  - **AI Action Queue** ï¿½ `/shortages-action-queue` ï¿½ Path distribution (expedite, substitute, transfer, escalate), 7-day throughput, success rate per path
+  - **Shortages by Plant** ï¿½ `/shortages-by-plant` ï¿½ Open / At-risk / Resolved per plant, exposure share donut, per-plant table
+  - **Supplier Health** ï¿½ `/shortages-supplier-health` ï¿½ OTD by supplier (colored by risk band), risk-band mix, supplier scorecard table
 - **Power BI**
-  - **Fabric Reports** — `/powerbi-reports` — Power BI / Fabric REPORTS only (inline previews + Open in Fabric)
-  - **Fabric Dashboards** — `/powerbi-dashboards` — Power BI / Fabric DASHBOARDS only
-  - **Predictions & Recommendations** — `/powerbi-predictions` — Predictions feed table, top-10 by impact, recommendation mix
-  - **Feedback Learning** — `/powerbi-feedback` — Weekly precision / recall / approval line chart and detail table
+  - **Fabric Reports** ï¿½ `/powerbi-reports` ï¿½ Power BI / Fabric REPORTS only (inline previews + Open in Fabric)
+  - **Fabric Dashboards** ï¿½ `/powerbi-dashboards` ï¿½ Power BI / Fabric DASHBOARDS only
+  - **Predictions & Recommendations** ï¿½ `/powerbi-predictions` ï¿½ Predictions feed table, top-10 by impact, recommendation mix
+  - **Feedback Learning** ï¿½ `/powerbi-feedback` ï¿½ Weekly precision / recall / approval line chart and detail table
 - **AI Agents**
   - **Fabric Data Agent** *(live console)*
   - **Recommendation Copilot** *(live preview console)*
@@ -872,9 +879,9 @@ The Business & Operations subsite is split into priority-driven views so SBMs an
 
 The Business Portal was scoped against the three Lam-defined MVP objectives:
 
-1. **Shortage severity prediction** for all active shortages 8 weeks to launch with a likelihood-to-persist through to launch — lets Lam teams focus only on high-risk shortages.
-2. **Resolution-likelihood prediction** per shortage-clearing event (expedite, substitute, transfer, escalate, alternate source) — lets Lam teams pick the path most likely to clear each shortage.
-3. **Agentic actioning** — a set of agents that can automate or assist the chosen mitigation path.
+1. **Shortage severity prediction** for all active shortages 8 weeks to launch with a likelihood-to-persist through to launch ï¿½ lets Lam teams focus only on high-risk shortages.
+2. **Resolution-likelihood prediction** per shortage-clearing event (expedite, substitute, transfer, escalate, alternate source) ï¿½ lets Lam teams pick the path most likely to clear each shortage.
+3. **Agentic actioning** ï¿½ a set of agents that can automate or assist the chosen mitigation path.
 
 The four Lam personas observed today are: **Factory Support**, **SBM / Procurement**, **Network Planners**, **Order Fulfillment**, plus **Operations Leadership** consuming roll-ups.
 
@@ -898,7 +905,7 @@ Every Business Portal page renders this context inline (the **"For:"** chips and
 ### System Design and Documentation Portal (`/docs`)
 - **Home & Architecture** (architecture, solution dataflow, and machine learning algorithm tabs)
 - **OneLake Tables** (technical data catalog and drill-through)
-- **Ontology Explorer** (ontology entities and relationships, plus one-click **Generate Word Document** export — see [Ontology Word Document Export](#ontology-word-document-export))
+- **Ontology Explorer** (ontology entities and relationships, plus one-click **Generate Word Document** export ï¿½ see [Ontology Word Document Export](#ontology-word-document-export))
 
 ### Admin Operations Portal (`/admin`)
 - **Data Ingestion**
@@ -1118,8 +1125,8 @@ End-user authentication is enforced on the UI and the API for every non-public s
 
 ### Tenant and App Registrations
 - **Tenant:** `b158173c-91f6-4f99-b5e9-aa9bcb463863`
-- **API app registration:** `fabriciq-shortages-api` — appId `fe1bed75-357e-4e44-b6d7-475635fcc834`, identifier URI `api://fe1bed75-357e-4e44-b6d7-475635fcc834`, exposes delegated scope `access_as_user`.
-- **UI SPA app registration:** `fabriciq-shortages-ui-spa` — appId `a1559628-013d-4108-b635-ba0d02d88d30`, redirect URIs include `https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback`, `http://localhost:4200/auth/callback`, `http://localhost:8100/auth/callback`. Requests the API scope plus Microsoft Graph delegated permissions (`openid`, `profile`, `email`, `offline_access`).
+- **API app registration:** `fabriciq-shortages-api` ï¿½ appId `fe1bed75-357e-4e44-b6d7-475635fcc834`, identifier URI `api://fe1bed75-357e-4e44-b6d7-475635fcc834`, exposes delegated scope `access_as_user`.
+- **UI SPA app registration:** `fabriciq-shortages-ui-spa` ï¿½ appId `a1559628-013d-4108-b635-ba0d02d88d30`, redirect URIs include `https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback`, `http://localhost:4200/auth/callback`, `http://localhost:8100/auth/callback`. Requests the API scope plus Microsoft Graph delegated permissions (`openid`, `profile`, `email`, `offline_access`).
 
 Both registrations are created (or reused) by [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1). The script is idempotent and updates [api/config/auth.config.json](api/config/auth.config.json) plus all four UI profiles under `src/config/` after creation. Re-run with `-RotateClientSecret` to mint a fresh API client secret.
 
@@ -1137,9 +1144,9 @@ The API's `get_current_user` dependency inspects the `alg` claim, validates the 
 3. UI posts `{ email, code }` to `POST /auth/otp/verify`. API enforces max 5 attempts per code and max 5 codes per email per hour. On success, it mints the application JWT and returns it.
 4. UI persists the session under storage key `fabriciq.auth.session` and attaches `Authorization: Bearer <token>` on every subsequent API call through the functional interceptor.
 
-Development bypasses (intended for local development only — do not enable in production):
-- `AUTH_ALLOW_ANONYMOUS=1` — entirely disables the dependency check.
-- `AUTH_OTP_DEV_BYPASS=1` — accepts the hardcoded code `000000` for any email.
+Development bypasses (intended for local development only ï¿½ do not enable in production):
+- `AUTH_ALLOW_ANONYMOUS=1` ï¿½ entirely disables the dependency check.
+- `AUTH_OTP_DEV_BYPASS=1` ï¿½ accepts the hardcoded code `000000` for any email.
 When SMTP is not configured, the API falls back to writing OTP codes to `api/data/otp-log.json` and the UI surfaces a "development mode" banner on the login page.
 
 ### Required GitHub Repository Secrets
@@ -1184,7 +1191,7 @@ After bootstrap, grant tenant admin consent on the UI app registration:
 - All other endpoints require a valid token: `/data-agents/prompts`, `/shortages/signals`, `/shortages/feedback` (`POST`/`GET`), `/onelake/tables`, `/onelake/tables/{table_name}/rows`, `/onelake/tables/{table_name}/download`, `/onelake/tables/{table_name}/import`, `/ontology/browse`, `/ontology/search`, `/lakehouse/query`, `/agents/chat`, `/auth/me`.
 
 ## User Directory and Role-Based Access
-The directory of authorized users is stored in Azure Cosmos DB (container `users` in database `fabriciq`, partition key `/email`). When Cosmos is unreachable (e.g., local dev) the API falls back to a JSON file at [api/data/users-store.json](api/data/users-store.json). The fallback is transparent — the `/users/storage-info` endpoint reports which backend is in use.
+The directory of authorized users is stored in Azure Cosmos DB (container `users` in database `fabriciq`, partition key `/email`). When Cosmos is unreachable (e.g., local dev) the API falls back to a JSON file at [api/data/users-store.json](api/data/users-store.json). The fallback is transparent ï¿½ the `/users/storage-info` endpoint reports which backend is in use.
 
 ### Roles and section access
 The portal is divided into three top-level sections. Each role grants access to a specific set of sections:
@@ -1197,9 +1204,9 @@ The portal is divided into three top-level sections. Each role grants access to 
 | `it_user` | IT User | Documentation + IT/Admin | System Design & Documentation pages and all IT/Admin operational pages. Cannot reach business pages. |
 
 Role enforcement runs at three layers:
-1. **API** — `_require_app_owner` dependency on all `/users` maintenance routes. The role of the calling user is derived from the directory via `/users/me`.
-2. **Route guard** — [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) (`requireSections(...sections)`) attached to every route in [src/app/app.routes.ts](src/app/app.routes.ts). Unauthorized navigation is redirected to a section the user CAN see.
-3. **Navigation chrome** — [src/app/app.component.ts](src/app/app.component.ts) filters all navigation entries using section requirements. The Users menu is only shown to `app_owner`.
+1. **API** ï¿½ `_require_app_owner` dependency on all `/users` maintenance routes. The role of the calling user is derived from the directory via `/users/me`.
+2. **Route guard** ï¿½ [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) (`requireSections(...sections)`) attached to every route in [src/app/app.routes.ts](src/app/app.routes.ts). Unauthorized navigation is redirected to a section the user CAN see.
+3. **Navigation chrome** ï¿½ [src/app/app.component.ts](src/app/app.component.ts) filters all navigation entries using section requirements. The Users menu is only shown to `app_owner`.
 
 One-click role migration and audit:
 - `/admin/users` now provides one-click promote/demote actions between `admin` and `app_owner`.
@@ -1226,26 +1233,26 @@ After verification, the API is moved into a private VNet and Cosmos DB is fronte
 
 ```
 Browser --HTTPS--> fabriciq-shortages-ui-b3.azurewebsites.net (public)
-                       ¦  static SPA from dist/.../browser
-                       ¦  Node Express host (server.js)
+                       ï¿½  static SPA from dist/.../browser
+                       ï¿½  Node Express host (server.js)
                        +--/api/*-->  Regional VNet Integration
                                     +--> snet-appservice (10.1.1.0/24)
                                          +--> Private Endpoint for API
                                               (snet-private-endpoints 10.1.2.0/24)
                                               +--> fabriciq-shortages-api-b3
                                                    (publicNetworkAccess=Disabled)
-                                                   ¦
+                                                   ï¿½
                                                    +--> Private Endpoint for Cosmos
                                                         +--> cosmos-fabriciq-demo-01
                                                              (publicNetworkAccess=Disabled)
 ```
 
 ### Components
-- **UI proxy** — [server.js](server.js) is a small Node.js + Express host that serves the compiled Angular SPA and proxies `/api/*` to the API. The browser never knows or needs the API hostname; all requests are same-origin to `/api`. UI app-config now sets `auth.apiBaseUrl=/api`.
-- **VNet integration** — Both the UI and API web apps are integrated into `vnet-salespoc-westus2 / snet-appservice` (delegated to `Microsoft.Web/serverFarms`). Requires the App Service Plan to be Standard (S1) or higher.
-- **Private endpoint for API** — Created in `snet-private-endpoints` with a DNS zone group attached to `privatelink.azurewebsites.net`. The UI's outbound traffic resolves the API to its private IP via the linked private DNS zone.
-- **Private endpoint for Cosmos** — Created in `snet-private-endpoints` with `privatelink.documents.azure.com` DNS zone. The API uses `DefaultAzureCredential` against `AUTH_COSMOS_ENDPOINT` (https://cosmos-fabriciq-demo-01.documents.azure.com:443/) so no connection string is required.
-- **Cosmos data-plane RBAC** — The API web app's system-assigned managed identity is granted the built-in "Cosmos DB Built-in Data Contributor" role at scope `dbs/fabriciq`.
+- **UI proxy** ï¿½ [server.js](server.js) is a small Node.js + Express host that serves the compiled Angular SPA and proxies `/api/*` to the API. The browser never knows or needs the API hostname; all requests are same-origin to `/api`. UI app-config now sets `auth.apiBaseUrl=/api`.
+- **VNet integration** ï¿½ Both the UI and API web apps are integrated into `vnet-salespoc-westus2 / snet-appservice` (delegated to `Microsoft.Web/serverFarms`). Requires the App Service Plan to be Standard (S1) or higher.
+- **Private endpoint for API** ï¿½ Created in `snet-private-endpoints` with a DNS zone group attached to `privatelink.azurewebsites.net`. The UI's outbound traffic resolves the API to its private IP via the linked private DNS zone.
+- **Private endpoint for Cosmos** ï¿½ Created in `snet-private-endpoints` with `privatelink.documents.azure.com` DNS zone. The API uses `DefaultAzureCredential` against `AUTH_COSMOS_ENDPOINT` (https://cosmos-fabriciq-demo-01.documents.azure.com:443/) so no connection string is required.
+- **Cosmos data-plane RBAC** ï¿½ The API web app's system-assigned managed identity is granted the built-in "Cosmos DB Built-in Data Contributor" role at scope `dbs/fabriciq`.
 
 ### Provisioning
 The script [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1) is fully idempotent and runs each of the above steps. It is written for Windows PowerShell 5.1 (no `-Depth` on `ConvertFrom-Json`).

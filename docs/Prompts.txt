@@ -536,3 +536,187 @@ Implementation notes:
 - All changes are template-binding and CSS only; no API or data contract changes.
 - Change detection strategies are unchanged (OnPush pages remain OnPush).
 -----
+
+
+================================================================================
+PROMPT ML1 - ONELAKE-NATIVE ML CONFIG + REGISTRY + DIAGNOSTICS TABLES
+================================================================================
+
+Goal:
+Move every ML knob (algorithm choice, hyperparameters, feature inclusion,
+severity-to-action-path mapping) out of Python source code and into Delta
+tables that customers can edit safely. Stand up a full per-model-version
+diagnostics layer so the UI can render real (not hardcoded) training/feature
+importance/performance/efficiency views.
+
+DDL artifacts:
+- fabric/sql/create_ml_config_tables.sql -- three customer-editable tables:
+    mlcfg.ml_config_model_selection
+        (config_version, task, model_id, algorithm, hyperparams_json,
+         ensemble_weight, is_active, notes, created_at, updated_by)
+    mlcfg.ml_config_feature_engineering
+        (config_version, task, feature_name, source_table, transform_expr,
+         include_in_model, fill_default, is_active, created_at, updated_by)
+    mlcfg.ml_config_action_paths
+        (config_version, severity, path_code, path_label,
+         expected_impact_usd, is_active, created_at, updated_by)
+- fabric/sql/create_ml_output_tables.sql -- registry + diagnostics:
+    mlout.ml_model_registry
+        (model_version_id PK, task, status [active|shadow|retired], algorithm,
+         hyperparams_json, artifact_path, samples_train, samples_validation,
+         primary_metric, primary_value, parent_version_id, ensemble_weight,
+         trained_at, model_id)
+    mlout.ml_training_metrics
+        (model_version_id, metric_name, observed_value, target_value, split)
+    mlout.ml_feature_importance
+        (model_version_id, model_id, feature_name, importance_score, rank)
+    mlout.ml_coefficient_matrix
+        (model_version_id, feature_name, target_class, coefficient_value)
+    mlout.ml_selected_features
+        (model_version_id, feature_name, retained, reason)
+    mlout.ml_performance
+        (model_version_id, evaluation_date, metric_name, value)
+    mlout.ml_efficiency
+        (model_version_id, evaluation_date, latency_p50_ms,
+         latency_p95_ms, throughput_rps)
+
+Pipeline behaviour:
+- fabric/notebooks/ml_config.py loads the three mlcfg.* tables at the start of
+  every pipeline run. ml_pipeline.py reads algorithm/hyperparams/feature list
+  from the loader; nothing is hardcoded.
+- model_version_id is a sortable surrogate timestamp prefix
+  (e.g. 20260521T231556Z-73f6d892) -- used everywhere the UI needs "active"
+  ordering (the SQL endpoint silently dropped trained_at on first write).
+- All four pred_* tables (pred_shortage_risk, pred_action_recommendation,
+  pred_demand_forecast, pred_shortage_insights) carry model_version_id.
+
+================================================================================
+PROMPT ML2 - STAGED-EDITS ADMIN UI (READ-ONLY SQL ENDPOINT WORKAROUND)
+================================================================================
+
+Goal:
+Let the customer edit mlcfg.* tables and activate a different
+ml_model_registry version from the website without exposing write access to
+OneLake (the Fabric lakehouse SQL endpoint is read-only by design).
+
+Pattern:
+- api/ml_config_store.py -- threading.Lock() guarded JSON store at
+  api/data/ml-config-pending.json. Atomic .tmp + os.replace writes.
+  Payload shape:
+    {
+      "model_selection":      [rows] | null,
+      "feature_engineering":  [rows] | null,
+      "action_paths":         [rows] | null,
+      "activate_model":       "<model_version_id>" | null,
+      "lastEditedAt":         ISO8601,
+      "lastEditedBy":         email
+    }
+  null means "no staged edit, fall back to the committed Delta table".
+
+- api/main.py admin endpoints (all gated by require_admin):
+    GET    /admin/ml-config/{kind}
+        -> { kind, committed, pending, effective, hasPendingEdit,
+             lastEditedAt, lastEditedBy }
+        where kind is model-selection | feature-engineering | action-paths
+    PUT    /admin/ml-config/{kind}    body = { rows: list|null }
+    GET    /admin/model-registry
+        -> { rows, pendingActiveModelVersionId, hasPendingActivate,
+             lastEditedAt, lastEditedBy }
+    POST   /admin/model-registry/{model_version_id}/activate
+        (404 if model_version_id is not in the registry's known set)
+    DELETE /admin/model-registry/pending-activate
+
+- src/app/services/ml-config-admin.service.ts -- typed wrappers that derive
+  every URL from runtimeConfig.integrations.endpoints.lakehouseQuery via
+  .replace('/lakehouse/query', '/admin/...'). Robust toApiError() parses
+  HttpErrorResponse detail.
+
+- src/app/pages/ml-config/ml-config.page.{ts,html,scss} -- standalone OnPush
+  page with four tabs (Model Selection / Feature Engineering / Action Paths /
+  Model Registry). Each editable tab supports Add row / Reload / Discard
+  staged / Save staged edit and shows a pending-dot indicator on the
+  IonSegment when an edit is queued. The Model Registry tab shows a status
+  chip per row and an Activate button (disabled if already active or already
+  pending), plus a pending-activate banner with a Cancel button.
+
+- Route /admin/ml-config registered in app.routes.ts; left-nav entry
+  "ML Configuration" inserted in adminNavSections with construct-outline icon.
+
+Follow-up required for the loop to close:
+- Extend fabric/notebooks/ml_config.py to consume
+  api/data/ml-config-pending.json: merge per-kind rows + activate_model into
+  the mlcfg.* Delta tables and ml_model_registry.status, then clear the
+  consumed entries from the JSON. Without this, staged edits queue forever.
+
+================================================================================
+PROMPT ML3 - REMOVE EVERY HARDCODED DATA FALLBACK (API + UI)
+================================================================================
+
+Goal:
+The product must always reflect live OneLake data. When OneLake is
+unavailable the UI must show the standard error banner -- never substitute
+synthetic/mock data that misleads the user.
+
+API changes (api/main.py + api/onelake_queries.py):
+- Delete FALLBACK_ONTOLOGY_ROWS and any static JSON fallbacks served by the
+  /lakehouse/query topic endpoint or the ontology search.
+- On OneLakeUnavailable raise:
+    HTTPException(503, detail={"code":"ONELAKE_UNAVAILABLE", "message":...})
+  Unknown topics raise 503 with code ONELAKE_TOPIC_UNAVAILABLE.
+
+UI changes (src/app/services/integration-data.service.ts):
+- Delete getFallbackTopicData() entirely. It previously returned a
+  five-entry powerBiAssets catalog (executive/criticality/SPM-feedback
+  reports + two dashboards) and a three-week feedbackLearning array
+  (W-3/W-2/W-1 precision/recall/approvedRate). The whole method is gone.
+- queryLakehouseByTopic must now:
+    * When integrations.useApi is false, call availability.report({topic,
+      status:0, code:'API_DISABLED', ...}) and return [].
+    * On any error, call availability.report(...) with the real HTTP
+      status/code/message and return [].
+- powerBiAssets is now served exclusively by the API (on-disk Fabric
+  reports/+dashboards/ artifact scan merged with the baseline catalog).
+- feedbackLearning has no server-side rollup yet -- pages surface the
+  standard <app-data-availability-banner> until one is added. Do NOT
+  reintroduce mock data to "fix" the empty state.
+
+Shared error UI:
+- src/app/components/data-availability-banner/data-availability-banner.component.ts
+  reads from src/app/services/data-availability.service.ts which tracks every
+  topic-level incident and exposes a retry closure.
+
+================================================================================
+PROMPT ML4 - ONELAKE TABLES PAGE: ADD "CONFIG" CATEGORY
+================================================================================
+
+Goal:
+The OneLake Tables admin page previously had a binary input/output split, so
+customer-editable mlcfg.* tables were misclassified as "input". They are
+neither raw input nor ML output -- they are config.
+
+Changes:
+- fabric/config/onelake-table-descriptions.json -- single source of truth
+  catalog now contains every mlout.* and mlcfg.* table with category:
+  "input" | "output" | "config", domain, dataSource, and description.
+- api/main.py _table_category() accepts "config" (was input|output only).
+- src/app/services/integration-data.service.ts:
+    export type OneLakeTableCategory = 'input' | 'output' | 'config';
+- src/app/pages/data-sources/onelake-tables.page.{ts,html,scss}:
+    * Added configCount getter and a third filter chip "Config Tables".
+    * Added a purple Config badge and a purple left border on the card.
+    * Detail panel shows the same purple badge when a config table is open.
+
+================================================================================
+PROMPT ML5 - TRACEABILITY MATRIX ROWS FOR THE ML REFACTOR
+================================================================================
+
+Append four rows to the README's Requirements Traceability Matrix:
+- R21 Customer-editable ML configuration
+- R22 No hardcoded data fallbacks (API or UI)
+- R23 Versioned ML model registry + per-version diagnostics
+- R24 OneLake Tables distinguishes input / output / config
+
+Each row links to the concrete source files and notes the staged-edits
+contract (api/data/ml-config-pending.json) and the read-only SQL endpoint
+constraint.
+-----
