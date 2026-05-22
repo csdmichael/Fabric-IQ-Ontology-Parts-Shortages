@@ -175,6 +175,34 @@
   }
 }
 
+.export-format-icons {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.export-format-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #0b3f3f;
+  text-transform: uppercase;
+}
+
+.export-format-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 120, 121, 0.26);
+  background: rgba(14, 120, 121, 0.07);
+  color: #0b4f52;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
 ion-button[expand="block"] {
   margin-top: 1rem;
 }
