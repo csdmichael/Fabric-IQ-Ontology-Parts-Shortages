@@ -582,7 +582,19 @@ def record_training_outputs(
                             "coefficient_value": float(value), "recorded_at": now,
                         })
                 else:
-                    for class_idx, class_label in enumerate(classes):
+                    # Binary LogisticRegression returns coef_ shape (1, n_features) but
+                    # classes_ has length 2. Map the single row to the positive class
+                    # (classes_[-1]) per scikit-learn convention. Multiclass (n_classes > 2)
+                    # returns one row per class.
+                    n_rows = coefs.shape[0]
+                    class_list = list(classes)
+                    if n_rows == 1 and len(class_list) == 2:
+                        labels_for_rows = [class_list[-1]]
+                    elif n_rows == len(class_list):
+                        labels_for_rows = class_list
+                    else:
+                        labels_for_rows = (class_list + [None] * n_rows)[:n_rows]
+                    for class_idx, class_label in enumerate(labels_for_rows):
                         for feat, value in zip(member.feature_columns, coefs[class_idx].tolist()):
                             cm_rows.append({
                                 "model_version_id": version_id, "task": task, "model_id": member.model_id,
