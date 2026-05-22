@@ -730,6 +730,12 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    # The UI App Service proxies /api/* to this backend and strips the /api
+    # prefix before forwarding (see server.js pathRewrite). Setting root_path
+    # tells FastAPI it lives under /api externally so Swagger UI references
+    # /api/openapi.json instead of /openapi.json (which would hit the SPA's
+    # index.html fallback and trigger a JSON parser error).
+    root_path=os.getenv("FASTAPI_ROOT_PATH", "/api"),
 )
 
 app.add_middleware(
