@@ -2,35 +2,35 @@
     "$schema":  "./auth.config.schema.json",
     "version":  "1.0.0",
     "description":  "Authentication runtime configuration for Fabric IQ. Non-secret values only. Secrets must be supplied through environment variables that map to GitHub repository secrets â€” see scripts/bootstrap_entra_auth.ps1 and README section \u0027Authentication and Identity\u0027.",
-    "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+    "tenantId":  "3cc95026-9374-4a2c-9a4c-c587d557fef5",
     "internalDomains":  [
-                            "MngEnvMCAP829495.onmicrosoft.com"
+                            "MngEnvMCAP313542.onmicrosoft.com"
                         ],
     "internal":  {
                      "provider":  "entra-id",
-                     "tenantId":  "b158173c-91f6-4f99-b5e9-aa9bcb463863",
-                     "authority":  "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863",
-                     "jwksUri":  "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863/discovery/v2.0/keys",
+                     "tenantId":  "3cc95026-9374-4a2c-9a4c-c587d557fef5",
+                     "authority":  "https://login.microsoftonline.com/3cc95026-9374-4a2c-9a4c-c587d557fef5",
+                     "jwksUri":  "https://login.microsoftonline.com/3cc95026-9374-4a2c-9a4c-c587d557fef5/discovery/v2.0/keys",
                      "issuers":  [
-                                     "https://login.microsoftonline.com/b158173c-91f6-4f99-b5e9-aa9bcb463863/v2.0",
-                                     "https://sts.windows.net/b158173c-91f6-4f99-b5e9-aa9bcb463863/"
+                                     "https://login.microsoftonline.com/3cc95026-9374-4a2c-9a4c-c587d557fef5/v2.0",
+                                     "https://sts.windows.net/3cc95026-9374-4a2c-9a4c-c587d557fef5/"
                                  ],
-                     "uiAppRegistrationName":  "fabriciq-shortages-ui-spa",
-                     "apiAppRegistrationName":  "fabriciq-shortages-api",
-                     "uiClientId":  "a1559628-013d-4108-b635-ba0d02d88d30",
-                     "apiClientId":  "fe1bed75-357e-4e44-b6d7-475635fcc834",
-                     "apiAppIdUri":  "api://fe1bed75-357e-4e44-b6d7-475635fcc834",
+                     "uiAppRegistrationName":  "lamresearch-parts-intelligence-ui-spa",
+                     "apiAppRegistrationName":  "lamresearch-parts-intelligence-api",
+                     "uiClientId":  "TBD-populated-by-bootstrap_entra_auth",
+                     "apiClientId":  "TBD-populated-by-bootstrap_entra_auth",
+                     "apiAppIdUri":  "api://TBD-populated-by-bootstrap_entra_auth",
                      "apiScopeName":  "access_as_user",
                      "scopes":  [
 
                                 ],
                      "redirectUris":  [
-                                          "https://fabriciq-shortages-ui-b3.azurewebsites.net/auth/callback",
+                                          "https://lamresearch-parts-intelligence-ui.azurewebsites.net/auth/callback",
                                           "http://localhost:4200/auth/callback",
                                           "http://localhost:8100/auth/callback"
                                       ],
                      "postLogoutRedirectUris":  [
-                                                    "https://fabriciq-shortages-ui-b3.azurewebsites.net/login",
+                                                    "https://lamresearch-parts-intelligence-ui.azurewebsites.net/login",
                                                     "http://localhost:4200/login",
                                                     "http://localhost:8100/login"
                                                 ]
@@ -61,7 +61,7 @@
                                              }
                  },
     "jwt":  {
-                "issuer":  "https://fabriciq-shortages-api-b3.azurewebsites.net",
+                "issuer":  "https://lamresearch-parts-intelligence-api.azurewebsites.net",
                 "audience":  "fabriciq-ui",
                 "algorithm":  "HS256",
                 "accessTokenTtlSeconds":  28800,

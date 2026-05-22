@@ -1,33 +1,35 @@
 {
   "$schema": "./azure.config.schema.json",
   "description": "Azure resource coordinates for deployment scripts and CI workflows. Component-owned config: read by scripts/bootstrap_*.ps1, scripts/setup_private_networking.ps1, fabric/deploy/*.ps1, and GitHub workflows. Update here only — code must not hardcode these values.",
-  "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
-  "tenantId": "b158173c-91f6-4f99-b5e9-aa9bcb463863",
-  "resourceGroup": "ai-myaacoub",
+  "subscriptionId": "54426691-02e5-474a-8a6e-4a7ec8d8919e",
+  "tenantId": "3cc95026-9374-4a2c-9a4c-c587d557fef5",
+  "resourceGroup": "rg-lamresearch",
   "location": "eastus",
   "apps": {
     "ui": {
-      "name": "fabriciq-shortages-ui-b3",
-      "publicUrl": "https://fabriciq-shortages-ui-b3.azurewebsites.net",
-      "scmHost": "fabriciq-shortages-ui-b3.scm.azurewebsites.net"
+      "name": "lamresearch-parts-intelligence-ui",
+      "publicUrl": "https://lamresearch-parts-intelligence-ui.azurewebsites.net",
+      "scmHost": "lamresearch-parts-intelligence-ui.scm.azurewebsites.net"
     },
     "api": {
-      "name": "fabriciq-shortages-api-b3",
-      "publicUrl": "https://fabriciq-shortages-api-b3.azurewebsites.net",
-      "privateUrl": "https://fabriciq-shortages-api-b3.privatelink.azurewebsites.net",
-      "scmHost": "fabriciq-shortages-api-b3.scm.azurewebsites.net"
+      "name": "lamresearch-parts-intelligence-api",
+      "publicUrl": "https://lamresearch-parts-intelligence-api.azurewebsites.net",
+      "privateUrl": "https://lamresearch-parts-intelligence-api.privatelink.azurewebsites.net",
+      "scmHost": "lamresearch-parts-intelligence-api.scm.azurewebsites.net"
     }
   },
   "fabric": {
-    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d"
+    "workspaceId": "a319ea19-8093-406f-a13b-9ea1f9e9f12b"
   },
   "foundry": {
-    "accountName": "002-ai-poc-private",
-    "projectName": "proj-default",
-    "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
-    "modelDeployment": "gpt-4.1"
+    "accountName": "lamresearch-agents-resource",
+    "accountResourceGroup": "rg-aifoundry-genai-dev",
+    "projectName": "lamresearch-agents",
+    "projectEndpoint": "https://lamresearch-agents-resource.services.ai.azure.com/api/projects/lamresearch-agents",
+    "projectPrincipalId": "2c0fc535-68e4-41e0-8321-2448e8d0fa4e",
+    "modelDeployment": "gpt-4o"
   },
   "managedIdentity": {
-    "appServicePrincipalId": "0cebfed9-2875-4177-a06e-76038688076f"
+    "appServicePrincipalId": "TBD-populated-by-bootstrap_github_secrets_and_rbac"
   }
 }

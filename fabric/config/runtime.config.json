@@ -1,32 +1,29 @@
 {
   "workspace": {
-    "fabricWorkspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "fabricWorkspaceId": "a319ea19-8093-406f-a13b-9ea1f9e9f12b",
     "lakehouse": "lh_part_shortages",
     "warehouse": "wh_part_shortages",
     "semanticModel": "sm_part_shortages",
     "environment": "dev"
   },
   "azure": {
-    "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
-    "resourceGroup": "ai-myaacoub",
+    "subscriptionId": "54426691-02e5-474a-8a6e-4a7ec8d8919e",
+    "resourceGroup": "rg-lamresearch",
     "location": "eastus"
   },
   "network": {
-    "privateVnet": "vnet-fabric-data-plane",
-    "privateEndpointStrategy": "reuse-existing",
-    "privateDnsZones": [
-      "privatelink.fabric.microsoft.com",
-      "privatelink.services.ai.azure.com"
-    ],
+    "privateVnet": "",
+    "privateEndpointStrategy": "public-only",
+    "privateDnsZones": [],
     "allowPublicUi": true
   },
   "foundry": {
-    "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
-    "modelDeployment": "gpt-4.1",
+    "projectEndpoint": "https://lamresearch-agents-resource.services.ai.azure.com/api/projects/lamresearch-agents",
+    "modelDeployment": "gpt-4o",
     "authentication": "managed-identity",
-    "privateEndpointRequired": true,
-    "publicNetworkAccessEnabled": false,
-    "privateEndpointResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/ai-myaacoub/providers/Microsoft.Network/privateEndpoints/pe-foundry-project"
+    "privateEndpointRequired": false,
+    "publicNetworkAccessEnabled": true,
+    "privateEndpointResourceId": ""
   },
   "training": {
     "lookbackDays": 730,
