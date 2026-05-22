@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { DataflowStep, IngestionQualityPoint, IngestionVolumePoint, IntegrationDataService } from '../../services/integration-data.service';
@@ -17,6 +17,7 @@ Chart.register(...registerables);
 })
 export class DataIngestionPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
 
   @ViewChild('volumeChart')
   private volumeChartCanvas?: ElementRef<HTMLCanvasElement>;
@@ -40,6 +41,7 @@ export class DataIngestionPage implements OnInit, AfterViewInit, OnDestroy {
       this.ingestionNotes = steps.find((step) => step.id === 'ingest')?.details ?? [];
     } finally {
       this.isLoading = false;
+      this.changeDetectorRef.markForCheck();
       this.renderCharts();
     }
   }

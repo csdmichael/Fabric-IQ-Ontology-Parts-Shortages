@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { IonBadge, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { IntegrationDataService, TrainingMetric } from '../../services/integration-data.service';
@@ -17,6 +17,7 @@ Chart.register(...registerables);
 })
 export class ModelTrainingPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
 
   @ViewChild('trainingChart')
   private trainingChartCanvas?: ElementRef<HTMLCanvasElement>;
@@ -31,6 +32,7 @@ export class ModelTrainingPage implements OnInit, AfterViewInit, OnDestroy {
       this.metrics = await this.integrationService.getTrainingMetrics();
     } finally {
       this.isLoading = false;
+      this.changeDetectorRef.markForCheck();
       this.renderChart();
     }
   }

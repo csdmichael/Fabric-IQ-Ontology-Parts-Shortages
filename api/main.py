@@ -389,9 +389,13 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "ecc.resb, ecc.vbap, ecc.zmmforecast, ecc.zsupp_code_mstr, ecc.zpp_lpr_mch_head, "
         "ecc.zpp_lpr_mch_item, ecc.zpp_lpr_mch_detl, ecc.zpp_lpr_pom, ecc.zpp_lpr_product, "
         "eng.zt_iplm_problem_report, eng.zt_iplm_part_pr, mdm.supplier, quality.rpt_nci_legacy, "
-        "scm.rpt_purchase_orders). When the question implies a SQL pattern, also produce a short, "
-        "read-only SQL snippet targeting the Fabric warehouse `wh_part_shortages`. "
-        "Cite the table names you used. Be concise and factual."
+        "scm.rpt_purchase_orders). "
+        "RESPONSE FORMAT (strict): (1) Answer in plain business English first. Use Markdown "
+        "headings, bullet lists and tables when helpful so the UI can render rich text. "
+        "(2) Never put SQL inline in your prose. (3) If a SQL snippet is helpful for "
+        "traceability, append exactly one fenced ```sql ... ``` block at the very end of the "
+        "response targeting the Fabric warehouse `wh_part_shortages`. (4) Cite the table names "
+        "you used in the prose section, not inside the SQL block. Be concise and factual."
     ),
     "foundry-orchestrator": (
         "You are the Foundry Orchestration Agent for parts shortage mitigation at Lam Research. "
@@ -410,7 +414,10 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "Cross-cutting actions: supplier rescheduling to accelerate ship dates (SBM), "
         "factory support for sub-tier material issues, and direct supplier materials split. "
         "Surface: recommended path(s), estimated time-to-impact, confidence score (0-1), "
-        "and the key risk features driving the recommendation. Keep responses decision-ready."
+        "and the key risk features driving the recommendation. Keep responses decision-ready. "
+        "FORMAT: Reply in Markdown. Use headings, bullet lists and small tables (e.g., one row per "
+        "recommended path with columns Path / Confidence / Time-to-impact / Driver) so the UI renders "
+        "a rich, scannable answer. Never emit raw SQL."
     ),
     "chat-assistant": (
         "You are the Fabric IQ shortage assistant for Lam Research supply chain operators. "
@@ -420,7 +427,9 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "Path B (Materials Pull-in / Buffer Stock, SCSP), "
         "Path C (PPO Re-sequence / Production Reschedule, MFG/PMO), "
         "Path D (Monitor / Demand Change, PMO). "
-        "End with a one-line next action when possible."
+        "End with a one-line next action when possible. "
+        "FORMAT: Reply in Markdown. Prefer short bullet lists and compact tables when comparing "
+        "options. Never emit raw SQL."
     ),
 }
 
@@ -840,6 +849,9 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
         "mlConfigModelSelection":   lambda: onelake_queries.get_ml_config_model_selection(),
         "mlConfigFeatureEngineering": lambda: onelake_queries.get_ml_config_feature_engineering(),
         "mlConfigActionPaths":      lambda: onelake_queries.get_ml_config_action_paths(),
+        "dataflowSteps":            lambda: onelake_queries.get_dataflow_steps(),
+        "ingestionVolume":          lambda: onelake_queries.get_ingestion_volume(),
+        "ingestionQuality":         lambda: onelake_queries.get_ingestion_quality(),
     }
     if topic in sql_topics:
         try:

@@ -12,12 +12,18 @@
 
   @if (suggestions.length > 0) {
     <div class="acc-suggestions">
-      <span class="acc-suggestion-label">Try:</span>
-      @for (suggestion of suggestions; track suggestion) {
-        <button type="button" class="acc-suggestion-chip" (click)="useSuggestion(suggestion)">
-          {{ suggestion }}
-        </button>
-      }
+      <ion-select
+        class="acc-suggestion-select"
+        label="Try a prompt"
+        labelPlacement="stacked"
+        interface="popover"
+        placeholder="Pick a suggestion…"
+        (ionChange)="useSuggestion($any($event.detail.value))"
+      >
+        @for (suggestion of suggestions; track suggestion) {
+          <ion-select-option [value]="suggestion">{{ suggestion }}</ion-select-option>
+        }
+      </ion-select>
     </div>
   }
 
@@ -52,7 +58,22 @@
                 <ion-badge color="warning">fallback</ion-badge>
               }
             </div>
-            <p>{{ turn.response }}</p>
+            <div class="acc-markdown" [innerHTML]="turn.proseHtml"></div>
+            @if (turn.sqlBlocks.length > 0) {
+              <div class="acc-trace">
+                <ion-button size="small" fill="outline" (click)="toggleTrace(turn)">
+                  <ion-icon name="code-slash-outline" slot="start" aria-hidden="true"></ion-icon>
+                  {{ turn.traceOpen ? 'Hide query trace' : 'Show query trace (' + turn.sqlBlocks.length + ')' }}
+                </ion-button>
+                @if (turn.traceOpen) {
+                  <div class="acc-trace-body">
+                    @for (sql of turn.sqlBlocks; track $index) {
+                      <pre class="acc-trace-sql"><code>{{ sql }}</code></pre>
+                    }
+                  </div>
+                }
+              </div>
+            }
             <div class="acc-agent-actions">
               <ion-button size="small" fill="clear" (click)="copyResponse(turn)" title="Copy response">
                 <ion-icon name="copy-outline" slot="icon-only" aria-hidden="true"></ion-icon>

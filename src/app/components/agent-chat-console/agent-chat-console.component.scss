@@ -264,3 +264,101 @@
     border-color: rgba(255, 255, 255, 0.12);
   }
 }
+
+.acc-markdown {
+  font-size: 14px;
+  line-height: 1.55;
+
+  > *:first-child { margin-top: 0; }
+  > *:last-child { margin-bottom: 0; }
+
+  p { margin: 0 0 8px; }
+  ul, ol { padding-left: 20px; margin: 6px 0 8px; }
+  li { margin: 2px 0; }
+  h1, h2, h3, h4 { margin: 12px 0 6px; font-weight: 600; line-height: 1.25; }
+  h1 { font-size: 18px; }
+  h2 { font-size: 16px; }
+  h3 { font-size: 15px; }
+  h4 { font-size: 14px; }
+
+  code {
+    background: rgba(14, 120, 121, 0.10);
+    color: #0e7879;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  pre {
+    background: #0f1f1d;
+    color: #e6f1ef;
+    padding: 10px 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+    code { background: transparent; color: inherit; padding: 0; }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 13px;
+
+    th, td {
+      border: 1px solid rgba(0, 0, 0, 0.10);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead th {
+      background: rgba(14, 120, 121, 0.10);
+      font-weight: 600;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(14, 120, 121, 0.04);
+    }
+  }
+
+  blockquote {
+    border-left: 3px solid #0e7879;
+    margin: 8px 0;
+    padding: 4px 10px;
+    color: #3a4f4d;
+    background: rgba(14, 120, 121, 0.04);
+  }
+
+  a { color: #0e7879; text-decoration: underline; }
+}
+
+.acc-trace {
+  margin-top: 8px;
+}
+
+.acc-trace-body {
+  margin-top: 6px;
+}
+
+.acc-trace-sql {
+  background: #0f1f1d;
+  color: #d8efe9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 6px 0;
+  white-space: pre;
+}
+
+.acc-suggestion-select {
+  --background: rgba(14, 120, 121, 0.06);
+  --border-radius: 8px;
+  --padding-start: 12px;
+  --padding-end: 12px;
+  width: 100%;
+  max-width: 420px;
+}

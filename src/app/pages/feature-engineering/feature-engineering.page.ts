@@ -50,6 +50,7 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
   protected isLoading = true;
 
   protected heatmapFeatures: ReadonlyArray<string> = [];
+  protected heatmapColumns: ReadonlyArray<string> = [];
   protected heatmapRows: ReadonlyArray<ReadonlyArray<HeatmapCell | null>> = [];
 
   async ngOnInit(): Promise<void> {
@@ -64,8 +65,9 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
       this.coefficientPoints = coefficients;
       this.selectedFeatures = selected;
 
-      this.heatmapFeatures = this.collectUniqueFeatures(coefficients);
-      this.heatmapRows = this.buildHeatmapRows(this.heatmapFeatures, coefficients);
+      this.heatmapFeatures = this.collectAxis(coefficients, 'x');
+      this.heatmapColumns = this.collectAxis(coefficients, 'y');
+      this.heatmapRows = this.buildHeatmapRows(this.heatmapFeatures, this.heatmapColumns, coefficients);
     } finally {
       this.isLoading = false;
       this.changeDetectorRef.markForCheck();
@@ -137,34 +139,39 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
     });
   }
 
-  private collectUniqueFeatures(points: ReadonlyArray<CoefficientPoint>): ReadonlyArray<string> {
+  private collectAxis(
+    points: ReadonlyArray<CoefficientPoint>,
+    axis: 'x' | 'y'
+  ): ReadonlyArray<string> {
     const set = new Set<string>();
     for (const point of points) {
-      set.add(point.xFeature);
-      set.add(point.yFeature);
+      const value = axis === 'x' ? point.xFeature : point.yFeature;
+      if (value) {
+        set.add(value);
+      }
     }
-    return Array.from(set);
+    return Array.from(set).sort();
   }
 
   private buildHeatmapRows(
     features: ReadonlyArray<string>,
+    columns: ReadonlyArray<string>,
     points: ReadonlyArray<CoefficientPoint>
   ): ReadonlyArray<ReadonlyArray<HeatmapCell | null>> {
     const lookup = new Map<string, number>();
     for (const point of points) {
       lookup.set(`${point.xFeature}|${point.yFeature}`, point.coefficient);
-      lookup.set(`${point.yFeature}|${point.xFeature}`, point.coefficient);
     }
 
     return features.map((rowFeature) =>
-      features.map((columnFeature) => {
+      columns.map((columnFeature) => {
         const coefficient = lookup.get(`${rowFeature}|${columnFeature}`);
         if (coefficient === undefined) {
           return null;
         }
         return {
-          xFeature: columnFeature,
-          yFeature: rowFeature,
+          xFeature: rowFeature,
+          yFeature: columnFeature,
           coefficient,
           background: this.coefficientToBackground(coefficient),
           textColor: Math.abs(coefficient) > 0.5 ? '#ffffff' : '#1c2e2c'

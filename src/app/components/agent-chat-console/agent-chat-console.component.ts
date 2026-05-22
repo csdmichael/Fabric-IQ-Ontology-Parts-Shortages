@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -7,8 +8,12 @@ import {
   IonChip,
   IonIcon,
   IonLabel,
+  IonSelect,
+  IonSelectOption,
   IonTextarea
 } from '@ionic/angular/standalone';
+import DOMPurify from 'dompurify';
+import { marked } from 'marked';
 import { AgentChatService } from '../../services/agent-chat.service';
 import { AgentTool } from '../../services/chat-bus.service';
 import { registerAgentChatIcons } from '../agent-chat-icons';
@@ -17,6 +22,9 @@ interface ConsoleTurn {
   readonly id: string;
   readonly prompt: string;
   readonly response: string;
+  readonly prose: string;
+  readonly proseHtml: SafeHtml;
+  readonly sqlBlocks: ReadonlyArray<string>;
   readonly timestamp: string;
   readonly source: 'api' | 'fallback';
   readonly sessionId?: string;
@@ -25,6 +33,7 @@ interface ConsoleTurn {
   feedbackComment: string;
   feedbackOpen: boolean;
   feedbackSubmitted: boolean;
+  traceOpen: boolean;
 }
 
 /**
@@ -44,6 +53,8 @@ interface ConsoleTurn {
     IonChip,
     IonIcon,
     IonLabel,
+    IonSelect,
+    IonSelectOption,
     IonTextarea
   ],
   templateUrl: './agent-chat-console.component.html',
@@ -52,6 +63,7 @@ interface ConsoleTurn {
 })
 export class AgentChatConsoleComponent implements OnChanges {
   private readonly chatService = inject(AgentChatService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly defaultToolLabels: Readonly<Record<AgentTool, string>> = {
     'fabric-data-agent': 'Operations Data Assistant',
     'foundry-orchestrator': 'Operations Orchestration Assistant',
@@ -100,7 +112,35 @@ export class AgentChatConsoleComponent implements OnChanges {
   }
 
   protected useSuggestion(prompt: string): void {
-    this.draft.set(prompt);
+    const value = (prompt ?? '').trim();
+    if (!value) {
+      return;
+    }
+    this.draft.set(value);
+    void this.sendCurrent();
+  }
+
+  protected toggleTrace(turn: ConsoleTurn): void {
+    this.replaceTurn(turn.id, { ...turn, traceOpen: !turn.traceOpen });
+  }
+
+  private parseResponse(text: string): { prose: string; sqlBlocks: string[] } {
+    const sqlBlocks: string[] = [];
+    const fenceRegex = /```(?:sql|kql|tsql)\s*([\s\S]*?)```/gi;
+    const prose = (text ?? '').replace(fenceRegex, (_match, body: string) => {
+      const trimmed = (body ?? '').trim();
+      if (trimmed) {
+        sqlBlocks.push(trimmed);
+      }
+      return '';
+    }).trim();
+    return { prose: prose || text || '', sqlBlocks };
+  }
+
+  private renderProse(text: string): SafeHtml {
+    const html = marked.parse(text ?? '', { breaks: true, gfm: true, async: false }) as string;
+    const safe = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+    return this.sanitizer.bypassSecurityTrustHtml(safe);
   }
 
   protected clearHistory(): void {
@@ -137,10 +177,14 @@ export class AgentChatConsoleComponent implements OnChanges {
         tool: this.tool,
         sessionId: this.sessionId()
       });
+      const parsed = this.parseResponse(result.response);
       const turn: ConsoleTurn = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         prompt,
         response: result.response,
+        prose: parsed.prose,
+        proseHtml: this.renderProse(parsed.prose),
+        sqlBlocks: parsed.sqlBlocks,
         timestamp: result.timestamp,
         source: result.source,
         sessionId: result.sessionId,
@@ -148,7 +192,8 @@ export class AgentChatConsoleComponent implements OnChanges {
         feedback: null,
         feedbackComment: '',
         feedbackOpen: false,
-        feedbackSubmitted: false
+        feedbackSubmitted: false,
+        traceOpen: false
       };
       this.turns.set([turn, ...this.turns()].slice(0, 25));
       if (result.sessionId) {

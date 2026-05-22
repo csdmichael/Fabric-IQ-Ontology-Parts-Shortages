@@ -50,9 +50,9 @@
                 <table class="heatmap">
                   <thead>
                     <tr>
-                      <th class="corner"></th>
-                      @for (column of heatmapFeatures; track column) {
-                        <th class="col-header" [title]="column">{{ column }}</th>
+                      <th class="corner">Feature \ Class</th>
+                      @for (column of heatmapColumns; track column) {
+                        <th class="col-header" [title]="'Target class: ' + column">{{ column }}</th>
                       }
                     </tr>
                   </thead>
