@@ -1,40 +1,82 @@
 {
-  "scored_at": "2026-05-21T04:15:57+00:00",
-  "elapsed_seconds": 17.52,
+  "model_version_id": "20260522T232004Z-92217288",
+  "config_version": "v1",
+  "parent_version_id": null,
+  "scored_at": "2026-05-22T23:20:04+00:00",
+  "elapsed_seconds": 50.23,
   "feature_rows": 100,
-  "risk_metrics": {
-    "accuracy": 0.64,
-    "f1": 0.638840579710145,
-    "train_rows": 75,
-    "test_rows": 25
-  },
-  "action_metrics": {
-    "accuracy": 0.4,
-    "f1": 0.3413333333333333,
-    "classes": [
-      "Path A: Expedite Alternate Source",
-      "Path B: Pull Regional Buffer Stock",
-      "Path C: Re-sequence Production",
-      "Path D: Monitor Only"
-    ]
-  },
-  "forecast_metrics": {
-    "mae": 1.647750487793185,
-    "r2": -1.0513419745222818,
-    "feature_columns": [
-      "plifz",
-      "mrbqoh",
-      "zsoft",
-      "days_until_need",
-      "days_open",
-      "supplier_health_score",
-      "marc_lead_time_days",
-      "forecast_mean_qty",
-      "forecast_max_qty",
-      "open_po_count",
-      "open_po_avg_age",
-      "quality_risk_score",
-      "lead_time_pressure"
+  "ensembles": {
+    "risk_classifier": [
+      {
+        "model_id": "rf_primary",
+        "algorithm": "RandomForestClassifier",
+        "weight": 1.0,
+        "metrics": {
+          "accuracy": 0.64,
+          "f1": 0.638840579710145,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      },
+      {
+        "model_id": "logreg_diagnostic",
+        "algorithm": "LogisticRegression",
+        "weight": 0.0,
+        "metrics": {
+          "accuracy": 0.48,
+          "f1": 0.474975845410628,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      }
+    ],
+    "action_recommender": [
+      {
+        "model_id": "rf_primary",
+        "algorithm": "RandomForestClassifier",
+        "weight": 1.0,
+        "metrics": {
+          "accuracy": 0.4,
+          "f1": 0.351264367816092,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      },
+      {
+        "model_id": "logreg_diagnostic",
+        "algorithm": "LogisticRegression",
+        "weight": 0.0,
+        "metrics": {
+          "accuracy": 0.12,
+          "f1": 0.16,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      }
+    ],
+    "demand_forecast": [
+      {
+        "model_id": "gb_primary",
+        "algorithm": "GradientBoostingRegressor",
+        "weight": 1.0,
+        "metrics": {
+          "mae": 1.6792543700483997,
+          "r2": -1.143538624197586,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      },
+      {
+        "model_id": "ridge_diagnostic",
+        "algorithm": "Ridge",
+        "weight": 0.0,
+        "metrics": {
+          "mae": 1.3288449523401966,
+          "r2": -0.19441348041187112,
+          "train_rows": 75,
+          "test_rows": 25
+        }
+      }
     ]
   },
   "table_row_counts": {
@@ -59,5 +101,21 @@
     "pred_demand_forecast": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_demand_forecast",
     "pred_shortage_insights": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_shortage_insights"
   },
+  "artifact_uris": {
+    "risk_classifier/rf_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/risk_classifier__rf_primary.joblib",
+    "risk_classifier/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/risk_classifier__logreg_diagnostic.joblib",
+    "action_recommender/rf_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/action_recommender__rf_primary.joblib",
+    "action_recommender/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/action_recommender__logreg_diagnostic.joblib",
+    "demand_forecast/gb_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/demand_forecast__gb_primary.joblib",
+    "demand_forecast/ridge_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260522T232004Z-92217288/demand_forecast__ridge_diagnostic.joblib"
+  },
+  "training_outputs": [
+    "ml_feature_importance: append 90 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_feature_importance",
+    "ml_coefficient_matrix: append 93 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_coefficient_matrix",
+    "ml_selected_features: append 48 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_selected_features",
+    "ml_training_metrics: append 24 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_training_metrics"
+  ],
+  "efficiency": "ml_efficiency: append 3 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_efficiency",
+  "performance": "ml_performance: append 12 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_performance",
   "local_snapshot_dir": "C:\\Projects\\Fabric\\Fabric-IQ-Ontology-Parts-Shortages\\fabric\\output\\ml_predictions"
 }
