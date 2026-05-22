@@ -22,9 +22,23 @@
   }
 
   <div class="acc-history" aria-live="polite">
-    @if (turns().length === 0) {
+    @if (turns().length === 0 && !sending()) {
       <div class="acc-empty">{{ emptyHint }}</div>
     } @else {
+      @if (sending()) {
+        <article class="acc-turn acc-turn-pending" aria-live="polite">
+          <div class="acc-bubble acc-bubble-agent acc-bubble-thinking">
+            <div class="acc-agent-meta">
+              <ion-badge color="primary">{{ displayToolLabel }}</ion-badge>
+            </div>
+            <div class="acc-typing" aria-label="Assistant is thinking">
+              <span class="acc-typing-dot"></span>
+              <span class="acc-typing-dot"></span>
+              <span class="acc-typing-dot"></span>
+            </div>
+          </div>
+        </article>
+      }
       @for (turn of turns(); track turn.id) {
         <article class="acc-turn">
           <div class="acc-bubble acc-bubble-user">

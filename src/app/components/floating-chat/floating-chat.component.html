@@ -31,7 +31,7 @@
       </div>
 
       <div class="fc-history" aria-live="polite">
-        @if (turns().length === 0) {
+        @if (turns().length === 0 && !sending()) {
           <div class="fc-empty">
             <p>Hi! I'm your Fabric IQ shortage assistant.</p>
             <p>
@@ -40,6 +40,20 @@
             </p>
           </div>
         } @else {
+          @if (sending()) {
+            <article class="fc-turn fc-turn-pending" aria-live="polite">
+              <div class="fc-bubble fc-bubble-agent fc-bubble-thinking">
+                <div class="fc-agent-meta">
+                  <ion-badge color="primary">{{ selectedTool() }}</ion-badge>
+                </div>
+                <div class="fc-typing" aria-label="Assistant is thinking">
+                  <span class="fc-typing-dot"></span>
+                  <span class="fc-typing-dot"></span>
+                  <span class="fc-typing-dot"></span>
+                </div>
+              </div>
+            </article>
+          }
           @for (turn of turns(); track turn.id) {
             <article class="fc-turn">
               <div class="fc-bubble fc-bubble-user">

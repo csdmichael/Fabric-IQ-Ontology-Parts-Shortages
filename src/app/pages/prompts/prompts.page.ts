@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -62,6 +62,7 @@ export class PromptsPage implements OnInit {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly configService: AppConfigService = inject(AppConfigService);
   private readonly chatBus: ChatBusService = inject(ChatBusService);
+  private readonly cdr: ChangeDetectorRef = inject(ChangeDetectorRef);
 
   protected categories: ReadonlyArray<PromptCategory> = [];
   protected selectedPrompt = '';
@@ -79,6 +80,10 @@ export class PromptsPage implements OnInit {
     } finally {
       this.isLoading = false;
       this.selectedPrompt = this.categories[0]?.prompts[0] ?? '';
+      // OnPush components don't auto-detect plain-field mutations made after
+      // an `await` boundary, so the loading panel previously hung forever
+      // even though the data had loaded. Force a CD pass.
+      this.cdr.markForCheck();
     }
   }
 
@@ -125,11 +130,16 @@ export class PromptsPage implements OnInit {
     }
 
     this.executing = true;
-    const result = await this.integrationService.executeChatAssistantPrompt(this.selectedPrompt, this.sessionId || undefined);
+    this.cdr.markForCheck();
+    try {
+      const result = await this.integrationService.executeChatAssistantPrompt(this.selectedPrompt, this.sessionId || undefined);
 
-    this.executionHistory = [result, ...this.executionHistory].slice(0, 20);
-    this.lastResponse = result.response;
-    this.sessionId = result.sessionId ?? this.sessionId;
-    this.executing = false;
+      this.executionHistory = [result, ...this.executionHistory].slice(0, 20);
+      this.lastResponse = result.response;
+      this.sessionId = result.sessionId ?? this.sessionId;
+    } finally {
+      this.executing = false;
+      this.cdr.markForCheck();
+    }
   }
 }

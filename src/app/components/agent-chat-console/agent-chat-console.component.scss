@@ -135,6 +135,45 @@
   border-bottom-left-radius: 4px;
 }
 
+.acc-bubble-thinking {
+  opacity: 0.95;
+}
+
+.acc-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.acc-typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1f6feb;
+  opacity: 0.4;
+  animation: acc-typing-bounce 1.2s infinite ease-in-out;
+}
+
+.acc-typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.acc-typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes acc-typing-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
 .acc-agent-meta {
   display: flex;
   gap: 6px;

@@ -71,18 +71,20 @@ interface BannerLine {
       }
       .da-banner {
         display: flex;
-        align-items: flex-start;
-        gap: 12px;
-        margin: 12px 16px;
-        padding: 12px 16px;
+        align-items: center;
+        gap: 4px;
+        margin: 4px 6px;
+        padding: 4px 6px;
         background: var(--ion-color-warning-tint, #fff7e6);
         border: 1px solid var(--ion-color-warning-shade, #d68f00);
-        border-radius: 8px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        border-radius: 4px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
         color: var(--ion-color-warning-contrast, #1f1f1f);
+        font-size: 0.7rem;
+        line-height: 1.2;
       }
       .da-banner__icon ion-icon {
-        font-size: 22px;
+        font-size: 12px;
         color: var(--ion-color-warning-shade, #d68f00);
       }
       .da-banner__body {
@@ -91,7 +93,8 @@ interface BannerLine {
       }
       .da-banner__title {
         font-weight: 600;
-        margin-bottom: 4px;
+        margin-bottom: 1px;
+        font-size: 0.72rem;
       }
       .da-banner__list {
         list-style: none;
@@ -102,9 +105,9 @@ interface BannerLine {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        padding: 4px 0;
-        font-size: 0.9rem;
+        gap: 4px;
+        padding: 1px 0;
+        font-size: 0.65rem;
       }
       .da-banner__topic {
         font-family: var(--ion-font-family, sans-serif);
@@ -115,9 +118,13 @@ interface BannerLine {
       }
       .da-banner__retry,
       .da-banner__dismiss {
-        --padding-start: 6px;
-        --padding-end: 6px;
+        --padding-start: 2px;
+        --padding-end: 2px;
+        --padding-top: 0;
+        --padding-bottom: 0;
         margin-left: auto;
+        height: 18px;
+        font-size: 0.6rem;
       }
     `
   ]
