@@ -31,6 +31,9 @@
             <button class="cat-btn cat-output" [class.active]="categoryFilter === 'output'" (click)="setCategoryFilter('output')">
               Output Tables (ML) <span class="cat-count">{{ outputCount }}</span>
             </button>
+            <button class="cat-btn cat-config" [class.active]="categoryFilter === 'config'" (click)="setCategoryFilter('config')">
+              Config Tables <span class="cat-count">{{ configCount }}</span>
+            </button>
           </div>
         </ion-col>
       </ion-row>
@@ -38,7 +41,7 @@
       <ion-row>
         @for (table of filteredTables; track table.tableName) {
           <ion-col size="12" sizeMd="6" sizeXl="4">
-            <ion-card class="table-card" [class.table-card-output]="table.tableCategory === 'output'" button="true" (click)="openTable(table)">
+            <ion-card class="table-card" [class.table-card-output]="table.tableCategory === 'output'" [class.table-card-config]="table.tableCategory === 'config'" button="true" (click)="openTable(table)">
               <ion-card-header>
                 <ion-card-subtitle>{{ table.fileName }}</ion-card-subtitle>
                 <ion-card-title>{{ table.tableName }}</ion-card-title>
@@ -47,6 +50,8 @@
                 <div class="cat-badge-row">
                   @if (table.tableCategory === 'output') {
                     <span class="cat-badge output-badge">Output (ML)</span>
+                  } @else if (table.tableCategory === 'config') {
+                    <span class="cat-badge config-badge">Config</span>
                   } @else {
                     <span class="cat-badge input-badge">Input</span>
                   }
@@ -91,6 +96,8 @@
               <div class="cat-badge-row">
                 @if (selectedTable.tableCategory === 'output') {
                   <span class="cat-badge output-badge">Output (ML)</span>
+                } @else if (selectedTable.tableCategory === 'config') {
+                  <span class="cat-badge config-badge">Config</span>
                 } @else {
                   <span class="cat-badge input-badge">Input</span>
                 }

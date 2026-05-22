@@ -495,7 +495,7 @@ def _table_category(table_name: str) -> str:
     entry = catalog.get(normalized)
     if entry:
         category = str(entry.get("category", "")).strip().lower()
-        if category in ("input", "output"):
+        if category in ("input", "output", "config"):
             return category
     return "output" if normalized in OUTPUT_TABLE_NAMES else "input"
 

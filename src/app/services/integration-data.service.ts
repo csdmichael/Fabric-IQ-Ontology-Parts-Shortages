@@ -295,7 +295,7 @@ export interface ChatAssistantExecution {
   readonly source: 'api' | 'fallback';
 }
 
-export type OneLakeTableCategory = 'input' | 'output';
+export type OneLakeTableCategory = 'input' | 'output' | 'config';
 
 export interface OneLakeTableSummary {
   readonly tableName: string;

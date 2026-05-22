@@ -87,6 +87,10 @@ export class OneLakeTablesPage implements OnInit {
     return this.tables.filter((t) => t.tableCategory === 'output').length;
   }
 
+  protected get configCount(): number {
+    return this.tables.filter((t) => t.tableCategory === 'config').length;
+  }
+
   protected setCategoryFilter(filter: OneLakeTableCategory | 'all'): void {
     this.categoryFilter = filter;
     this.changeDetectorRef.markForCheck();
