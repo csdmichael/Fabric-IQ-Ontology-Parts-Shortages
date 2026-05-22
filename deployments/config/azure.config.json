@@ -25,7 +25,7 @@
     "accountName": "002-ai-poc-private",
     "projectName": "proj-default",
     "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
-    "modelDeployment": "gpt-4.1-shortages"
+    "modelDeployment": "gpt-4.1"
   },
   "managedIdentity": {
     "appServicePrincipalId": "0cebfed9-2875-4177-a06e-76038688076f"

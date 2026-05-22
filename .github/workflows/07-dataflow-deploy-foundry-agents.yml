@@ -117,7 +117,7 @@ jobs:
             $modelDeployment = '${{ vars.FOUNDRY_MODEL_DEPLOYMENT }}'
           }
           if ([string]::IsNullOrWhiteSpace($modelDeployment)) {
-            $modelDeployment = 'gpt-4.1-shortages'
+            $modelDeployment = 'gpt-4.1'
           }
 
           $fabricConnectionId = '${{ inputs.fabric_connection_id }}'

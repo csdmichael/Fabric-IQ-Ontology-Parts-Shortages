@@ -14,6 +14,6 @@
   },
   "foundry": {
     "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
-    "modelDeployment": "gpt-4.1-shortages"
+    "modelDeployment": "gpt-4.1"
   }
 }

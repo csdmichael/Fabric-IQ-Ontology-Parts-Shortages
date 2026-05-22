@@ -71,7 +71,7 @@
     "endpoint": "https://fabriciq-shortages-api-b3.azurewebsites.net",
     "foundryProjectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
     "fabricDataAgentDeepLink": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/aiskills/2ec6cb5e-2f5c-44e7-9c0d-a113cb372741?experience=power-bi",
-    "modelDeployment": "gpt-4.1-shortages",
+    "modelDeployment": "gpt-4.1",
     "confidenceTarget": 0.95,
     "authMode": "managed-identity",
     "privateEndpointRequired": true,
