@@ -10,10 +10,13 @@ Storage strategy
   ``api/data/login-audit-log.json``. Bounded to ``_MAX_LOCAL_ENTRIES`` so the
   file never grows without limit. Acceptable for a single-instance App Service
   deployment (already used by the OTP store).
-* Mirror to OneLake Delta table ``dbo.login_audit_log`` when the env vars
+* Mirror to OneLake Delta table ``audit.login_audit_log`` when the env vars
   ``FABRIC_AUDIT_ONELAKE_ENABLED=1`` plus ``FABRIC_AUDIT_WORKSPACE_ID`` and
   ``FABRIC_AUDIT_LAKEHOUSE_ID`` are set. Writes are best-effort: failures are
-  logged and never break the auth path.
+  logged and never break the auth path. Run ``scripts/ensure_audit_table.py``
+  once per workspace to pre-create the Delta table so it appears in the
+  Data Sources → OneLake Tables page ("System" filter) even before the
+  first sign-in event.
 
 Public surface
 --------------
@@ -316,7 +319,7 @@ def summarize_events(*, days: int = 14) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Best-effort OneLake mirror (Delta table dbo.login_audit_log)
+# Best-effort OneLake mirror (Delta table audit.login_audit_log)
 # ---------------------------------------------------------------------------
 
 
@@ -352,7 +355,10 @@ def flush_onelake_buffer() -> dict[str, Any]:
 
     workspace_id = os.getenv("FABRIC_AUDIT_WORKSPACE_ID", "").strip()
     lakehouse_id = os.getenv("FABRIC_AUDIT_LAKEHOUSE_ID", "").strip()
-    table_name = os.getenv("FABRIC_AUDIT_TABLE_NAME", "login_audit_log").strip()
+    # Physical table is namespaced ``audit.login_audit_log`` (matches the
+    # mlcfg.* / mlout.* convention used elsewhere in the lakehouse). The
+    # OneLake Tables admin page surfaces it under the new "System" category.
+    table_name = os.getenv("FABRIC_AUDIT_TABLE_NAME", "audit.login_audit_log").strip()
     if not workspace_id or not lakehouse_id:
         logger.warning(
             "OneLake audit mirror enabled but FABRIC_AUDIT_WORKSPACE_ID / "

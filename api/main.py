@@ -632,9 +632,12 @@ def _table_category(table_name: str) -> str:
     entry = catalog.get(normalized)
     if entry:
         category = str(entry.get("category", "")).strip().lower()
-        if category in ("input", "output", "config"):
+        if category in ("input", "output", "config", "system"):
             return category
+    if normalized.startswith("audit.") or normalized == "login_audit_log":
+        return "system"
     return "output" if normalized in OUTPUT_TABLE_NAMES else "input"
+
 
 
 def _table_source_domain(table_name: str) -> str:

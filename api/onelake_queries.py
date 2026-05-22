@@ -70,6 +70,11 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ml_config_model_selection":     "mlcfg.ml_config_model_selection",
     "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
     "ml_config_action_paths":        "mlcfg.ml_config_action_paths",
+    # Operational / system tables produced by the API runtime.
+    # ``audit.login_audit_log`` is the OneLake mirror of every sign-in step
+    # (email -> OTP -> verify -> Entra) surfaced by the Admin Operations >
+    # Login Audit page.
+    "login_audit_log":               "audit.login_audit_log",
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}

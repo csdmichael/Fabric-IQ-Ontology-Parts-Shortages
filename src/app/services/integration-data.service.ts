@@ -295,7 +295,7 @@ export interface ChatAssistantExecution {
   readonly source: 'api' | 'fallback';
 }
 
-export type OneLakeTableCategory = 'input' | 'output' | 'config';
+export type OneLakeTableCategory = 'input' | 'output' | 'config' | 'system';
 
 export interface OneLakeTableSummary {
   readonly tableName: string;
@@ -416,7 +416,8 @@ const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }
   { tableName: 'mlout.pred_shortage_risk', description: 'Per-part shortage risk scores written by the risk classifier notebook.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'risk_score', 'risk_band', 'scored_at'] },
   { tableName: 'mlout.pred_action_recommendation', description: 'Recommended Path A/B/C/D action per part with expected impact.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'recommended_path', 'expected_impact_usd', 'rationale', 'scored_at'] },
   { tableName: 'mlout.pred_demand_forecast', description: 'Forecasted weekly demand and on-hand projections per part.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'forecast_week', 'forecast_qty', 'forecast_low', 'forecast_high', 'scored_at'] },
-  { tableName: 'mlout.pred_shortage_insights', description: 'Composite scoring rollup: risk, supplier health, quality, logistics, and recommended action per part.', tableCategory: 'output', sampleColumns: ['part_number', 'risk_score', 'supplier_health_score', 'quality_risk_score', 'logistics_risk_score', 'recommended_path', 'scored_at'] }
+  { tableName: 'mlout.pred_shortage_insights', description: 'Composite scoring rollup: risk, supplier health, quality, logistics, and recommended action per part.', tableCategory: 'output', sampleColumns: ['part_number', 'risk_score', 'supplier_health_score', 'quality_risk_score', 'logistics_risk_score', 'recommended_path', 'scored_at'] },
+  { tableName: 'audit.login_audit_log', description: 'Append-only sign-in audit log — one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations → Login Audit dashboard.', tableCategory: 'system', sampleColumns: ['eventId', 'eventType', 'occurredAtUtc', 'email', 'provider', 'success', 'message', 'clientIp', 'userAgent', 'sessionHint'] }
 ];
 
 @Injectable({

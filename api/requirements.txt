@@ -9,3 +9,10 @@ azure-cosmos==4.7.0
 azure-identity==1.19.0
 azure-communication-email==1.0.0
 pyodbc==5.2.0
+# OneLake audit mirror (api/audit_store.py). deltalake auto-creates the
+# audit.login_audit_log Delta table on first flush when FABRIC_AUDIT_*
+# env vars are set. Pinned to manylinux_2_28 cp312 wheels vendored into
+# api-stage/.python_packages/lib/site-packages so the App Service Python
+# runtime can import without Oryx.
+deltalake==1.6.0
+pyarrow==17.0.0
