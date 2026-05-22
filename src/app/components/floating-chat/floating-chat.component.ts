@@ -70,7 +70,10 @@ export class FloatingChatComponent implements OnInit {
   constructor() {
     registerAgentChatIcons();
 
-    // React to external pushPrompt() calls from other pages.
+    // React to external pushPrompt() calls from other pages. Angular 18
+    // requires `allowSignalWrites: true` because the effect writes to local
+    // signals (`selectedTool`, `draft`); without it the writes are dropped
+    // and the prompt never appears in the textarea — only the panel opens.
     effect(() => {
       const event = this.bus.trigger();
       if (!event) {
@@ -81,7 +84,7 @@ export class FloatingChatComponent implements OnInit {
       if (event.autoSend) {
         void this.sendDraft(event.prompt, event.tool);
       }
-    });
+    }, { allowSignalWrites: true });
   }
 
   ngOnInit(): void {

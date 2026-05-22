@@ -4,6 +4,7 @@ import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGr
 import { Chart, registerables } from 'chart.js';
 import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 Chart.register(...registerables);
 
@@ -17,6 +18,7 @@ Chart.register(...registerables);
 })
 export class VisualizationLayerPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly _exportIcons = registerExportChipIcons();
 
   @ViewChild('portfolioChart')
   private portfolioChartCanvas?: ElementRef<HTMLCanvasElement>;

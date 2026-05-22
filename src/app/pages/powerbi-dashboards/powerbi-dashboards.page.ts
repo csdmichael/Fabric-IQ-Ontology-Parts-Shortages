@@ -38,6 +38,7 @@ import {
 } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 Chart.register(...registerables);
 
@@ -72,6 +73,7 @@ export class PowerBiDashboardsPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly configService: AppConfigService = inject(AppConfigService);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
+  private readonly _exportIcons = registerExportChipIcons();
 
   protected assets: ReadonlyArray<PowerBiAsset> = [];
   protected selectedPart: string | null = null;

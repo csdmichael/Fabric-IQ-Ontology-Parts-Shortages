@@ -7,6 +7,7 @@ import { InsightPrediction, IntegrationDataService } from '../../services/integr
 import { PartSelectionService } from '../../services/part-selection.service';
 import { ShortageInsightsService } from '../../services/shortage-insights.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 Chart.register(...registerables);
 
@@ -23,6 +24,7 @@ export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy
   private readonly shortageInsightsService: ShortageInsightsService = inject(ShortageInsightsService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly router: Router = inject(Router);
+  private readonly _exportIcons = registerExportChipIcons();
 
   @ViewChild('predictionChart')
   private predictionChartCanvas?: ElementRef<HTMLCanvasElement>;

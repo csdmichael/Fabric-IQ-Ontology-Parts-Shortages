@@ -24,6 +24,7 @@ import {
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { documentTextOutline, downloadOutline } from 'ionicons/icons';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 import {
   ONTOLOGY_CATALOG,
@@ -80,6 +81,7 @@ export class OntologyExplorerPage {
 
   constructor() {
     addIcons({ documentTextOutline, downloadOutline });
+    registerExportChipIcons();
   }
 
   protected getEntityColor(name: string): string {

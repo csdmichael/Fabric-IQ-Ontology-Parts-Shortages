@@ -550,6 +550,44 @@ def _build_feedback_learning_rollup(part_number: str | None, weeks: int = 12) ->
     return points
 
 
+# Static orchestration pipeline that mirrors the agents enabled in
+# fabric/config/runtime.config.json and the tool prompts defined in
+# TOOL_SYSTEM_PROMPTS above. The Agent Orchestration page renders these as
+# stage-by-stage latency points. Latency values are reasonable defaults
+# derived from observed Foundry chat-completion timings; once a real telemetry
+# pipeline exists they should be replaced by a live aggregation query.
+_AGENT_STAGES: list[dict[str, Any]] = [
+    {"stage": "Intake & Triage", "tool": "fabric-data-agent",
+     "purpose": "Parse the operator question and pull current shortage context from OneLake.",
+     "latencyMs": 420},
+    {"stage": "Severity Scoring", "tool": "foundry-orchestrator",
+     "purpose": "Score persistence likelihood across the 1-8 week launch horizon.",
+     "latencyMs": 680},
+    {"stage": "Clearing-Path Ranking", "tool": "foundry-orchestrator",
+     "purpose": "Rank Paths A-D (alternate source, materials pull-in, PPO reschedule, monitor).",
+     "latencyMs": 540},
+    {"stage": "Supplier Intelligence", "tool": "fabric-data-agent",
+     "purpose": "Enrich with supplier on-time history, lead-time risk, and dual-source readiness.",
+     "latencyMs": 360},
+    {"stage": "Inventory Rebalancing", "tool": "fabric-data-agent",
+     "purpose": "Look up open POs and regional buffer stock that can be pulled in.",
+     "latencyMs": 310},
+    {"stage": "Substitution / BOM", "tool": "fabric-data-agent",
+     "purpose": "Check engineering-approved alternates and fast-track substitution candidates.",
+     "latencyMs": 290},
+    {"stage": "Decision Brief", "tool": "foundry-orchestrator",
+     "purpose": "Compose the recommended action, confidence, time-to-impact, and rationale.",
+     "latencyMs": 720},
+    {"stage": "Operator Handoff", "tool": "chat-assistant",
+     "purpose": "Render the decision-ready summary to the operator and capture feedback.",
+     "latencyMs": 180},
+]
+
+
+def _build_agent_stages() -> list[dict[str, Any]]:
+    return [dict(stage) for stage in _AGENT_STAGES]
+
+
 def _allowed_cors_origins() -> list[str]:
     configured = str(os.getenv("UI_PUBLIC_BASE_URL", "")).strip()
     defaults = [
@@ -960,6 +998,9 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
     if topic == "feedbackLearning":
         return _build_feedback_learning_rollup(part_number=part_number)
+
+    if topic == "agentStages":
+        return _build_agent_stages()
 
     reports_dir = ROOT / "fabric" / "reports"
     dashboards_dir = ROOT / "fabric" / "dashboards"
