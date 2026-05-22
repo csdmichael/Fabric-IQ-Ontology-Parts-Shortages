@@ -1,5 +1,57 @@
 .packaging-content {
   --background: transparent;
+  --padding-top: 1rem;
+}
+
+.page-shell {
+  padding-top: 1.25rem;
+}
+
+.hero {
+  margin-top: 0.25rem;
+  margin-bottom: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.78rem;
+    color: #0d5a5d;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.35rem 0 0.55rem;
+    line-height: 1.15;
+    font-size: clamp(1.5rem, 2.4vw, 2.2rem);
+  }
+
+  p {
+    margin: 0;
+    color: #2f4f49;
+    line-height: 1.55;
+    max-width: 80ch;
+  }
+}
+
+.banner {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  margin: 0.4rem 0;
+  font-weight: 600;
+
+  ion-icon {
+    font-size: 1.15rem;
+  }
+
+  &.banner-error {
+    background: rgba(208, 38, 38, 0.08);
+    color: #8a1d1d;
+    border: 1px solid rgba(208, 38, 38, 0.25);
+  }
 }
 
 ion-card {
@@ -20,4 +72,90 @@ h2 {
 p {
   margin: 0;
   line-height: 1.5;
+}
+
+.card-intro {
+  margin: 0 0 1rem;
+  color: #2f4f49;
+  line-height: 1.55;
+
+  code {
+    background: rgba(13, 90, 93, 0.08);
+    padding: 0 0.3em;
+    border-radius: 3px;
+    font-size: 0.92em;
+  }
+}
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(13, 90, 93, 0.12);
+  box-shadow: 0 12px 24px -22px rgba(16, 40, 36, 0.55);
+}
+
+.agent-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+
+  ion-icon {
+    font-size: 1.7rem;
+    color: #006a6b;
+  }
+}
+
+.agent-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #113836;
+    line-height: 1.2;
+  }
+
+  ion-badge {
+    align-self: flex-start;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: lowercase;
+  }
+}
+
+.agent-desc {
+  margin: 0;
+  color: #2f4f49;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+.agent-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+
+  ion-chip {
+    font-size: 0.78rem;
+    height: auto;
+    min-height: 1.6rem;
+    padding: 0.15rem 0.55rem;
+  }
+}
+
+.agent-actions {
+  margin-top: auto;
 }

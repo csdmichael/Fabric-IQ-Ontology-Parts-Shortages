@@ -42,6 +42,11 @@
                 "glob": "*.png",
                 "input": "docs/Screenshots/Fabric IQ Ontology",
                 "output": "/assets/ontology-screenshots/"
+              },
+              {
+                "glob": "**/*.png",
+                "input": "docs/Screenshots",
+                "output": "/assets/docs-screenshots/"
               }
             ],
             "styles": [
@@ -111,6 +116,11 @@
                 "glob": "*.png",
                 "input": "docs/Screenshots/Fabric IQ Ontology",
                 "output": "/assets/ontology-screenshots/"
+              },
+              {
+                "glob": "**/*.png",
+                "input": "docs/Screenshots",
+                "output": "/assets/docs-screenshots/"
               }
             ],
             "styles": [
