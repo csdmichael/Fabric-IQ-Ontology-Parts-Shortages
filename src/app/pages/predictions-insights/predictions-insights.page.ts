@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
+import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonIcon, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
 import { InsightPrediction, IntegrationDataService } from '../../services/integration-data.service';
 import { PartSelectionService } from '../../services/part-selection.service';
@@ -13,7 +13,7 @@ Chart.register(...registerables);
 @Component({
   selector: 'app-predictions-insights-page',
   standalone: true,
-  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, LoadingPanelComponent],
+  imports: [CommonModule, IonContent, IonGrid, IonRow, IonCol, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, LoadingPanelComponent],
   templateUrl: './predictions-insights.page.html',
   styleUrl: './predictions-insights.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

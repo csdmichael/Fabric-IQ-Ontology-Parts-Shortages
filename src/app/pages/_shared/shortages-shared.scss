@@ -169,6 +169,34 @@ table {
   }
 }
 
+.export-format-icons {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.export-format-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #0d5a5d;
+  text-transform: uppercase;
+}
+
+.export-format-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 120, 121, 0.28);
+  background: rgba(14, 120, 121, 0.08);
+  color: #0d5a5d;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 // Persona + MVP-objective card embedded under each page header.
 // Tells the operator: what this report is, who it helps, which MVP goal it serves.
 .persona-card {
