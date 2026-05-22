@@ -4,7 +4,7 @@ import csv
 import io
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -461,6 +461,95 @@ def _get_agent_feedback_entries() -> list[dict[str, Any]]:
     return value if isinstance(value, list) else []
 
 
+def _parse_iso_dt(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def _iso_week_start(dt: datetime) -> datetime:
+    monday = dt - timedelta(days=dt.weekday())
+    return monday.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _build_feedback_learning_rollup(part_number: str | None, weeks: int = 12) -> list[dict[str, Any]]:
+    """Compose a weekly precision/recall/approval-rate trend from the local
+    feedback stores so the Feedback & Learning page has data to render.
+
+    Agent thumbs-up/down ratings drive precision (up / (up + down)) and recall
+    (up_count this week / max up_count across the window). Shortage approvals
+    drive the approval rate (approved this week / max approved across the
+    window). Both stores are bucketed by ISO week. When a specific part is
+    provided, the shortage approvals are filtered to that part; agent feedback
+    is not part-scoped (no partNumber column) and is included as-is.
+    """
+    now = datetime.now(UTC)
+    window_start = _iso_week_start(now) - timedelta(weeks=weeks - 1)
+
+    agent_entries = _get_agent_feedback_entries()
+    shortage_entries = _get_feedback_entries()
+
+    if part_number:
+        part_lower = part_number.strip().lower()
+        shortage_entries = [
+            e for e in shortage_entries
+            if str(e.get("partNumber", "")).strip().lower() == part_lower
+        ]
+
+    buckets: dict[datetime, dict[str, int]] = {}
+    cursor = window_start
+    while cursor <= now:
+        buckets[cursor] = {"up": 0, "down": 0, "approved": 0}
+        cursor += timedelta(weeks=1)
+
+    for row in agent_entries:
+        dt = _parse_iso_dt(row.get("submittedAtUtc"))
+        if not dt or dt < window_start:
+            continue
+        week = _iso_week_start(dt)
+        if week not in buckets:
+            continue
+        rating = str(row.get("rating", "")).strip().lower()
+        if rating == "up":
+            buckets[week]["up"] += 1
+        elif rating == "down":
+            buckets[week]["down"] += 1
+
+    for row in shortage_entries:
+        dt = _parse_iso_dt(row.get("approvedAtUtc") or row.get("createdAtUtc"))
+        if not dt or dt < window_start:
+            continue
+        week = _iso_week_start(dt)
+        if week not in buckets:
+            continue
+        buckets[week]["approved"] += 1
+
+    max_up = max((b["up"] for b in buckets.values()), default=0)
+    max_approved = max((b["approved"] for b in buckets.values()), default=0)
+
+    points: list[dict[str, Any]] = []
+    for week in sorted(buckets.keys()):
+        stats = buckets[week]
+        total = stats["up"] + stats["down"]
+        precision = (stats["up"] / total) if total else 0.0
+        recall = (stats["up"] / max_up) if max_up else 0.0
+        approved_rate = (stats["approved"] / max_approved) if max_approved else 0.0
+        points.append({
+            "week": week.date().isoformat(),
+            "precision": round(precision, 4),
+            "recall": round(recall, 4),
+            "approvedRate": round(approved_rate, 4),
+        })
+    return points
+
+
 def _allowed_cors_origins() -> list[str]:
     configured = str(os.getenv("UI_PUBLIC_BASE_URL", "")).strip()
     defaults = [
@@ -868,6 +957,9 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
             filtered = [f for f in feedback_entries if str(f.get("partNumber", "")).lower() == lower]
             return filtered[:50]
         return feedback_entries[:50]
+
+    if topic == "feedbackLearning":
+        return _build_feedback_learning_rollup(part_number=part_number)
 
     reports_dir = ROOT / "fabric" / "reports"
     dashboards_dir = ROOT / "fabric" / "dashboards"

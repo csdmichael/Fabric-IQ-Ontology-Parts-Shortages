@@ -192,18 +192,20 @@ def _write_role_audit(entries: list[dict[str, Any]]) -> None:
 
 
 def _require_admin(user: AuthUser = Depends(get_current_user)) -> AuthUser:
-    """Dependency that allows only admin callers."""
-    # Look up the caller's directory record. Bootstrap exception: when the
-    # directory is empty (no users at all) we allow any authenticated caller
-    # to seed/populate so the first admin can be assigned without a chicken-
-    # and-egg lockout. Once at least one user exists, admin role is required.
+    """Dependency that allows admin and app-owner callers.
+
+    App Owner is the highest role and implicitly satisfies every admin-gated
+    operation in the site (ML Configuration, agent status, etc.). Bootstrap
+    exception: when the directory is empty, any authenticated caller is
+    allowed so the first admin/app-owner can be seeded.
+    """
     directory_empty = not list_users()
     if directory_empty:
         return user
 
     record = get_user_by_email(user.email)
     role = (record or {}).get("role", "")
-    if role == "admin":
+    if role in ("admin", "app_owner"):
         return user
 
     raise HTTPException(
