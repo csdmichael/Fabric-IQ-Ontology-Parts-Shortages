@@ -937,7 +937,22 @@ export class IntegrationDataService {
   private async queryLakehouseByTopic<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
-      return this.getFallbackTopicData<T>(topic);
+      // Per the locked architecture, the UI must never substitute hardcoded
+      // fallback rows. If API integration is intentionally disabled we surface
+      // an explicit availability event and return an empty list so the page
+      // renders its empty/error state.
+      this.availability.report(
+        {
+          topic,
+          status: 0,
+          code: 'API_DISABLED',
+          message: 'API integration is disabled by configuration; live OneLake data is unavailable.'
+        },
+        () => {
+          void this.queryLakehouseByTopic<T>(topic, partNumber);
+        }
+      );
+      return [];
     }
 
     const params: URLSearchParams = new URLSearchParams({ topic });
@@ -967,7 +982,7 @@ export class IntegrationDataService {
     this.reportTopicFailure(topic, lastError, () => {
       void this.queryLakehouseByTopic<T>(topic, partNumber);
     });
-    return this.getFallbackTopicData<T>(topic);
+    return [];
   }
 
   private reportTopicFailure(topic: string, err: unknown, retry: () => void): void {
@@ -1008,77 +1023,5 @@ export class IntegrationDataService {
       }
     }
     return [...new Set(candidates)];
-  }
-
-  private getFallbackTopicData<T>(topic: string): ReadonlyArray<T> {
-    // predictionsInsights, shortagesByPlant, supplierHealth, actionMixQueue,
-    // shortageTrend, shortageKpi, shortageSeverity, topAtRiskParts and
-    // pipelineHealth are all served exclusively from live OneLake SQL via
-    // the backend `sql_topics` map. We intentionally do NOT carry hardcoded
-    // mocks for them here — if the lakehouse is unavailable the backend
-    // returns HTTP 503 and the UI surfaces an empty state rather than
-    // leaking legacy CSV-era sample data into customer-facing pages.
-
-    if (topic === 'powerBiAssets') {
-      const fallback: ReadonlyArray<PowerBiAsset> = [
-        {
-          title: 'Report: Shortages Executive Report',
-          description: 'Executive-level Fabric report covering shortage rate, severity split, and recovery path performance for at-risk parts.',
-          embedUrl: 'https://app.powerbi.com/',
-          kind: 'report',
-          category: 'shortages-executive',
-          primaryTopic: 'predictionsInsights',
-          visualContracts: []
-        },
-        {
-          title: 'Report: Shortages by Criticality',
-          description: 'Business operations report listing shortages by criticality band with drill-through into recommended mitigation paths.',
-          embedUrl: 'https://app.powerbi.com/',
-          kind: 'report',
-          category: 'shortages-criticality',
-          primaryTopic: 'predictionsInsights',
-          visualContracts: []
-        },
-        {
-          title: 'Report: SPM Feedback and Resolution Report',
-          description: 'Operational Fabric report on supplier performance manager feedback, approval velocity, and resolution path quality.',
-          embedUrl: 'https://app.powerbi.com/',
-          kind: 'report',
-          category: 'feedback-spm',
-          primaryTopic: 'feedbackLearning',
-          visualContracts: []
-        },
-        {
-          title: 'Dashboard: Shortages Executive Dashboard',
-          description: 'Pinned executive dashboard with KPIs, plant exposure, and risk-by-part visuals over the part shortages semantic model.',
-          embedUrl: 'https://app.powerbi.com/',
-          kind: 'dashboard',
-          category: 'shortages-executive',
-          primaryTopic: 'predictionsInsights',
-          visualContracts: []
-        },
-        {
-          title: 'Dashboard: SPM Feedback and Resolution Dashboard',
-          description: 'Operational dashboard tracking SPM approvals, resolution outcomes, and feedback loop precision/recall trend.',
-          embedUrl: 'https://app.powerbi.com/',
-          kind: 'dashboard',
-          category: 'feedback-spm',
-          primaryTopic: 'feedbackLearning',
-          visualContracts: []
-        }
-      ];
-      return fallback as ReadonlyArray<T>;
-    }
-
-    if (topic === 'feedbackLearning') {
-      const fallback: ReadonlyArray<FeedbackCyclePoint> = [
-        { week: 'W-3', precision: 0.88, recall: 0.81, approvedRate: 0.74 },
-        { week: 'W-2', precision: 0.9, recall: 0.83, approvedRate: 0.76 },
-        { week: 'W-1', precision: 0.92, recall: 0.84, approvedRate: 0.79 }
-      ];
-      return fallback as ReadonlyArray<T>;
-    }
-
-    return [];
   }
 }
