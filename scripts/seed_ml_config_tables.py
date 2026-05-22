@@ -73,6 +73,44 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         "is_active": True,
         "notes": "Pre-refactor default. Single-model ensemble.",
     },
+    # --- Diagnostic linear baselines (ensemble_weight=0.0) -------------------
+    # These are trained alongside the primary tree-based models so the
+    # `mlout.ml_coefficient_matrix` Delta table gets populated (it only
+    # accepts rows from estimators that expose `coef_`). They contribute
+    # nothing to ensemble predictions (weight=0) but provide per-feature
+    # signed coefficients for the Feature Engineering / Coefficient Matrix
+    # dashboard tiles. Hyperparams are conservative to keep training cheap.
+    {
+        "task": "risk_classifier",
+        "model_id": "logreg_diagnostic",
+        "algorithm": "LogisticRegression",
+        "hyperparams_json": json.dumps({
+            "max_iter": 1000, "class_weight": "balanced", "solver": "lbfgs",
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": True,
+        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+    },
+    {
+        "task": "action_recommender",
+        "model_id": "logreg_diagnostic",
+        "algorithm": "LogisticRegression",
+        "hyperparams_json": json.dumps({
+            "max_iter": 1000, "class_weight": "balanced", "solver": "lbfgs",
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": True,
+        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+    },
+    {
+        "task": "demand_forecast",
+        "model_id": "ridge_diagnostic",
+        "algorithm": "Ridge",
+        "hyperparams_json": json.dumps({"alpha": 1.0}),
+        "ensemble_weight": 0.0,
+        "is_active": True,
+        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+    },
 ]
 
 

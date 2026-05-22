@@ -108,7 +108,13 @@ class MLConfig:
     action_paths: list[ActionPathSpec] = field(default_factory=list)
 
     def active_models(self, task: str) -> list[ModelSpec]:
-        return [m for m in self.models if m.task == task and m.is_active]
+        # Sort by ensemble_weight DESC so the heaviest (primary) member is
+        # always at index 0. Downstream Ensemble code reads `classes_` from
+        # `members[0]`, so the primary must come first regardless of the
+        # mlcfg row order returned by the SQL endpoint. Ties broken by
+        # model_id for determinism.
+        active = [m for m in self.models if m.task == task and m.is_active]
+        return sorted(active, key=lambda m: (-float(m.ensemble_weight or 0.0), m.model_id))
 
     def active_features(self, task: str) -> list[str]:
         return [
@@ -644,6 +650,85 @@ def record_efficiency(
                 "prediction_count": count, "recorded_at": now,
             })
     return _append_or_overwrite(workspace_id, lakehouse_ref, "ml_efficiency",
+                                pd.DataFrame(rows), mode="append")
+
+
+def record_performance(
+    deployment: dict[str, Any],
+    version_id: str,
+    ensembles: dict[str, Ensemble],
+    sample_sizes: dict[str, int] | None = None,
+) -> str:
+    """Write per-task aggregate performance metrics to ``mlout.ml_performance``.
+
+    Each ensemble has one or more members, each with its own ``metrics`` dict
+    (accuracy / f1 / mae / r2 / ...). We collapse them to one row per
+    (task, metric_name) using the ensemble-weight-weighted mean so the
+    Predictions & Recommendations dashboard has a stable per-task signal
+    independent of how many members are in the ensemble.
+
+    Schema (see fabric/sql/create_ml_output_tables.sql):
+      model_version_id STRING NOT NULL
+      task             STRING NOT NULL
+      evaluation_date  DATE   NOT NULL
+      metric_name      STRING NOT NULL
+      value            DOUBLE NOT NULL
+      sample_size      BIGINT
+      recorded_at      TIMESTAMP NOT NULL
+    """
+    workspace_id, lakehouse_ref = _resolve_lakehouse(deployment)
+    now = datetime.now(UTC).replace(tzinfo=None)
+    today = now.date()
+    sample_sizes = sample_sizes or {}
+    rows: list[dict[str, Any]] = []
+
+    for task, ensemble in ensembles.items():
+        members = ensemble.members or []
+        if not members:
+            continue
+        # Normalise weights (mirroring Ensemble.__init__) so a zero-weight
+        # diagnostic baseline doesn't poison the weighted mean.
+        weights = np.array([max(float(m.weight or 0.0), 0.0) for m in members], dtype=float)
+        total = float(weights.sum()) or 1.0
+        weights = weights / total
+
+        # Union of metric names across members. Tree and linear models may
+        # expose slightly different metric keys; we keep both.
+        metric_names: set[str] = set()
+        for m in members:
+            for k, v in (m.metrics or {}).items():
+                if isinstance(v, (int, float)) and not (isinstance(v, bool)):
+                    metric_names.add(str(k))
+
+        for name in sorted(metric_names):
+            vals: list[float] = []
+            ws:   list[float] = []
+            for w, m in zip(weights, members):
+                v = (m.metrics or {}).get(name)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    vals.append(float(v))
+                    ws.append(float(w))
+            if not vals:
+                continue
+            w_arr = np.array(ws, dtype=float)
+            w_sum = float(w_arr.sum())
+            if w_sum <= 0:
+                # All contributing members had weight 0 (pure diagnostics).
+                # Fall back to an unweighted mean so the metric still surfaces.
+                blended = float(np.mean(vals))
+            else:
+                blended = float((np.array(vals, dtype=float) * w_arr).sum() / w_sum)
+            rows.append({
+                "model_version_id": version_id,
+                "task":             task,
+                "evaluation_date":  today,
+                "metric_name":      name,
+                "value":            blended,
+                "sample_size":      int(sample_sizes.get(task, 0)) or None,
+                "recorded_at":      now,
+            })
+
+    return _append_or_overwrite(workspace_id, lakehouse_ref, "ml_performance",
                                 pd.DataFrame(rows), mode="append")
 
 

@@ -73,6 +73,7 @@ from ml_config import (  # noqa: E402
     new_version_id,
     record_efficiency,
     record_model_registry,
+    record_performance,
     record_training_outputs,
     refresh_sql_endpoint_metadata,
     write_artifacts_to_onelake_files,
@@ -640,6 +641,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
     artifact_log: dict[str, str] = {}
     training_log: list[str] = []
     efficiency_log = ""
+    performance_log = ""
 
     if config.write_to_onelake:
         print("[ml] uploading model artifacts to OneLake Files...", flush=True)
@@ -670,6 +672,13 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             prediction_counts={t: int(features.shape[0]) for t in ensembles},
         )
         print(f"[ml]   {efficiency_log}", flush=True)
+
+        print("[ml] writing aggregate performance (ml_performance)...", flush=True)
+        performance_log = record_performance(
+            deployment, version_id, ensembles,
+            sample_sizes={t: int(features.shape[0]) for t in ensembles},
+        )
+        print(f"[ml]   {performance_log}", flush=True)
 
         print("[ml] writing predictions to OneLake Delta tables...", flush=True)
         write_results = write_predictions_to_onelake(predictions, deployment=deployment)
@@ -705,6 +714,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         "artifact_uris":         artifact_log,
         "training_outputs":      training_log,
         "efficiency":            efficiency_log,
+        "performance":           performance_log,
         "local_snapshot_dir":    str(pred_dir),
     }
     report_path = pred_dir / "pipeline_report.json"

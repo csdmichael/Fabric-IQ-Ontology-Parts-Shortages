@@ -1808,16 +1808,29 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
     client = get_client()
     version_id = _active_model_version_id(client)
     if version_id:
-        rows = client.query(
-            """
-            SELECT model_version_id, task, evaluation_date, metric_name, observed_value
-            FROM dbo.ml_performance
-            WHERE model_version_id = ?
-            ORDER BY task, metric_name
-            """,
-            params=(version_id,),
-            ttl=60,
-        )
+        try:
+            rows = client.query(
+                """
+                SELECT model_version_id, task, evaluation_date, metric_name, value, sample_size
+                FROM dbo.ml_performance
+                WHERE model_version_id = ?
+                ORDER BY task, metric_name
+                """,
+                params=(version_id,),
+                ttl=60,
+            )
+        except OneLakeUnavailable as exc:
+            # The table is created lazily by ml_pipeline.record_performance().
+            # Until the first training run after the Phase 2 schema lands,
+            # the table (or the `value` column) won't exist. Swallow the
+            # 42S02 / 42S22 errors and fall back to the derived aggregator
+            # so the UI never goes empty.
+            msg = str(exc)
+            if "Invalid object name" in msg or "Invalid column name" in msg \
+               or "42S02" in msg or "42S22" in msg:
+                rows = []
+            else:
+                raise
         if rows:
             return [
                 {
@@ -1825,7 +1838,8 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
                     "task": str(r.get("task") or ""),
                     "evaluationDate": _utc_iso(r["evaluation_date"]) if r.get("evaluation_date") else None,
                     "metric": str(r.get("metric_name") or ""),
-                    "value": round(_to_float(r.get("observed_value", 0)), 6),
+                    "value": round(_to_float(r.get("value", 0)), 6),
+                    "sampleSize": _to_int(r.get("sample_size", 0)) or None,
                 }
                 for r in rows
             ]
