@@ -10,6 +10,7 @@ import {
   IonCol,
   IonContent,
   IonGrid,
+  IonIcon,
   IonRow
 } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
@@ -20,6 +21,7 @@ import {
   ShortageTrendPoint
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 Chart.register(...registerables);
 
@@ -37,16 +39,18 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
+    IonIcon,
     IonRow,
     LoadingPanelComponent
   ],
   templateUrl: './shortages-cockpit.page.html',
-  styleUrl: './shortages-cockpit.page.scss',
+  styleUrls: ['./shortages-cockpit.page.scss', '../_shared/shortages-shared.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
+  private readonly _exportIcons = registerExportChipIcons();
 
   protected kpis: ReadonlyArray<ShortageKpi> = [];
   protected severityRows: ReadonlyArray<ShortageSeverityCount> = [];

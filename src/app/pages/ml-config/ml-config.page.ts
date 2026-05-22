@@ -138,6 +138,7 @@ export class MlConfigPage implements OnInit {
   });
 
   protected readonly error = signal<AdminApiError | null>(null);
+  protected readonly oneLakeWarning = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly lastEditedAt = signal<string | null>(null);
   protected readonly lastEditedBy = signal<string | null>(null);
@@ -187,27 +188,40 @@ export class MlConfigPage implements OnInit {
 
   protected async reload(tab: Tab): Promise<void> {
     this.error.set(null);
+    this.oneLakeWarning.set(null);
     this.setLoading(tab, true);
     try {
       if (tab === 'model-registry') {
         const snap = await this.admin.getModelRegistry();
         this.modelRegistry.set(snap);
         this.mergeLastEdited(snap.lastEditedAt, snap.lastEditedBy);
+        if (snap.oneLakeError) {
+          this.oneLakeWarning.set(snap.oneLakeError);
+        }
       } else if (tab === 'model-selection') {
         const snap = await this.admin.getSnapshot<MlConfigModelSelectionRow>(tab);
         this.modelSelection.set([...snap.effective]);
         this.markPending(tab, snap.hasPendingEdit);
         this.mergeLastEdited(snap.lastEditedAt, snap.lastEditedBy);
+        if (snap.oneLakeError) {
+          this.oneLakeWarning.set(snap.oneLakeError);
+        }
       } else if (tab === 'feature-engineering') {
         const snap = await this.admin.getSnapshot<MlConfigFeatureEngineeringRow>(tab);
         this.featureEngineering.set([...snap.effective]);
         this.markPending(tab, snap.hasPendingEdit);
         this.mergeLastEdited(snap.lastEditedAt, snap.lastEditedBy);
+        if (snap.oneLakeError) {
+          this.oneLakeWarning.set(snap.oneLakeError);
+        }
       } else if (tab === 'action-paths') {
         const snap = await this.admin.getSnapshot<MlConfigActionPathRow>(tab);
         this.actionPaths.set([...snap.effective]);
         this.markPending(tab, snap.hasPendingEdit);
         this.mergeLastEdited(snap.lastEditedAt, snap.lastEditedBy);
+        if (snap.oneLakeError) {
+          this.oneLakeWarning.set(snap.oneLakeError);
+        }
       }
     } catch (err) {
       this.error.set(err as AdminApiError);

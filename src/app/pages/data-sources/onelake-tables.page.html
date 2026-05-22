@@ -139,7 +139,9 @@
               </ion-card-subtitle>
             </ion-card-header>
             <ion-card-content>
-              @if (tableRows?.rows?.length) {
+              @if (isBusy && !tableRows) {
+                <app-loading-panel [label]="'Loading ' + selectedTable.tableName + '…'" />
+              } @else if (tableRows?.rows?.length) {
                 <div class="table-wrap">
                   <table>
                     <thead>

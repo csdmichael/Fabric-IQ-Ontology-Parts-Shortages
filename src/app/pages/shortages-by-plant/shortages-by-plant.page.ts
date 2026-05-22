@@ -19,6 +19,7 @@ import {
   IonCol,
   IonContent,
   IonGrid,
+  IonIcon,
   IonRow
 } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
@@ -27,6 +28,7 @@ import {
   ShortageByPlant
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 Chart.register(...registerables);
 
@@ -43,6 +45,7 @@ Chart.register(...registerables);
     IonCol,
     IonContent,
     IonGrid,
+    IonIcon,
     IonRow,
     LoadingPanelComponent
   ],
@@ -53,6 +56,7 @@ Chart.register(...registerables);
 export class ShortagesByPlantPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
+  private readonly _exportIcons = registerExportChipIcons();
 
   protected plantRows: ReadonlyArray<ShortageByPlant> = [];
   protected loadError: string | null = null;

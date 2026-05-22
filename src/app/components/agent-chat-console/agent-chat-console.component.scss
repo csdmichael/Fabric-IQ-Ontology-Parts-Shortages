@@ -40,9 +40,10 @@
 
 .acc-suggestions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
+  width: 100%;
 }
 
 .acc-suggestion-preview {
@@ -388,5 +389,5 @@
   --padding-start: 12px;
   --padding-end: 12px;
   width: 100%;
-  max-width: 420px;
+  display: block;
 }

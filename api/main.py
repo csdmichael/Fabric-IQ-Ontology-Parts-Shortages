@@ -1604,13 +1604,17 @@ def _ml_config_kind_or_404(kind: str) -> dict[str, Any]:
 
 def _ml_config_snapshot(kind: str) -> dict[str, Any]:
     entry = _ml_config_kind_or_404(kind)
+    committed: list[dict[str, Any]] = []
+    onelake_error: str | None = None
     try:
         committed = entry["reader"]()
     except OneLakeUnavailable as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"OneLake SQL endpoint unavailable while reading ml-config '{kind}': {exc}",
-        ) from exc
+        # Degrade gracefully so admins can still view/manage pending edits
+        # when the Fabric SQL endpoint is temporarily unreachable.
+        onelake_error = (
+            f"OneLake SQL endpoint unavailable while reading ml-config "
+            f"'{kind}': {exc}"
+        )
     pending = ml_config_store.pending_for_kind(entry["store_kind"])
     pending_payload = ml_config_store.load_pending()
     return {
@@ -1621,6 +1625,7 @@ def _ml_config_snapshot(kind: str) -> dict[str, Any]:
         "hasPendingEdit": pending is not None,
         "lastEditedAt": pending_payload.get("lastEditedAt"),
         "lastEditedBy": pending_payload.get("lastEditedBy"),
+        "oneLakeError": onelake_error,
     }
 
 
@@ -1652,13 +1657,15 @@ def get_admin_model_registry(
     limit: int = 50,
     _admin: AuthUser = Depends(require_admin),
 ) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    onelake_error: str | None = None
     try:
         rows = onelake_queries.get_model_registry(limit=max(1, min(500, limit)))
     except OneLakeUnavailable as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"OneLake SQL endpoint unavailable while reading model registry: {exc}",
-        ) from exc
+        # Degrade gracefully so the Model Registry tab still loads pending edits.
+        onelake_error = (
+            f"OneLake SQL endpoint unavailable while reading model registry: {exc}"
+        )
     pending_active = ml_config_store.pending_active_model()
     payload = ml_config_store.load_pending()
     return {
@@ -1667,6 +1674,7 @@ def get_admin_model_registry(
         "hasPendingActivate": pending_active is not None,
         "lastEditedAt": payload.get("lastEditedAt"),
         "lastEditedBy": payload.get("lastEditedBy"),
+        "oneLakeError": onelake_error,
     }
 
 

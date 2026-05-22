@@ -34,6 +34,11 @@
       <span>HTTP {{ err.status }}<ng-container *ngIf="err.code"> &middot; {{ err.code }}</ng-container> &middot; {{ err.message }}</span>
     </div>
 
+    <div class="banner banner-warning" *ngIf="oneLakeWarning() as warn">
+      <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+      <span>Showing pending edits only &mdash; committed values from Fabric are temporarily unavailable. {{ warn }}</span>
+    </div>
+
     <ion-segment [value]="activeTab()" (ionChange)="onTabChange($any($event.detail.value))" scrollable>
       <ion-segment-button value="model-selection">
         <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>

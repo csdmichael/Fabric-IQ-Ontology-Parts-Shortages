@@ -53,6 +53,7 @@ export interface MlConfigSnapshot<TRow extends MlConfigRow> {
   readonly hasPendingEdit: boolean;
   readonly lastEditedAt: string | null;
   readonly lastEditedBy: string | null;
+  readonly oneLakeError?: string | null;
 }
 
 export interface ModelRegistryEntry {
@@ -75,6 +76,7 @@ export interface ModelRegistrySnapshot {
   readonly hasPendingActivate: boolean;
   readonly lastEditedAt: string | null;
   readonly lastEditedBy: string | null;
+  readonly oneLakeError?: string | null;
 }
 
 export interface AdminApiError {
