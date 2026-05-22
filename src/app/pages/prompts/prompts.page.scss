@@ -1,10 +1,11 @@
 .prompts-content {
   --background: transparent;
+  --padding-top: 1rem;
 }
 
 .intro,
 .workspace {
-  margin-top: 1rem;
+  margin-top: 1.75rem;
 }
 
 .workspace {
@@ -13,8 +14,9 @@
 }
 
 .intro h1 {
-  margin: 0 0 0.5rem;
+  margin: 0.25rem 0 0.5rem;
   font-size: clamp(1.45rem, 2.2vw, 2rem);
+  line-height: 1.25;
 }
 
 .intro p {

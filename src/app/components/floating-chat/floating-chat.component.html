@@ -67,7 +67,16 @@
                     <ion-badge color="warning">fallback</ion-badge>
                   }
                 </div>
-                <p>{{ turn.response }}</p>
+                <div class="fc-markdown" [innerHTML]="turn.proseHtml"></div>
+                @if (turn.charts.length > 0) {
+                  <div class="fc-charts">
+                    @for (chart of turn.charts; track chart.id) {
+                      <div class="fc-chart-wrap">
+                        <canvas [id]="chart.id"></canvas>
+                      </div>
+                    }
+                  </div>
+                }
                 <div class="fc-agent-actions">
                   <button type="button" class="fc-icon-btn" (click)="copyResponse(turn)" title="Copy response">
                     <ion-icon name="copy-outline" aria-hidden="true"></ion-icon>
