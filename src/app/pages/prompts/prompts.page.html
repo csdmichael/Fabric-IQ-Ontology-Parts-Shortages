@@ -1,32 +1,16 @@
 <ion-content class="prompts-content">
   <ion-grid fixed>
     <ion-row>
-      <ion-col size="12" sizeLg="8">
+      <ion-col size="12">
         <section class="glass-card intro">
           <h1>Agent Prompt Lab</h1>
           <p>
-            This workspace is integrated with the Foundry-backed chat assistant flow. Select one of 50 curated
-            prompts, edit as needed, then execute against the assistant endpoint.
+            Browse 50 curated prompts and click <strong>Try in Chat</strong> to paste one into the floating
+            Shortage Assistant for execution.
           </p>
           <ion-badge color="primary">Provider: {{ providerLabel }}</ion-badge>
           <ion-badge color="tertiary">Prompts: {{ totalPromptCount }}</ion-badge>
           <ion-badge color="success">Foundry: {{ foundryProjectEndpoint }}</ion-badge>
-        </section>
-      </ion-col>
-      <ion-col size="12" sizeLg="4">
-        <section class="glass-card workspace">
-          <h2>Prompt Workspace</h2>
-          <ion-item lines="none" class="session-item">
-            <ion-label position="stacked">Session Id (optional)</ion-label>
-            <ion-input [(ngModel)]="sessionId" placeholder="Reuse assistant thread/session"></ion-input>
-          </ion-item>
-          <ion-textarea [(ngModel)]="selectedPrompt" autoGrow="true"></ion-textarea>
-          <div class="actions">
-            <ion-button size="small" fill="outline" (click)="copySelectedPrompt()">Copy Prompt</ion-button>
-            <ion-button size="small" color="primary" [disabled]="executing" (click)="executeSelectedPrompt()">
-              {{ executing ? 'Executing...' : 'Execute in Chat Assistant' }}
-            </ion-button>
-          </div>
         </section>
       </ion-col>
     </ion-row>
@@ -61,7 +45,6 @@
                   <article class="prompt-item">
                     <p>{{ prompt }}</p>
                     <div class="actions">
-                      <ion-button size="small" fill="outline" (click)="loadPrompt(prompt)">Load</ion-button>
                       <ion-button size="small" fill="outline" color="medium" (click)="copyPrompt(prompt)">Copy</ion-button>
                       <ion-button size="small" color="primary" (click)="runInChat(prompt)">Try in Chat</ion-button>
                     </div>

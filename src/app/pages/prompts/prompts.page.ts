@@ -91,10 +91,6 @@ export class PromptsPage implements OnInit {
     return this.categories.reduce((acc, category) => acc + category.prompts.length, 0);
   }
 
-  protected loadPrompt(prompt: string): void {
-    this.selectedPrompt = prompt;
-  }
-
   protected async copyPrompt(prompt: string): Promise<void> {
     if (!prompt.trim()) {
       return;
@@ -110,11 +106,15 @@ export class PromptsPage implements OnInit {
     if (!prompt.trim()) {
       return;
     }
+    // Open the floating Shortage Assistant and paste the prompt into its draft.
+    // User reviews/edits then hits send manually (no auto-send).
     this.chatBus.pushPrompt(prompt, {
       tool: 'chat-assistant',
-      autoSend: true,
+      autoSend: false,
       source: 'agent-lab'
     });
+    // Mirror into the local workspace textarea so the lab UI stays in sync.
+    this.selectedPrompt = prompt;
   }
 
   protected async copySelectedPrompt(): Promise<void> {
