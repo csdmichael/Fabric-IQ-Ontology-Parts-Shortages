@@ -17,10 +17,11 @@ import {
   IonIcon
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { mailOutline, keyOutline, logoMicrosoft, refreshOutline } from 'ionicons/icons';
+import { mailOutline, keyOutline, refreshOutline } from 'ionicons/icons';
 
 import { AuthService } from '../../services/auth.service';
 import { AuthApiError } from '../../services/auth.service';
+import { AppConfigService, BrandingConfig } from '../../services/app-config.service';
 
 type LoginStep = 'email' | 'otp';
 
@@ -49,6 +50,7 @@ type LoginStep = 'email' | 'otp';
 export class LoginPageComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly appConfigService = inject(AppConfigService);
 
   readonly email = signal('');
   readonly code = signal('');
@@ -66,9 +68,32 @@ export class LoginPageComponent {
   readonly internalDomainHints = computed<string[]>(() =>
     this.internalDomains().map((domain) => `@${domain.toLowerCase()}`)
   );
+  /** System name shown in the page title and header (config-driven). */
+  readonly systemName = computed<string>(() => {
+    const name = this.safeBranding()?.systemName?.trim();
+    return name || 'Part Shortages Intelligence System';
+  });
+  /** Primary domain hint shown to users; falls back to first internal domain. */
+  readonly primaryDomainHint = computed<string>(() => {
+    const branding = this.safeBranding();
+    const primary = branding?.primaryDomain?.trim();
+    if (primary) {
+      return primary.startsWith('@') ? primary : `@${primary}`;
+    }
+    const first = this.internalDomains()[0];
+    return first ? `@${first}` : '';
+  });
 
   constructor() {
-    addIcons({ mailOutline, keyOutline, logoMicrosoft, refreshOutline });
+    addIcons({ mailOutline, keyOutline, refreshOutline });
+  }
+
+  private safeBranding(): BrandingConfig | null {
+    try {
+      return this.appConfigService.branding;
+    } catch {
+      return null;
+    }
   }
 
   async onSubmitEmail(): Promise<void> {

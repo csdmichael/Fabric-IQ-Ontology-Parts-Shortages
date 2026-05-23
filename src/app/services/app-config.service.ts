@@ -77,6 +77,26 @@ export interface RuntimeConfig {
     readonly filterColumn?: string;
   };
   readonly auth?: AuthRuntimeConfig;
+  readonly branding?: BrandingConfig;
+}
+
+export interface TechnicalOwnerConfig {
+  readonly name: string;
+  readonly title: string;
+  readonly company: string;
+  readonly footerText: string;
+  readonly preparedByText: string;
+  readonly linkedinUrl: string;
+  readonly githubUrl: string;
+  readonly supportEmail: string;
+}
+
+export interface BrandingConfig {
+  readonly systemName: string;
+  readonly customerName: string;
+  readonly logoUrl: string;
+  readonly primaryDomain: string;
+  readonly technicalOwner: TechnicalOwnerConfig;
 }
 
 export interface AuthRuntimeConfig {
@@ -119,5 +139,34 @@ export class AppConfigService {
       throw new Error('Runtime configuration was requested before initialization completed.');
     }
     return this.config;
+  }
+
+  /**
+   * Branding metadata with safe defaults so old configs continue to work.
+   * Customers can override any field via `branding.*` in app-config.json
+   * (per profile). This keeps the codebase free of hardcoded owner names
+   * and logos so the app can be re-skinned without code changes.
+   */
+  get branding(): BrandingConfig {
+    const b = this.config?.branding;
+    return {
+      systemName: b?.systemName ?? 'Part Shortages Intelligence System',
+      customerName: b?.customerName ?? '',
+      logoUrl: b?.logoUrl ?? 'assets/images/microsoft-logo.png',
+      primaryDomain:
+        b?.primaryDomain ??
+        this.config?.auth?.internalDomains?.[0] ??
+        '',
+      technicalOwner: {
+        name: b?.technicalOwner?.name ?? '',
+        title: b?.technicalOwner?.title ?? '',
+        company: b?.technicalOwner?.company ?? '',
+        footerText: b?.technicalOwner?.footerText ?? '',
+        preparedByText: b?.technicalOwner?.preparedByText ?? '',
+        linkedinUrl: b?.technicalOwner?.linkedinUrl ?? '',
+        githubUrl: b?.technicalOwner?.githubUrl ?? '',
+        supportEmail: b?.technicalOwner?.supportEmail ?? ''
+      }
+    };
   }
 }

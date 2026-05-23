@@ -118,6 +118,32 @@ export class AppComponent {
     }
   }
 
+  /**
+   * Footer/identity values read from app-config.json -> branding.technicalOwner.
+   * Returns safe empty strings when config has not loaded yet so the template
+   * can render without throwing.
+   */
+  protected get technicalOwner(): {
+    footerText: string;
+    linkedinUrl: string;
+    githubUrl: string;
+    showLinkedin: boolean;
+    showGithub: boolean;
+  } {
+    try {
+      const owner = this.appConfigService.branding.technicalOwner;
+      return {
+        footerText: owner.footerText || owner.name || '',
+        linkedinUrl: owner.linkedinUrl || '',
+        githubUrl: owner.githubUrl || '',
+        showLinkedin: Boolean(owner.linkedinUrl),
+        showGithub: Boolean(owner.githubUrl)
+      };
+    } catch {
+      return { footerText: '', linkedinUrl: '', githubUrl: '', showLinkedin: false, showGithub: false };
+    }
+  }
+
   private readonly _currentUrl = signal(this.router.url);
   protected readonly showAppChrome = computed(() => !this.isAuthRoute(this._currentUrl()));
   protected readonly showFloatingChat = computed(

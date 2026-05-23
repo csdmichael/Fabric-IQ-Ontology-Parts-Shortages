@@ -1,0 +1,67 @@
+{
+  "title": {
+    "main": "Parts Shortages Ontology",
+    "subtitle": "Entities, relationships, and the reasoning surface"
+  },
+  "screenshots": [
+    {
+      "label": "ShortageEvent.png",
+      "url": "assets/ontology-screenshots/ShortageEvent.png",
+      "caption": "ShortageEvent entity in Microsoft Fabric \u2014 root domain object that links materials, suppliers, purchase orders, sales orders, and machine configurations."
+    },
+    {
+      "label": "MaterialPlant.png",
+      "url": "assets/ontology-screenshots/MaterialPlant.png",
+      "caption": "MaterialPlant entity in Microsoft Fabric \u2014 the canonical material master at a plant, anchoring inventory, valuation, forecasts, MRP plans, and quality records."
+    },
+    {
+      "label": "MachineConfigHeader.png",
+      "url": "assets/ontology-screenshots/MachineConfigHeader.png",
+      "caption": "MachineConfigHeader entity in Microsoft Fabric \u2014 production configuration anchored to a sales order, parent for configuration items, milestones, and products."
+    }
+  ],
+  "diagram": {
+    "width": 1230,
+    "height": 820,
+    "palette": {
+      "navy": "#1a3a5c",
+      "teal": "#0fa39a",
+      "coral": "#f47c6c",
+      "background": "#f5f7fa",
+      "ink": "#1a3a5c",
+      "subtle": "#5a7a9a"
+    },
+    "boxSize": { "width": 178, "height": 64 },
+    "nodes": [
+      { "id": "ShortageEvent", "title": "ShortageEvent", "subtitle": "Active shortage on Material/Supplier", "cx": 510, "cy": 150, "kind": "event" },
+      { "id": "Supplier", "title": "Supplier", "subtitle": "Source of parts; tier, region, risk", "cx": 170, "cy": 320, "kind": "master" },
+      { "id": "MaterialPlant", "title": "MaterialPlant", "subtitle": "Catalog item, criticality, lifecycle", "cx": 510, "cy": 320, "kind": "master" },
+      { "id": "PurchaseOrderHeader", "title": "PurchaseOrderHeader", "subtitle": "PO procurement against supplier", "cx": 825, "cy": 320, "kind": "bridge" },
+      { "id": "MrpHeader", "title": "MrpHeader", "subtitle": "Planning run for a material/plant", "cx": 1055, "cy": 150, "kind": "bridge" },
+      { "id": "SalesOrderItem", "title": "SalesOrderItem", "subtitle": "Customer demand line", "cx": 1055, "cy": 320, "kind": "master" },
+      { "id": "MachineConfigHeader", "title": "MachineConfigHeader", "subtitle": "Production config per sales order", "cx": 1055, "cy": 510, "kind": "bridge" },
+      { "id": "MaterialValuation", "title": "MaterialValuation", "subtitle": "On-hand value and stocking", "cx": 170, "cy": 510, "kind": "master" },
+      { "id": "NonConformanceRecord", "title": "NonConformanceRecord", "subtitle": "Quality event on a material", "cx": 510, "cy": 510, "kind": "event" },
+      { "id": "ProblemReport", "title": "ProblemReport", "subtitle": "Engineering problem on a part", "cx": 825, "cy": 510, "kind": "event" }
+    ],
+    "edges": [
+      { "from": "ShortageEvent", "to": "MaterialPlant", "label": "AFFECTS", "style": "dashed-coral" },
+      { "from": "ShortageEvent", "to": "Supplier", "label": "AFFECTS", "style": "dashed-coral" },
+      { "from": "Supplier", "to": "MaterialPlant", "label": "SUPPLIED_BY", "subLabel": "primary, leadTime", "style": "solid" },
+      { "from": "MaterialPlant", "to": "PurchaseOrderHeader", "label": "PROCURED_VIA", "subLabel": "po line, qty", "style": "solid" },
+      { "from": "MrpHeader", "to": "MaterialPlant", "label": "PLANS", "subLabel": "mrp_date, horizon", "style": "solid" },
+      { "from": "SalesOrderItem", "to": "MaterialPlant", "label": "DEMANDS", "subLabel": "qty, need_date", "style": "solid" },
+      { "from": "MachineConfigHeader", "to": "MaterialPlant", "label": "CONSUMES", "style": "solid" },
+      { "from": "MaterialPlant", "to": "MaterialValuation", "label": "STOCKED_AT", "subLabel": "onHand, value", "style": "solid" },
+      { "from": "NonConformanceRecord", "to": "MaterialPlant", "label": "OCCURS_ON", "style": "dashed-coral" },
+      { "from": "ProblemReport", "to": "MaterialPlant", "label": "REPORTED_ON", "style": "dashed-coral" }
+    ],
+    "derivedProperties": [
+      "ShortageEvent.severityBand   (BRICKRED, BLACK, RED, YELLOW, GREEN)",
+      "ShortageEvent.isAtRisk,   recommendedPath   (Path A / B / C / D)",
+      "MaterialPlant.coverDays,   onHandDays,   isSingleSourced",
+      "Supplier.otdRate,   qualityScore,   riskBand",
+      "PurchaseOrderHeader.isLate,   confirmedOnTime"
+    ]
+  }
+}

@@ -12,6 +12,7 @@ import {
   ImageRun,
   LevelFormat,
   PageBreak,
+  PageOrientation,
   Packer,
   Paragraph,
   ShadingType,
@@ -29,53 +30,17 @@ import {
   type OntologyPropertyMeta
 } from './ontology-catalog.generated';
 
+// ---------------------------------------------------------------------------
+// External JSON config (loaded once at first render)
+// ---------------------------------------------------------------------------
+
+const ONTOLOGY_DOCUMENT_CONFIG_URL = 'assets/config/ontology-document.json';
+
 interface ScreenshotAsset {
   readonly label: string;
   readonly url: string;
   readonly caption: string;
 }
-
-const SCREENSHOTS: ReadonlyArray<ScreenshotAsset> = [
-  {
-    label: 'ShortageEvent.png',
-    url: 'assets/ontology-screenshots/ShortageEvent.png',
-    caption:
-      'ShortageEvent entity in Microsoft Fabric — root domain object that links materials, suppliers, purchase orders, sales orders, and machine configurations.'
-  },
-  {
-    label: 'MaterialPlant.png',
-    url: 'assets/ontology-screenshots/MaterialPlant.png',
-    caption:
-      'MaterialPlant entity in Microsoft Fabric — the canonical material master at a plant, anchoring inventory, valuation, forecasts, MRP plans, and quality records.'
-  },
-  {
-    label: 'MachineConfigHeader.png',
-    url: 'assets/ontology-screenshots/MachineConfigHeader.png',
-    caption:
-      'MachineConfigHeader entity in Microsoft Fabric — production configuration anchored to a sales order, parent for configuration items, milestones, and products.'
-  }
-];
-
-const HEADER_FILL = '0078D4';
-const HEADER_TEXT = 'FFFFFF';
-const ALT_ROW_FILL = 'F4F7FB';
-const HAIRLINE = 'D0D7DE';
-
-const SYSTEM_NAME = 'Part Shortages Intelligence System';
-const FOOTER_PREPARED_BY = 'prepared by Michael Yaacoub | Sr Solution Engineer';
-const MICROSOFT_LOGO_URL = 'assets/images/microsoft-logo.png';
-
-// Process-diagram canvas dimensions and palette (mirrors the Contoso reference
-// diagram: navy = master/dimension, teal = bridge/relationship, coral =
-// operational/event; solid arrows = required, dashed coral = optional).
-const PROCESS_DIAGRAM_WIDTH = 1230;
-const PROCESS_DIAGRAM_HEIGHT = 820;
-const PROC_NAVY = '#1a3a5c';
-const PROC_TEAL = '#0fa39a';
-const PROC_CORAL = '#f47c6c';
-const PROC_BG = '#f5f7fa';
-const PROC_INK = '#1a3a5c';
-const PROC_SUBTLE = '#5a7a9a';
 
 type ProcKind = 'master' | 'bridge' | 'event';
 
@@ -96,68 +61,208 @@ interface ProcessEdge {
   readonly style: 'solid' | 'dashed-coral';
 }
 
-const PROC_BOX_W = 178;
-const PROC_BOX_H = 64;
+interface DiagramPalette {
+  readonly navy: string;
+  readonly teal: string;
+  readonly coral: string;
+  readonly background: string;
+  readonly ink: string;
+  readonly subtle: string;
+}
 
-// Stellaris ontology mapped onto the Contoso-style process diagram. Every node
-// is a real entity in ONTOLOGY_CATALOG; every edge is a verifiable join.
-const PROCESS_NODES: ReadonlyArray<ProcessNode> = [
-  { id: 'ShortageEvent',         title: 'ShortageEvent',         subtitle: 'Active shortage on Material/Supplier',  cx: 510, cy: 150, kind: 'event'  },
-  { id: 'Supplier',              title: 'Supplier',              subtitle: 'Source of parts; tier, region, risk',   cx: 170, cy: 320, kind: 'master' },
-  { id: 'MaterialPlant',         title: 'MaterialPlant',         subtitle: 'Catalog item, criticality, lifecycle',  cx: 510, cy: 320, kind: 'master' },
-  { id: 'PurchaseOrderHeader',   title: 'PurchaseOrderHeader',   subtitle: 'PO procurement against supplier',       cx: 825, cy: 320, kind: 'bridge' },
-  { id: 'MrpHeader',             title: 'MrpHeader',             subtitle: 'Planning run for a material/plant',     cx: 1055, cy: 150, kind: 'bridge' },
-  { id: 'SalesOrderItem',        title: 'SalesOrderItem',        subtitle: 'Customer demand line',                  cx: 1055, cy: 320, kind: 'master' },
-  { id: 'MachineConfigHeader',   title: 'MachineConfigHeader',   subtitle: 'Production config per sales order',     cx: 1055, cy: 510, kind: 'bridge' },
-  { id: 'MaterialValuation',     title: 'MaterialValuation',     subtitle: 'On-hand value and stocking',            cx: 170, cy: 510, kind: 'master' },
-  { id: 'NonConformanceRecord',  title: 'NonConformanceRecord',  subtitle: 'Quality event on a material',           cx: 510, cy: 510, kind: 'event'  },
-  { id: 'ProblemReport',         title: 'ProblemReport',         subtitle: 'Engineering problem on a part',         cx: 825, cy: 510, kind: 'event'  },
-];
+interface DiagramConfig {
+  readonly width: number;
+  readonly height: number;
+  readonly palette: DiagramPalette;
+  readonly boxSize: { readonly width: number; readonly height: number };
+  readonly nodes: ReadonlyArray<ProcessNode>;
+  readonly edges: ReadonlyArray<ProcessEdge>;
+  readonly derivedProperties: ReadonlyArray<string>;
+}
 
-const PROCESS_EDGES: ReadonlyArray<ProcessEdge> = [
-  { from: 'ShortageEvent',       to: 'MaterialPlant',       label: 'AFFECTS',       style: 'dashed-coral' },
-  { from: 'ShortageEvent',       to: 'Supplier',            label: 'AFFECTS',       style: 'dashed-coral' },
-  { from: 'Supplier',            to: 'MaterialPlant',       label: 'SUPPLIED_BY',   subLabel: 'primary, leadTime',  style: 'solid' },
-  { from: 'MaterialPlant',       to: 'PurchaseOrderHeader', label: 'PROCURED_VIA',  subLabel: 'po line, qty',       style: 'solid' },
-  { from: 'MrpHeader',           to: 'MaterialPlant',       label: 'PLANS',         subLabel: 'mrp_date, horizon',  style: 'solid' },
-  { from: 'SalesOrderItem',      to: 'MaterialPlant',       label: 'DEMANDS',       subLabel: 'qty, need_date',     style: 'solid' },
-  { from: 'MachineConfigHeader', to: 'MaterialPlant',       label: 'CONSUMES',                                       style: 'solid' },
-  { from: 'MaterialPlant',       to: 'MaterialValuation',   label: 'STOCKED_AT',    subLabel: 'onHand, value',      style: 'solid' },
-  { from: 'NonConformanceRecord',to: 'MaterialPlant',       label: 'OCCURS_ON',                                      style: 'dashed-coral' },
-  { from: 'ProblemReport',       to: 'MaterialPlant',       label: 'REPORTED_ON',                                    style: 'dashed-coral' },
-];
+interface OntologyDocumentConfig {
+  readonly title: { readonly main: string; readonly subtitle: string };
+  readonly screenshots: ReadonlyArray<ScreenshotAsset>;
+  readonly diagram: DiagramConfig;
+}
 
-const PROCESS_DERIVED: ReadonlyArray<string> = [
-  'ShortageEvent.severityBand   (BRICKRED, BLACK, RED, YELLOW, GREEN)',
-  'ShortageEvent.isAtRisk,   recommendedPath   (Path A / B / C / D)',
-  'MaterialPlant.coverDays,   onHandDays,   isSingleSourced',
-  'Supplier.otdRate,   qualityScore,   riskBand',
-  'PurchaseOrderHeader.isLate,   confirmedOnTime',
-];
+// Built-in fallback used only when the JSON cannot be fetched (e.g., file
+// missing on disk during local dev). Keeps the generator functional but
+// strips customer-specific content.
+const FALLBACK_CONFIG: OntologyDocumentConfig = {
+  title: { main: 'Parts Shortages Ontology', subtitle: 'Entities, relationships, and the reasoning surface' },
+  screenshots: [],
+  diagram: {
+    width: 1230,
+    height: 820,
+    palette: {
+      navy: '#1a3a5c',
+      teal: '#0fa39a',
+      coral: '#f47c6c',
+      background: '#f5f7fa',
+      ink: '#1a3a5c',
+      subtle: '#5a7a9a'
+    },
+    boxSize: { width: 178, height: 64 },
+    nodes: [],
+    edges: [],
+    derivedProperties: []
+  }
+};
+
+const HEADER_FILL = '0078D4';
+const HEADER_TEXT = 'FFFFFF';
+const ALT_ROW_FILL = 'F4F7FB';
+const HAIRLINE = 'D0D7DE';
+
+// Default branding values used only when AppConfigService has not loaded yet
+// (e.g., when the service is invoked from a unit test). Real branding —
+// system name, technical owner footer, and the logo shown in every header —
+// is read from `branding.*` in app-config.json at render time so customers
+// can re-skin the generated Word doc without touching code.
+const DEFAULT_SYSTEM_NAME = 'Part Shortages Intelligence System';
+const DEFAULT_FOOTER_PREPARED_BY = '';
+const DEFAULT_LOGO_URL = 'assets/images/microsoft-logo.png';
+
+// Landscape A4 page: ~16838 twips wide, with ~720-twip margins on each side
+// leaves ~15400 twips of printable column-width budget. The previous
+// portrait layout (~9000 twips printable) caused long descriptions to wrap
+// poorly and column words to truncate. Landscape gives all detail tables
+// the room they need without changing fonts.
+const PAGE_LANDSCAPE_WIDTH = 16838;
+const PAGE_LANDSCAPE_HEIGHT = 11906;
+const PAGE_MARGIN = 720; // 0.5 in
+const PRINTABLE_WIDTH_TWIPS = PAGE_LANDSCAPE_WIDTH - 2 * PAGE_MARGIN; // 15398
+
+// Standard cell margins so text never butts against the cell border.
+const CELL_MARGIN = { top: 80, bottom: 80, left: 120, right: 120 } as const;
 
 @Injectable({ providedIn: 'root' })
 export class OntologyDocumentService {
   private readonly appConfigService = inject(AppConfigService);
+
+  /** Cached config from ontology-document.json, loaded lazily on first render. */
+  private cachedConfig: OntologyDocumentConfig | null = null;
+
+  /**
+   * Load the ontology-document.json once and cache it. All visual data —
+   * screenshots, palette colors, diagram dimensions, process nodes/edges,
+   * and derived-property labels — comes from this file so customers can
+   * re-skin the generated Word doc without touching code.
+   */
+  private async loadDocConfig(): Promise<OntologyDocumentConfig> {
+    if (this.cachedConfig) {
+      return this.cachedConfig;
+    }
+    try {
+      const res = await fetch(ONTOLOGY_DOCUMENT_CONFIG_URL, { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as OntologyDocumentConfig;
+      // Minimal shape check — fall back if any required block is missing.
+      if (!json?.diagram?.palette || !Array.isArray(json?.diagram?.nodes)) {
+        throw new Error('Invalid ontology-document.json shape');
+      }
+      this.cachedConfig = json;
+      return json;
+    } catch (err) {
+      // Non-fatal: log and use the built-in fallback so the export still works.
+      // eslint-disable-next-line no-console
+      console.warn('[OntologyDocumentService] Failed to load ontology-document.json, using fallback.', err);
+      this.cachedConfig = FALLBACK_CONFIG;
+      return FALLBACK_CONFIG;
+    }
+  }
 
   private get systemUrl(): string {
     const base = this.appConfigService.runtimeConfig?.network?.uiPublicBaseUrl ?? '';
     return base.endsWith('/') ? base : `${base}/`;
   }
 
+  /**
+   * System name shown in the body of the title page. Reads from
+   * `branding.systemName` and falls back to a generic default so the
+   * generator never emits a hardcoded customer/product name.
+   */
+  private get systemName(): string {
+    try {
+      return this.appConfigService.branding.systemName || DEFAULT_SYSTEM_NAME;
+    } catch {
+      return DEFAULT_SYSTEM_NAME;
+    }
+  }
+
+  /**
+   * Footer attribution line. Reads from
+   * `branding.technicalOwner.preparedByText` so the owner can be rebranded
+   * via config without code changes.
+   */
+  private get footerPreparedBy(): string {
+    try {
+      return this.appConfigService.branding.technicalOwner.preparedByText || DEFAULT_FOOTER_PREPARED_BY;
+    } catch {
+      return DEFAULT_FOOTER_PREPARED_BY;
+    }
+  }
+
+  /**
+   * URL of the logo placed in the document header. Reads from
+   * `branding.logoUrl` so customers can swap the logo without rebuilding.
+   */
+  private get logoUrl(): string {
+    try {
+      return this.appConfigService.branding.logoUrl || DEFAULT_LOGO_URL;
+    } catch {
+      return DEFAULT_LOGO_URL;
+    }
+  }
+
+  /**
+   * Short company / brand text used as a header fallback when the logo image
+   * fails to load. Reads from `branding.technicalOwner.company` and falls
+   * back to the customer name.
+   */
+  private get headerFallbackText(): string {
+    try {
+      const b = this.appConfigService.branding;
+      return b.technicalOwner.company || b.customerName || '';
+    } catch {
+      return '';
+    }
+  }
+
   async generateAndDownload(svg: SVGSVGElement | null): Promise<void> {
+    const docConfig = await this.loadDocConfig();
     const erdImage = svg ? await this.svgToPngBytes(svg, 2) : null;
     const processDiagramImage = await this.svgStringToPngBytes(
-      this.buildProcessDiagramSvgString(),
-      PROCESS_DIAGRAM_WIDTH,
-      PROCESS_DIAGRAM_HEIGHT,
+      this.buildProcessDiagramSvgString(docConfig),
+      docConfig.diagram.width,
+      docConfig.diagram.height,
       2
     );
-    const screenshotBytes = await Promise.all(SCREENSHOTS.map((s) => this.fetchPngBytes(s.url)));
-    const msLogoBytes = await this.fetchPngBytes(MICROSOFT_LOGO_URL);
+    const screenshotBytes = await Promise.all(
+      docConfig.screenshots.map((s) => this.fetchPngBytes(s.url))
+    );
+    const msLogoBytes = await this.fetchPngBytes(this.logoUrl);
 
     const sections = [
       {
-        properties: {},
+        properties: {
+          page: {
+            size: {
+              width: PAGE_LANDSCAPE_WIDTH,
+              height: PAGE_LANDSCAPE_HEIGHT,
+              orientation: PageOrientation.LANDSCAPE
+            },
+            margin: {
+              top: PAGE_MARGIN,
+              right: PAGE_MARGIN,
+              bottom: PAGE_MARGIN,
+              left: PAGE_MARGIN
+            }
+          }
+        },
         headers: {
           default: new Header({
             children: [this.buildHeaderParagraph(msLogoBytes)]
@@ -172,9 +277,9 @@ export class OntologyDocumentService {
           ...this.buildTitlePage(),
           new Paragraph({ children: [new PageBreak()] }),
           ...this.buildOverviewSection(),
-          ...this.buildProcessDiagramSection(processDiagramImage),
+          ...this.buildProcessDiagramSection(processDiagramImage, docConfig),
           ...this.buildErdSection(erdImage),
-          ...this.buildScreenshotsSection(screenshotBytes),
+          ...this.buildScreenshotsSection(screenshotBytes, docConfig),
           ...this.buildBoundTablesSection(),
           ...this.buildRelationshipsSection(),
           ...this.buildEntitiesSection()
@@ -282,7 +387,7 @@ export class OntologyDocumentService {
             color: '2A4A6A'
           }),
           new TextRun({
-            text: SYSTEM_NAME,
+            text: this.systemName,
             bold: true,
             color: '1A3A5C'
           }),
@@ -315,16 +420,19 @@ export class OntologyDocumentService {
         ]
       });
     }
+    const fallback = this.headerFallbackText;
     return new Paragraph({
       alignment: AlignmentType.RIGHT,
-      children: [
-        new TextRun({
-          text: 'Microsoft',
-          bold: true,
-          color: '1A3A5C',
-          size: 22
-        })
-      ]
+      children: fallback
+        ? [
+            new TextRun({
+              text: fallback,
+              bold: true,
+              color: '1A3A5C',
+              size: 22
+            })
+          ]
+        : []
     });
   }
 
@@ -333,7 +441,7 @@ export class OntologyDocumentService {
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
-          text: FOOTER_PREPARED_BY,
+          text: this.footerPreparedBy,
           italics: true,
           color: '5A7A9A',
           size: 18
@@ -432,7 +540,10 @@ export class OntologyDocumentService {
     return paragraphs;
   }
 
-  private buildScreenshotsSection(screenshotBytes: ReadonlyArray<Uint8Array | null>): Paragraph[] {
+  private buildScreenshotsSection(
+    screenshotBytes: ReadonlyArray<Uint8Array | null>,
+    docConfig: OntologyDocumentConfig
+  ): Paragraph[] {
     const paragraphs: Paragraph[] = [
       new Paragraph({ heading: HeadingLevel.HEADING_1, text: '4. Fabric IQ Ontology — Screenshots' }),
       new Paragraph({
@@ -448,7 +559,7 @@ export class OntologyDocumentService {
       })
     ];
 
-    SCREENSHOTS.forEach((shot, index) => {
+    docConfig.screenshots.forEach((shot, index) => {
       const bytes = screenshotBytes[index];
       paragraphs.push(
         new Paragraph({
@@ -532,7 +643,7 @@ export class OntologyDocumentService {
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [headerRow, ...dataRows],
-        columnWidths: [600, 2300, 2200, 1500, 4000]
+        columnWidths: [800, 3000, 3000, 1800, 6800]
       })
     ];
   }
@@ -557,7 +668,7 @@ export class OntologyDocumentService {
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [headerRow, ...dataRows],
-        columnWidths: [2200, 1900, 1900, 2000, 2600]
+        columnWidths: [3200, 2400, 2400, 2800, 4598]
       }),
       ...this.buildRelationshipKeysSection()
     ];
@@ -655,7 +766,7 @@ export class OntologyDocumentService {
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [headerRow, ...dataRows],
-        columnWidths: [3000, 1800, 5800]
+        columnWidths: [3800, 2200, 9398]
       }),
       new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: '' })] })
     );
@@ -671,6 +782,7 @@ export class OntologyDocumentService {
           new TableCell({
             shading: { type: ShadingType.CLEAR, color: 'auto', fill: HEADER_FILL },
             borders: this.cellBorders(),
+            margins: { ...CELL_MARGIN },
             children: [
               new Paragraph({
                 children: [new TextRun({ text: label, bold: true, color: HEADER_TEXT })]
@@ -689,6 +801,7 @@ export class OntologyDocumentService {
           new TableCell({
             shading: { type: ShadingType.CLEAR, color: 'auto', fill },
             borders: this.cellBorders(),
+            margins: { ...CELL_MARGIN },
             children: [new Paragraph({ children: [new TextRun({ text: value })] })]
           })
       )
@@ -709,11 +822,13 @@ export class OntologyDocumentService {
         new TableCell({
           shading: { type: ShadingType.CLEAR, color: 'auto', fill },
           borders: this.cellBorders(),
+          margins: { ...CELL_MARGIN },
           children: [new Paragraph({ children: nameRuns })]
         }),
         new TableCell({
           shading: { type: ShadingType.CLEAR, color: 'auto', fill },
           borders: this.cellBorders(),
+          margins: { ...CELL_MARGIN },
           children: [
             new Paragraph({
               children: [
@@ -728,6 +843,7 @@ export class OntologyDocumentService {
         new TableCell({
           shading: { type: ShadingType.CLEAR, color: 'auto', fill },
           borders: this.cellBorders(),
+          margins: { ...CELL_MARGIN },
           children: [new Paragraph({ children: [new TextRun({ text: property.description })] })]
         })
       ]
@@ -760,7 +876,7 @@ export class OntologyDocumentService {
   // Process diagram (Contoso-style colour-coded ontology overview)
   // ---------------------------------------------------------------------------
 
-  private buildProcessDiagramSection(image: Uint8Array | null): Paragraph[] {
+  private buildProcessDiagramSection(image: Uint8Array | null, docConfig: OntologyDocumentConfig): Paragraph[] {
     const paragraphs: Paragraph[] = [
       new Paragraph({ heading: HeadingLevel.HEADING_1, text: '2. Ontology Process Diagram' }),
       new Paragraph({
@@ -786,7 +902,10 @@ export class OntologyDocumentService {
           children: [
             new ImageRun({
               ...this.imageBytesArg(image),
-              transformation: { width: 620, height: Math.round((620 * PROCESS_DIAGRAM_HEIGHT) / PROCESS_DIAGRAM_WIDTH) }
+              transformation: {
+                width: 620,
+                height: Math.round((620 * docConfig.diagram.height) / docConfig.diagram.width)
+              }
             })
           ]
         }),
@@ -820,13 +939,29 @@ export class OntologyDocumentService {
     return paragraphs;
   }
 
-  private buildProcessDiagramSvgString(): string {
-    const W = PROCESS_DIAGRAM_WIDTH;
-    const H = PROCESS_DIAGRAM_HEIGHT;
-    const nodes = new Map(PROCESS_NODES.map((n) => [n.id, n]));
+  private buildProcessDiagramSvgString(docConfig: OntologyDocumentConfig): string {
+    const diagram = docConfig.diagram;
+    const palette = diagram.palette;
+    const boxW = diagram.boxSize.width;
+    const boxH = diagram.boxSize.height;
+    const W = diagram.width;
+    const H = diagram.height;
+    const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+
+    // Customer prefix comes from branding so the diagram title re-skins
+    // automatically when a customer overrides `branding.customerName`.
+    let customerName = '';
+    try {
+      customerName = this.appConfigService.branding.customerName ?? '';
+    } catch {
+      customerName = '';
+    }
+    const diagramTitle = customerName
+      ? `${customerName} — ${docConfig.title.main}`
+      : docConfig.title.main;
 
     const borderFor = (k: ProcKind): string =>
-      k === 'event' ? PROC_CORAL : k === 'bridge' ? PROC_TEAL : PROC_NAVY;
+      k === 'event' ? palette.coral : k === 'bridge' ? palette.teal : palette.navy;
 
     const escape = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -835,8 +970,8 @@ export class OntologyDocumentService {
     const edgePoint = (fromCx: number, fromCy: number, target: ProcessNode): { x: number; y: number } => {
       const dx = fromCx - target.cx;
       const dy = fromCy - target.cy;
-      const hw = PROC_BOX_W / 2;
-      const hh = PROC_BOX_H / 2;
+      const hw = boxW / 2;
+      const hh = boxH / 2;
       if (dx === 0 && dy === 0) return { x: target.cx, y: target.cy };
       const sx = dx === 0 ? Infinity : Math.abs(hw / dx);
       const sy = dy === 0 ? Infinity : Math.abs(hh / dy);
@@ -845,31 +980,31 @@ export class OntologyDocumentService {
     };
 
     // Box renderer.
-    const boxes = PROCESS_NODES.map((n) => {
-      const x = n.cx - PROC_BOX_W / 2;
-      const y = n.cy - PROC_BOX_H / 2;
+    const boxes = diagram.nodes.map((n) => {
+      const x = n.cx - boxW / 2;
+      const y = n.cy - boxH / 2;
       const stroke = borderFor(n.kind);
       const dash = n.kind === 'event' ? ' stroke-dasharray="0"' : '';
       return `
         <g>
-          <rect x="${x}" y="${y}" width="${PROC_BOX_W}" height="${PROC_BOX_H}" rx="6" ry="6"
+          <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="6" ry="6"
                 fill="#ffffff" stroke="${stroke}" stroke-width="2.4"${dash} />
           <text x="${n.cx}" y="${y + 24}" text-anchor="middle"
-                font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${PROC_INK}">${escape(n.title)}</text>
+                font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${palette.ink}">${escape(n.title)}</text>
           <text x="${n.cx}" y="${y + 44}" text-anchor="middle"
-                font-family="Segoe UI, Arial, sans-serif" font-size="10" font-style="italic" fill="${PROC_SUBTLE}">${escape(n.subtitle)}</text>
+                font-family="Segoe UI, Arial, sans-serif" font-size="10" font-style="italic" fill="${palette.subtle}">${escape(n.subtitle)}</text>
         </g>`;
     }).join('');
 
     // Edge renderer.
-    const edges = PROCESS_EDGES.map((e, idx) => {
+    const edges = diagram.edges.map((e, idx) => {
       const src = nodes.get(e.from);
       const tgt = nodes.get(e.to);
       if (!src || !tgt) return '';
       const a = edgePoint(tgt.cx, tgt.cy, src);
       const b = edgePoint(src.cx, src.cy, tgt);
       const isDashed = e.style === 'dashed-coral';
-      const stroke = isDashed ? PROC_CORAL : PROC_NAVY;
+      const stroke = isDashed ? palette.coral : palette.navy;
       const dashAttr = isDashed ? ' stroke-dasharray="7,5"' : '';
       const markerId = isDashed ? 'arrowCoral' : 'arrowNavy';
       const mx = (a.x + b.x) / 2;
@@ -877,16 +1012,16 @@ export class OntologyDocumentService {
       const labelOffset = e.subLabel ? -6 : 4;
       const subTspan = e.subLabel
         ? `<text x="${mx}" y="${my + 10}" text-anchor="middle"
-                  font-family="Segoe UI, Arial, sans-serif" font-size="9" font-style="italic" fill="${PROC_SUBTLE}">${escape(e.subLabel)}</text>`
+                  font-family="Segoe UI, Arial, sans-serif" font-size="9" font-style="italic" fill="${palette.subtle}">${escape(e.subLabel)}</text>`
         : '';
       return `
         <g key="e${idx}">
           <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
                 stroke="${stroke}" stroke-width="1.8"${dashAttr}
                 marker-end="url(#${markerId})" />
-          <rect x="${mx - 60}" y="${my + labelOffset - 11}" width="120" height="14" fill="${PROC_BG}" opacity="0.92" rx="2" ry="2" />
+          <rect x="${mx - 60}" y="${my + labelOffset - 11}" width="120" height="14" fill="${palette.background}" opacity="0.92" rx="2" ry="2" />
           <text x="${mx}" y="${my + labelOffset}" text-anchor="middle"
-                font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="${PROC_INK}" letter-spacing="0.5">${escape(e.label)}</text>
+                font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="${palette.ink}" letter-spacing="0.5">${escape(e.label)}</text>
           ${subTspan}
         </g>`;
     }).join('');
@@ -896,15 +1031,15 @@ export class OntologyDocumentService {
     const panelY = 620;
     const panelW = 560;
     const panelH = 170;
-    const derivedItems = PROCESS_DERIVED.map(
+    const derivedItems = diagram.derivedProperties.map(
       (d, i) =>
-        `<text x="${panelX + 26}" y="${panelY + 60 + i * 22}" font-family="Consolas, monospace" font-size="11" fill="${PROC_INK}">• ${escape(d)}</text>`
+        `<text x="${panelX + 26}" y="${panelY + 60 + i * 22}" font-family="Consolas, monospace" font-size="11" fill="${palette.ink}">• ${escape(d)}</text>`
     ).join('');
     const derivedPanel = `
       <g>
         <rect x="${panelX}" y="${panelY}" width="${panelW}" height="${panelH}" rx="8" ry="8"
-              fill="#ffffff" stroke="${PROC_TEAL}" stroke-width="2" />
-        <text x="${panelX + 18}" y="${panelY + 28}" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${PROC_INK}">Derived properties (computed by the ontology)</text>
+              fill="#ffffff" stroke="${palette.teal}" stroke-width="2" />
+        <text x="${panelX + 18}" y="${panelY + 28}" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${palette.ink}">Derived properties (computed by the ontology)</text>
         ${derivedItems}
       </g>`;
 
@@ -916,41 +1051,41 @@ export class OntologyDocumentService {
     const legend = `
       <g>
         <rect x="${legX}" y="${legY}" width="${legW}" height="${legH}" rx="8" ry="8"
-              fill="#ffffff" stroke="${PROC_NAVY}" stroke-width="2" />
+              fill="#ffffff" stroke="${palette.navy}" stroke-width="2" />
         <text x="${legX + legW / 2}" y="${legY + 26}" text-anchor="middle"
-              font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${PROC_INK}">Legend</text>
+              font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${palette.ink}">Legend</text>
 
-        <line x1="${legX + 22}" y1="${legY + 55}" x2="${legX + 82}" y2="${legY + 55}" stroke="${PROC_NAVY}" stroke-width="2" marker-end="url(#arrowNavy)" />
-        <text x="${legX + 96}" y="${legY + 59}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${PROC_INK}">Solid arrow — required relationship</text>
+        <line x1="${legX + 22}" y1="${legY + 55}" x2="${legX + 82}" y2="${legY + 55}" stroke="${palette.navy}" stroke-width="2" marker-end="url(#arrowNavy)" />
+        <text x="${legX + 96}" y="${legY + 59}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Solid arrow — required relationship</text>
 
-        <line x1="${legX + 22}" y1="${legY + 80}" x2="${legX + 82}" y2="${legY + 80}" stroke="${PROC_CORAL}" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#arrowCoral)" />
-        <text x="${legX + 96}" y="${legY + 84}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${PROC_INK}">Dashed coral — optional / polymorphic</text>
+        <line x1="${legX + 22}" y1="${legY + 80}" x2="${legX + 82}" y2="${legY + 80}" stroke="${palette.coral}" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#arrowCoral)" />
+        <text x="${legX + 96}" y="${legY + 84}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Dashed coral — optional / polymorphic</text>
 
-        <rect x="${legX + 22}" y="${legY + 100}" width="28" height="16" fill="#ffffff" stroke="${PROC_NAVY}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 113}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${PROC_INK}">Navy border — master / dimension entity</text>
+        <rect x="${legX + 22}" y="${legY + 100}" width="28" height="16" fill="#ffffff" stroke="${palette.navy}" stroke-width="2" rx="3" ry="3" />
+        <text x="${legX + 62}" y="${legY + 113}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Navy border — master / dimension entity</text>
 
-        <rect x="${legX + 22}" y="${legY + 124}" width="28" height="16" fill="#ffffff" stroke="${PROC_TEAL}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 137}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${PROC_INK}">Teal border — bridge / relationship-bearing entity</text>
+        <rect x="${legX + 22}" y="${legY + 124}" width="28" height="16" fill="#ffffff" stroke="${palette.teal}" stroke-width="2" rx="3" ry="3" />
+        <text x="${legX + 62}" y="${legY + 137}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Teal border — bridge / relationship-bearing entity</text>
 
-        <rect x="${legX + 22}" y="${legY + 148}" width="28" height="16" fill="#ffffff" stroke="${PROC_CORAL}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 161}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${PROC_INK}">Coral border — operational / event entity</text>
+        <rect x="${legX + 22}" y="${legY + 148}" width="28" height="16" fill="#ffffff" stroke="${palette.coral}" stroke-width="2" rx="3" ry="3" />
+        <text x="${legX + 62}" y="${legY + 161}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Coral border — operational / event entity</text>
       </g>`;
 
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
     <marker id="arrowNavy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="${PROC_NAVY}" />
+      <path d="M0,0 L10,5 L0,10 z" fill="${palette.navy}" />
     </marker>
     <marker id="arrowCoral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="${PROC_CORAL}" />
+      <path d="M0,0 L10,5 L0,10 z" fill="${palette.coral}" />
     </marker>
   </defs>
-  <rect x="0" y="0" width="${W}" height="${H}" fill="${PROC_BG}" />
+  <rect x="0" y="0" width="${W}" height="${H}" fill="${palette.background}" />
   <text x="${W / 2}" y="48" text-anchor="middle"
-        font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="${PROC_INK}">Stellaris Semiconductors — Parts Shortages Ontology</text>
+        font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="${palette.ink}">${escape(diagramTitle)}</text>
   <text x="${W / 2}" y="78" text-anchor="middle"
-        font-family="Segoe UI, Arial, sans-serif" font-size="14" font-style="italic" fill="${PROC_SUBTLE}">Entities, relationships, and the reasoning surface</text>
+        font-family="Segoe UI, Arial, sans-serif" font-size="14" font-style="italic" fill="${palette.subtle}">${escape(docConfig.title.subtitle)}</text>
   ${edges}
   ${boxes}
   ${derivedPanel}

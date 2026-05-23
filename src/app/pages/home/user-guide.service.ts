@@ -89,8 +89,17 @@ interface RawSection {
 
 interface RawConfig {
   systemName: string;
-  footerPreparedBy: string;
-  microsoftLogoUrl: string;
+  /**
+   * Optional — when omitted, the renderer falls back to
+   * `branding.technicalOwner.preparedByText` from app-config.json so that
+   * customer rebrands don't require editing this file.
+   */
+  footerPreparedBy?: string;
+  /**
+   * Optional — when omitted, the renderer falls back to `branding.logoUrl`
+   * from app-config.json. Kept here only for backward compatibility.
+   */
+  microsoftLogoUrl?: string;
   screenshotBase: string;
   title: string;
   subtitle: string;
@@ -222,8 +231,14 @@ export class UserGuideService {
 
     this.cachedConfig = {
       systemName: raw.systemName,
-      footerPreparedBy: raw.footerPreparedBy,
-      microsoftLogoUrl: raw.microsoftLogoUrl,
+      footerPreparedBy:
+        raw.footerPreparedBy?.trim() ||
+        this.brandingOwner()?.preparedByText ||
+        '',
+      microsoftLogoUrl:
+        raw.microsoftLogoUrl?.trim() ||
+        this.appConfigService.branding?.logoUrl ||
+        'assets/images/microsoft-logo.png',
       title: raw.title,
       subtitle: raw.subtitle,
       tagline: raw.tagline,
@@ -232,6 +247,14 @@ export class UserGuideService {
       sections
     };
     return this.cachedConfig;
+  }
+
+  private brandingOwner() {
+    try {
+      return this.appConfigService.branding?.technicalOwner;
+    } catch {
+      return undefined;
+    }
   }
 
   private validateRawConfig(raw: RawConfig): void {

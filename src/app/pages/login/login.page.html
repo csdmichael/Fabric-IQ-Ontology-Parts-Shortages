@@ -1,16 +1,22 @@
 <ion-header>
   <ion-toolbar color="primary">
-    <ion-title>Fabric IQ — Sign in</ion-title>
+    <ion-title>{{ systemName() }} — Sign in</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="ion-padding login-page">
   <section class="login-card">
     <header class="login-card__header">
-      <h1>Sign in to Fabric IQ Ontology &amp; Parts Shortages</h1>
+      <h1>Sign in to {{ systemName() }}</h1>
       <p>
-        Use your Microsoft work account for single sign-on, or request a one-time passcode if you
-        are an external collaborator.
+        @if (primaryDomainHint()) {
+          If your email matches <strong>{{ primaryDomainHint() }}</strong> you'll be redirected
+          to Entra ID for single sign-on. Otherwise you'll receive a one-time passcode (OTP)
+          by email.
+        } @else {
+          Sign in with your organization's Entra ID single sign-on, or request a one-time
+          passcode (OTP) by email if SSO is not available for your account.
+        }
       </p>
     </header>
 
@@ -30,10 +36,12 @@
           ></ion-input>
         </ion-item>
 
-        <ion-note class="login-card__hint">
-          Users at {{ internalDomainHints().join(', ') }} will be redirected to Microsoft
-          Entra ID for single sign-on.
-        </ion-note>
+        @if (internalDomainHints().length > 0) {
+          <ion-note class="login-card__hint">
+            Users at {{ internalDomainHints().join(', ') }} will be redirected to Entra ID for
+            single sign-on.
+          </ion-note>
+        }
 
         @if (errorMessage()) {
           <ion-text color="danger" class="login-card__error">{{ errorMessage() }}</ion-text>
@@ -47,8 +55,6 @@
         >
           @if (busy()) {
             <ion-spinner name="dots" slot="start"></ion-spinner>
-          } @else {
-            <ion-icon slot="start" name="logo-microsoft" aria-hidden="true"></ion-icon>
           }
           Continue
         </ion-button>

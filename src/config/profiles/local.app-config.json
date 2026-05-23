@@ -93,5 +93,21 @@
     },
     "storageKey": "fabriciq.auth.session",
     "userKey": "fabriciq.auth.user"
+  },
+  "branding": {
+    "systemName": "Part Shortages Intelligence System",
+    "customerName": "Stellaris Semiconductors",
+    "logoUrl": "assets/images/microsoft-logo.png",
+    "primaryDomain": "MngEnvMCAP829495.onmicrosoft.com",
+    "technicalOwner": {
+      "name": "Michael Yaacoub",
+      "title": "Sr Solution Engineer",
+      "company": "Microsoft",
+      "footerText": "Built by Michael Yaacoub at Microsoft",
+      "preparedByText": "prepared by Michael Yaacoub | Sr Solution Engineer",
+      "linkedinUrl": "https://www.linkedin.com/in/michael-yaacoub-7a46436/",
+      "githubUrl": "https://github.com/csdmichael",
+      "supportEmail": ""
+    }
   }
 }

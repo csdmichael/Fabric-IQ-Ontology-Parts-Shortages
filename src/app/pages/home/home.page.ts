@@ -317,7 +317,8 @@ export class HomePage implements OnInit {
     const workspaceId = cfg?.fabric?.workspaceId ?? '';
     const tenantId = cfg?.auth?.tenantId ?? '';
     const apiBaseUrl = cfg?.auth?.apiBaseUrl ?? '';
-    return [
+    const githubUrl = this.appConfigService.branding?.technicalOwner?.githubUrl ?? '';
+    const links: ApplicationLink[] = [
       {
         title: 'Fabric Workspace',
         description: 'Open the Fabric IQ Parts Shortages workspace in Power BI/Fabric.',
@@ -327,13 +328,16 @@ export class HomePage implements OnInit {
         title: 'API Swagger Documentation',
         description: 'Open live FastAPI Swagger docs for shortages endpoints.',
         href: `${apiBaseUrl}/docs`
-      },
-      {
-        title: 'GitHub README',
-        description: 'Open repository README with architecture, workflows, and runbooks.',
-        href: 'https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages#readme'
       }
     ];
+    if (githubUrl) {
+      links.push({
+        title: 'GitHub Repository',
+        description: 'Open the source repository for this system.',
+        href: githubUrl
+      });
+    }
+    return links;
   }
 
   protected onTabChanged(event: CustomEvent): void {
