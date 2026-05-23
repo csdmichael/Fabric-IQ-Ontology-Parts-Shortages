@@ -683,6 +683,7 @@ export class UserGuideService {
         })
       ];
     }
+    const { width, height } = this.fitScreenshotSize(bytes);
     return [
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -690,7 +691,7 @@ export class UserGuideService {
         children: [
           new ImageRun({
             ...this.imageBytesArg(bytes),
-            transformation: { width: 600, height: 360 }
+            transformation: { width, height }
           })
         ]
       }),
@@ -751,6 +752,57 @@ export class UserGuideService {
 
   private imageBytesArg(bytes: Uint8Array): IImageOptions {
     return { data: bytes, type: 'png', transformation: { width: 1, height: 1 } } as unknown as IImageOptions;
+  }
+
+  /**
+   * Read the intrinsic width/height (in pixels) from a PNG byte buffer.
+   * PNG layout: 8-byte signature, then IHDR chunk where bytes 16..19 = width
+   * and bytes 20..23 = height, both big-endian uint32. Returns null when the
+   * buffer is not a valid PNG.
+   */
+  private pngDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+    if (!bytes || bytes.length < 24) {
+      return null;
+    }
+    // PNG signature: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      bytes[0] !== 0x89 ||
+      bytes[1] !== 0x50 ||
+      bytes[2] !== 0x4e ||
+      bytes[3] !== 0x47 ||
+      bytes[4] !== 0x0d ||
+      bytes[5] !== 0x0a ||
+      bytes[6] !== 0x1a ||
+      bytes[7] !== 0x0a
+    ) {
+      return null;
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+      return null;
+    }
+    return { width, height };
+  }
+
+  /**
+   * Compute the on-page width/height for a screenshot so it fits inside the
+   * available column box (MAX_W x MAX_H) while preserving the source aspect
+   * ratio. Falls back to a sane 600x360 box when the PNG header cannot be
+   * parsed so layout never collapses.
+   */
+  private fitScreenshotSize(bytes: Uint8Array): { width: number; height: number } {
+    const MAX_W = 600;
+    const MAX_H = 720;
+    const natural = this.pngDimensions(bytes);
+    if (!natural) {
+      return { width: 600, height: 360 };
+    }
+    const scale = Math.min(MAX_W / natural.width, MAX_H / natural.height, 1);
+    const width = Math.max(1, Math.round(natural.width * scale));
+    const height = Math.max(1, Math.round(natural.height * scale));
+    return { width, height };
   }
 
   private async fetchPngBytes(url: string): Promise<Uint8Array | null> {
