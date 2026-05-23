@@ -155,15 +155,15 @@ export class UserGuideService {
           document: { run: { font: 'Segoe UI', size: 22 } },
           heading1: {
             run: { font: 'Segoe UI', size: 36, bold: true, color: '1A3A5C' },
-            paragraph: { spacing: { before: 320, after: 160 } }
+            paragraph: { spacing: { before: 320, after: 160 }, keepNext: true, keepLines: true }
           },
           heading2: {
             run: { font: 'Segoe UI', size: 28, bold: true, color: '1A3A5C' },
-            paragraph: { spacing: { before: 280, after: 120 } }
+            paragraph: { spacing: { before: 280, after: 120 }, keepNext: true, keepLines: true }
           },
           heading3: {
             run: { font: 'Segoe UI', size: 22, bold: true, color: '0078D4' },
-            paragraph: { spacing: { before: 180, after: 80 } }
+            paragraph: { spacing: { before: 180, after: 80 }, keepNext: true, keepLines: true }
           }
         }
       },
@@ -474,6 +474,8 @@ export class UserGuideService {
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { before: 80, after: 80 },
+        keepNext: true,
+        keepLines: true,
         children: [
           new ImageRun({
             ...this.imageBytesArg(bytes),
@@ -484,6 +486,8 @@ export class UserGuideService {
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { after: hasDetails ? 120 : 240 },
+        keepNext: hasDetails,
+        keepLines: true,
         children: [
           new TextRun({
             text: `Figure ${figureIndex} \u2014 ${shot.caption}`,
