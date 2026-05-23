@@ -34,6 +34,11 @@
                 "output": "/assets/config/"
               },
               {
+                "glob": "user-guide.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
                 "glob": "**/*.json",
                 "input": "src/config/profiles",
                 "output": "/assets/config/profiles/"
@@ -104,6 +109,11 @@
               },
               {
                 "glob": "app-config.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
+                "glob": "user-guide.json",
                 "input": "src/config",
                 "output": "/assets/config/"
               },

@@ -24,10 +24,20 @@ import {
 
 import { AppConfigService } from '../../services/app-config.service';
 
+// ---------------------------------------------------------------------------
+// Public types (the in-memory shape used by the renderer)
+// ---------------------------------------------------------------------------
+
 interface ScreenshotAsset {
   readonly label: string;
+  /** Fully-qualified URL relative to the SPA root (already encoded). */
   readonly url: string;
   readonly caption: string;
+  /**
+   * Optional descriptive paragraphs rendered below the figure caption.
+   * Used to explain each screenshot in depth (especially the AI Assistants).
+   */
+  readonly details?: ReadonlyArray<string>;
 }
 
 interface UserGuideSection {
@@ -42,401 +52,104 @@ interface RoleRow {
   readonly persona: string;
 }
 
+interface AuthMethod {
+  readonly name: string;
+  readonly description: string;
+}
+
+interface UserGuideConfig {
+  readonly systemName: string;
+  readonly footerPreparedBy: string;
+  readonly microsoftLogoUrl: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly tagline: string;
+  readonly authMethods: ReadonlyArray<AuthMethod>;
+  readonly roles: ReadonlyArray<RoleRow>;
+  readonly sections: ReadonlyArray<UserGuideSection>;
+}
+
+// ---------------------------------------------------------------------------
+// Raw JSON shape (what we read from disk) — kept separate from the in-memory
+// shape so the renderer can stay strict about required fields.
+// ---------------------------------------------------------------------------
+
+interface RawScreenshotAsset {
+  label: string;
+  path: string;
+  caption: string;
+  details?: string[];
+}
+
+interface RawSection {
+  heading: string;
+  intro: string;
+  screenshots: RawScreenshotAsset[];
+}
+
+interface RawConfig {
+  systemName: string;
+  footerPreparedBy: string;
+  microsoftLogoUrl: string;
+  screenshotBase: string;
+  title: string;
+  subtitle: string;
+  tagline: string;
+  authMethods: AuthMethod[];
+  roles: RoleRow[];
+  sections: RawSection[];
+}
+
+// ---------------------------------------------------------------------------
+// Visual constants (chrome only — content comes from JSON)
+// ---------------------------------------------------------------------------
+
+const USER_GUIDE_CONFIG_URL = 'assets/config/user-guide.json';
 const HEADER_FILL = '0078D4';
 const HEADER_TEXT = 'FFFFFF';
 const ALT_ROW_FILL = 'F4F7FB';
 const HAIRLINE = 'D0D7DE';
-const SYSTEM_NAME = 'Fabric IQ — Part Shortages Intelligence System';
-const FOOTER_PREPARED_BY = 'prepared by Michael Yaacoub | Sr Solution Engineer';
-const MICROSOFT_LOGO_URL = 'assets/images/microsoft-logo.png';
-const SCREENSHOT_BASE = 'assets/docs-screenshots';
-
-// URL-encode the path part of each screenshot so spaces and special chars
-// survive the static-file fetch from the SPA host.
-function shotUrl(relativePath: string): string {
-  const cleaned = relativePath.replace(/\\/g, '/');
-  return `${SCREENSHOT_BASE}/${cleaned.split('/').map((seg) => encodeURIComponent(seg)).join('/')}`;
-}
-
-const ROLE_ROWS: ReadonlyArray<RoleRow> = [
-  {
-    role: 'app_owner',
-    sections: 'Business · Admin/IT · System Documentation · Users Admin',
-    persona: 'Solution owner / power user. Full access including user lifecycle and role assignment.'
-  },
-  {
-    role: 'admin',
-    sections: 'Business · Admin/IT · System Documentation',
-    persona: 'Platform administrator. Manages ML pipeline, monitors ingestion and model performance.'
-  },
-  {
-    role: 'business_user',
-    sections: 'Business',
-    persona: 'Supplier Business Manager (SPM). Reviews shortages, applies AI recommendations, approves mitigation paths.'
-  },
-  {
-    role: 'it_user',
-    sections: 'Admin/IT · System Documentation',
-    persona: 'IT operator / data engineer. Operates the data + ML pipeline; no business-decision rights.'
-  }
-];
-
-const AUTH_METHODS: ReadonlyArray<{ readonly name: string; readonly description: string }> = [
-  {
-    name: 'Entra ID Single Sign-On (SSO)',
-    description:
-      'Internal users sign in via Microsoft Entra ID using their corporate identity. PKCE-based OAuth 2.0 with MSAL. No password is exchanged with the application.'
-  },
-  {
-    name: 'One-Time Passcode (OTP) over email',
-    description:
-      'External or guest users request a one-time passcode sent to their registered email. Codes are short-lived and limited to a small number of attempts before lockout.'
-  }
-];
-
-const SECTION_LOGIN: UserGuideSection = {
-  heading: '1. Login, Authentication, and User Roles',
-  intro:
-    'The system supports two authentication methods so both internal Microsoft identities and external collaborators can use the application. After sign-in, the user role determines which sections of the navigation are exposed.',
-  screenshots: [
-    {
-      label: 'Login via SSO or OTP',
-      url: shotUrl('UI/Login via SSO or OTP.png'),
-      caption:
-        'Sign-in surface. Internal users pick "Sign in with Microsoft" (Entra ID SSO). External users enter their email and receive a one-time passcode.'
-    }
-  ]
-};
-
-const SECTION_BUSINESS: UserGuideSection = {
-  heading: '2. Business Operations',
-  intro:
-    'The Business Operations area is for Supplier Business Managers (SPMs) and business stakeholders. It exposes the executive dashboards, the operational shortage queues, the AI assistants, and the feedback learning loop. This area is available to the business_user, admin, and app_owner roles.',
-  screenshots: [
-    // Dashboards and Reports
-    {
-      label: 'Business Operations menu',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/01. Menu.png'),
-      caption: 'Left-rail navigation showing the Business Operations sections: dashboards, reports, AI assistants, and feedback learning.'
-    },
-    {
-      label: 'Part Shortages — Executive Dashboard',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/02. Part Shortages - Executive Dashboard.png'),
-      caption: 'Top-line shortage KPIs, severity mix, and recent trend. The entry point for SPMs and executives.'
-    },
-    {
-      label: 'Top At-Risk Parts',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/03. Top At Risk Parts.png'),
-      caption: 'Ranked list of materials with the highest predicted shortage risk, with recommended mitigation paths inline.'
-    },
-    {
-      label: 'Shortages by Severity',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/04.a. Shortages by Severity.png'),
-      caption: 'Severity-banded view (BRICKRED / BLACK / RED / YELLOW / GREEN) of all open shortage events.'
-    },
-    {
-      label: 'Shortages by Severity — Detail List',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/04.b. Shortages by Severity - List.png'),
-      caption: 'Drill-through detail grid behind each severity band, with material, supplier, plant, and predicted recovery.'
-    },
-    {
-      label: 'Shortage Resolution Paths',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/05. Shortage Resolution different Path.png'),
-      caption: 'Side-by-side comparison of mitigation paths (A: expedite, B: alt source, C: buffer, D: redesign) ranked by the recommender.'
-    },
-    {
-      label: 'Shortages by Plant',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/06. Shortages by Plant.png'),
-      caption: 'Plant-level breakdown showing where shortages concentrate and where capacity is most exposed.'
-    },
-    {
-      label: 'Supplier Health — On-Time Delivery',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/07.a. Supplier Health OTD.png'),
-      caption: 'Supplier-level on-time-delivery rate, quality score, and risk band rolled up from purchase-order history.'
-    },
-    {
-      label: 'Supplier Health — Detail',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/07.b. Supplier Health - Detail.png'),
-      caption: 'Per-supplier detail panel with PO line history, NCR / problem-report counts, and quality trend.'
-    },
-    {
-      label: 'Operational Report',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/08. Operational Report.png'),
-      caption: 'Operational daily report combining shortages, PO escalations, and SPM-approved actions over the last 24 hours.'
-    },
-    {
-      label: 'Executive Dashboard',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/09. Executive Dashboard.png'),
-      caption: 'Executive scorecard with shortage volume, exposure by severity, and supplier risk concentration over time.'
-    },
-    {
-      label: 'Predictions and Recommendations',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/10.a. Predictions and recommendations.png'),
-      caption: 'ML-generated risk scores, recommended action paths, and confidence bands per shortage event.'
-    },
-    {
-      label: 'Predictions Feed',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/10.b. Predictions Feed.png'),
-      caption: 'Streaming feed of new predictions as the ML pipeline publishes them to OneLake.'
-    },
-    {
-      label: 'Feedback Learning Cycle',
-      url: shotUrl('UI/1. Business Operations/Dashboards and Reports/11. Feedback Learning Cycle.png'),
-      caption: 'Closed-loop view: SPM approve / reject events flow back into the training set and drive the next retraining run.'
-    },
-    // AI Assistants
-    {
-      label: 'Operations Data Assistant — Try',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/01.a. Operations Data Assistant - Try.png'),
-      caption: 'Conversational interface for the Fabric Data Agent. Ask natural-language questions about shortages, suppliers, and forecasts.'
-    },
-    {
-      label: 'Operations Data Assistant — Trace',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/01.b. Operations Data Assistant - Trace.png'),
-      caption: 'Per-turn trace showing tool calls, generated KQL/SQL, and source tables used to answer.'
-    },
-    {
-      label: 'Operations Data Assistant — Feedback',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/01.c. Operations Data Assistant - Feedback.png'),
-      caption: 'Thumbs up/down feedback captured per response and persisted to OneLake for evaluation and retraining.'
-    },
-    {
-      label: 'Recommendation Copilot',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/02. Recommendation Copilot Assistant.png'),
-      caption: 'Conversational SPM workflow: explain a recommended mitigation path, compare alternatives, and approve or reject.'
-    },
-    {
-      label: 'Operations Orchestration Assistant',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/03. Operations Orchestration Assistant.png'),
-      caption: 'Foundry orchestrator that chains the Data Agent + Copilot to triage a shortage end-to-end and draft escalations.'
-    },
-    {
-      label: 'Agent Prompt Lab — Samples',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/04.a. Agent Prompt Lab - Samples.png'),
-      caption: 'Curated library of sample prompts per agent, sourced from the prompts catalog and tied to the underlying tool keys.'
-    },
-    {
-      label: 'Agent Prompt Lab — Try in Chat',
-      url: shotUrl('UI/1. Business Operations/AI Assistants/04.b. Agent Prompt Lab - Try in Chat.png'),
-      caption: 'One-click launch of any sample prompt directly into the matching agent chat surface.'
-    }
-  ]
-};
-
-const SECTION_ADMIN: UserGuideSection = {
-  heading: '3. Admin / IT Operations',
-  intro:
-    'The Admin / IT area exposes the data pipeline, feature engineering, model training, model performance, and the prediction outputs. It is the operations cockpit for the platform. This area is available to the admin, it_user, and app_owner roles.',
-  screenshots: [
-    {
-      label: 'Admin / IT menu',
-      url: shotUrl('UI/2. Admin IT Operations/01. Menu.png'),
-      caption: 'Left-rail navigation for the Admin / IT area: Data Ingestion, Feature Engineering, Model Training, ML Performance, Predictions & Insights.'
-    },
-    {
-      label: 'Data Ingestion',
-      url: shotUrl('UI/2. Admin IT Operations/02. Data Ingestion.png'),
-      caption: 'Ingestion pipeline status: source tables, last refresh time, row counts, and quality flags.'
-    },
-    {
-      label: 'Feature Engineering',
-      url: shotUrl('UI/2. Admin IT Operations/03.a. Feature Engineering.png'),
-      caption: 'Feature-engineering view showing the derived feature set, encoders, and feature importance scores.'
-    },
-    {
-      label: 'Feature Engineering — Selected Features',
-      url: shotUrl('UI/2. Admin IT Operations/03.b. Feature Engineering - Selected Features.png'),
-      caption: 'The features that survived selection and feed the trained models, with their importance and signal type.'
-    },
-    {
-      label: 'Model Training',
-      url: shotUrl('UI/2. Admin IT Operations/04. Model Training.png'),
-      caption: 'Model training console: per-ensemble training metrics, run history, and registry version IDs.'
-    },
-    {
-      label: 'ML Model Performance — Action Recommender',
-      url: shotUrl('UI/2. Admin IT Operations/05.a. ML Model Performance - Action Recommender.png'),
-      caption: 'Live accuracy, F1, and per-class metrics for the mitigation-path recommender (Path A/B/C/D).'
-    },
-    {
-      label: 'ML Model Performance — Demand Forecaster',
-      url: shotUrl('UI/2. Admin IT Operations/05.b. ML Model Performance - Demand Forecaster.png'),
-      caption: 'MAE, R², and forecast-vs-actual curves for the demand-forecast ensemble.'
-    },
-    {
-      label: 'ML Model Performance — Shortage Risk Calculator',
-      url: shotUrl('UI/2. Admin IT Operations/05.c. ML Model Performance - Shortage Risk Calculator.png'),
-      caption: 'Accuracy and F1 for the shortage-risk classifier, plus calibration curves per risk band.'
-    },
-    {
-      label: 'Predictions and Insights',
-      url: shotUrl('UI/2. Admin IT Operations/06. Predictions and Insights.png'),
-      caption: 'Inventory of published predictions across risk, action, and forecast tables, with model version ID and write timestamps.'
-    }
-  ]
-};
-
-const SECTION_SYSTEM: UserGuideSection = {
-  heading: '4. System Documentation',
-  intro:
-    'The System Documentation area exposes the technical architecture, the dataflow, the ML algorithm choices, the application URLs, and the underlying OneLake tables and ontology. This area is available to the admin, it_user, and app_owner roles.',
-  screenshots: [
-    {
-      label: 'System Documentation menu',
-      url: shotUrl('UI/3. System Design and Documentation/01. Menu.png'),
-      caption: 'Left-rail navigation for the System Documentation area.'
-    },
-    {
-      label: 'Architecture',
-      url: shotUrl('UI/3. System Design and Documentation/02. Architecture.png'),
-      caption: 'End-to-end architecture diagram: ingestion, OneLake, ML pipeline, agent layer, BI surface.'
-    },
-    {
-      label: 'Solution Dataflow',
-      url: shotUrl('UI/3. System Design and Documentation/03. Solution Dataflow.png'),
-      caption: 'Numbered dataflow with the canonical order of operations from ingestion to feedback.'
-    },
-    {
-      label: 'ML Algorithms',
-      url: shotUrl('UI/3. System Design and Documentation/04. ML Algos.png'),
-      caption: 'Algorithm comparison and selection rationale for each ML track.'
-    },
-    {
-      label: 'Application URLs',
-      url: shotUrl('UI/3. System Design and Documentation/05. App Urls.png'),
-      caption: 'Quick links to the Fabric workspace, the API Swagger, and the GitHub README.'
-    },
-    {
-      label: 'OneLake Tables',
-      url: shotUrl('UI/3. System Design and Documentation/06. OneLake Tables.png'),
-      caption: 'Browser over the source OneLake tables backing the solution, with schema and row counts.'
-    },
-    {
-      label: 'ML Output Tables',
-      url: shotUrl('UI/3. System Design and Documentation/07. ML Output Tables.png'),
-      caption: 'The pred_* and ml_* output tables published by the ML pipeline.'
-    },
-    {
-      label: 'OneLake Drill-through — Shortages',
-      url: shotUrl('UI/3. System Design and Documentation/08. Drill through OneLake Table - Shortages.png'),
-      caption: 'Row-level drill into the shortages table for ad-hoc validation.'
-    },
-    {
-      label: 'Fabric Ontology Explorer',
-      url: shotUrl('UI/3. System Design and Documentation/09.a. Fabric Ontology Explorer.png'),
-      caption: 'Interactive Ontology Explorer showing entities, relationships, and the OneLake binding for each entity.'
-    },
-    {
-      label: 'Fabric Ontology Explorer — Relationships',
-      url: shotUrl('UI/3. System Design and Documentation/09.b. Fabric Ontology Explorer - Relationships.png'),
-      caption: 'Relationships panel listing every directed relationship and its join keys.'
-    },
-    {
-      label: 'Fabric Ontology Explorer — Entities & Attributes',
-      url: shotUrl('UI/3. System Design and Documentation/09.c. Fabric Ontology Explorer - Entities and Attrs.png'),
-      caption: 'Per-entity attribute catalog with ID columns, types, and descriptions.'
-    }
-  ]
-};
-
-const SECTION_FOUNDRY: UserGuideSection = {
-  heading: '5. Microsoft Foundry — Agents',
-  intro:
-    'Three Foundry agents power the AI surface of the system. Each agent has its own purpose, its own toolset, and is invoked from the AI Assistants area of the application.',
-  screenshots: [
-    {
-      label: 'Foundry Orchestrator Agent',
-      url: shotUrl('Foundry Agents/01. Foundry Orchestrator Agent.png'),
-      caption: 'Orchestration agent that chains tool calls across the Data Agent and Recommendation Copilot to triage shortages end-to-end.'
-    },
-    {
-      label: 'Fabric Data Agent',
-      url: shotUrl('Foundry Agents/02. Fabric Data Agent.png'),
-      caption: 'Fabric Data Agent: natural-language querying of OneLake tables, ontology-grounded answers.'
-    },
-    {
-      label: 'Chat Assistant Agent',
-      url: shotUrl('Foundry Agents/03. Chat Assistant Agent.png'),
-      caption: 'Recommendation Copilot chat agent: explains and ranks mitigation paths and captures SPM approval / rejection.'
-    }
-  ]
-};
-
-const SECTION_FABRIC: UserGuideSection = {
-  heading: '6. Microsoft Fabric — Items & Ontology',
-  intro:
-    'The Fabric workspace hosts every persistent artifact of the solution: lakehouse, semantic model, dashboards, reports, and the ontology. The screenshots below show the workspace inventory and the ontology entities as they are defined inside Fabric.',
-  screenshots: [
-    {
-      label: 'Fabric Items',
-      url: shotUrl('Fabric/01. Fabric Items.png'),
-      caption: 'Fabric workspace inventory: lakehouse, warehouse, semantic model, reports, and notebooks for the solution.'
-    },
-    {
-      label: 'ShortageEvent — Ontology',
-      url: shotUrl('Fabric IQ Ontology/ShortageEvent.png'),
-      caption: 'ShortageEvent entity in the Fabric ontology. Root domain object that links materials, suppliers, POs, and machine configurations.'
-    },
-    {
-      label: 'MaterialPlant — Ontology',
-      url: shotUrl('Fabric IQ Ontology/MaterialPlant.png'),
-      caption: 'MaterialPlant entity: the canonical material master at a plant, anchoring inventory, valuation, forecasts, and quality records.'
-    },
-    {
-      label: 'MachineConfigHeader — Ontology',
-      url: shotUrl('Fabric IQ Ontology/MachineConfigHeader.png'),
-      caption: 'MachineConfigHeader entity: production configuration anchored to a sales order, parent for configuration items and milestones.'
-    }
-  ]
-};
-
-const ALL_SECTIONS: ReadonlyArray<UserGuideSection> = [
-  SECTION_LOGIN,
-  SECTION_BUSINESS,
-  SECTION_ADMIN,
-  SECTION_SYSTEM,
-  SECTION_FOUNDRY,
-  SECTION_FABRIC
-];
 
 @Injectable({ providedIn: 'root' })
 export class UserGuideService {
   private readonly appConfigService = inject(AppConfigService);
+
+  private cachedConfig: UserGuideConfig | null = null;
 
   private get systemUrl(): string {
     const base = this.appConfigService.runtimeConfig?.network?.uiPublicBaseUrl ?? '';
     return base.endsWith('/') ? base : `${base}/`;
   }
 
+  // -----------------------------------------------------------------------
+  // Public entry
+  // -----------------------------------------------------------------------
+
   async generateAndDownload(): Promise<void> {
-    const msLogoBytes = await this.fetchPngBytes(MICROSOFT_LOGO_URL);
+    const config = await this.loadConfig();
+    const msLogoBytes = await this.fetchPngBytes(config.microsoftLogoUrl);
 
     // Pre-fetch every screenshot in parallel.
-    const flatShots = ALL_SECTIONS.flatMap((s) => s.screenshots);
+    const flatShots = config.sections.flatMap((s) => s.screenshots);
     const imageBytes = await Promise.all(flatShots.map((s) => this.fetchPngBytes(s.url)));
     const bytesByUrl = new Map<string, Uint8Array | null>();
     flatShots.forEach((s, i) => bytesByUrl.set(s.url, imageBytes[i]));
 
+    const [loginSection, ...restSections] = config.sections;
     const docChildren: Array<Paragraph | Table> = [
-      ...this.buildTitlePage(),
+      ...this.buildTitlePage(config),
       new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildLoginSection(bytesByUrl),
-      new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildSection(SECTION_BUSINESS, bytesByUrl, 2),
-      new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildSection(SECTION_ADMIN, bytesByUrl, 3),
-      new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildSection(SECTION_SYSTEM, bytesByUrl, 4),
-      new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildSection(SECTION_FOUNDRY, bytesByUrl, 5),
-      new Paragraph({ children: [new PageBreak()] }),
-      ...this.buildSection(SECTION_FABRIC, bytesByUrl, 6)
+      ...this.buildLoginSection(config, loginSection, bytesByUrl)
     ];
+    restSections.forEach((section, idx) => {
+      docChildren.push(new Paragraph({ children: [new PageBreak()] }));
+      docChildren.push(...this.buildSection(section, bytesByUrl, idx + 2));
+    });
 
     const doc = new Document({
       creator: 'Fabric IQ User Guide Generator',
-      title: 'Fabric IQ — User Guide',
-      description: 'End-to-end user guide for the Part Shortages Intelligence System.',
+      title: `${config.title} \u2014 ${config.subtitle}`,
+      description: `End-to-end user guide for the ${config.tagline}.`,
       styles: {
         default: {
           document: { run: { font: 'Segoe UI', size: 22 } },
@@ -460,7 +173,7 @@ export class UserGuideService {
           headers: { default: new Header({ children: [this.buildHeaderParagraph(msLogoBytes)] }) },
           footers: {
             default: new Footer({
-              children: [this.buildFooterMetaParagraph(), this.buildFooterPageNumberParagraph()]
+              children: [this.buildFooterMetaParagraph(config), this.buildFooterPageNumberParagraph()]
             })
           },
           children: docChildren
@@ -474,31 +187,98 @@ export class UserGuideService {
   }
 
   // -----------------------------------------------------------------------
+  // Config loader
+  // -----------------------------------------------------------------------
+
+  private async loadConfig(): Promise<UserGuideConfig> {
+    if (this.cachedConfig) {
+      return this.cachedConfig;
+    }
+    const response = await fetch(USER_GUIDE_CONFIG_URL, { cache: 'no-cache' });
+    if (!response.ok) {
+      throw new Error(
+        `Failed to load user-guide config from ${USER_GUIDE_CONFIG_URL} (HTTP ${response.status}).`
+      );
+    }
+    const raw = (await response.json()) as RawConfig;
+    this.validateRawConfig(raw);
+
+    const base = (raw.screenshotBase ?? 'assets/docs-screenshots').replace(/\/+$/, '');
+    const buildUrl = (relPath: string) => {
+      const cleaned = String(relPath).replace(/\\/g, '/').replace(/^\/+/, '');
+      return `${base}/${cleaned.split('/').map((seg) => encodeURIComponent(seg)).join('/')}`;
+    };
+
+    const sections: UserGuideSection[] = raw.sections.map((sec) => ({
+      heading: sec.heading,
+      intro: sec.intro,
+      screenshots: sec.screenshots.map((s) => ({
+        label: s.label,
+        url: buildUrl(s.path),
+        caption: s.caption,
+        details: s.details && s.details.length > 0 ? [...s.details] : undefined
+      }))
+    }));
+
+    this.cachedConfig = {
+      systemName: raw.systemName,
+      footerPreparedBy: raw.footerPreparedBy,
+      microsoftLogoUrl: raw.microsoftLogoUrl,
+      title: raw.title,
+      subtitle: raw.subtitle,
+      tagline: raw.tagline,
+      authMethods: raw.authMethods,
+      roles: raw.roles,
+      sections
+    };
+    return this.cachedConfig;
+  }
+
+  private validateRawConfig(raw: RawConfig): void {
+    if (!raw || typeof raw !== 'object') {
+      throw new Error('User-guide config: payload is not an object.');
+    }
+    if (!Array.isArray(raw.sections) || raw.sections.length === 0) {
+      throw new Error('User-guide config: at least one section is required.');
+    }
+    if (!Array.isArray(raw.authMethods) || raw.authMethods.length === 0) {
+      throw new Error('User-guide config: authMethods is required.');
+    }
+    if (!Array.isArray(raw.roles) || raw.roles.length === 0) {
+      throw new Error('User-guide config: roles is required.');
+    }
+  }
+
+  // -----------------------------------------------------------------------
   // Title + chrome
   // -----------------------------------------------------------------------
 
-  private buildTitlePage(): Paragraph[] {
+  private buildTitlePage(config: UserGuideConfig): Paragraph[] {
     const generatedAt = new Date().toUTCString();
+    const roleList = config.roles.map((r) => r.role).join(', ');
+    const sectionHeadings = config.sections
+      .map((s) => s.heading.replace(/^\d+\.\s*/, '').split(/[\u2014\-]/)[0].trim())
+      .join(', ');
     return [
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { before: 2400, after: 240 },
-        children: [new TextRun({ text: 'Fabric IQ', bold: true, size: 56, color: '1A3A5C' })]
+        children: [new TextRun({ text: config.title, bold: true, size: 56, color: '1A3A5C' })]
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { after: 120 },
-        children: [new TextRun({ text: 'User Guide', bold: true, size: 44, color: '0078D4' })]
+        children: [new TextRun({ text: config.subtitle, bold: true, size: 44, color: '0078D4' })]
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { after: 480 },
         children: [
-          new TextRun({ text: 'Part Shortages Intelligence System', italics: true, size: 32, color: '5A7A9A' })
+          new TextRun({ text: config.tagline, italics: true, size: 32, color: '5A7A9A' })
         ]
       }),
-      this.titleMetaLine('Sections', '6 — Login, Business, Admin, System, Foundry, Fabric'),
-      this.titleMetaLine('User roles', '4 — app_owner, admin, business_user, it_user'),
+      this.titleMetaLine('Sections', `${config.sections.length} \u2014 ${sectionHeadings}`),
+      this.titleMetaLine('User roles', `${config.roles.length} \u2014 ${roleList}`),
       this.titleMetaLine('Generated', generatedAt),
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -549,13 +329,13 @@ export class UserGuideService {
     });
   }
 
-  private buildFooterMetaParagraph(): Paragraph {
+  private buildFooterMetaParagraph(config: UserGuideConfig): Paragraph {
     return new Paragraph({
       alignment: AlignmentType.CENTER,
       children: [
-        new TextRun({ text: SYSTEM_NAME, color: '5A7A9A', size: 18 }),
-        new TextRun({ text: '  ·  ', color: '5A7A9A', size: 18 }),
-        new TextRun({ text: FOOTER_PREPARED_BY, italics: true, color: '5A7A9A', size: 18 })
+        new TextRun({ text: config.systemName, color: '5A7A9A', size: 18 }),
+        new TextRun({ text: '  \u00b7  ', color: '5A7A9A', size: 18 }),
+        new TextRun({ text: config.footerPreparedBy, italics: true, color: '5A7A9A', size: 18 })
       ]
     });
   }
@@ -578,17 +358,21 @@ export class UserGuideService {
   // Section 1 — Login + auth + roles (special: includes role table + auth list)
   // -----------------------------------------------------------------------
 
-  private buildLoginSection(bytesByUrl: Map<string, Uint8Array | null>): Array<Paragraph | Table> {
+  private buildLoginSection(
+    config: UserGuideConfig,
+    section: UserGuideSection,
+    bytesByUrl: Map<string, Uint8Array | null>
+  ): Array<Paragraph | Table> {
     const blocks: Array<Paragraph | Table> = [
-      new Paragraph({ heading: HeadingLevel.HEADING_1, text: SECTION_LOGIN.heading }),
+      new Paragraph({ heading: HeadingLevel.HEADING_1, text: section.heading }),
       new Paragraph({
         spacing: { after: 160 },
-        children: [new TextRun({ text: SECTION_LOGIN.intro })]
+        children: [new TextRun({ text: section.intro })]
       }),
       new Paragraph({ heading: HeadingLevel.HEADING_2, text: '1.1 Authentication Methods' })
     ];
 
-    AUTH_METHODS.forEach((m) => {
+    config.authMethods.forEach((m) => {
       blocks.push(
         new Paragraph({
           spacing: { before: 80, after: 40 },
@@ -601,10 +385,10 @@ export class UserGuideService {
       );
     });
 
-    blocks.push(
-      new Paragraph({ heading: HeadingLevel.HEADING_2, text: '1.2 Sign-In Screen' }),
-      ...this.buildScreenshotBlock(SECTION_LOGIN.screenshots[0], bytesByUrl, 1)
-    );
+    if (section.screenshots.length > 0) {
+      blocks.push(new Paragraph({ heading: HeadingLevel.HEADING_2, text: '1.2 Sign-In Screen' }));
+      blocks.push(...this.buildScreenshotBlock(section.screenshots[0], bytesByUrl, 1));
+    }
 
     blocks.push(new Paragraph({ heading: HeadingLevel.HEADING_2, text: '1.3 User Roles & Access' }));
     blocks.push(
@@ -618,14 +402,14 @@ export class UserGuideService {
         ]
       })
     );
-    blocks.push(this.buildRoleTable());
+    blocks.push(this.buildRoleTable(config.roles));
 
     return blocks;
   }
 
-  private buildRoleTable(): Table {
+  private buildRoleTable(roles: ReadonlyArray<RoleRow>): Table {
     const headerRow = this.headerRow(['Role', 'Accessible sections', 'Persona']);
-    const dataRows = ROLE_ROWS.map((r, idx) => this.dataRow([r.role, r.sections, r.persona], idx));
+    const dataRows = roles.map((r, idx) => this.dataRow([r.role, r.sections, r.persona], idx));
     return new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [headerRow, ...dataRows],
@@ -634,7 +418,7 @@ export class UserGuideService {
   }
 
   // -----------------------------------------------------------------------
-  // Generic section renderer (sections 2..6)
+  // Generic section renderer (sections 2..N)
   // -----------------------------------------------------------------------
 
   private buildSection(
@@ -684,6 +468,8 @@ export class UserGuideService {
       ];
     }
     const { width, height } = this.fitScreenshotSize(bytes);
+    const detailParagraphs = shot.details ?? [];
+    const hasDetails = detailParagraphs.length > 0;
     return [
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -697,15 +483,23 @@ export class UserGuideService {
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { after: 240 },
+        spacing: { after: hasDetails ? 120 : 240 },
         children: [
           new TextRun({
-            text: `Figure ${figureIndex} — ${shot.caption}`,
+            text: `Figure ${figureIndex} \u2014 ${shot.caption}`,
             italics: true,
             color: '5A7A9A'
           })
         ]
-      })
+      }),
+      ...detailParagraphs.map(
+        (paragraphText, idx) =>
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            spacing: { after: idx === detailParagraphs.length - 1 ? 240 : 120 },
+            children: [new TextRun({ text: paragraphText, color: '243042' })]
+          })
+      )
     ];
   }
 
