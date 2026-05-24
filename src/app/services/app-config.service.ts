@@ -60,6 +60,7 @@ export interface RuntimeConfig {
     readonly fallbackAssets?: {
       readonly shortageSignals?: string;
       readonly dataAgentPrompts?: string;
+      readonly agentChatSuggestions?: string;
     };
   };
   readonly aiAgent: {

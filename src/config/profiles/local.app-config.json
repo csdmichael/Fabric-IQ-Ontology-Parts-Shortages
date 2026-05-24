@@ -53,7 +53,8 @@
     },
     "fallbackAssets": {
       "shortageSignals": "assets/data/sample-shortages.json",
-      "dataAgentPrompts": "assets/data/fabric-agent-prompts.json"
+      "dataAgentPrompts": "assets/data/fabric-agent-prompts.json",
+      "agentChatSuggestions": "assets/data/agent-chat-suggestions.json"
     }
   },
   "aiAgent": {

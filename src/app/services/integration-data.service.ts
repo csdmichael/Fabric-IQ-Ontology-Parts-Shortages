@@ -10,6 +10,16 @@ export interface PromptCategory {
   readonly prompts: ReadonlyArray<string>;
 }
 
+export type AgentChatSuggestionKey =
+  | 'fabric-data-agent'
+  | 'recommendation-copilot'
+  | 'foundry-orchestrator';
+
+export interface AgentChatSuggestionCatalog {
+  readonly chatSuggestions: Readonly<Record<AgentChatSuggestionKey, ReadonlyArray<string>>>;
+  readonly packagingSamples: Readonly<Record<AgentChatSuggestionKey, ReadonlyArray<string>>>;
+}
+
 export interface DataflowStep {
   readonly id: string;
   readonly title: string;
@@ -534,6 +544,41 @@ export class IntegrationDataService {
       return fallbackResult ?? [];
     } catch {
       return [];
+    }
+  }
+
+  /**
+   * Load chat suggestions for the 3 agent pages and the packaging-page sample
+   * prompts from a static JSON asset. Returns empty catalogs on failure so
+   * callers can safely default to an empty array.
+   */
+  async getAgentChatSuggestions(): Promise<AgentChatSuggestionCatalog> {
+    const emptyCatalog: AgentChatSuggestionCatalog = {
+      chatSuggestions: {
+        'fabric-data-agent': [],
+        'recommendation-copilot': [],
+        'foundry-orchestrator': []
+      },
+      packagingSamples: {
+        'fabric-data-agent': [],
+        'recommendation-copilot': [],
+        'foundry-orchestrator': []
+      }
+    };
+
+    const fallbackPath =
+      this.configService.runtimeConfig.integrations.fallbackAssets?.agentChatSuggestions;
+    if (!fallbackPath) {
+      return emptyCatalog;
+    }
+
+    try {
+      const result = await firstValueFrom(
+        this.http.get<AgentChatSuggestionCatalog>(fallbackPath)
+      );
+      return result ?? emptyCatalog;
+    } catch {
+      return emptyCatalog;
     }
   }
 

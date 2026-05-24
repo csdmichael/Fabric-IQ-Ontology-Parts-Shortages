@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   IonBadge,
   IonButton,
@@ -29,18 +29,29 @@ import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
 
 import { AppConfigService } from '../../services/app-config.service';
+import {
+  AgentChatSuggestionKey,
+  IntegrationDataService
+} from '../../services/integration-data.service';
 
 interface AgentPackageDefinition {
-  readonly id: string;
+  readonly id: AgentChatSuggestionKey;
   readonly name: string;
   readonly toolKey: string;
   readonly icon: string;
   readonly description: string;
   readonly uiPath: string;
   readonly capabilities: ReadonlyArray<string>;
+  /** Sample prompts. Loaded at runtime from agent-chat-suggestions.json. */
   readonly samplePrompts: ReadonlyArray<string>;
 }
 
+/**
+ * Static metadata for each downloadable agent package. The samplePrompts
+ * field is populated at runtime from the agent-chat-suggestions.json asset
+ * (see PackagingPage.ngOnInit) so that prompt copy can be edited without
+ * recompiling the application.
+ */
 const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
   {
     id: 'fabric-data-agent',
@@ -55,11 +66,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Ontology-grounded answers (entities + relationships)',
       'Direct launch link to the Power BI AI Skill workspace'
     ],
-    samplePrompts: [
-      'Summarize the top 10 at-risk parts this week and group by plant.',
-      'Which suppliers have the worst on-time delivery rate over the last 30 days?',
-      'List shortages for material 12345 across all plants and show severity bands.'
-    ]
+    samplePrompts: []
   },
   {
     id: 'recommendation-copilot',
@@ -74,11 +81,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'SPM approve / reject with reason capture',
       'Feedback writeback to OneLake for retraining'
     ],
-    samplePrompts: [
-      'Recommend a mitigation path for shortage event SHE-00042 and explain why.',
-      'Compare expediting the supplier vs pulling regional buffer stock for material 67890.',
-      'Why was Path C recommended for this shortage? What features drove the decision?'
-    ]
+    samplePrompts: []
   },
   {
     id: 'foundry-orchestrator',
@@ -93,11 +96,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Escalation email/Teams message drafting',
       'Cross-agent context handoff (Fabric Data Agent + Copilot)'
     ],
-    samplePrompts: [
-      'Triage shortage SHE-00012 end-to-end: query OneLake, recommend a path, draft an escalation email.',
-      'For all critical shortages today, draft a daily ops briefing for the SPM team.',
-      'Compare the mitigation path the copilot recommended vs the one the SPM approved last week.'
-    ]
+    samplePrompts: []
   }
 ];
 
@@ -126,8 +125,9 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
   styleUrl: './packaging.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PackagingPage {
+export class PackagingPage implements OnInit {
   private readonly appConfigService = inject(AppConfigService);
+  private readonly integrationDataService = inject(IntegrationDataService);
 
   protected readonly packageSteps: ReadonlyArray<string> = [
     'Build the web app: npm install then npm run build.',
@@ -145,13 +145,27 @@ export class PackagingPage {
     'readme-agent-package.md'
   ];
 
-  protected readonly agents: ReadonlyArray<AgentPackageDefinition> = AGENT_PACKAGES;
+  /**
+   * Reactive agent list. Starts with the static metadata (empty samplePrompts)
+   * and is replaced once the agent-chat-suggestions.json catalog has loaded.
+   */
+  protected readonly agents = signal<ReadonlyArray<AgentPackageDefinition>>(AGENT_PACKAGES);
 
   protected readonly busyAgentId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
     addIcons({ cloudDownloadOutline, cubeOutline, documentTextOutline, layersOutline, sparklesOutline });
+  }
+
+  async ngOnInit(): Promise<void> {
+    const catalog = await this.integrationDataService.getAgentChatSuggestions();
+    this.agents.set(
+      AGENT_PACKAGES.map((agent) => ({
+        ...agent,
+        samplePrompts: catalog.packagingSamples[agent.id] ?? []
+      }))
+    );
   }
 
   protected async downloadAgent(agent: AgentPackageDefinition): Promise<void> {

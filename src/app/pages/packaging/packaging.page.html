@@ -39,7 +39,7 @@
               embedded endpoints always reflect the live deployment.
             </p>
             <div class="agent-grid">
-              @for (agent of agents; track agent.id) {
+              @for (agent of agents(); track agent.id) {
                 <article class="agent-card">
                   <header class="agent-card-header">
                     <ion-icon [name]="agent.icon" aria-hidden="true"></ion-icon>
