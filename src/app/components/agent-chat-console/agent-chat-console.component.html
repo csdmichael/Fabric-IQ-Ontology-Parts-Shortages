@@ -66,6 +66,18 @@
               }
             </div>
             <div class="acc-markdown" [innerHTML]="turn.proseHtml"></div>
+            @if (turn.charts.length > 0) {
+              <div class="acc-charts">
+                @for (chart of turn.charts; track chart.id) {
+                  <div class="acc-chart-wrap">
+                    @if (chart.derived) {
+                      <span class="acc-chart-derived" aria-hidden="true">auto-generated from table</span>
+                    }
+                    <canvas [id]="chart.id"></canvas>
+                  </div>
+                }
+              </div>
+            }
             @if (turn.sqlBlocks.length > 0) {
               <div class="acc-trace">
                 <ion-button size="small" fill="outline" (click)="toggleTrace(turn)">

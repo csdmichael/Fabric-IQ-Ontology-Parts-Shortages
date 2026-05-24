@@ -72,6 +72,9 @@
                   <div class="fc-charts">
                     @for (chart of turn.charts; track chart.id) {
                       <div class="fc-chart-wrap">
+                        @if (chart.derived) {
+                          <span class="fc-chart-derived" aria-hidden="true">auto-generated from table</span>
+                        }
                         <canvas [id]="chart.id"></canvas>
                       </div>
                     }

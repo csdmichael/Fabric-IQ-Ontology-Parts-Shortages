@@ -10,21 +10,13 @@ import {
   IonLabel,
   IonTextarea
 } from '@ionic/angular/standalone';
-import { Chart, ChartConfiguration, ChartType, registerables } from 'chart.js';
+import { Chart } from 'chart.js';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { AgentChatService } from '../../services/agent-chat.service';
 import { AgentTool, ChatBusService } from '../../services/chat-bus.service';
 import { registerAgentChatIcons } from '../agent-chat-icons';
-
-Chart.register(...registerables);
-
-interface ChartSpec {
-  readonly id: string;
-  readonly type: ChartType;
-  readonly title?: string;
-  readonly config: ChartConfiguration;
-}
+import { ChartSpec, destroyCharts, extractCharts, mountCharts } from '../chat-charts';
 
 interface ChatTurn {
   readonly id: string;
@@ -42,10 +34,6 @@ interface ChatTurn {
   feedbackOpen: boolean;
   feedbackSubmitted: boolean;
 }
-
-const CHART_PALETTE = [
-  '#0e7879', '#f5a524', '#3b82f6', '#a855f7', '#ef4444', '#14b8a6'
-];
 
 /**
  * Floating chat widget pinned to the bottom-right of the Business Operations
@@ -133,7 +121,7 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
   }
 
   protected clearHistory(): void {
-    this.destroyAllCharts();
+    destroyCharts(this.liveCharts);
     this.turns.set([]);
     this.sessionId.set(undefined);
   }
@@ -182,7 +170,7 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
       this.draft.set('');
       if (turn.charts.length > 0) {
         // Defer until @if/@for blocks have created the <canvas> elements.
-        setTimeout(() => this.renderTurnCharts(turn), 0);
+        setTimeout(() => mountCharts(turn.charts, this.liveCharts), 0);
       }
     } finally {
       this.sending.set(false);
@@ -230,131 +218,31 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.destroyAllCharts();
+    destroyCharts(this.liveCharts);
   }
 
   // ---------------------------------------------------------------------------
   // Rich response rendering: Markdown prose + optional chart specs.
-  // The agent is instructed to use Markdown (headings, bullet lists, GFM
-  // tables) for textual structure, and optionally a single fenced ```chart```
-  // JSON block when a small visualisation makes the answer faster to scan.
-  // SQL blocks are stripped from the prose so they do not clutter the bubble.
+  // Chart extraction (explicit ```chart fences plus auto-derived bar charts
+  // from GFM tables) is delegated to the shared chat-charts helper so the
+  // inline AgentChatConsole component renders graphs the same way.
+  // SQL/KQL trace blocks are stripped from the visible prose before chart
+  // extraction so they do not appear in the bubble.
   // ---------------------------------------------------------------------------
 
   private parseResponse(
     text: string,
     turnId: string
   ): { prose: string; charts: ReadonlyArray<ChartSpec> } {
-    const charts: ChartSpec[] = [];
-    let chartIndex = 0;
-
-    // 1) Pull out chart specs (```chart { ... }```).
-    const chartRegex = /```chart\s*([\s\S]*?)```/gi;
-    let prose = (text ?? '').replace(chartRegex, (_match, body: string) => {
-      const spec = this.parseChartSpec(body, `${turnId}-c${++chartIndex}`);
-      if (spec) {
-        charts.push(spec);
-      }
-      return '';
-    });
-
-    // 2) Strip SQL/KQL trace blocks from the visible prose.
-    prose = prose.replace(/```(?:sql|kql|tsql)\s*[\s\S]*?```/gi, '').trim();
-
-    return { prose: prose || text || '', charts };
-  }
-
-  private parseChartSpec(body: string, id: string): ChartSpec | null {
-    const trimmed = (body ?? '').trim();
-    if (!trimmed) {
-      return null;
-    }
-    let raw: unknown;
-    try {
-      raw = JSON.parse(trimmed);
-    } catch {
-      return null;
-    }
-    if (!raw || typeof raw !== 'object') {
-      return null;
-    }
-    const obj = raw as Record<string, unknown>;
-    const type = String(obj['type'] ?? 'bar').toLowerCase();
-    const allowed: ReadonlyArray<string> = ['bar', 'line', 'doughnut', 'pie', 'radar'];
-    const chartType = (allowed.includes(type) ? type : 'bar') as ChartType;
-
-    const labels = Array.isArray(obj['labels']) ? (obj['labels'] as unknown[]).map(String) : [];
-    const datasetsIn = Array.isArray(obj['datasets']) ? (obj['datasets'] as unknown[]) : [];
-    if (labels.length === 0 || datasetsIn.length === 0) {
-      return null;
-    }
-    const datasets = datasetsIn.slice(0, 6).map((ds, idx) => {
-      const d = (ds && typeof ds === 'object') ? (ds as Record<string, unknown>) : {};
-      const data = Array.isArray(d['data'])
-        ? (d['data'] as unknown[]).map((v) => Number(v) || 0)
-        : [];
-      const color = CHART_PALETTE[idx % CHART_PALETTE.length];
-      const isFilled = chartType === 'doughnut' || chartType === 'pie';
-      return {
-        label: String(d['label'] ?? `Series ${idx + 1}`),
-        data,
-        backgroundColor: isFilled
-          ? CHART_PALETTE.slice(0, data.length)
-          : `${color}33`,
-        borderColor: color,
-        borderWidth: 2,
-        tension: 0.3,
-        fill: chartType === 'line' ? false : true
-      };
-    });
-
-    const title = typeof obj['title'] === 'string' ? (obj['title'] as string) : undefined;
-
-    const config: ChartConfiguration = {
-      type: chartType,
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: datasets.length > 1 || chartType === 'doughnut' || chartType === 'pie' },
-          title: title ? { display: true, text: title, font: { size: 13 } } : { display: false }
-        }
-      }
-    };
-
-    return { id, type: chartType, title, config };
+    const sqlStripped = (text ?? '').replace(/```(?:sql|kql|tsql)\s*[\s\S]*?```/gi, '').trim();
+    const seed = sqlStripped || text || '';
+    const { prose, charts } = extractCharts(seed, turnId);
+    return { prose: prose || seed, charts };
   }
 
   private renderProse(text: string): SafeHtml {
     const html = marked.parse(text ?? '', { breaks: true, gfm: true, async: false }) as string;
     const safe = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
     return this.sanitizer.bypassSecurityTrustHtml(safe);
-  }
-
-  private renderTurnCharts(turn: ChatTurn): void {
-    for (const spec of turn.charts) {
-      const canvas = document.getElementById(spec.id) as HTMLCanvasElement | null;
-      if (!canvas) {
-        continue;
-      }
-      const existing = this.liveCharts.get(spec.id);
-      if (existing) {
-        existing.destroy();
-      }
-      try {
-        const chart = new Chart(canvas, spec.config);
-        this.liveCharts.set(spec.id, chart);
-      } catch {
-        // Bad spec — silently skip; prose already rendered.
-      }
-    }
-  }
-
-  private destroyAllCharts(): void {
-    for (const chart of this.liveCharts.values()) {
-      chart.destroy();
-    }
-    this.liveCharts.clear();
   }
 }
