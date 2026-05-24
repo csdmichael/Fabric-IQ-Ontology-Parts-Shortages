@@ -44,21 +44,29 @@ import pandas as pd
 from sklearn.ensemble import (
     GradientBoostingClassifier,
     GradientBoostingRegressor,
+    HistGradientBoostingClassifier,
+    HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
+    ExtraTreesClassifier,
+    ExtraTreesRegressor,
 )
 from sklearn.linear_model import LogisticRegression, Ridge
 
 
 _CLASSIFIERS = {
-    "RandomForestClassifier":     RandomForestClassifier,
-    "GradientBoostingClassifier": GradientBoostingClassifier,
-    "LogisticRegression":         LogisticRegression,
+    "RandomForestClassifier":         RandomForestClassifier,
+    "GradientBoostingClassifier":     GradientBoostingClassifier,
+    "HistGradientBoostingClassifier": HistGradientBoostingClassifier,
+    "ExtraTreesClassifier":           ExtraTreesClassifier,
+    "LogisticRegression":             LogisticRegression,
 }
 _REGRESSORS = {
-    "GradientBoostingRegressor":  GradientBoostingRegressor,
-    "RandomForestRegressor":      RandomForestRegressor,
-    "Ridge":                      Ridge,
+    "GradientBoostingRegressor":     GradientBoostingRegressor,
+    "RandomForestRegressor":         RandomForestRegressor,
+    "HistGradientBoostingRegressor": HistGradientBoostingRegressor,
+    "ExtraTreesRegressor":           ExtraTreesRegressor,
+    "Ridge":                         Ridge,
 }
 ALGORITHM_REGISTRY: dict[str, type] = {**_CLASSIFIERS, **_REGRESSORS}
 
@@ -101,11 +109,32 @@ class ActionPathSpec:
 
 
 @dataclass
+class TrainingParamSpec:
+    """Per-task training knobs. All ML Ops-tunable via SQL UPDATEs on
+    ``dbo.ml_config_training_params`` — no code changes required.
+
+    Falls back to dataclass defaults below when a task row is missing
+    (backwards-compat with deployments where the table hasn't been
+    seeded yet).
+    """
+    task: str
+    target_column: str = ""
+    test_size: float = 0.25
+    random_state: int = 42
+    stratify: bool = True
+    cv_folds: int = 5
+    cv_metric: str = "accuracy"
+    leak_features: frozenset[str] = field(default_factory=frozenset)
+    is_active: bool = True
+
+
+@dataclass
 class MLConfig:
     config_version: str
     models: list[ModelSpec] = field(default_factory=list)
     features: list[FeatureSpec] = field(default_factory=list)
     action_paths: list[ActionPathSpec] = field(default_factory=list)
+    training_params: list[TrainingParamSpec] = field(default_factory=list)
 
     def active_models(self, task: str) -> list[ModelSpec]:
         # Sort by ensemble_weight DESC so the heaviest (primary) member is
@@ -134,6 +163,16 @@ class MLConfig:
 
     def path_to_impact(self) -> dict[str, float]:
         return {a.path_label: float(a.expected_impact_usd) for a in self.action_paths if a.is_active}
+
+    def training_params_for(self, task: str) -> TrainingParamSpec:
+        """Return the active TrainingParamSpec for *task*, or a default
+        TrainingParamSpec if no row was seeded. This keeps the pipeline
+        running on older deployments while still letting ML Ops override
+        every knob via the live config table."""
+        for tp in self.training_params:
+            if tp.task == task and tp.is_active:
+                return tp
+        return TrainingParamSpec(task=task)
 
 
 # ---------------------------------------------------------------------------
@@ -172,6 +211,19 @@ def load_ml_config(client, config_version: str = "v1") -> MLConfig:
         f"SELECT severity, path_code, path_label, expected_impact_usd, is_active "
         f"FROM dbo.ml_config_action_paths WHERE config_version = '{cv}'",
     )
+
+    # Backwards-compat: ml_config_training_params is OPTIONAL. Older
+    # deployments may not have seeded it yet — train_task() will fall
+    # back to TrainingParamSpec dataclass defaults if the list is empty.
+    try:
+        params_raw = _query_safe(
+            client,
+            f"SELECT task, target_column, test_size, random_state, stratify, "
+            f"cv_folds, cv_metric, leak_features_csv, is_active "
+            f"FROM dbo.ml_config_training_params WHERE config_version = '{cv}'",
+        )
+    except Exception:
+        params_raw = []
 
     def _b(v: Any) -> bool:
         if isinstance(v, bool):
@@ -215,6 +267,23 @@ def load_ml_config(client, config_version: str = "v1") -> MLConfig:
         )
         for r in paths_raw
     ]
+    training_params = [
+        TrainingParamSpec(
+            task=str(r["task"]),
+            target_column=str(r.get("target_column") or ""),
+            test_size=_f(r.get("test_size"), 0.25),
+            random_state=int(_f(r.get("random_state"), 42)),
+            stratify=_b(r.get("stratify")),
+            cv_folds=int(_f(r.get("cv_folds"), 5)),
+            cv_metric=str(r.get("cv_metric") or "accuracy"),
+            leak_features=frozenset(
+                f.strip() for f in str(r.get("leak_features_csv") or "").split(",")
+                if f.strip()
+            ),
+            is_active=_b(r.get("is_active")),
+        )
+        for r in params_raw
+    ]
 
     if not models or not features or not action_paths:
         raise RuntimeError(
@@ -222,7 +291,7 @@ def load_ml_config(client, config_version: str = "v1") -> MLConfig:
             f"{config_version!r}. Run scripts/seed_ml_config_tables.py first."
         )
     return MLConfig(config_version=config_version, models=models, features=features,
-                    action_paths=action_paths)
+                    action_paths=action_paths, training_params=training_params)
 
 
 # ---------------------------------------------------------------------------

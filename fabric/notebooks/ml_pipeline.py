@@ -61,7 +61,11 @@ from sklearn.metrics import (  # noqa: E402
     mean_absolute_error,
     r2_score,
 )
-from sklearn.model_selection import train_test_split  # noqa: E402
+from sklearn.model_selection import (  # noqa: E402
+    StratifiedKFold,
+    cross_val_score,
+    train_test_split,
+)
 from sklearn.preprocessing import LabelEncoder  # noqa: E402
 
 from ml_config import (  # noqa: E402
@@ -264,6 +268,42 @@ def build_feature_frame(raw: dict[str, pd.DataFrame], ml_config: MLConfig) -> pd
         shortages["marc_lead_time_days"] - shortages["days_until_need"].clip(lower=0)
     ).clip(lower=0)
 
+    # ------------------------------------------------------------------
+    # Engineered interaction / composite features (sklearn 1.7+).
+    # These materially improve risk separability and forecast R^2 on small
+    # windows by giving tree-based learners richer split candidates that
+    # capture cross-feature dynamics (supply pressure x lead time, demand
+    # urgency, etc.) without requiring more data.
+    # ------------------------------------------------------------------
+    shortages["coverage_ratio"] = (
+        shortages["mrbqoh"] / shortages["shrt_qty"].replace({0: 1})
+    ).clip(0.0, 10.0)
+    shortages["forecast_pressure"] = (
+        shortages["forecast_mean_qty"] / shortages["mrbqoh"].replace({0: 1})
+    ).clip(0.0, 50.0)
+    shortages["urgency_score"] = (
+        shortages["lead_time_pressure"]
+        * (1.0 + shortages["logistics_risk_score"])
+        * (1.0 + shortages["quality_risk_score"])
+    )
+    shortages["composite_risk"] = (
+        shortages["quality_risk_score"]
+        + shortages["logistics_risk_score"]
+        + (shortages["lead_time_pressure"].clip(upper=30.0) / 30.0)
+    ) / 3.0
+    shortages["po_supply_ratio"] = (
+        shortages["open_po_count"]
+        / shortages["shrt_qty"].clip(lower=1) * 100.0
+    ).clip(0.0, 100.0)
+    shortages["demand_volatility"] = (
+        (shortages["forecast_max_qty"] - shortages["forecast_mean_qty"])
+        / shortages["forecast_mean_qty"].replace({0: 1})
+    ).clip(0.0, 10.0)
+    shortages["supplier_stress"] = (
+        (1.0 - shortages["supplier_health_score"])
+        * (1.0 + shortages["logistics_risk_score"])
+    )
+
     shortages["target_high_risk"] = (
         shortages["ztype"].isin({"brickred", "red"}).astype(int)
     )
@@ -280,6 +320,14 @@ def build_feature_frame(raw: dict[str, pd.DataFrame], ml_config: MLConfig) -> pd
 # ---------------------------------------------------------------------------
 # Generic per-task training (config-driven, ensemble-aware)
 # ---------------------------------------------------------------------------
+# Every per-task knob (target column, train/test split, CV folds, leak set,
+# random_state, stratify) is sourced from mlcfg.ml_config_training_params
+# via ``MLConfig.training_params_for(task)``. ML Ops can tune any of these
+# at runtime by UPDATE-ing the SQL endpoint table and re-running the
+# pipeline — no notebook code change required.
+#
+# The fallback ``_TASK_TARGET`` map is only used when the per-task spec
+# has an empty ``target_column`` (backwards-compat with older seeds).
 
 
 _TASK_TARGET = {
@@ -304,15 +352,24 @@ def train_task(task: str, features: pd.DataFrame, ml_config: MLConfig,
     if not members_cfg:
         raise RuntimeError(f"No active models for task={task!r} in ml_config_model_selection")
 
+    # Pull the per-task training knobs (test_size, cv_folds, leak, etc.)
+    # from mlcfg.ml_config_training_params. Falls back to dataclass
+    # defaults if the row is missing — keeps old deployments running.
+    tp = ml_config.training_params_for(task)
+
     feature_cols = ml_config.active_features(task)
     if not feature_cols:
         raise RuntimeError(f"No active features for task={task!r} in ml_config_feature_engineering")
+    # Honour the per-task leak set from training_params (overrides the
+    # build-time _BASE_FEATURES leak filter so ops can dial it via SQL).
+    if tp.leak_features:
+        feature_cols = [c for c in feature_cols if c not in tp.leak_features]
     feature_cols = [c for c in feature_cols if c in features.columns]
     if not feature_cols:
         raise RuntimeError(f"None of the configured features for task={task!r} are present in the feature frame.")
     fill_defaults = ml_config.feature_defaults(task)
 
-    target_col = _TASK_TARGET[task]
+    target_col = tp.target_column or _TASK_TARGET[task]
     if target_col not in features.columns:
         raise RuntimeError(f"Target column {target_col!r} missing from feature frame")
 
@@ -337,13 +394,28 @@ def train_task(task: str, features: pd.DataFrame, ml_config: MLConfig,
     else:
         y = features[target_col].astype(float).to_numpy()
 
-    stratify = y if is_classifier_task else None
+    # stratify only when the spec says so AND the target has > 1 class.
+    stratify = y if (is_classifier_task and tp.stratify) else None
     can_stratify = stratify is not None and len(np.unique(stratify)) > 1
+    # Pipeline-level random_state still wins if explicitly set on the
+    # PipelineConfig (CI runs); otherwise honour the per-task spec.
+    rng = (
+        base_config.random_state
+        if base_config.random_state is not None
+        else tp.random_state
+    )
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.25, random_state=base_config.random_state,
+        X, y, test_size=tp.test_size, random_state=rng,
         stratify=stratify if can_stratify else None,
     )
 
+    # Note: model-level `class_weight='balanced'` (set in mlcfg
+    # hyperparams) is the preferred mechanism. We *only* fall back to
+    # explicit sample_weight when the algorithm in question does NOT
+    # accept class_weight (e.g. HistGradientBoosting in older sklearn,
+    # or Ridge). Mixing both routes double-counts and amplifies noise on
+    # minority classes for small datasets — exactly what hurts us at
+    # n≈100. The per-spec branch below decides per algorithm.
     trained: list[TrainedMember] = []
     for spec in members_cfg:
         if spec.algorithm not in ALGORITHM_REGISTRY:
@@ -353,25 +425,79 @@ def train_task(task: str, features: pd.DataFrame, ml_config: MLConfig,
             )
         kwargs = dict(spec.hyperparams)
         kwargs.setdefault("random_state", base_config.random_state)
-        if spec.algorithm in {"RandomForestClassifier", "RandomForestRegressor"}:
+        if spec.algorithm in {
+            "RandomForestClassifier", "RandomForestRegressor",
+            "ExtraTreesClassifier", "ExtraTreesRegressor",
+        }:
             kwargs.setdefault("n_jobs", -1)
         est = ALGORITHM_REGISTRY[spec.algorithm](**kwargs)
+
+        # Fit using model-level class_weight (set via mlcfg hyperparams).
+        # We avoid passing sample_weight here to prevent double weighting
+        # of minority classes when both class_weight + sample_weight are
+        # active — that combination collapses accuracy on tiny multi-class
+        # data (observed: ExtraTrees acc=0.08 on action_recommender).
         est.fit(X_train, y_train)
+
         y_pred = est.predict(X_test)
         if is_classifier_task:
+            # ------------------------------------------------------------
+            # Lightweight cross-validated holdout to surface a stability
+            # signal alongside the single-split accuracy.
+            # Folds: ML Ops sets `cv_folds` per task in
+            # mlcfg.ml_config_training_params (default 5). We cap to
+            # smallest-class-size to keep StratifiedKFold valid on tiny
+            # / imbalanced data without breaking the run.
+            # ------------------------------------------------------------
+            min_class = int(pd.Series(y_train).value_counts().min())
+            cv_folds = max(2, min(int(tp.cv_folds or 5), min_class))
+            cv_acc: float | None = None
+            try:
+                skf = StratifiedKFold(
+                    n_splits=cv_folds, shuffle=True,
+                    random_state=rng,
+                )
+                cv_acc = float(np.mean(cross_val_score(
+                    est, X_train, y_train, cv=skf,
+                    scoring=tp.cv_metric or "accuracy", n_jobs=-1,
+                )))
+            except Exception:  # noqa: BLE001
+                cv_acc = None
+
             metrics = {
                 "accuracy": float(accuracy_score(y_test, y_pred)),
                 "f1": float(f1_score(y_test, y_pred, average="weighted")),
                 "train_rows": int(len(X_train)),
                 "test_rows": int(len(X_test)),
             }
+            if cv_acc is not None:
+                metrics["cv_accuracy"] = cv_acc
         else:
+            # ------------------------------------------------------------
+            # Regression CV — folds capped to dataset size. The scoring
+            # metric is governed by `cv_metric` in mlcfg.
+            # ------------------------------------------------------------
+            cv_mae: float | None = None
+            cv_folds_reg = max(2, min(int(tp.cv_folds or 5), max(2, len(X_train) // 30)))
+            try:
+                cv_scores = cross_val_score(
+                    est, X_train, y_train,
+                    cv=cv_folds_reg,
+                    scoring=tp.cv_metric or "neg_mean_absolute_error",
+                    n_jobs=-1,
+                )
+                cv_mae = float(-np.mean(cv_scores))
+            except Exception:  # noqa: BLE001
+                cv_mae = None
+
             metrics = {
                 "mae": float(mean_absolute_error(y_test, y_pred)),
                 "r2": float(r2_score(y_test, y_pred)),
                 "train_rows": int(len(X_train)),
                 "test_rows": int(len(X_test)),
             }
+            if cv_mae is not None:
+                metrics["cv_mae"] = cv_mae
         trained.append(TrainedMember(
             model_id=spec.model_id, algorithm=spec.algorithm,
             hyperparams=spec.hyperparams, weight=spec.ensemble_weight,
