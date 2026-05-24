@@ -292,6 +292,33 @@
     background: rgba(30, 30, 40, 0.92);
     border-color: rgba(255, 255, 255, 0.12);
   }
+
+  .acc-markdown {
+    table {
+      border-color: rgba(255, 255, 255, 0.22);
+
+      th, td { border-color: rgba(255, 255, 255, 0.18); }
+
+      thead th {
+        background: rgba(14, 120, 121, 0.28);
+        color: #d6f4f3;
+      }
+
+      tbody tr:nth-child(even) td {
+        background: rgba(14, 120, 121, 0.10);
+      }
+    }
+
+    blockquote {
+      color: #d4dedc;
+      background: rgba(14, 120, 121, 0.10);
+    }
+
+    code {
+      background: rgba(14, 120, 121, 0.22);
+      color: #b9eceb;
+    }
+  }
 }
 
 .acc-markdown {
@@ -330,25 +357,31 @@
   }
 
   table {
+    display: block;
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
     margin: 10px 0;
     font-size: 13px;
+    border: 1px solid rgba(0, 0, 0, 0.22);
 
     th, td {
-      border: 1px solid rgba(0, 0, 0, 0.10);
-      padding: 6px 8px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      padding: 6px 10px;
       text-align: left;
       vertical-align: top;
+      white-space: nowrap;
     }
 
     thead th {
-      background: rgba(14, 120, 121, 0.10);
+      background: rgba(14, 120, 121, 0.12);
       font-weight: 600;
+      color: #0e3a3b;
     }
 
     tbody tr:nth-child(even) td {
-      background: rgba(14, 120, 121, 0.04);
+      background: rgba(14, 120, 121, 0.05);
     }
   }
 
