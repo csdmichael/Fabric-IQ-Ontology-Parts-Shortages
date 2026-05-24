@@ -2021,6 +2021,198 @@ def get_ml_problems() -> list[dict[str, Any]]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Chart data helpers for ML Performance page (per-task)
+# ---------------------------------------------------------------------------
+
+def _build_histogram(values: list[float], bins: int = 11) -> list[dict[str, Any]]:
+    """Bin a list of numeric values into ``bins`` equal-width buckets."""
+    if not values:
+        return []
+    lo = min(values)
+    hi = max(values)
+    if lo == hi:
+        return [{"bin": f"{lo:.1f}", "count": len(values)}]
+    width = (hi - lo) / bins
+    counts = [0] * bins
+    for v in values:
+        idx = min(bins - 1, max(0, int((v - lo) / width)))
+        counts[idx] += 1
+    out: list[dict[str, Any]] = []
+    for i in range(bins):
+        center = lo + width * (i + 0.5)
+        out.append({"bin": f"{center:.1f}", "count": counts[i]})
+    return out
+
+
+def _forecast_chart_data(client) -> dict[str, Any]:
+    """actualVsPredicted scatter + residualHistogram for demand_forecast.
+
+    Joins ``pred_demand_forecast`` to ``zspm_shortages`` on
+    (part_number, plant) to pair the predicted weekly forecast against the
+    observed shortage gap quantity, which is the closest stand-in for
+    "actual demand pressure" in the source data.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT TOP 500
+                pdf.forecast_qty AS pred,
+                CAST(ISNULL(TRY_CONVERT(int, s.gap), 0) AS float) AS actual
+            FROM dbo.pred_demand_forecast AS pdf
+            INNER JOIN dbo.zspm_shortages AS s
+              ON s.matnr = pdf.part_number AND s.werks = pdf.plant
+            WHERE pdf.forecast_qty IS NOT NULL
+            """,
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    points: list[dict[str, float]] = []
+    residuals: list[float] = []
+    for r in rows:
+        pred = _to_float(r.get("pred", 0))
+        actual = _to_float(r.get("actual", 0))
+        if actual == 0 and pred == 0:
+            continue
+        points.append({"x": round(actual, 2), "y": round(pred, 2)})
+        residuals.append(pred - actual)
+    if not points:
+        return {}
+    return {
+        "actualVsPredicted": points[:300],
+        "residualHistogram": _build_histogram(residuals, bins=11),
+    }
+
+
+def _risk_chart_data(client) -> dict[str, Any]:
+    """rocCurve (threshold sweep on risk_score) + confusionMatrix for risk_classifier.
+
+    Uses ``pred_shortage_risk.risk_score`` as the model score and treats
+    the shortage as a positive label when the source ``zspm_shortages`` row
+    is still open with a positive gap (i.e. a genuine shortage).
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT TOP 5000
+                psr.risk_score,
+                psr.risk_band,
+                CASE
+                    WHEN ISNULL(s.zdone_cd, '') = '' AND ISNULL(TRY_CONVERT(int, s.gap), 0) > 0 THEN 1
+                    ELSE 0
+                END AS positive_label
+            FROM dbo.pred_shortage_risk AS psr
+            LEFT JOIN dbo.zspm_shortages AS s
+              ON s.zshortno = psr.shortage_id
+            """,
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    scored: list[tuple[float, int, str]] = []
+    for r in rows:
+        score = _to_float(r.get("risk_score", 0))
+        lbl = 1 if _to_int(r.get("positive_label", 0)) >= 1 else 0
+        band = str(r.get("risk_band") or "").strip()
+        scored.append((score, lbl, band))
+    pos = sum(1 for _, lbl, _ in scored if lbl == 1)
+    neg = sum(1 for _, lbl, _ in scored if lbl == 0)
+    chart: dict[str, Any] = {}
+    if pos > 0 and neg > 0:
+        roc: list[dict[str, float]] = []
+        for thr_pct in range(0, 101, 5):
+            thr = thr_pct / 100.0
+            tp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 1)
+            fp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 0)
+            roc.append({"fpr": round(fp / neg, 4), "tpr": round(tp / pos, 4)})
+        chart["rocCurve"] = roc
+    # 2x2 confusion matrix: predicted positive when band in {High, Critical}.
+    labels = ["Negative", "Positive"]
+    matrix = [[0, 0], [0, 0]]
+    for _, lbl, band in scored:
+        pred_pos = 1 if band in ("High", "Critical") else 0
+        matrix[lbl][pred_pos] += 1
+    if sum(sum(row) for row in matrix) > 0:
+        chart["confusionMatrix"] = {"labels": labels, "matrix": matrix}
+    return chart
+
+
+def _action_chart_data(client) -> dict[str, Any]:
+    """pathDistribution + topKAccuracy for action_recommender.
+
+    Distribution by ``recommended_path`` with approved-share derived from
+    whether the linked shortage has a non-empty ``zdone_cd`` (resolved).
+    Top-K is the cumulative approval rate across the K most recommended
+    paths.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT
+                par.recommended_path AS path,
+                ISNULL(s.zdone_cd, '') AS done_cd
+            FROM dbo.pred_action_recommendation AS par
+            LEFT JOIN dbo.zspm_shortages AS s
+              ON s.zshortno = par.shortage_id
+            """,
+            ttl=120,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    bucket: dict[str, dict[str, int]] = {}
+    total = 0
+    for r in rows:
+        path = str(r.get("path") or "").strip() or "Unspecified"
+        b = bucket.setdefault(path, {"n": 0, "approved": 0})
+        b["n"] += 1
+        if str(r.get("done_cd") or "").strip():
+            b["approved"] += 1
+        total += 1
+    if total == 0:
+        return {}
+    distribution: list[dict[str, Any]] = []
+    for path, b in sorted(bucket.items(), key=lambda kv: -kv[1]["n"]):
+        share = b["n"] / total
+        approved_share = b["approved"] / b["n"] if b["n"] else 0.0
+        distribution.append({
+            "path": path,
+            "share": round(share, 4),
+            "approvedShare": round(approved_share, 4),
+        })
+    top_k: list[dict[str, Any]] = []
+    cumulative_n = 0
+    cumulative_approved = 0
+    for idx, row in enumerate(distribution[:5], start=1):
+        b = bucket[row["path"]]
+        cumulative_n += b["n"]
+        cumulative_approved += b["approved"]
+        top_k.append({
+            "k": idx,
+            "value": round(cumulative_approved / cumulative_n if cumulative_n else 0.0, 4),
+        })
+    out: dict[str, Any] = {"pathDistribution": distribution}
+    if top_k:
+        out["topKAccuracy"] = top_k
+    return out
+
+
+def _chart_data_for_task(client, task: str) -> dict[str, Any]:
+    if task == "demand_forecast":
+        return _forecast_chart_data(client)
+    if task == "risk_classifier":
+        return _risk_chart_data(client)
+    if task == "action_recommender":
+        return _action_chart_data(client)
+    return {}
+
+
 def get_ml_performance_v2() -> list[dict[str, Any]]:
     """Performance rows from dbo.ml_performance (preferred over the derived view).
 
@@ -2094,6 +2286,19 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
                     "sampleSize": int(metrics.get("train_rows", 0) + metrics.get("test_rows", 0)) or None,
                 })
             if out:
+                # Attach per-task chart data (actualVsPredicted /
+                # residualHistogram / rocCurve / confusionMatrix /
+                # pathDistribution / topKAccuracy) so the ML Performance page
+                # can render the visualizations alongside the metric tiles.
+                # Helpers swallow OneLakeUnavailable individually so a
+                # missing source table never blanks out the whole response.
+                for item in out:
+                    try:
+                        chart_data = _chart_data_for_task(client, str(item.get("task") or ""))
+                    except Exception:
+                        chart_data = {}
+                    if chart_data:
+                        item.update(chart_data)
                 return out
     # Fallback to derived aggregates so the UI never goes empty in the gap
     # between Phase 2 deploy and first scheduled run.
