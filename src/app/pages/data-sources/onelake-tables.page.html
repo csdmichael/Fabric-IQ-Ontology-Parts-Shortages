@@ -5,7 +5,7 @@
         <section class="glass-card header-card">
           <p class="eyebrow">Data Sources</p>
           <h1>OneLake Tables</h1>
-          <p>Browse customer CSV input tables stored in Microsoft Fabric OneLake. Inspect paged rows and import CSV in <strong>replace</strong> or <strong>append</strong> mode. ML output, configuration, and system tables live in Cosmos DB &mdash; see <strong>Cosmos DB Tables</strong> in the side navigation.</p>
+          <p>Browse every table that lives in the Microsoft Fabric Lakehouse SQL endpoint &mdash; both the raw customer <strong>input</strong> tables (ECC, MDM, supplier reports) and the ML pipeline's <strong>output</strong> tables (predictions, model registry, training metrics). Outputs are dual-written from Cosmos DB so the Microsoft Fabric data agent attached to the Foundry agents can ground answers in the same rows the UI sees. Audit and users tables stay Cosmos-only &mdash; see <strong>Cosmos DB Tables</strong> in the side navigation.</p>
         </section>
       </ion-col>
     </ion-row>
@@ -22,7 +22,31 @@
       <ion-row>
         <ion-col size="12">
           <div class="category-filter-bar">
-            <span class="cat-summary">{{ inputCount }} input table{{ inputCount === 1 ? '' : 's' }} available</span>
+            <button
+              type="button"
+              class="cat-btn cat-input"
+              [class.active]="selectedCategory === 'all'"
+              (click)="selectCategory('all')"
+            >All <span class="cat-count">{{ categoryCounts.all }}</span></button>
+            <button
+              type="button"
+              class="cat-btn cat-input"
+              [class.active]="selectedCategory === 'input'"
+              (click)="selectCategory('input')"
+            >Input <span class="cat-count">{{ categoryCounts.input }}</span></button>
+            <button
+              type="button"
+              class="cat-btn cat-output"
+              [class.active]="selectedCategory === 'output'"
+              (click)="selectCategory('output')"
+            >Output <span class="cat-count">{{ categoryCounts.output }}</span></button>
+            <button
+              type="button"
+              class="cat-btn cat-config"
+              [class.active]="selectedCategory === 'config'"
+              (click)="selectCategory('config')"
+            >Config <span class="cat-count">{{ categoryCounts.config }}</span></button>
+            <span class="cat-summary">{{ filteredTables.length }} of {{ inputCount }} table{{ inputCount === 1 ? '' : 's' }} shown</span>
           </div>
         </ion-col>
       </ion-row>
@@ -93,7 +117,7 @@
                 <ion-text color="danger" class="search-hint">{{ searchError }}</ion-text>
               } @else {
                 <p class="search-hint">
-                  Server-side scan: matches against every string column of every input table.
+                  Server-side scan: matches against every string column of every lakehouse table (input + output).
                   Up to 25 rows returned per table.
                 </p>
               }
@@ -179,7 +203,7 @@
               </ion-card-header>
               <ion-card-content>
                 <div class="cat-badge-row">
-                  <span class="cat-badge input-badge">Input</span>
+                  <span [class]="categoryBadgeClass(table.tableCategory)">{{ categoryLabel(table.tableCategory) }}</span>
                   @if (table.sourceDomain) {
                     <span class="cat-badge domain-badge">{{ table.sourceDomain }}</span>
                   }
@@ -234,7 +258,7 @@
             </ion-card-header>
             <ion-card-content>
               <div class="cat-badge-row">
-                <span class="cat-badge input-badge">Input</span>
+                <span [class]="categoryBadgeClass(selectedTable.tableCategory)">{{ categoryLabel(selectedTable.tableCategory) }}</span>
                 @if (selectedTable.sourceDomain) {
                   <span class="cat-badge domain-badge">{{ selectedTable.sourceDomain }}</span>
                 }

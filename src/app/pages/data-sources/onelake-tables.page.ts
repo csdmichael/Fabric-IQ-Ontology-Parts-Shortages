@@ -70,6 +70,15 @@ export class OneLakeTablesPage implements OnInit {
   // Live, client-side filter on the cards grid by table name.
   protected tableNameFilter = '';
 
+  // Category filter chip selection. ``'all'`` shows every category;
+  // ``'input' | 'output' | 'config'`` narrows the grid to a single chip.
+  // Audit / users are not part of the lakehouse listing (they live in
+  // Cosmos DB and surface via /admin/cosmos-tables) so 'system' is omitted.
+  protected readonly categoryOptions: ReadonlyArray<'all' | 'input' | 'output' | 'config'> = [
+    'all', 'input', 'output', 'config'
+  ];
+  protected selectedCategory: 'all' | 'input' | 'output' | 'config' = 'all';
+
   // Server-side keyword search across all tables. ``keywordQuery`` mirrors
   // the input; ``isSearching`` and ``searchResults`` reflect the in-flight
   // and completed states of the search.
@@ -86,17 +95,57 @@ export class OneLakeTablesPage implements OnInit {
     return this.tables.length;
   }
 
+  protected get categoryCounts(): Readonly<Record<'all' | 'input' | 'output' | 'config' | 'system', number>> {
+    const counts = { all: this.tables.length, input: 0, output: 0, config: 0, system: 0 };
+    for (const t of this.tables) {
+      const cat = (t.tableCategory ?? 'input').toLowerCase();
+      if (cat === 'output') counts.output++;
+      else if (cat === 'config') counts.config++;
+      else if (cat === 'system') counts.system++;
+      else counts.input++;
+    }
+    return counts;
+  }
+
+  protected selectCategory(cat: 'all' | 'input' | 'output' | 'config'): void {
+    this.selectedCategory = cat;
+    this.changeDetectorRef.markForCheck();
+  }
+
+  protected categoryBadgeClass(category: string | undefined): string {
+    const cat = (category ?? 'input').toLowerCase();
+    if (cat === 'output') return 'cat-badge output-badge';
+    if (cat === 'config') return 'cat-badge config-badge';
+    if (cat === 'system') return 'cat-badge system-badge';
+    return 'cat-badge input-badge';
+  }
+
+  protected categoryLabel(category: string | undefined): string {
+    const cat = (category ?? 'input').toLowerCase();
+    if (cat === 'output') return 'Output';
+    if (cat === 'config') return 'Config';
+    if (cat === 'system') return 'System';
+    return 'Input';
+  }
+
   protected get filteredTables(): ReadonlyArray<OneLakeTableSummary> {
     const needle = this.tableNameFilter.trim().toLowerCase();
-    if (!needle) {
-      return this.tables;
-    }
-    return this.tables.filter((t) =>
-      t.tableName.toLowerCase().includes(needle) ||
-      (t.fileName ?? '').toLowerCase().includes(needle) ||
-      (t.description ?? '').toLowerCase().includes(needle) ||
-      (t.sourceDomain ?? '').toLowerCase().includes(needle)
-    );
+    const cat = this.selectedCategory;
+    return this.tables.filter((t) => {
+      const rowCat = (t.tableCategory ?? 'input').toLowerCase();
+      if (cat !== 'all' && rowCat !== cat) {
+        return false;
+      }
+      if (!needle) {
+        return true;
+      }
+      return (
+        t.tableName.toLowerCase().includes(needle) ||
+        (t.fileName ?? '').toLowerCase().includes(needle) ||
+        (t.description ?? '').toLowerCase().includes(needle) ||
+        (t.sourceDomain ?? '').toLowerCase().includes(needle)
+      );
+    });
   }
 
   protected clearTableNameFilter(): void {
