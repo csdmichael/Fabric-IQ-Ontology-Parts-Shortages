@@ -6,13 +6,16 @@ on a high-frequency schedule (e.g. hourly) without re-training.
 
 What it does
 ------------
-1. Loads the currently-active ``model_version_id`` from
-   ``dbo.ml_model_registry`` (``status='active'`` row, newest ``trained_at``).
+1. Loads the currently-active ``model_version_id`` from the Cosmos
+   ``mloutput.ml_model_registry`` partition (``status='active'`` row,
+   newest ``trained_at``).
 2. Loads the joblib artifacts for each ensemble member from
    ``OneLake Files/ml_artifacts/<version_id>/<task>__<model_id>.joblib``.
-3. Loads the current feature inputs (``dbo.zspm_shortages`` + neighbours).
-4. Scores into ``pred_shortage_risk`` / ``pred_action_recommendation`` /
-   ``pred_demand_forecast`` / ``pred_shortage_insights``.
+3. Loads the current feature inputs (``dbo.zspm_shortages`` + neighbours
+   — still in OneLake; only the ML outputs moved).
+4. Scores into Cosmos ``mloutput`` tables ``pred_shortage_risk`` /
+   ``pred_action_recommendation`` / ``pred_demand_forecast`` /
+   ``pred_shortage_insights``.
 
 What it does NOT do
 -------------------
@@ -61,50 +64,63 @@ from ml_config import (
 from onelake_sql import OneLakeUnavailable, get_client, _load_deployment_target
 
 
+def _registry_rows() -> list[dict[str, Any]]:
+    """Return every ``ml_model_registry`` row currently stored in Cosmos.
+
+    Used by ``_resolve_active_version`` and ``_registry_members_for_version``
+    to avoid hitting the OneLake SQL endpoint (the table no longer exists
+    there).
+    """
+    try:
+        from cosmos_writes import CONTAINER_MLOUTPUT, read_table  # local import
+        return list(read_table(CONTAINER_MLOUTPUT, "ml_model_registry"))
+    except Exception as exc:  # pragma: no cover - surfaced by caller
+        raise RuntimeError(f"Failed to read ml_model_registry from Cosmos: {exc}") from exc
+
+
 def _resolve_active_version(client, override: str | None) -> tuple[str, str]:
     """Return ``(model_version_id, config_version)`` to score with."""
+    _ = client  # retained for backwards-compatible signature
+
+    def _trained_at(r: dict[str, Any]) -> str:
+        return str(r.get("trained_at") or r.get("recorded_at") or "")
+
+    rows = _registry_rows()
     if override:
-        rows = client.query(
-            "SELECT TOP 1 model_version_id, config_version FROM dbo.ml_model_registry "
-            "WHERE model_version_id = ? ORDER BY trained_at DESC",
-            params=(override,),
-            ttl=0,
-        )
-        if not rows:
+        matching = [r for r in rows if str(r.get("model_version_id") or "") == override]
+        if not matching:
             raise RuntimeError(
                 f"model_version_id={override!r} not found in ml_model_registry"
             )
-        return str(rows[0]["model_version_id"]), str(rows[0].get("config_version") or "v1")
+        matching.sort(key=_trained_at, reverse=True)
+        top = matching[0]
+        return str(top["model_version_id"]), str(top.get("config_version") or "v1")
 
-    rows = client.query(
-        "SELECT TOP 1 model_version_id, config_version FROM dbo.ml_model_registry "
-        "WHERE status = 'active' ORDER BY trained_at DESC",
-        ttl=0,
-    )
-    if not rows:
+    active = [r for r in rows if str(r.get("status") or "").lower() == "active"]
+    if not active:
         raise RuntimeError(
             "No active model_version_id in ml_model_registry. "
             "Run fabric/notebooks/ml_design_pipeline.py first."
         )
-    return str(rows[0]["model_version_id"]), str(rows[0].get("config_version") or "v1")
+    active.sort(key=_trained_at, reverse=True)
+    top = active[0]
+    return str(top["model_version_id"]), str(top.get("config_version") or "v1")
 
 
 def _registry_members_for_version(client, model_version_id: str) -> list[dict[str, Any]]:
-    rows = client.query(
-        """
-        SELECT task, model_id, algorithm, hyperparams_json, ensemble_weight, artifact_path
-        FROM dbo.ml_model_registry
-        WHERE model_version_id = ?
-        ORDER BY task, model_id
-        """,
-        params=(model_version_id,),
-        ttl=0,
-    )
-    if not rows:
+    _ = client
+    rows = _registry_rows()
+    members = [r for r in rows if str(r.get("model_version_id") or "") == model_version_id]
+    if not members:
         raise RuntimeError(
             f"No registry rows found for model_version_id={model_version_id!r}"
         )
-    return [dict(r) for r in rows]
+
+    def _sort_key(r: dict[str, Any]) -> tuple[str, str]:
+        return (str(r.get("task") or ""), str(r.get("model_id") or ""))
+
+    members.sort(key=_sort_key)
+    return [dict(r) for r in members]
 
 
 def _onelake_file_system(workspace_id: str):
@@ -232,7 +248,7 @@ def run_prediction(config: PipelineConfig, *, model_version_override: str | None
             print(f"[predict]   {table} -> {uri}", flush=True)
         print(f"[predict] {refresh_sql_endpoint_metadata(deployment)}", flush=True)
     else:
-        print("[predict] --dry-run: skipping OneLake writes", flush=True)
+        print("[predict] --dry-run: skipping Cosmos writes", flush=True)
 
     elapsed = time.time() - started
     report = {

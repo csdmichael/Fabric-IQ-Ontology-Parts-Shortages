@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 2,
-  "dataSource": "Customer Contract (Data.docx + stellaris_synthetic)",
+  "schemaVersion": 3,
+  "dataSource": "Customer Contract (Data.docx + stellaris_synthetic) \u2014 OneLake input tables only. ML output / config / system tables live in Cosmos DB and are listed at /admin/cosmos-tables.",
   "generatedAtUtc": "2026-05-21T02:38:14Z",
   "generatedFor": "Fabric IQ customer-aligned lakehouse baseline",
   "tables": [
@@ -163,126 +163,6 @@
       "dataSource": "stellaris_synthetic",
       "category": "input",
       "description": "Reporting view of POs with supplier comms, confirmed dates and qty \u2014 the \"communications\" the Triage Agent actually classifies"
-    },
-    {
-      "tableName": "mlout.pred_shortage_risk",
-      "displayOrder": 30,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Per-part shortage risk scores written by the risk classifier notebook"
-    },
-    {
-      "tableName": "mlout.pred_action_recommendation",
-      "displayOrder": 31,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Recommended Path A/B/C/D action per part with expected impact"
-    },
-    {
-      "tableName": "mlout.pred_demand_forecast",
-      "displayOrder": 32,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Forecasted weekly demand and on-hand projections per part"
-    },
-    {
-      "tableName": "mlout.pred_shortage_insights",
-      "displayOrder": 33,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Composite scoring rollup \u2014 risk, supplier health, quality, logistics, and recommended action per part"
-    },
-    {
-      "tableName": "mlout.ml_model_registry",
-      "displayOrder": 40,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Model registry \u2014 every trained ensemble member with version id, algorithm, hyperparams, artifact path, and status (active/shadow/retired)"
-    },
-    {
-      "tableName": "mlout.ml_training_metrics",
-      "displayOrder": 41,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Per-model training metrics (accuracy, f1, mae, r\u00b2) with observed vs target values per train/test split"
-    },
-    {
-      "tableName": "mlout.ml_feature_importance",
-      "displayOrder": 42,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Feature importance scores per (model_version_id, model_id, feature) used by the Feature Engineering admin page"
-    },
-    {
-      "tableName": "mlout.ml_coefficient_matrix",
-      "displayOrder": 43,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Long-form coefficient values per (feature, target_class) for interpretable model inspection"
-    },
-    {
-      "tableName": "mlout.ml_selected_features",
-      "displayOrder": 44,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Which configured features were actually retained for each model_version_id, with retention reason"
-    },
-    {
-      "tableName": "mlout.ml_performance",
-      "displayOrder": 45,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Rolling production performance per model_version_id and evaluation_date from feedback-loop comparison"
-    },
-    {
-      "tableName": "mlout.ml_efficiency",
-      "displayOrder": 46,
-      "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "Fabric IQ ML Pipeline",
-      "category": "output",
-      "description": "Inference latency (p50/p95) and throughput per model_version_id and evaluation_date"
-    },
-    {
-      "tableName": "mlcfg.ml_config_model_selection",
-      "displayOrder": 50,
-      "domain": "Fabric IQ ML Config",
-      "dataSource": "Customer-editable",
-      "category": "config",
-      "description": "Customer-editable model selection \u2014 algorithm, hyperparams, ensemble weight per (task, model_id). Drives ml_pipeline at runtime."
-    },
-    {
-      "tableName": "mlcfg.ml_config_feature_engineering",
-      "displayOrder": 51,
-      "domain": "Fabric IQ ML Config",
-      "dataSource": "Customer-editable",
-      "category": "config",
-      "description": "Customer-editable feature inclusion list per (task, feature_name) \u2014 toggle features without code changes."
-    },
-    {
-      "tableName": "mlcfg.ml_config_action_paths",
-      "displayOrder": 52,
-      "domain": "Fabric IQ ML Config",
-      "dataSource": "Customer-editable",
-      "category": "config",
-      "description": "Customer-editable severity-to-action-path mapping with expected USD impact."
-    },
-    {
-      "tableName": "audit.login_audit_log",
-      "displayOrder": 60,
-      "domain": "Fabric IQ Operations",
-      "dataSource": "API runtime (api/audit_store.py)",
-      "category": "system",
-      "description": "Append-only sign-in audit log \u2014 one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations \u2192 Login Audit dashboard (App Owner only). Provisioned by scripts/ensure_audit_table.py."
     }
   ]
 }

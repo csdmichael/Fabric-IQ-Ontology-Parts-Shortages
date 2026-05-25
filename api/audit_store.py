@@ -1,22 +1,19 @@
-"""Login audit log storage.
+"""Login audit log storage (Cosmos DB primary).
 
 Captures every step of the sign-in flow (entering email, requesting/verifying
 an OTP, signing in with Entra ID) with a success/failure outcome. Used by the
 Admin Operations > Login Audit page and the Site Visits dashboard.
 
-Storage strategy
-----------------
-* Primary store: append-only JSON ring buffer at
-  ``api/data/login-audit-log.json``. Bounded to ``_MAX_LOCAL_ENTRIES`` so the
-  file never grows without limit. Acceptable for a single-instance App Service
-  deployment (already used by the OTP store).
-* Mirror to OneLake Delta table ``audit.login_audit_log`` when the env vars
-  ``FABRIC_AUDIT_ONELAKE_ENABLED=1`` plus ``FABRIC_AUDIT_WORKSPACE_ID`` and
-  ``FABRIC_AUDIT_LAKEHOUSE_ID`` are set. Writes are best-effort: failures are
-  logged and never break the auth path. Run ``scripts/ensure_audit_table.py``
-  once per workspace to pre-create the Delta table so it appears in the
-  Data Sources → OneLake Tables page ("System" filter) even before the
-  first sign-in event.
+Storage model
+-------------
+* **Primary:** Azure Cosmos DB container ``audit`` (partition key ``/email``).
+  Each sign-in event is one document. Cosmos is provisioned by
+  ``scripts/deploy/01_provision_infra.ps1``.
+* **Fallback when Cosmos is unavailable:** events are kept in a process-local
+  in-memory ring buffer so the API stays bootable in dev mode. Buffered events
+  are *not* persisted across restarts -- they only exist so the auth path
+  never blocks on a storage outage. ``list_events`` and ``summarize_events``
+  read from Cosmos when configured, otherwise from the in-memory buffer.
 
 Public surface
 --------------
@@ -27,30 +24,23 @@ entry. ``list_events`` / ``summarize_events`` power the admin endpoints.
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 import threading
 import uuid
+from collections import deque
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any, Iterable
 
 from fastapi import Request
+
+import cosmos_tables
 
 logger = logging.getLogger("fabriciq.audit")
 logger.setLevel(logging.INFO)
 
 
-_MAX_LOCAL_ENTRIES = 5000
-_STORE_LOCK = threading.Lock()
-_ONELAKE_BUFFER_LOCK = threading.Lock()
-_ONELAKE_BUFFER: list[dict[str, Any]] = []
-_ONELAKE_FLUSH_THRESHOLD = 25
-
-
-# Canonical event identifiers — keep stable; UI filters / dashboards key off these.
+# Canonical event identifiers -- keep stable; UI filters / dashboards key off these.
 EVENT_EMAIL_ENTERED = "email_entered"
 EVENT_OTP_REQUESTED = "otp_requested"
 EVENT_OTP_VERIFIED = "otp_verified"
@@ -67,19 +57,14 @@ ALL_EVENT_TYPES: tuple[str, ...] = (
     EVENT_SIGNIN_FAILED,
 )
 
+# Logical table name inside the ``audit`` container. Surfaced in the
+# Admin Operations > Cosmos DB Tables browser.
+TABLE_NAME = "login_audit_log"
 
-def _resolve_repo_root() -> Path:
-    here = Path(__file__).resolve()
-    env_root = os.getenv("FABRICIQ_DATA_ROOT", "").strip()
-    if env_root:
-        return Path(env_root).resolve()
-    if here.parent.name == "api":
-        return here.parents[1]
-    return here.parent
-
-
-def _store_path() -> Path:
-    return _resolve_repo_root() / "api" / "data" / "login-audit-log.json"
+# In-memory fallback ring buffer (only used when Cosmos is unreachable).
+_MEMORY_BUFFER_MAX = 1000
+_MEMORY_BUFFER: deque[dict[str, Any]] = deque(maxlen=_MEMORY_BUFFER_MAX)
+_MEMORY_LOCK = threading.Lock()
 
 
 def _utc_now_iso() -> str:
@@ -101,6 +86,11 @@ class AuditEvent:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+# ---------------------------------------------------------------------------
+# Request metadata helpers
+# ---------------------------------------------------------------------------
 
 
 def _client_ip(request: Request | None) -> str:
@@ -127,25 +117,47 @@ def _session_hint(email: str, request: Request | None) -> str:
     return f"{(email or '').lower()}|{day}|{ip}"
 
 
-def _read_local() -> list[dict[str, Any]]:
-    path = _store_path()
-    if not path.exists():
-        return []
+# ---------------------------------------------------------------------------
+# Persistence
+# ---------------------------------------------------------------------------
+
+
+def _cosmos_doc(event: dict[str, Any]) -> dict[str, Any]:
+    """Render an event into a Cosmos-friendly document.
+
+    Adds ``id`` (uuid) and ``table`` discriminator so the document is
+    addressable from the generic ``cosmos_tables`` helpers. The partition key
+    is ``/email``; an empty email maps to the literal "anonymous" partition so
+    pre-auth events still land somewhere queryable.
+    """
+    doc = dict(event)
+    doc["id"] = event.get("eventId") or uuid.uuid4().hex
+    doc["table"] = TABLE_NAME
+    # Cosmos PK can't be an empty string -- map missing emails to "anonymous".
+    if not doc.get("email"):
+        doc["email"] = "anonymous"
+    return doc
+
+
+def _write_event(event: dict[str, Any]) -> None:
+    container = cosmos_tables.get_container(cosmos_tables.CONTAINER_AUDIT)
+    if container is None:
+        with _MEMORY_LOCK:
+            _MEMORY_BUFFER.append(event)
+        return
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return [e for e in data if isinstance(e, dict)]
-    except (OSError, json.JSONDecodeError) as exc:
-        logger.warning("Failed to read login audit log %s: %s", path, exc)
-    return []
-
-
-def _write_local(entries: list[dict[str, Any]]) -> None:
-    path = _store_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(entries[-_MAX_LOCAL_ENTRIES:], indent=2), encoding="utf-8")
-    tmp.replace(path)
+        container.upsert_item(body=_cosmos_doc(event))
+    except Exception as exc:  # pragma: no cover - audit must never break auth
+        logger.warning(
+            "Cosmos audit write failed (event=%s email=%s): %s",
+            event.get("eventType"),
+            event.get("email"),
+            exc,
+        )
+        # Spill to memory buffer so /admin/login-audit can still surface it
+        # in the current process.
+        with _MEMORY_LOCK:
+            _MEMORY_BUFFER.append(event)
 
 
 def record_login_event(
@@ -171,16 +183,10 @@ def record_login_event(
             userAgent=_user_agent(request),
             sessionHint=_session_hint(email, request),
         )
-        with _STORE_LOCK:
-            entries = _read_local()
-            entries.append(event.to_dict())
-            _write_local(entries)
-        # Best-effort mirror to OneLake (buffered).
-        _enqueue_for_onelake(event.to_dict())
+        _write_event(event.to_dict())
         return event
     except Exception as exc:  # pragma: no cover - audit must never break auth
         logger.warning("Failed to record audit event %s for %s: %s", event_type, email, exc)
-        # Fallback empty event so callers can chain freely.
         return AuditEvent(
             eventId="",
             eventType=event_type,
@@ -196,8 +202,32 @@ def record_login_event(
 
 
 # ---------------------------------------------------------------------------
-# Listing / summarisation for the admin UI
+# Reads (Cosmos with in-memory fallback)
 # ---------------------------------------------------------------------------
+
+
+def _strip_cosmos_meta(item: dict[str, Any]) -> dict[str, Any]:
+    """Drop Cosmos system fields and the discriminator before returning."""
+    return {k: v for k, v in item.items() if not k.startswith("_") and k not in {"table", "id"}}
+
+
+def _read_all_events(*, max_rows: int = 5000) -> list[dict[str, Any]]:
+    container = cosmos_tables.get_container(cosmos_tables.CONTAINER_AUDIT)
+    if container is None:
+        with _MEMORY_LOCK:
+            return list(_MEMORY_BUFFER)
+    try:
+        items = list(
+            container.query_items(
+                query=f"SELECT TOP {int(max_rows)} * FROM c ORDER BY c.occurredAtUtc DESC",
+                enable_cross_partition_query=True,
+            )
+        )
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Cosmos audit read failed: %s", exc)
+        with _MEMORY_LOCK:
+            return list(_MEMORY_BUFFER)
+    return [_strip_cosmos_meta(item) for item in items]
 
 
 def list_events(
@@ -210,7 +240,7 @@ def list_events(
     since_iso: str | None = None,
 ) -> dict[str, Any]:
     """Return a paginated, filtered slice of audit events (newest first)."""
-    entries = sorted(_read_local(), key=lambda e: e.get("occurredAtUtc", ""), reverse=True)
+    entries = sorted(_read_all_events(), key=lambda e: e.get("occurredAtUtc", ""), reverse=True)
 
     needle = (email_contains or "").strip().lower()
     since_dt: datetime | None = None
@@ -253,7 +283,7 @@ def list_events(
 
 def summarize_events(*, days: int = 14) -> dict[str, Any]:
     """Aggregate the last ``days`` days of events for the dashboard."""
-    entries = _read_local()
+    entries = _read_all_events()
     horizon = datetime.now(UTC) - timedelta(days=max(1, min(90, int(days or 14))))
 
     def _parse_ts(value: str) -> datetime | None:
@@ -319,86 +349,27 @@ def summarize_events(*, days: int = 14) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Best-effort OneLake mirror (Delta table audit.login_audit_log)
+# Compatibility shims for callers that referenced legacy OneLake mirror APIs
 # ---------------------------------------------------------------------------
 
 
-def _onelake_enabled() -> bool:
-    return os.getenv("FABRIC_AUDIT_ONELAKE_ENABLED", "0").strip() == "1"
-
-
-def _enqueue_for_onelake(entry: dict[str, Any]) -> None:
-    if not _onelake_enabled():
-        return
-    with _ONELAKE_BUFFER_LOCK:
-        _ONELAKE_BUFFER.append(entry)
-        size = len(_ONELAKE_BUFFER)
-    if size >= _ONELAKE_FLUSH_THRESHOLD:
-        # Flush on a background thread so the auth path never blocks on a
-        # remote storage call.
-        threading.Thread(target=flush_onelake_buffer, name="audit-onelake-flush", daemon=True).start()
-
-
 def flush_onelake_buffer() -> dict[str, Any]:
-    """Append the in-memory audit buffer to the OneLake Delta table.
+    """No-op: the OneLake mirror was removed when audit moved to Cosmos.
 
-    Returns a small status dict ``{flushed: int, error: str|None}``. Safe to
-    call from any thread; never raises.
+    Returned for compatibility with the existing ``/admin/audit/flush``
+    endpoint -- it now simply reports the Cosmos backend status.
     """
-    if not _onelake_enabled():
-        return {"flushed": 0, "error": "disabled"}
-    with _ONELAKE_BUFFER_LOCK:
-        if not _ONELAKE_BUFFER:
-            return {"flushed": 0, "error": None}
-        pending = list(_ONELAKE_BUFFER)
-        _ONELAKE_BUFFER.clear()
-
-    workspace_id = os.getenv("FABRIC_AUDIT_WORKSPACE_ID", "").strip()
-    lakehouse_id = os.getenv("FABRIC_AUDIT_LAKEHOUSE_ID", "").strip()
-    # Physical table is namespaced ``audit.login_audit_log`` (matches the
-    # mlcfg.* / mlout.* convention used elsewhere in the lakehouse). The
-    # OneLake Tables admin page surfaces it under the new "System" category.
-    table_name = os.getenv("FABRIC_AUDIT_TABLE_NAME", "audit.login_audit_log").strip()
-    if not workspace_id or not lakehouse_id:
-        logger.warning(
-            "OneLake audit mirror enabled but FABRIC_AUDIT_WORKSPACE_ID / "
-            "FABRIC_AUDIT_LAKEHOUSE_ID not set. Dropping %d buffered events.",
-            len(pending),
-        )
-        return {"flushed": 0, "error": "missing workspace/lakehouse id"}
-
-    try:
-        from azure.identity import DefaultAzureCredential
-        from deltalake import write_deltalake
-        import pyarrow as pa
-    except ImportError as exc:
-        logger.warning(
-            "deltalake/pyarrow not installed; cannot mirror %d audit events. %s",
-            len(pending),
-            exc,
-        )
-        return {"flushed": 0, "error": "deltalake not installed"}
-
-    try:
-        cred = DefaultAzureCredential()
-        token = cred.get_token("https://storage.azure.com/.default").token
-        uri = (
-            f"abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/"
-            f"{lakehouse_id}/Tables/{table_name}"
-        )
-        storage_options = {
-            "bearer_token": token,
-            "use_fabric_endpoint": "true",
-        }
-        arrow_table = pa.Table.from_pylist(pending)
-        write_deltalake(uri, arrow_table, mode="append", storage_options=storage_options)
-        logger.info("Flushed %d audit events to OneLake table %s.", len(pending), table_name)
-        return {"flushed": len(pending), "error": None}
-    except Exception as exc:  # pragma: no cover - remote failure mode
-        logger.warning("OneLake audit flush failed (%d events dropped): %s", len(pending), exc)
-        return {"flushed": 0, "error": str(exc)}
+    available = cosmos_tables.cosmos_available()
+    with _MEMORY_LOCK:
+        buffered = len(_MEMORY_BUFFER)
+    return {
+        "flushed": 0,
+        "backend": "cosmos" if available else "memory",
+        "memoryBufferDepth": buffered,
+        "error": None if available else cosmos_tables.last_error(),
+    }
 
 
 def iter_local_events() -> Iterable[dict[str, Any]]:
-    """Generator over local audit entries — used by tests / debug tooling."""
-    yield from _read_local()
+    """Generator over events currently visible in this process. Used by tests."""
+    yield from _read_all_events()

@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 
 export type UserRole = 'app_owner' | 'admin' | 'business_user' | 'it_user';
 
-export type SiteSection = 'business' | 'docs' | 'admin' | 'users_admin';
+export type SiteSection = 'business' | 'docs' | 'admin' | 'users_admin' | 'cosmos_admin';
 
 export interface DirectoryUser {
   readonly id: string;
@@ -142,7 +142,8 @@ const SECTION_LABELS: Record<SiteSection, string> = {
   business: 'Business & Operations',
   docs: 'System Design & Documentation',
   admin: 'IT / Admin Operations',
-  users_admin: 'Users Maintenance'
+  users_admin: 'Users Maintenance',
+  cosmos_admin: 'Cosmos DB Tables'
 };
 
 @Injectable({ providedIn: 'root' })

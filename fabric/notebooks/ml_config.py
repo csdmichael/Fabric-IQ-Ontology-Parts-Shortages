@@ -1,24 +1,28 @@
 """Customer-editable ML configuration + ensembling layer.
 
 All model selection, feature engineering inclusion, and action-path mapping
-is driven by rows in three OneLake tables:
+is driven by rows in four Cosmos DB ``mlconfig`` tables (single container,
+partition key ``/table``):
 
-  * mlcfg.ml_config_model_selection       (algorithm + hyperparams + ensemble_weight)
-  * mlcfg.ml_config_feature_engineering   (per-task feature inclusion + fill defaults)
-  * mlcfg.ml_config_action_paths          (severity -> path + expected USD impact)
+  * ``ml_config_model_selection``        (algorithm + hyperparams + ensemble_weight)
+  * ``ml_config_feature_engineering``    (per-task feature inclusion + fill defaults)
+  * ``ml_config_action_paths``           (severity -> path + expected USD impact)
+  * ``ml_config_training_params``        (per-task test_size, cv_folds, leak_features)
 
 This module provides:
 
-  * ``load_ml_config(client, config_version)``  -> ``MLConfig`` snapshot
+  * ``load_ml_config(client, config_version)``  -> ``MLConfig`` snapshot (reads Cosmos)
   * ``ALGORITHM_REGISTRY``                       -> whitelisted estimator factories
   * ``Ensemble``                                 -> blended classifier / regressor
   * ``write_artifacts_to_onelake_files(...)``    -> upload joblibs to OneLake Files
-  * ``record_model_registry(...)``               -> append rows to mlout.ml_model_registry
-  * ``record_training_outputs(...)``             -> append feature_importance,
+                                                    (binary blobs stay in OneLake)
+  * ``record_model_registry(...)``               -> upsert rows to Cosmos
+                                                    mloutput.ml_model_registry
+  * ``record_training_outputs(...)``             -> upsert feature_importance,
                                                     coefficient_matrix, selected_features,
-                                                    training_metrics rows
+                                                    training_metrics rows (all Cosmos)
 
-Everything in this module is import-safe (no top-level OneLake calls).
+Everything in this module is import-safe (no top-level Cosmos / OneLake calls).
 """
 
 from __future__ import annotations
@@ -188,42 +192,48 @@ def _query_safe(client, sql: str) -> list[dict[str, Any]]:
         raise
 
 
-def load_ml_config(client, config_version: str = "v1") -> MLConfig:
-    """Load the customer's active configuration snapshot from OneLake.
-
-    Raises if any of the three mlcfg tables are unreachable — the pipeline
-    refuses to run on stale hardcoded defaults.
+def _load_cosmos_config_rows(table: str, config_version: str) -> list[dict[str, Any]]:
+    """Read every row for the given ``config_version`` from a ``mlconfig``
+    Cosmos table. Returns an empty list when Cosmos is unreachable so the
+    caller can surface a clear "config tables empty" error.
     """
-    cv = config_version.replace("'", "''")
-
-    models_raw = _query_safe(
-        client,
-        f"SELECT task, model_id, algorithm, hyperparams_json, ensemble_weight, is_active "
-        f"FROM dbo.ml_config_model_selection WHERE config_version = '{cv}'",
-    )
-    features_raw = _query_safe(
-        client,
-        f"SELECT task, feature_name, include_in_model, fill_default, is_active "
-        f"FROM dbo.ml_config_feature_engineering WHERE config_version = '{cv}'",
-    )
-    paths_raw = _query_safe(
-        client,
-        f"SELECT severity, path_code, path_label, expected_impact_usd, is_active "
-        f"FROM dbo.ml_config_action_paths WHERE config_version = '{cv}'",
-    )
-
-    # Backwards-compat: ml_config_training_params is OPTIONAL. Older
-    # deployments may not have seeded it yet — train_task() will fall
-    # back to TrainingParamSpec dataclass defaults if the list is empty.
     try:
-        params_raw = _query_safe(
-            client,
-            f"SELECT task, target_column, test_size, random_state, stratify, "
-            f"cv_folds, cv_metric, leak_features_csv, is_active "
-            f"FROM dbo.ml_config_training_params WHERE config_version = '{cv}'",
-        )
+        from cosmos_writes import CONTAINER_MLCONFIG, read_table  # local import
+        rows = read_table(CONTAINER_MLCONFIG, table)
     except Exception:
-        params_raw = []
+        return []
+    cv = str(config_version).strip()
+    filtered: list[dict[str, Any]] = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        row_cv = str(r.get("config_version") or "").strip()
+        # Treat blank config_version as "applies to every version" so older
+        # seeds that omitted the field still match.
+        if not row_cv or row_cv == cv:
+            filtered.append(r)
+    return filtered
+
+
+def load_ml_config(client, config_version: str = "v1") -> MLConfig:
+    """Load the customer's active configuration snapshot from Cosmos DB.
+
+    The ``client`` argument is retained for backwards compatibility with the
+    OneLake-era signature but is no longer used — all four ``ml_config_*``
+    tables now live in the ``mlconfig`` Cosmos container.
+
+    Raises if any of the three mandatory mlcfg tables (model_selection,
+    feature_engineering, action_paths) are empty for the requested
+    ``config_version`` — the pipeline refuses to run on stale defaults.
+    """
+    _ = client  # retained for backwards compatibility; reads are Cosmos-only
+
+    models_raw = _load_cosmos_config_rows("ml_config_model_selection", config_version)
+    features_raw = _load_cosmos_config_rows("ml_config_feature_engineering", config_version)
+    paths_raw = _load_cosmos_config_rows("ml_config_action_paths", config_version)
+    # Training params remain optional — older deployments may not have seeded
+    # them and train_task() falls back to TrainingParamSpec defaults.
+    params_raw = _load_cosmos_config_rows("ml_config_training_params", config_version)
 
     def _b(v: Any) -> bool:
         if isinstance(v, bool):
@@ -236,12 +246,29 @@ def load_ml_config(client, config_version: str = "v1") -> MLConfig:
         except (TypeError, ValueError):
             return default
 
+    def _hyperparams(r: dict[str, Any]) -> dict[str, Any]:
+        # Cosmos stores hyperparams as a real JSON object when seeded by
+        # the new ml_config_store path, but legacy seeds may still keep
+        # the OneLake ``hyperparams_json`` string. Support both.
+        hp = r.get("hyperparams")
+        if isinstance(hp, dict):
+            return hp
+        raw = r.get("hyperparams_json")
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, str) and raw.strip():
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                return {}
+        return {}
+
     models = [
         ModelSpec(
             task=str(r["task"]),
             model_id=str(r["model_id"]),
             algorithm=str(r["algorithm"]),
-            hyperparams=json.loads(r.get("hyperparams_json") or "{}"),
+            hyperparams=_hyperparams(r),
             ensemble_weight=_f(r.get("ensemble_weight"), 1.0),
             is_active=_b(r.get("is_active")),
         )
@@ -459,9 +486,10 @@ def _table_uri(workspace_id: str, lakehouse_ref: str, table: str) -> str:
 
 def refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
     """Force the lakehouse SQL analytics endpoint to discover newly-written
-    Delta tables. Fabric otherwise can take many minutes (or never) to
-    auto-sync new ``Tables/<name>/`` folders, which would break the API
-    layer's reads of the freshly-written mlout.* tables.
+    Delta tables. Since the move to Cosmos this is only useful for INPUT
+    table refreshes (customer CSV ingests). It is kept here so the pipeline
+    still has a single hook for keeping the SQL endpoint in sync with the
+    twenty INPUT tables in OneLake.
     """
     import json as _json
     import urllib.request
@@ -515,31 +543,24 @@ def refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
 
 def _append_or_overwrite(workspace_id: str, lakehouse_ref: str, table: str,
                          df: pd.DataFrame, mode: str = "append") -> str:
-    from deltalake import write_deltalake
-    import pyarrow as pa
-    if df.empty:
-        return f"{table}: skipped (empty)"
-    for col in df.select_dtypes(include="object").columns:
-        df[col] = df[col].astype(str).replace({"None": None})
-    uri = _table_uri(workspace_id, lakehouse_ref, table)
-    arrow_table = pa.Table.from_pandas(df, preserve_index=False)
-    # Delta Lake rejects pa.null() column types (happens when a column is
-    # all-None, e.g. nullable text columns in ml_model_registry /
-    # ml_training_metrics). Recast any null-type column to nullable string
-    # so write_deltalake can serialize it.
-    new_fields = [
-        pa.field(f.name, pa.string(), nullable=True) if pa.types.is_null(f.type) else f
-        for f in arrow_table.schema
-    ]
-    arrow_table = arrow_table.cast(pa.schema(new_fields))
-    # Use schema_mode="merge" on append so column adds are tolerated.
-    kwargs: dict[str, Any] = {"mode": mode, "storage_options": _onelake_storage_options()}
-    if mode == "overwrite":
-        kwargs["schema_mode"] = "overwrite"
-    else:
-        kwargs["schema_mode"] = "merge"
-    write_deltalake(uri, arrow_table, **kwargs)
-    return f"{table}: {mode} {len(df)} rows -> {uri}"
+    """Cosmos-backed shim that preserves the old (workspace, lakehouse, table)
+    signature so callers don't need touching. ``workspace_id`` and
+    ``lakehouse_ref`` are accepted but ignored — all ML output tables now
+    live in the ``mloutput`` Cosmos container.
+
+    ``mode="overwrite"`` becomes a partition replace; ``mode="append"`` is a
+    plain upsert (each row gets a deterministic id so repeated calls with
+    the same dimensions are idempotent).
+    """
+    _ = (workspace_id, lakehouse_ref)
+    from cosmos_writes import CONTAINER_MLOUTPUT, upsert_table  # local import
+
+    return upsert_table(
+        CONTAINER_MLOUTPUT,
+        table,
+        df,
+        replace=(mode == "overwrite"),
+    )
 
 
 def _resolve_lakehouse(deployment: dict[str, Any]) -> tuple[str, str]:
@@ -740,7 +761,8 @@ def record_performance(
     ensembles: dict[str, Ensemble],
     sample_sizes: dict[str, int] | None = None,
 ) -> str:
-    """Write per-task aggregate performance metrics to ``mlout.ml_performance``.
+    """Write per-task aggregate performance metrics to the Cosmos
+    ``mloutput.ml_performance`` partition.
 
     Each ensemble has one or more members, each with its own ``metrics`` dict
     (accuracy / f1 / mae / r2 / ...). We collapse them to one row per
@@ -748,14 +770,15 @@ def record_performance(
     Predictions & Recommendations dashboard has a stable per-task signal
     independent of how many members are in the ensemble.
 
-    Schema (see fabric/sql/create_ml_output_tables.sql):
-      model_version_id STRING NOT NULL
-      task             STRING NOT NULL
-      evaluation_date  DATE   NOT NULL
-      metric_name      STRING NOT NULL
-      value            DOUBLE NOT NULL
-      sample_size      BIGINT
-      recorded_at      TIMESTAMP NOT NULL
+    Schema (one document per row, stored under partition key ``/table``
+    with value ``ml_performance`` in the Cosmos ``mloutput`` container):
+      model_version_id : str
+      task             : str
+      evaluation_date  : ISO 8601 date string
+      metric_name      : str
+      value            : float
+      sample_size      : int | null
+      recorded_at      : ISO 8601 timestamp
     """
     workspace_id, lakehouse_ref = _resolve_lakehouse(deployment)
     now = datetime.now(UTC).replace(tzinfo=None)

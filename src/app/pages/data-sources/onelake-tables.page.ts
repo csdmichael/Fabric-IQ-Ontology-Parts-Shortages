@@ -21,7 +21,6 @@ import {
 } from '@ionic/angular/standalone';
 import {
   IntegrationDataService,
-  OneLakeTableCategory,
   OneLakeTableRowsResponse,
   OneLakeTableSummary
 } from '../../services/integration-data.service';
@@ -65,39 +64,14 @@ export class OneLakeTablesPage implements OnInit {
   protected pageSize = 25;
   protected selectedUploadMode: 'replace' | 'append' = 'append';
   protected isBusy = false;
-  protected categoryFilter: OneLakeTableCategory | 'all' = 'all';
   protected jumpInput: string | number | null = '';
 
   async ngOnInit(): Promise<void> {
     await this.loadTables();
   }
 
-  protected get filteredTables(): ReadonlyArray<OneLakeTableSummary> {
-    if (this.categoryFilter === 'all') {
-      return this.tables;
-    }
-    return this.tables.filter((t) => t.tableCategory === this.categoryFilter);
-  }
-
   protected get inputCount(): number {
-    return this.tables.filter((t) => t.tableCategory === 'input').length;
-  }
-
-  protected get outputCount(): number {
-    return this.tables.filter((t) => t.tableCategory === 'output').length;
-  }
-
-  protected get configCount(): number {
-    return this.tables.filter((t) => t.tableCategory === 'config').length;
-  }
-
-  protected get systemCount(): number {
-    return this.tables.filter((t) => t.tableCategory === 'system').length;
-  }
-
-  protected setCategoryFilter(filter: OneLakeTableCategory | 'all'): void {
-    this.categoryFilter = filter;
-    this.changeDetectorRef.markForCheck();
+    return this.tables.length;
   }
 
   protected async loadTables(): Promise<void> {

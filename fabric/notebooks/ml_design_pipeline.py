@@ -6,16 +6,17 @@ half of the MLOps split:
   Design  pipeline (THIS FILE) → runs when the API's ``/mlops/redesign`` job
                                   stages a new ``config_version`` (or on
                                   manual schedule). Trains ensemble members,
-                                  uploads joblib artifacts, records a new
-                                  ``model_version_id`` in
-                                  ``mlout.ml_model_registry`` with
+                                  uploads joblib artifacts to OneLake Files,
+                                  upserts a new ``model_version_id`` into
+                                  Cosmos ``mloutput.ml_model_registry`` with
                                   ``status='active'``, and demotes the prior
                                   active version to ``status='archived'``.
 
   Prediction pipeline → runs on a frequent schedule (e.g. hourly). Loads the
                         latest ``status='active'`` ``model_version_id`` from
-                        the registry, pulls the joblib artifacts, and only
-                        writes ``pred_*`` tables. NO training, no fitting.
+                        the Cosmos registry, pulls the joblib artifacts from
+                        OneLake Files, and only writes ``pred_*`` rows to
+                        Cosmos. NO training, no fitting.
 
 Why split:
     Training is expensive (~minutes) and only needs to happen when drift
@@ -23,7 +24,7 @@ Why split:
     so business users always see fresh shortage scores.
 
 Everything heavy (``train_task``, ``build_prediction_frames``,
-``write_predictions_to_onelake``, ``_load_deployment_target``) is reused
+``write_predictions_to_cosmos``, ``_load_deployment_target``) is reused
 from ``ml_pipeline`` so the two halves stay in lockstep on feature schema.
 
 CLI:
@@ -65,17 +66,10 @@ from onelake_sql import OneLakeUnavailable, get_client, _load_deployment_target
 
 
 def _previous_active_version(client) -> str | None:
-    try:
-        rows = client.query(
-            "SELECT TOP 1 model_version_id FROM dbo.ml_model_registry "
-            "WHERE status = 'active' ORDER BY trained_at DESC",
-            ttl=0,
-        )
-        if rows:
-            return str(rows[0]["model_version_id"])
-    except Exception:
-        return None
-    return None
+    # Delegates to the Cosmos-backed lookup in ml_pipeline so the two halves
+    # stay in lockstep.
+    from ml_pipeline import _previous_active_version as _pav  # local import
+    return _pav(client)
 
 
 def run_design(config: PipelineConfig) -> dict[str, Any]:
@@ -150,7 +144,7 @@ def run_design(config: PipelineConfig) -> dict[str, Any]:
         refresh_msg = refresh_sql_endpoint_metadata(deployment)
         print(f"[design] {refresh_msg}", flush=True)
     else:
-        print("[design] --dry-run: skipping OneLake writes", flush=True)
+        print("[design] --dry-run: skipping OneLake/Cosmos writes", flush=True)
 
     elapsed = time.time() - started
     report = {

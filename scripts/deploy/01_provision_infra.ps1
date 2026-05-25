@@ -10,7 +10,8 @@
       2. 4 private DNS zones (azurewebsites, documents, services.ai, cognitiveservices) + VNet links
       3. App Service plan (Linux S1)
       4. 2 Web Apps (API Python 3.12, UI Node 20 LTS) with system-assigned managed identities
-      5. Cosmos DB account (Standard, single region, public for now) + database + 3 containers
+      5. Cosmos DB account (Standard, single region, public for now) + database + 4 containers
+             (users, audit, mlconfig, mloutput — see deployments/config/azure.config.json)
       6. 2 User-assigned managed identities (one for GitHub OIDC, one for runtime Foundry access)
       7. Writes the API system-MI principalId back to deployments/config/azure.config.json
 
@@ -27,6 +28,13 @@
 .PARAMETER WhatIf
     Print the resources that would be created without actually creating them.
 
+.PARAMETER RecreateMismatchedContainers
+    Cosmos containers cannot have their partition key changed after creation.
+    When this switch is set, any existing container whose partition key does
+    not match azure.config.json is DELETED and recreated. WARNING: this is
+    destructive — all documents in the container are lost. Default is
+    warn-only.
+
 .EXAMPLE
     pwsh -File scripts/deploy/01_provision_infra.ps1
 
@@ -36,7 +44,8 @@
 [CmdletBinding()]
 param(
     [string]$ConfigPath = 'deployments/config/azure.config.json',
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$RecreateMismatchedContainers
 )
 
 $ErrorActionPreference = 'Stop'
@@ -209,13 +218,16 @@ Set-WebAppResource -Name $cfg.apps.api.name -Runtime $cfg.apps.api.runtime
 Set-WebAppResource -Name $cfg.apps.ui.name  -Runtime $cfg.apps.ui.runtime
 
 # Apply baseline app settings the API needs even before bootstrap_entra.
+$cosmosEndpoint = "https://$($cfg.cosmos.accountName).documents.azure.com:443/"
 $apiSettings = @(
     "SCM_DO_BUILD_DURING_DEPLOYMENT=false",
     "ENABLE_ORYX_BUILD=false",
     "WEBSITES_CONTAINER_START_TIME_LIMIT=600",
     "PYTHONPATH=/home/site/wwwroot:/home/site/wwwroot/.python_packages/lib/site-packages",
     "FOUNDRY_PROJECT_ENDPOINT=$($cfg.foundry.projectEndpoint)",
-    "FOUNDRY_MODEL_DEPLOYMENT=$($cfg.foundry.modelDeployment)"
+    "FOUNDRY_MODEL_DEPLOYMENT=$($cfg.foundry.modelDeployment)",
+    "AUTH_COSMOS_ENDPOINT=$cosmosEndpoint",
+    "AUTH_COSMOS_DATABASE=$($cfg.cosmos.databaseName)"
 )
 Invoke-Az webapp config appsettings set --resource-group $rg --name $cfg.apps.api.name --settings @apiSettings
 
@@ -257,12 +269,38 @@ if (-not (Test-Exists cosmosdb sql database show --account-name $cosmosName --re
 }
 
 foreach ($container in $cfg.cosmos.containers) {
-    if (-not (Test-Exists cosmosdb sql container show --account-name $cosmosName --resource-group $rg --database-name $cosmosDb --name $container.name)) {
+    $desiredPk = $container.partitionKey
+    $existing = (Get-AzJson cosmosdb sql container show `
+        --account-name $cosmosName --resource-group $rg `
+        --database-name $cosmosDb --name $container.name 2>$null)
+    if (-not $existing) {
         Invoke-Az cosmosdb sql container create `
             --account-name $cosmosName --resource-group $rg --database-name $cosmosDb `
-            --name $container.name --partition-key-path $container.partitionKey --throughput 400
+            --name $container.name --partition-key-path $desiredPk --throughput 400
+        continue
+    }
+
+    $actualPk = $null
+    try {
+        $pkPaths = $existing.resource.partitionKey.paths
+        if ($pkPaths -and $pkPaths.Count -gt 0) { $actualPk = $pkPaths[0] }
+    } catch { $actualPk = $null }
+
+    if ($actualPk -ne $desiredPk) {
+        $msg = "Cosmos container '$($container.name)' has partitionKey '$actualPk' but config wants '$desiredPk'."
+        if ($RecreateMismatchedContainers) {
+            Write-Host "$msg -- recreating (DESTRUCTIVE; -RecreateMismatchedContainers was set)." -ForegroundColor Yellow
+            Invoke-Az cosmosdb sql container delete `
+                --account-name $cosmosName --resource-group $rg --database-name $cosmosDb `
+                --name $container.name --yes
+            Invoke-Az cosmosdb sql container create `
+                --account-name $cosmosName --resource-group $rg --database-name $cosmosDb `
+                --name $container.name --partition-key-path $desiredPk --throughput 400
+        } else {
+            Write-Host "$msg Skipping; re-run with -RecreateMismatchedContainers to drop+recreate." -ForegroundColor Yellow
+        }
     } else {
-        Write-Host "Cosmos container '$($container.name)' exists." -ForegroundColor DarkGray
+        Write-Host "Cosmos container '$($container.name)' exists (PK $actualPk)." -ForegroundColor DarkGray
     }
 }
 

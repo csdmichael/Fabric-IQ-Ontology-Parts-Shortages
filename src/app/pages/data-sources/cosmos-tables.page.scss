@@ -1,0 +1,155 @@
+:host {
+  display: block;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.25rem 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0a3a6b;
+}
+
+.group-count {
+  background: rgba(0, 120, 212, 0.08);
+  color: #0a3a6b;
+  border-radius: 12px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.group-description {
+  margin: 0 0 0.85rem 0;
+  font-size: 0.88rem;
+  opacity: 0.78;
+}
+
+.cat-badge-row {
+  margin-bottom: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cosmos-badge {
+  display: inline-block;
+  border-radius: 12px;
+  padding: 0.18rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.cosmos-badge-users {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
+.cosmos-badge-audit {
+  background: #fff3e0;
+  color: #bf360c;
+}
+
+.cosmos-badge-mlconfig {
+  background: #f3e5f5;
+  color: #4a148c;
+}
+
+.cosmos-badge-mloutput {
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.cosmos-badge-pk {
+  background: rgba(0, 0, 0, 0.06);
+  color: #455a64;
+}
+
+.selected-table-description {
+  margin: 0.5rem 0 0.25rem 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.selected-table-source {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.table-card {
+  cursor: pointer;
+  height: 100%;
+}
+
+.meta {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0.5rem;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: #f4f7fb;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.pager ion-button {
+  --padding-start: 0.6rem;
+  --padding-end: 0.6rem;
+  min-width: 2.25rem;
+  margin: 0;
+}
+
+.pager-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 0.25rem;
+  color: var(--ion-color-medium, #6c757d);
+  font-weight: 600;
+  user-select: none;
+}
+
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.5rem;
+}
+
+.pager-jump-input {
+  width: 5rem;
+}

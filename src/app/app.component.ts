@@ -231,7 +231,8 @@ export class AppComponent {
         { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
         { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' },
         { label: 'Users', path: '/admin/users', icon: 'people-outline' },
-        { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' }
+        { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' },
+        { label: 'Cosmos DB Tables', path: '/admin/cosmos-tables', icon: 'cube-outline' }
       ]
     },
     {
@@ -284,7 +285,8 @@ export class AppComponent {
     '/docs/home': 'docs',
     '/admin/data-ingestion': 'admin',
     '/admin/users': 'users_admin',
-    '/admin/login-audit': 'users_admin'
+    '/admin/login-audit': 'users_admin',
+    '/admin/cosmos-tables': 'cosmos_admin'
   };
 
   protected get portalTitle(): string {

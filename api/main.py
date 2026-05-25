@@ -26,6 +26,7 @@ import ml_config_store
 import mlops_runner
 import mlops_store
 import onelake_queries
+import cosmos_tables
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -977,6 +978,29 @@ class OneLakeTableRowsResponse(BaseModel):
     rows: list[dict[str, str]]
 
 
+class CosmosTableSummary(BaseModel):
+    tableName: str
+    container: str
+    partitionKey: str
+    description: str
+    rowCount: int
+    columns: list[str]
+    category: str
+    dataSource: str
+    updatedAtUtc: str
+
+
+class CosmosTableRowsResponse(BaseModel):
+    tableName: str
+    container: str
+    page: int
+    pageSize: int
+    totalRows: int
+    totalPages: int
+    columns: list[str]
+    rows: list[dict[str, str]]
+
+
 class OntologyTripleRow(BaseModel):
     tripleId: str
     subject: str
@@ -1309,7 +1333,12 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
 def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[OneLakeTableSummary]:
-    """List every table that lives in the Fabric Lakehouse SQL endpoint.
+    """List every INPUT table that lives in the Fabric Lakehouse SQL endpoint.
+
+    Only ``input``-category tables are returned here. ML output, ML config,
+    audit and users tables now live in Cosmos DB (see ``/cosmos/tables``)
+    and are intentionally excluded — the lakehouse is the single source of
+    truth for raw operational data only.
 
     The lakehouse is queried directly; there is no local CSV fallback. The
     UI-facing logical name (`ecc.zspm_shortages`, `mdm.supplier`, ...) is
@@ -1331,6 +1360,8 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
         if not physical_name:
             continue
         logical_name = str(entry.get("logicalName", physical_name)).strip().lower()
+        if _table_category(logical_name) != "input":
+            continue
         seen.add(logical_name)
         summaries.append(
             OneLakeTableSummary(
@@ -1340,19 +1371,20 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
                 rowCount=int(entry.get("rowCount", 0) or 0),
                 columns=list(entry.get("columns", []) or []),
                 updatedAtUtc=updated_at,
-                tableCategory=_table_category(logical_name),
+                tableCategory="input",
                 sourceDomain=_table_source_domain(logical_name),
                 dataSource=_table_data_source(logical_name),
             )
         )
 
-    # Surface every known logical table even when its underlying Delta table
-    # hasn't been materialised yet, so admins always see the full catalogue.
-    # Two sources of placeholders, merged in priority order:
+    # Surface every known logical INPUT table even when its underlying Delta
+    # table hasn't been materialised yet, so admins always see the full
+    # source-system catalogue. Two sources of placeholders, merged in
+    # priority order:
     #   1. The canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
-    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py — guarantees
-    #      mlout.* / mlcfg.* / audit.* tables still appear when the catalog
-    #      file is missing or unreadable on the deployed App Service.
+    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py — which is
+    #      now slim and contains INPUT tables only after the May 2026 Cosmos
+    #      migration.
     placeholder_names: set[str] = set()
     placeholder_names.update(name.strip().lower() for name in catalog.keys() if name)
     placeholder_names.update(
@@ -1364,6 +1396,8 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
     for normalized in sorted(placeholder_names):
         if normalized in seen:
             continue
+        if _table_category(normalized) != "input":
+            continue
         summaries.append(
             OneLakeTableSummary(
                 tableName=normalized,
@@ -1372,7 +1406,7 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
                 rowCount=0,
                 columns=[],
                 updatedAtUtc=updated_at,
-                tableCategory=_table_category(normalized),
+                tableCategory="input",
                 sourceDomain=_table_source_domain(normalized),
                 dataSource=_table_data_source(normalized),
             )
@@ -1456,6 +1490,195 @@ async def import_onelake_table_csv(
             "OneLake remains the single source of truth."
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# Cosmos DB Tables (Admin Operations > Cosmos DB Tables)
+# ---------------------------------------------------------------------------
+#
+# As of May 2026 the ML output tables, ML config tables, the login audit
+# log and the users directory all live in Cosmos DB (database ``fabriciq``,
+# containers ``mloutput`` / ``mlconfig`` / ``audit`` / ``users``). The
+# endpoints below mirror the OneLake table endpoints but read from Cosmos
+# via ``api/cosmos_tables.py``. Access is restricted to app_owner / admin
+# (same gate as the rest of the Admin Operations area).
+
+_COSMOS_TABLE_REGISTRY: list[dict[str, str]] = [
+    {"table": t, "container": cosmos_tables.CONTAINER_USERS, "category": "system"}
+    for t in cosmos_tables.USERS_TABLES
+] + [
+    {"table": t, "container": cosmos_tables.CONTAINER_AUDIT, "category": "system"}
+    for t in cosmos_tables.AUDIT_TABLES
+] + [
+    {"table": t, "container": cosmos_tables.CONTAINER_MLCONFIG, "category": "config"}
+    for t in cosmos_tables.MLCONFIG_TABLES
+] + [
+    {"table": t, "container": cosmos_tables.CONTAINER_MLOUTPUT, "category": "output"}
+    for t in cosmos_tables.MLOUTPUT_TABLES
+]
+
+
+def _cosmos_table_entry(name: str) -> dict[str, str] | None:
+    normalized = name.strip().lower()
+    for entry in _COSMOS_TABLE_REGISTRY:
+        if entry["table"] == normalized:
+            return entry
+    return None
+
+
+def _cosmos_data_source_for(container: str) -> str:
+    if container == cosmos_tables.CONTAINER_MLOUTPUT:
+        return "Fabric IQ ML Pipeline"
+    if container == cosmos_tables.CONTAINER_MLCONFIG:
+        return "Fabric IQ ML Config (Admin)"
+    if container == cosmos_tables.CONTAINER_AUDIT:
+        return "Fabric IQ Operations"
+    if container == cosmos_tables.CONTAINER_USERS:
+        return "Fabric IQ Operations"
+    return "Cosmos DB"
+
+
+@app.get("/cosmos/tables", response_model=list[CosmosTableSummary])
+def list_cosmos_tables(_admin: AuthUser = Depends(require_admin)) -> list[CosmosTableSummary]:
+    """Catalog of every logical table that lives in Cosmos DB.
+
+    Returns one entry per logical table grouped by container. Row counts
+    come from a single read against the container; missing/unreachable
+    containers degrade to ``rowCount=0`` with empty ``columns`` so the
+    admin page still renders the catalog skeleton.
+    """
+    updated_at = _utc_now_iso()
+    summaries: list[CosmosTableSummary] = []
+    for entry in _COSMOS_TABLE_REGISTRY:
+        table = entry["table"]
+        container = entry["container"]
+        rows: list[dict[str, Any]] = []
+        try:
+            rows = cosmos_tables.list_table_rows(container, table, limit=200)
+        except Exception:  # pragma: no cover - defensive (Cosmos offline, RBAC, etc.)
+            rows = []
+
+        columns: list[str] = []
+        seen_cols: set[str] = set()
+        for row in rows[:25]:
+            for col in row.keys():
+                if col not in seen_cols and not col.startswith("_"):
+                    seen_cols.add(col)
+                    columns.append(col)
+
+        summaries.append(
+            CosmosTableSummary(
+                tableName=table,
+                container=container,
+                partitionKey=cosmos_tables.CONTAINER_PARTITION_KEYS.get(container, ""),
+                description=_table_description(table),
+                rowCount=len(rows),
+                columns=columns,
+                category=entry["category"],
+                dataSource=_cosmos_data_source_for(container),
+                updatedAtUtc=updated_at,
+            )
+        )
+    return summaries
+
+
+@app.get("/cosmos/tables/{table_name}/rows", response_model=CosmosTableRowsResponse)
+def get_cosmos_table_rows(
+    table_name: str,
+    page: int = 1,
+    pageSize: int = 25,
+    _admin: AuthUser = Depends(require_admin),
+) -> CosmosTableRowsResponse:
+    entry = _cosmos_table_entry(table_name)
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown Cosmos table '{table_name}'.",
+        )
+
+    safe_page = max(1, int(page))
+    safe_page_size = min(500, max(1, int(pageSize)))
+    try:
+        rows = cosmos_tables.list_table_rows(entry["container"], entry["table"], limit=2000)
+    except Exception as exc:  # pragma: no cover - defensive
+        raise HTTPException(
+            status_code=503,
+            detail=f"Cosmos DB unavailable: {exc}",
+        ) from exc
+
+    total = len(rows)
+    total_pages = max(1, (total + safe_page_size - 1) // safe_page_size)
+    start = (safe_page - 1) * safe_page_size
+    page_rows = rows[start : start + safe_page_size]
+
+    # Stable column order: union of keys across the page, excluding Cosmos
+    # system fields. Strings everywhere so the UI grid renders predictably.
+    columns: list[str] = []
+    seen: set[str] = set()
+    for row in page_rows:
+        for col in row.keys():
+            if col not in seen and not col.startswith("_"):
+                seen.add(col)
+                columns.append(col)
+
+    serialized: list[dict[str, str]] = []
+    for row in page_rows:
+        serialized.append(
+            {col: ("" if row.get(col) is None else str(row.get(col))) for col in columns}
+        )
+
+    return CosmosTableRowsResponse(
+        tableName=entry["table"],
+        container=entry["container"],
+        page=safe_page,
+        pageSize=safe_page_size,
+        totalRows=total,
+        totalPages=total_pages,
+        columns=columns,
+        rows=serialized,
+    )
+
+
+@app.get("/cosmos/tables/{table_name}/download")
+def download_cosmos_table(
+    table_name: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> StreamingResponse:
+    entry = _cosmos_table_entry(table_name)
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown Cosmos table '{table_name}'.",
+        )
+    try:
+        rows = cosmos_tables.list_table_rows(entry["container"], entry["table"], limit=10000)
+    except Exception as exc:  # pragma: no cover - defensive
+        raise HTTPException(
+            status_code=503,
+            detail=f"Cosmos DB unavailable: {exc}",
+        ) from exc
+
+    columns: list[str] = []
+    seen: set[str] = set()
+    for row in rows:
+        for col in row.keys():
+            if col not in seen and not col.startswith("_"):
+                seen.add(col)
+                columns.append(col)
+
+    def _generator() -> Any:
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=columns)
+        writer.writeheader()
+        yield buffer.getvalue()
+        for row in rows:
+            buffer.seek(0)
+            buffer.truncate()
+            writer.writerow({c: ("" if row.get(c) is None else str(row.get(c))) for c in columns})
+            yield buffer.getvalue()
+
+    headers = {"Content-Disposition": f'attachment; filename="{entry["table"]}.csv"'}
+    return StreamingResponse(_generator(), media_type="text/csv", headers=headers)
 
 
 @app.get("/ontology/browse", response_model=OntologyBrowseResponse)

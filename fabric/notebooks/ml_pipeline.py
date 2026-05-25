@@ -1,10 +1,14 @@
-"""End-to-end ML training and prediction pipeline against the live OneLake lakehouse.
+"""End-to-end ML training and prediction pipeline.
 
-Driven by customer-editable configuration stored in OneLake tables:
+Reads twenty INPUT tables (``zspm_shortages``, ``mara``, etc.) from the
+OneLake lakehouse SQL endpoint and writes every ML output to Azure Cosmos
+DB. Driven by customer-editable configuration stored in four Cosmos
+``mlconfig`` tables (single container, partition key ``/table``):
 
-  * ``mlcfg.ml_config_model_selection``       — algorithm + hyperparams + ensemble_weight per task
-  * ``mlcfg.ml_config_feature_engineering``   — which features are included per task
-  * ``mlcfg.ml_config_action_paths``          — severity -> remediation path + USD impact
+  * ``ml_config_model_selection``       — algorithm + hyperparams + ensemble_weight per task
+  * ``ml_config_feature_engineering``   — which features are included per task
+  * ``ml_config_action_paths``          — severity -> remediation path + USD impact
+  * ``ml_config_training_params``       — per-task test_size, cv_folds, leak_features
 
 For each task (``risk_classifier``, ``action_recommender``, ``demand_forecast``) every
 active row in ``ml_config_model_selection`` becomes one ensemble member. Multiple active
@@ -14,15 +18,22 @@ Every training run:
 
   1. Generates a fresh ``model_version_id``.
   2. Trains each ensemble member.
-  3. Uploads joblib artifacts to ``OneLake Files/ml_artifacts/<version_id>/``.
-  4. Appends rows to ``mlout.ml_model_registry``, ``ml_feature_importance``,
+  3. Uploads joblib artifacts to ``OneLake Files/ml_artifacts/<version_id>/``
+     (binary blobs stay in OneLake Files — Cosmos is unsuitable for joblibs).
+  4. Upserts rows to Cosmos ``mloutput`` container:
+     ``ml_model_registry``, ``ml_feature_importance``,
      ``ml_coefficient_matrix``, ``ml_selected_features``, ``ml_training_metrics``,
-     ``ml_efficiency``.
-  5. Writes versioned prediction tables (``pred_shortage_risk``,
-     ``pred_action_recommendation``, ``pred_demand_forecast``,
-     ``pred_shortage_insights``) tagged with ``model_version_id``.
+     ``ml_efficiency``, ``ml_performance``.
+  5. Replaces versioned prediction tables in the same Cosmos container:
+     ``pred_shortage_risk``, ``pred_action_recommendation``,
+     ``pred_demand_forecast``, ``pred_shortage_insights`` — every row tagged
+     with ``model_version_id`` so historical comparison still works via
+     ``ml_model_registry``.
 
-The lakehouse coordinates come from ``deployments/config/deployment.target.json``.
+The lakehouse coordinates come from ``deployments/config/deployment.target.json``
+and Cosmos credentials come from ``AUTH_COSMOS_ENDPOINT`` (preferred, uses
+DefaultAzureCredential) or ``AUTH_COSMOS_CONNECTION_STRING``.
+
 Designed to run both locally (developer machine with ``az login``) and inside a
 Fabric notebook.
 
@@ -648,54 +659,47 @@ def build_prediction_frames(
 
 
 # ---------------------------------------------------------------------------
-# OneLake write (predictions)
+# Cosmos write (predictions)
 # ---------------------------------------------------------------------------
 
 
-def _onelake_storage_options() -> dict[str, str]:
-    from azure.identity import DefaultAzureCredential
-    cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
-    token = cred.get_token("https://storage.azure.com/.default").token
-    return {"bearer_token": token, "use_fabric_endpoint": "true"}
+def write_predictions_to_cosmos(predictions: dict[str, pd.DataFrame], *,
+                                deployment: dict[str, Any]) -> dict[str, str]:
+    """Write the four per-run prediction tables (``pred_*``) to the
+    ``mloutput`` Cosmos container. Each table is overwritten so the API
+    layer always serves the most recent run; older runs survive only via
+    ``ml_model_registry`` history rows.
 
+    ``deployment`` is accepted for signature parity with the OneLake-era
+    function but is no longer used (Cosmos credentials come from env vars).
+    """
+    from cosmos_writes import CONTAINER_MLOUTPUT, cosmos_available, upsert_table
 
-def _table_uri(workspace_id: str, lakehouse_ref: str, table: str) -> str:
-    if len(lakehouse_ref) == 36 and lakehouse_ref.count("-") == 4:
-        item = lakehouse_ref
-    else:
-        item = f"{lakehouse_ref}.Lakehouse"
-    return f"abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/{item}/Tables/{table}"
+    _ = deployment
+    if not cosmos_available():
+        raise OneLakeUnavailable(
+            "Cosmos DB unavailable. Set AUTH_COSMOS_ENDPOINT (preferred) or "
+            "AUTH_COSMOS_CONNECTION_STRING before running with write_to_onelake=True."
+        )
 
-
-def write_predictions_to_onelake(predictions: dict[str, pd.DataFrame], *,
-                                 deployment: dict[str, Any]) -> dict[str, str]:
-    from deltalake import write_deltalake
-    import pyarrow as pa
-
-    workspace_id = str(deployment.get("workspaceId", "")).strip()
-    items = deployment.get("fabricItems") or {}
-    lakehouse_ref = (
-        str(items.get("lakehouseId", "")).strip()
-        or str(items.get("lakehouse", "")).strip()
-        or "lh_part_shortages"
-    )
-    if not workspace_id:
-        raise OneLakeUnavailable("workspaceId missing from deployment.target.json")
-
-    storage = _onelake_storage_options()
     results: dict[str, str] = {}
     for table_name, df in predictions.items():
-        if df.empty:
+        if df is None or df.empty:
             results[table_name] = "skipped (empty)"
             continue
-        uri = _table_uri(workspace_id, lakehouse_ref, table_name)
-        for col in df.select_dtypes(include="object").columns:
-            df[col] = df[col].astype(str)
-        arrow_table = pa.Table.from_pandas(df, preserve_index=False)
-        write_deltalake(uri, arrow_table, mode="overwrite",
-                        storage_options=storage, schema_mode="overwrite")
-        results[table_name] = uri
+        # Cosmos can't store NaT / NaN — let upsert_table do the coercion.
+        results[table_name] = upsert_table(
+            CONTAINER_MLOUTPUT,
+            table_name,
+            df,
+            replace=True,
+        )
     return results
+
+
+# Backwards-compatible alias for any external caller that still imports
+# the OneLake-era name (notebooks pinned by hash, scripts, tests, etc.).
+write_predictions_to_onelake = write_predictions_to_cosmos
 
 
 # ---------------------------------------------------------------------------
@@ -704,17 +708,32 @@ def write_predictions_to_onelake(predictions: dict[str, pd.DataFrame], *,
 
 
 def _previous_active_version(client) -> str | None:
+    """Find the most recent active model_version_id so a new run can chain
+    its ``parent_version_id`` correctly. Reads ``ml_model_registry`` from
+    Cosmos (the OneLake table no longer exists). ``client`` is kept in the
+    signature for backwards compatibility.
+    """
+    _ = client
     try:
-        rows = client.query(
-            "SELECT TOP 1 model_version_id FROM dbo.ml_model_registry "
-            "WHERE status = 'active' ORDER BY trained_at DESC",
-            ttl=0,
-        )
-        if rows:
-            return str(rows[0]["model_version_id"])
+        from cosmos_writes import CONTAINER_MLOUTPUT, read_table
+        rows = read_table(CONTAINER_MLOUTPUT, "ml_model_registry")
     except Exception:
         return None
-    return None
+    if not rows:
+        return None
+
+    def _ts(r: dict[str, Any]) -> str:
+        v = r.get("trained_at") or r.get("recorded_at") or ""
+        return str(v)
+
+    active = [r for r in rows if str(r.get("status") or "").lower() == "active"]
+    candidates = active or rows
+    candidates.sort(key=_ts, reverse=True)
+    top = candidates[0] if candidates else None
+    if not top:
+        return None
+    mv = top.get("model_version_id")
+    return str(mv) if mv else None
 
 
 def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
@@ -806,17 +825,17 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         )
         print(f"[ml]   {performance_log}", flush=True)
 
-        print("[ml] writing predictions to OneLake Delta tables...", flush=True)
-        write_results = write_predictions_to_onelake(predictions, deployment=deployment)
+        print("[ml] writing predictions to Cosmos DB (mloutput container)...", flush=True)
+        write_results = write_predictions_to_cosmos(predictions, deployment=deployment)
         for table, uri in write_results.items():
             print(f"[ml]   {table} -> {uri}", flush=True)
 
-        # Force the lakehouse SQL endpoint to discover the new mlout.* tables
-        # so subsequent API reads (and the next pipeline run) don't 42S02.
+        # Force the lakehouse SQL endpoint to discover new INPUT tables (mlout
+        # tables no longer live in OneLake but customer CSV ingests still do).
         refresh_msg = refresh_sql_endpoint_metadata(deployment)
         print(f"[ml] {refresh_msg}", flush=True)
     else:
-        print("[ml] --dry-run: skipping OneLake writes (artifacts, registry, predictions)", flush=True)
+        print("[ml] --dry-run: skipping Cosmos writes (artifacts, registry, predictions)", flush=True)
 
     elapsed = time.time() - started
     report = {

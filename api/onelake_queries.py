@@ -31,6 +31,11 @@ from typing import Any
 
 from onelake_sql import OneLakeUnavailable, get_client
 
+# Cosmos-backed implementations of the 11 ML output + 3 ML config readers.
+# Re-exported below so callers (api.main) keep their existing import surface.
+import cosmos_ml_reads as _cosmos_ml_reads
+import cosmos_tables as _cosmos_tables
+
 
 PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ekko": "ecc.ekko",
@@ -53,40 +58,17 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # ML output tables produced by fabric/notebooks/*.ipynb
-    "pred_shortage_risk": "mlout.pred_shortage_risk",
-    "pred_action_recommendation": "mlout.pred_action_recommendation",
-    "pred_demand_forecast": "mlout.pred_demand_forecast",
-    "pred_shortage_insights": "mlout.pred_shortage_insights",
-    # ML model registry + training artefacts (per model_version_id).
-    "ml_model_registry":     "mlout.ml_model_registry",
-    "ml_feature_importance": "mlout.ml_feature_importance",
-    "ml_coefficient_matrix": "mlout.ml_coefficient_matrix",
-    "ml_selected_features":  "mlout.ml_selected_features",
-    "ml_training_metrics":   "mlout.ml_training_metrics",
-    "ml_performance":        "mlout.ml_performance",
-    "ml_efficiency":         "mlout.ml_efficiency",
-    # Customer-editable ML configuration (driven by Admin UI).
-    "ml_config_model_selection":     "mlcfg.ml_config_model_selection",
-    "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
-    "ml_config_action_paths":        "mlcfg.ml_config_action_paths",
-    # Operational / system tables produced by the API runtime.
-    # ``audit.login_audit_log`` is the OneLake mirror of every sign-in step
-    # (email -> OTP -> verify -> Entra) surfaced by the Admin Operations >
-    # Login Audit page.
-    "login_audit_log":               "audit.login_audit_log",
+    # NOTE: As of May 2026 the 11 ML output tables, the 3 ML config tables,
+    # and the login audit log were moved out of OneLake into Cosmos DB
+    # (account ``cosmos-fabriciq-demo-01``, database ``fabriciq``,
+    # containers ``mloutput`` / ``mlconfig`` / ``audit``). They are not
+    # listed in PHYSICAL_TO_LOGICAL anymore so the /onelake/tables admin
+    # page only shows the 20 input tables that are actually backed by
+    # OneLake Delta. The Cosmos-backed tables are exposed via
+    # /cosmos/tables (cosmos_admin section).
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}
-
-ML_OUTPUT_PHYSICAL: frozenset[str] = frozenset(
-    {
-        "pred_shortage_risk",
-        "pred_action_recommendation",
-        "pred_demand_forecast",
-        "pred_shortage_insights",
-    }
-)
 
 # A defensive identifier guard. T-SQL identifiers we hand-build never come
 # from user input directly, but this still protects against any accidental
@@ -751,7 +733,7 @@ def get_shortage_kpis() -> list[dict[str, Any]]:
 PATH_EXPLANATION: dict[str, str] = {
     "RED": (
         "Critical severity (RED). Demand cannot be met from current supply within SLA. "
-        "Expedite an alternate source — engage SBM to pull from a qualified dual-source "
+        "Expedite an alternate source â€” engage SBM to pull from a qualified dual-source "
         "supplier, or accelerate the next-best-supplier shipment via air freight."
     ),
     "BRICKRED": (
@@ -765,7 +747,7 @@ PATH_EXPLANATION: dict[str, str] = {
         "buffer stock availability across plants."
     ),
     "YELLOW": (
-        "Medium severity (YELLOW). Production schedule can absorb a small slip — re-sequence "
+        "Medium severity (YELLOW). Production schedule can absorb a small slip â€” re-sequence "
         "the production order (PPO) or issue a Production Plan Override. Engage MFG / PMO."
     ),
     "GREEN": (
@@ -803,8 +785,8 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
     fall back to a deterministic, ztype-based path so the operator still
     sees a defensible next action.
 
-    Ordering: severity weight (most severe first) → days-until-need (most
-    urgent first) → impact (largest first). This matches the daily HTL
+    Ordering: severity weight (most severe first) â†’ days-until-need (most
+    urgent first) â†’ impact (largest first). This matches the daily HTL
     triage workflow described in the customer's MVP scope.
     """
     client = get_client()
@@ -824,13 +806,8 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
             ISNULL(s.gap, 0)             AS gap_qty,
             ISNULL(s.plifz, 0)           AS lead_time_days,
             s.eindt                       AS need_date,
-            ISNULL(s.zdone_cd, '')       AS done_code,
-            i.risk_score                  AS risk_score,
-            i.recommended_path            AS ml_recommended_path,
-            i.expected_impact_usd         AS ml_expected_impact_usd
+            ISNULL(s.zdone_cd, '')       AS done_code
         FROM dbo.zspm_shortages AS s
-        LEFT JOIN dbo.pred_shortage_insights AS i
-            ON i.shortage_id = s.zshortno
         ORDER BY
             CASE UPPER(ISNULL(s.ztype, ''))
                 WHEN 'BRICKRED' THEN 0
@@ -845,22 +822,35 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
     """
     rows = client.query(sql, params=[safe_limit], ttl=60)
 
+    # Cosmos-resident ML insights joined in memory by shortage_id.
+    insight_lookup: dict[str, dict[str, Any]] = {}
+    try:
+        for ins in _cosmos_tables.list_table_rows(
+            _cosmos_tables.CONTAINER_MLOUTPUT, "pred_shortage_insights"
+        ):
+            sid = str(ins.get("shortage_id") or "")
+            if sid:
+                insight_lookup[sid] = ins
+    except Exception:  # pragma: no cover - defensive
+        insight_lookup = {}
+
     out: list[dict[str, Any]] = []
     for r in rows:
         ztype = str(r.get("ztype") or "").strip().upper()
         rec = _severity_record(ztype)
-        ml_path = str(r.get("ml_recommended_path") or "").strip()
+        ins = insight_lookup.get(str(r.get("shortage_id") or ""), {})
+        ml_path = str(ins.get("recommended_path") or "").strip()
         heuristic_path = _recommended_path(ztype)
         recommended_path = ml_path if ml_path else heuristic_path
         recommendation_source = "ml" if ml_path else "heuristic"
         shortage_qty = _to_float(r.get("shortage_qty", 0))
         gap_qty = _to_float(r.get("gap_qty", 0))
-        ml_impact = r.get("ml_expected_impact_usd")
+        ml_impact = ins.get("expected_impact_usd")
         if ml_impact is not None:
             expected_impact_usd = round(_to_float(ml_impact), 2)
         else:
             expected_impact_usd = round(max(shortage_qty, gap_qty) * UNIT_COST_USD, 2)
-        risk_score = r.get("risk_score")
+        risk_score = ins.get("risk_score")
         risk_score_value = round(_to_float(risk_score), 3) if risk_score is not None else round(rec["weight"], 3)
         need_dt = _parse_yyyymmdd(r.get("need_date"))
         days_until_need = _days_between_yyyymmdd(r.get("need_date"))
@@ -1134,231 +1124,36 @@ def get_supplier_health() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# ML output topic: predictionsInsights
+# ML output + ML config topics (moved to Cosmos DB in May 2026 â€” see
+# api/cosmos_ml_reads.py). These names are re-exported as module-level
+# functions so api.main can keep calling onelake_queries.<func>(...) without
+# any import churn. Each delegation forwards positional/keyword arguments
+# verbatim to the Cosmos-backed implementation, which preserves the exact
+# UI response shape the front-end already expects.
 # ---------------------------------------------------------------------------
 
 def get_predictions_insights(part_number: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
-    """Return per-part risk + recommendation insights backed by the ML output tables.
-
-    Source tables (written by ``fabric/notebooks/ml_pipeline.py``):
-      * ``dbo.pred_shortage_insights`` — denormalised per-shortage row with risk
-        score, supplier health, recommended path, expected USD impact.
-      * ``dbo.pred_demand_forecast`` — per-part-plant forecasted weekly demand
-        across the next ``forecast_horizon_weeks`` periods (used to compute a
-        normalised ``forecastRate``).
-      * ``dbo.zspm_shortages`` — provides ``need_date`` so the UI's
-        ``impactDays`` field reflects time-to-need.
-
-    The function aggregates to one row per part_number (taking the worst-risk
-    shortage per part) so the UI grid stays readable.
-    """
-    client = get_client()
-    safe_limit = max(1, min(500, int(limit)))
-    part_clause = ""
-    params: list[Any] = []
-    if part_number:
-        part_clause = " WHERE i.part_number = ? "
-        params.append(part_number.strip())
-
-    # Pre-aggregate the demand forecast to one row per (part, plant) so each
-    # shortage gets a single forecast metric. We compute both the average and
-    # the peak qty across the multi-week horizon; the ratio drives forecastRate.
-    sql = f"""
-        WITH forecast_agg AS (
-            SELECT
-                part_number,
-                plant,
-                AVG(CAST(forecast_qty AS float)) AS avg_forecast_qty,
-                MAX(CAST(forecast_qty AS float)) AS max_forecast_qty
-            FROM dbo.pred_demand_forecast
-            GROUP BY part_number, plant
-        ),
-        ranked AS (
-            SELECT
-                i.part_number,
-                i.plant,
-                i.shortage_id,
-                CAST(i.risk_score AS float) AS risk_score,
-                i.recommended_path,
-                CAST(i.expected_impact_usd AS float) AS expected_impact_usd,
-                f.avg_forecast_qty,
-                f.max_forecast_qty,
-                s.zneed_dt AS need_date,
-                ROW_NUMBER() OVER (
-                    PARTITION BY i.part_number
-                    ORDER BY i.risk_score DESC
-                ) AS rn
-            FROM dbo.pred_shortage_insights i
-            LEFT JOIN forecast_agg f
-              ON f.part_number = i.part_number AND f.plant = i.plant
-            LEFT JOIN dbo.zspm_shortages s
-              ON s.zshortno = i.shortage_id
-            {part_clause}
-        )
-        SELECT TOP ({safe_limit})
-            part_number,
-            plant,
-            shortage_id,
-            risk_score,
-            recommended_path,
-            expected_impact_usd,
-            avg_forecast_qty,
-            max_forecast_qty,
-            need_date
-        FROM ranked
-        WHERE rn = 1
-        ORDER BY risk_score DESC
-    """
-
-    rows = client.query(sql, params=tuple(params) if params else None, ttl=60)
-
-    today_int = int(datetime.now(UTC).strftime("%Y%m%d"))
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        risk = round(_to_float(r.get("risk_score", 0)), 3)
-        avg_fc = _to_float(r.get("avg_forecast_qty", 0))
-        max_fc = _to_float(r.get("max_forecast_qty", 0))
-        # forecastRate is a 0-1 normalised forecast signal. If the part has
-        # any demand forecast we use peak-vs-mean ratio (scaled), otherwise
-        # we fall back to risk-correlated estimate to keep the UI populated.
-        if max_fc > 0:
-            forecast_rate = round(min(1.0, (avg_fc / max_fc) * 0.6 + risk * 0.4), 3)
-        else:
-            forecast_rate = round(min(1.0, risk * 0.85), 3)
-        need_int = _to_int(r.get("need_date", 0))
-        if need_int and need_int >= 19000000:
-            try:
-                need_dt = datetime.strptime(str(need_int), "%Y%m%d")
-                today_dt = datetime.strptime(str(today_int), "%Y%m%d")
-                impact_days = max(0, (need_dt - today_dt).days)
-            except ValueError:
-                impact_days = max(1, int(round(risk * 14)))
-        else:
-            impact_days = max(1, int(round(risk * 14)))
-        out.append(
-            {
-                "partNumber": str(r.get("part_number") or ""),
-                "plant": str(r.get("plant") or ""),
-                "risk": risk,
-                "forecastRate": forecast_rate,
-                "recommendation": str(r.get("recommended_path") or "Path B: Materials Pull-in"),
-                "impactDays": impact_days,
-                "expectedImpactUsd": round(_to_float(r.get("expected_impact_usd", 0)), 2),
-            }
-        )
-    return out
+    return _cosmos_ml_reads.get_predictions_insights(part_number=part_number, limit=limit)
 
 
 def get_ml_performance() -> list[dict[str, Any]]:
-    """Return aggregate ML performance metrics from the prediction tables.
-
-    The Predictions & Recommendations page shows weekly model precision /
-    recall / approval rates. Until a dedicated metrics table is wired up we
-    derive useful real signals from the prediction outputs themselves:
-
-    * **Risk model** — % of shortages flagged High/Critical out of total.
-    * **Action recommender** — distribution of recommended paths.
-    * **Forecast model** — average forecast magnitude across the next-4-week
-      horizon, plus row counts so the UI can prove the pipeline is alive.
-    """
-    client = get_client()
-    rows: list[dict[str, Any]] = []
-
-    risk_rows = client.query(
-        """
-        SELECT
-            risk_band,
-            COUNT(*) AS n,
-            AVG(CAST(risk_score AS float)) AS avg_score
-        FROM dbo.pred_shortage_risk
-        GROUP BY risk_band
-        ORDER BY n DESC
-        """,
-        ttl=60,
-    )
-    risk_total = max(1, sum(_to_int(r.get("n", 0)) for r in risk_rows))
-    for r in risk_rows:
-        n = _to_int(r.get("n", 0))
-        rows.append(
-            {
-                "category": "risk",
-                "label": str(r.get("risk_band") or "Unknown"),
-                "metric": "shareOfShortages",
-                "value": round(n / risk_total, 3),
-                "secondaryMetric": "avgRiskScore",
-                "secondaryValue": round(_to_float(r.get("avg_score", 0)), 3),
-                "count": n,
-            }
-        )
-
-    action_rows = client.query(
-        """
-        SELECT
-            recommended_path,
-            COUNT(*) AS n,
-            AVG(CAST(expected_impact_usd AS float)) AS avg_impact
-        FROM dbo.pred_action_recommendation
-        GROUP BY recommended_path
-        ORDER BY n DESC
-        """,
-        ttl=60,
-    )
-    action_total = max(1, sum(_to_int(r.get("n", 0)) for r in action_rows))
-    for r in action_rows:
-        n = _to_int(r.get("n", 0))
-        rows.append(
-            {
-                "category": "action",
-                "label": str(r.get("recommended_path") or "Unknown"),
-                "metric": "shareOfRecommendations",
-                "value": round(n / action_total, 3),
-                "secondaryMetric": "avgExpectedImpactUsd",
-                "secondaryValue": round(_to_float(r.get("avg_impact", 0)), 2),
-                "count": n,
-            }
-        )
-
-    forecast_row = client.query_one(
-        """
-        SELECT
-            COUNT(*) AS forecast_rows,
-            COUNT(DISTINCT part_number) AS unique_parts,
-            AVG(CAST(forecast_qty AS float)) AS avg_qty,
-            MAX(CAST(forecast_qty AS float)) AS max_qty
-        FROM dbo.pred_demand_forecast
-        """,
-        ttl=60,
-    )
-    if forecast_row:
-        rows.append(
-            {
-                "category": "forecast",
-                "label": "next4Weeks",
-                "metric": "avgWeeklyForecastQty",
-                "value": round(_to_float(forecast_row.get("avg_qty", 0)), 2),
-                "secondaryMetric": "peakWeeklyForecastQty",
-                "secondaryValue": round(_to_float(forecast_row.get("max_qty", 0)), 2),
-                "count": _to_int(forecast_row.get("forecast_rows", 0)),
-                "uniqueParts": _to_int(forecast_row.get("unique_parts", 0)),
-            }
-        )
-
-    return rows
+    return _cosmos_ml_reads.get_ml_performance()
 
 
 # ---------------------------------------------------------------------------
-# Action mix queue — aggregated AI recommendation backlog by path
+# Action mix queue â€” aggregated AI recommendation backlog by path
 # ---------------------------------------------------------------------------
 
 def get_action_mix_queue() -> list[dict[str, Any]]:
     """Return AI recommended-path queue aggregates for the Action Queue page.
 
-    Source tables (all populated by the customer ML notebooks):
-      * ``dbo.pred_action_recommendation`` — one row per shortage scored by
-        the recommender, with ``recommended_path`` and ``expected_impact_usd``.
-      * ``dbo.zspm_shortages`` — provides ``zdone_cd`` (resolution code) and
-        ``zmudt`` (last-modified date, yyyymmdd) so we can compute queued vs.
-        resolved-in-last-7-days per path.
+    Source tables:
+      * ``mloutput.pred_action_recommendation`` (Cosmos DB) â€” one row per
+        shortage scored by the recommender, with ``recommended_path``,
+        ``shortage_id`` and ``scored_at``.
+      * ``dbo.zspm_shortages`` (OneLake) â€” provides ``zdone_cd`` (resolution
+        code) and ``zmudt`` (last-modified date, yyyymmdd) so we can compute
+        queued vs. resolved-in-last-7-days per path.
 
     Returned rows match the UI ``ActionMixQueueRow`` contract:
       ``{ path, queued, approved7d, rejected7d, successRate, avgCycleHours }``.
@@ -1372,30 +1167,41 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
       * ``avgCycleHours`` = average hours between recommendation
         (``scored_at``) and resolution (or now, for still-open recs).
     """
-    client = get_client()
     today_int = int(datetime.now(UTC).strftime("%Y%m%d"))
     cutoff_int = int((datetime.now(UTC) - timedelta(days=7)).strftime("%Y%m%d"))
 
-    rows = client.query(
-        """
-        SELECT
-            par.recommended_path AS path,
-            par.scored_at        AS scored_at,
-            ISNULL(s.zdone_cd, '') AS done_cd,
-            ISNULL(s.zmudt, 0)     AS modified_date
-        FROM dbo.pred_action_recommendation AS par
-        LEFT JOIN dbo.zspm_shortages AS s
-          ON s.zshortno = par.shortage_id
-        """,
-        ttl=60,
+    # 1. Read recommender output rows from Cosmos.
+    recs = _cosmos_tables.list_table_rows(
+        _cosmos_tables.CONTAINER_MLOUTPUT,
+        "pred_action_recommendation",
     )
-
-    if not rows:
+    if not recs:
         return []
 
+    # 2. Pull only the shortages referenced by those recs from OneLake.
+    shortage_ids = list({str(r.get("shortage_id") or "") for r in recs if r.get("shortage_id")})
+    shortage_lookup: dict[str, dict[str, Any]] = {}
+    if shortage_ids:
+        try:
+            client = get_client()
+            placeholders = ",".join("?" for _ in shortage_ids)
+            sql = (
+                "SELECT zshortno, ISNULL(zdone_cd, '') AS done_cd, "
+                "ISNULL(zmudt, 0) AS modified_date "
+                "FROM dbo.zspm_shortages WHERE zshortno IN (" + placeholders + ")"
+            )
+            shortage_lookup = {
+                str(row.get("zshortno") or ""): row
+                for row in client.query(sql, params=tuple(shortage_ids), ttl=60)
+            }
+        except OneLakeUnavailable:
+            # Treat every row as "queued" when zspm_shortages can't be read.
+            shortage_lookup = {}
+
+    # 3. Bucket per recommended_path.
     buckets: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        path = str(r.get("path") or "").strip() or "Unspecified"
+    for r in recs:
+        path = str(r.get("recommended_path") or "").strip() or "Unspecified"
         bucket = buckets.setdefault(
             path,
             {
@@ -1406,11 +1212,13 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
                 "elapsed_hours_count": 0,
             },
         )
-        done_cd = str(r.get("done_cd") or "").strip()
-        modified_date = _to_int(r.get("modified_date", 0))
+        sid = str(r.get("shortage_id") or "")
+        sr = shortage_lookup.get(sid, {})
+        done_cd = str(sr.get("done_cd") or "").strip()
+        modified_date = _to_int(sr.get("modified_date", 0))
         scored_at = r.get("scored_at")
         if done_cd:
-            if modified_date and modified_date >= cutoff_int and modified_date <= today_int:
+            if modified_date and cutoff_int <= modified_date <= today_int:
                 bucket["approved7d"] += 1
         else:
             bucket["queued"] += 1
@@ -1528,957 +1336,61 @@ def get_pipeline_health() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# ML model registry, training outputs, performance, efficiency, config
+# ML registry / feature importance / training metrics / efficiency / problems /
+# performance v2 / mlconfig â€” all moved to Cosmos DB in May 2026. These names
+# remain on the onelake_queries module so api.main keeps a single import
+# surface; each one forwards to api/cosmos_ml_reads.py which owns the real
+# implementation against the Cosmos mloutput + mlconfig containers.
 # ---------------------------------------------------------------------------
 
-def _active_model_version_id(client, task: str | None = None) -> str | None:
-    """Latest model_version_id whose status='active'. Returns None when empty.
-
-    When ``task`` is supplied we only consider rows where the registry's task
-    matches. The UI usually wants the most recent active version regardless of
-    task (we tag every prediction row with the version that produced it).
-    """
-    # NOTE: dbo.ml_model_registry's underlying Delta table does not currently
-    # expose `trained_at` to the SQL endpoint in every deploy (column may be
-    # pruned by the first write). model_version_id is a sortable timestamp
-    # prefix like `20260521T231556Z-...`, so ordering by it descending always
-    # yields the most recently trained active version.
-    if task:
-        row = client.query_one(
-            """
-            SELECT TOP 1 model_version_id
-            FROM dbo.ml_model_registry
-            WHERE status = 'active' AND task = ?
-            ORDER BY model_version_id DESC
-            """,
-            params=(task,),
-            ttl=30,
-        )
-    else:
-        row = client.query_one(
-            """
-            SELECT TOP 1 model_version_id
-            FROM dbo.ml_model_registry
-            WHERE status = 'active'
-            ORDER BY model_version_id DESC
-            """,
-            ttl=30,
-        )
-    return str(row["model_version_id"]) if row and row.get("model_version_id") else None
-
-
 def get_model_registry(limit: int = 50) -> list[dict[str, Any]]:
-    """Latest entries from dbo.ml_model_registry, newest first.
-
-    See note in ``_active_model_version_id`` about ordering by
-    ``model_version_id`` rather than ``trained_at``. ``trained_at`` is selected
-    optionally; when absent from the SQL projection the resulting `trainedAt`
-    payload field is simply ``None``.
-    """
-    client = get_client()
-    try:
-        rows = client.query(
-            f"""
-            SELECT TOP {int(limit)}
-                model_version_id,
-                task,
-                model_id,
-                algorithm,
-                hyperparams_json,
-                ensemble_weight,
-                artifact_path,
-                trained_at,
-                trained_rows,
-                config_version,
-                metrics_json,
-                status,
-                parent_version_id
-            FROM dbo.ml_model_registry
-            ORDER BY model_version_id DESC
-            """,
-            ttl=30,
-        )
-    except OneLakeUnavailable:
-        # Older deploys of the Delta table may not expose `trained_at` yet.
-        rows = client.query(
-            f"""
-            SELECT TOP {int(limit)}
-                model_version_id,
-                task,
-                model_id,
-                algorithm,
-                hyperparams_json,
-                ensemble_weight,
-                artifact_path,
-                trained_rows,
-                config_version,
-                metrics_json,
-                status,
-                parent_version_id
-            FROM dbo.ml_model_registry
-            ORDER BY model_version_id DESC
-            """,
-            ttl=30,
-        )
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        out.append(
-            {
-                "modelVersionId": str(r.get("model_version_id") or ""),
-                "task": str(r.get("task") or ""),
-                "modelId": str(r.get("model_id") or ""),
-                "algorithm": str(r.get("algorithm") or ""),
-                "hyperparams": str(r.get("hyperparams_json") or "{}"),
-                "ensembleWeight": round(_to_float(r.get("ensemble_weight", 1.0)), 4),
-                "artifactPath": str(r.get("artifact_path") or ""),
-                "trainedAt": _utc_iso(r["trained_at"]) if r.get("trained_at") else None,
-                "trainedRows": _to_int(r.get("trained_rows", 0)),
-                "configVersion": str(r.get("config_version") or ""),
-                "metricsJson": str(r.get("metrics_json") or "{}"),
-                "status": str(r.get("status") or ""),
-                "parentVersionId": str(r.get("parent_version_id") or "") or None,
-            }
-        )
-    return out
+    return _cosmos_ml_reads.get_model_registry(limit=limit)
 
 
 def get_feature_importance(top_n: int = 25) -> list[dict[str, Any]]:
-    """Feature importance for the latest active model_version_id."""
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if not version_id:
-        return []
-    rows = client.query(
-        f"""
-        SELECT TOP {int(top_n)}
-            model_version_id, task, feature_name, importance_score, rank
-        FROM dbo.ml_feature_importance
-        WHERE model_version_id = ?
-        ORDER BY importance_score DESC
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
-    return [
-        {
-            "modelVersionId": str(r.get("model_version_id") or ""),
-            "task": str(r.get("task") or ""),
-            "feature": str(r.get("feature_name") or ""),
-            "score": round(_to_float(r.get("importance_score", 0)), 6),
-            "rank": _to_int(r.get("rank", 0)),
-        }
-        for r in rows
-    ]
+    return _cosmos_ml_reads.get_feature_importance(top_n=top_n)
 
 
 def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
-    """Coefficient matrix rows for the latest active model_version_id.
-
-    The ``ml_coefficient_matrix`` Delta table is only created when a linear
-    model (with a ``coef_`` attribute) is trained. For tree-based ensembles
-    (e.g. RandomForest) the table never materialises, so we treat "object not
-    found" as an empty result rather than a hard failure.
-    """
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if not version_id:
-        return []
-    try:
-        rows = client.query(
-            f"""
-            SELECT TOP {int(limit)}
-                model_version_id, task, feature_name, target_class, coefficient_value
-            FROM dbo.ml_coefficient_matrix
-            WHERE model_version_id = ?
-            ORDER BY ABS(coefficient_value) DESC
-            """,
-            params=(version_id,),
-            ttl=60,
-        )
-    except OneLakeUnavailable as exc:
-        msg = str(exc)
-        if "Invalid object name" in msg or "42S02" in msg:
-            return []
-        raise
-    return [
-        {
-            "modelVersionId": str(r.get("model_version_id") or ""),
-            "task": str(r.get("task") or ""),
-            "xFeature": str(r.get("feature_name") or ""),
-            "yFeature": str(r.get("target_class") or ""),
-            "coefficient": round(_to_float(r.get("coefficient_value", 0)), 6),
-        }
-        for r in rows
-    ]
+    return _cosmos_ml_reads.get_coefficient_matrix(limit=limit)
 
 
 def get_selected_features() -> list[dict[str, Any]]:
-    """Selected/dropped features for the latest active model_version_id.
-
-    Joins ``ml_selected_features`` with ``ml_config_feature_engineering`` (for
-    source table + transform expression + data type hint) and
-    ``ml_feature_importance`` (for per-feature importance score) so the
-    Feature Engineering admin screen can render a single catalog row per
-    feature without follow-up requests.
-    """
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if not version_id:
-        return []
-    rows = client.query(
-        """
-        SELECT
-            sf.model_version_id,
-            sf.task,
-            sf.feature_name,
-            sf.retained,
-            sf.reason,
-            cfe.source_table,
-            cfe.transform_expr,
-            cfe.fill_default,
-            fi.importance_score
-        FROM dbo.ml_selected_features AS sf
-        LEFT JOIN dbo.ml_config_feature_engineering AS cfe
-            ON cfe.task = sf.task AND cfe.feature_name = sf.feature_name
-        LEFT JOIN dbo.ml_feature_importance AS fi
-            ON fi.model_version_id = sf.model_version_id
-           AND fi.task = sf.task
-           AND fi.feature_name = sf.feature_name
-        WHERE sf.model_version_id = ?
-        ORDER BY sf.task, sf.feature_name
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
-
-    def _infer_type(fill_default: Any, feature: str) -> str:
-        # The seed schema doesn't capture a logical type; derive a friendly
-        # label from the fill default + name heuristics so the UI table has
-        # something meaningful in its "Type" column.
-        if isinstance(fill_default, (int, float)) and fill_default == 0.0:
-            if feature.endswith(("_flag", "_bool")) or feature in {"zsoft"}:
-                return "boolean"
-            return "numeric"
-        if isinstance(fill_default, (int, float)):
-            return "numeric"
-        return "categorical"
-
-    return [
-        {
-            "modelVersionId": str(r.get("model_version_id") or ""),
-            "task": str(r.get("task") or ""),
-            "name": str(r.get("feature_name") or ""),
-            "feature": str(r.get("feature_name") or ""),
-            "retained": bool(r.get("retained")),
-            "reason": str(r.get("reason") or ""),
-            "source": str(r.get("source_table") or ""),
-            "transformation": str(r.get("transform_expr") or ""),
-            "dataType": _infer_type(r.get("fill_default"), str(r.get("feature_name") or "")),
-            "importance": round(_to_float(r.get("importance_score", 0)), 6),
-            "model": str(r.get("task") or ""),
-        }
-        for r in rows
-    ]
-
-
-_TASK_DISPLAY_NAME: dict[str, str] = {
-    "demand_forecast": "Demand Forecast",
-    "risk_classifier": "Shortage Risk",
-    "action_recommender": "Action Recommender",
-}
-
-
-def _task_display(task: str) -> str:
-    key = (task or "").strip().lower()
-    if key in _TASK_DISPLAY_NAME:
-        return _TASK_DISPLAY_NAME[key]
-    return key.replace("_", " ").title() if key else "Model"
-
-
-# Reasonable per-metric quality gates so the UI can render Pass/Review badges
-# even when the training notebook didn't persist an explicit ``target_value``.
-_METRIC_TARGETS: dict[str, float] = {
-    "accuracy": 0.80,
-    "f1": 0.70,
-    "precision": 0.75,
-    "recall": 0.70,
-    "roc_auc": 0.80,
-    "r2": 0.70,
-    "mae": 1.0,
-    "rmse": 1.5,
-    "mape": 0.20,
-}
+    return _cosmos_ml_reads.get_selected_features()
 
 
 def get_training_metrics() -> list[dict[str, Any]]:
-    """Training metrics (accuracy / f1 / mae / r2 etc.) for the active model.
-
-    Shape matches the UI's ``TrainingMetric`` interface
-    (``{model, metric, value, target?}``) so the Model Training page can render
-    without a transform layer.
-    """
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if not version_id:
-        return []
-    rows = client.query(
-        """
-        SELECT model_version_id, task, metric_name, observed_value, target_value, split
-        FROM dbo.ml_training_metrics
-        WHERE model_version_id = ?
-        ORDER BY task, metric_name
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
-    out: list[dict[str, Any]] = []
-    # Average duplicate (task, metric) rows so the UI shows one tile per
-    # quality gate instead of one row per ensemble member.
-    bucket: dict[tuple[str, str], list[tuple[float, float, str]]] = {}
-    for r in rows:
-        task = str(r.get("task") or "")
-        metric = str(r.get("metric_name") or "")
-        if metric.lower() in ("train_rows", "test_rows"):
-            continue  # sample-size metadata, surfaced separately in efficiency
-        observed = _to_float(r.get("observed_value", 0))
-        target = _to_float(r.get("target_value", 0))
-        split = str(r.get("split") or "")
-        bucket.setdefault((task, metric), []).append((observed, target, split))
-    for (task, metric), entries in bucket.items():
-        values = [e[0] for e in entries]
-        targets = [e[1] for e in entries if e[1] > 0]
-        target_value = (sum(targets) / len(targets)) if targets else _METRIC_TARGETS.get(metric.lower())
-        item: dict[str, Any] = {
-            "modelVersionId": version_id,
-            "task": task,
-            "model": _task_display(task),
-            "metric": metric,
-            "value": round(sum(values) / max(1, len(values)), 6),
-            "split": entries[0][2],
-        }
-        if target_value is not None:
-            item["target"] = round(float(target_value), 6)
-        out.append(item)
-    out.sort(key=lambda x: (x["model"], x["metric"]))
-    return out
-
-
-# Map task -> (problem, title, taskType, primaryMetric, lowerIsBetter, secondaryMetric)
-_TASK_PROFILE: dict[str, dict[str, Any]] = {
-    "demand_forecast": {
-        "problem": "forecasting",
-        "title": "Demand Forecast",
-        "taskType": "regression",
-        "primary": "mae",
-        "lowerIsBetter": True,
-        "secondaries": ["r2"],
-    },
-    "risk_classifier": {
-        "problem": "risk_classification",
-        "title": "Shortage Risk Classifier",
-        "taskType": "classification",
-        "primary": "f1",
-        "lowerIsBetter": False,
-        "secondaries": ["accuracy"],
-    },
-    "action_recommender": {
-        "problem": "recommender",
-        "title": "Action Recommender",
-        "taskType": "ranking",
-        "primary": "accuracy",
-        "lowerIsBetter": False,
-        "secondaries": ["f1"],
-    },
-}
-
-
-def _ml_version_timestamp_iso(version_id: str) -> str | None:
-    if not version_id or "-" not in version_id:
-        return None
-    prefix = version_id.split("-", 1)[0]
-    # Expect YYYYMMDDTHHMMSSZ
-    if len(prefix) != 16 or prefix[8] != "T" or not prefix.endswith("Z"):
-        return None
-    try:
-        dt = datetime.strptime(prefix, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-    return _utc_iso(dt)
+    return _cosmos_ml_reads.get_training_metrics()
 
 
 def get_ml_efficiency() -> list[dict[str, Any]]:
-    """Per-problem efficiency rows shaped for the ML Performance page.
-
-    The UI's ``MlProblemEfficiency`` interface requires ``problem``, ``title``,
-    ``inferenceLatencyMsP50/P95``, ``throughputPredPerSec``,
-    ``trainingTimeSec``, ``modelSizeMb``, ``lastTrainedUtc`` and
-    ``samplesTrain/samplesValidation``.
-    """
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if not version_id:
-        return []
-    rows = client.query(
-        """
-        SELECT model_version_id, task, evaluation_date, latency_p50_ms, latency_p95_ms, throughput_rps, prediction_count
-        FROM dbo.ml_efficiency
-        WHERE model_version_id = ?
-        ORDER BY task
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
-    # train/test sample sizes live in ml_performance under metric_name in
-    # ('train_rows','test_rows'); pull a per-task summary once.
-    sample_rows = client.query(
-        """
-        SELECT task, metric_name, MAX(value) AS value
-        FROM dbo.ml_performance
-        WHERE model_version_id = ? AND metric_name IN ('train_rows','test_rows')
-        GROUP BY task, metric_name
-        """,
-        params=(version_id,),
-        ttl=60,
-    )
-    samples: dict[str, dict[str, float]] = {}
-    for r in sample_rows:
-        samples.setdefault(str(r.get("task") or ""), {})[str(r.get("metric_name") or "")] = _to_float(r.get("value", 0))
-    last_trained = _ml_version_timestamp_iso(version_id)
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        task = str(r.get("task") or "")
-        profile = _TASK_PROFILE.get(task, {"problem": task, "title": _task_display(task)})
-        s = samples.get(task, {})
-        out.append(
-            {
-                "problem": profile["problem"],
-                "title": profile["title"],
-                "task": task,
-                "modelVersionId": version_id,
-                "inferenceLatencyMsP50": round(_to_float(r.get("latency_p50_ms", 0)), 3),
-                "inferenceLatencyMsP95": round(_to_float(r.get("latency_p95_ms", 0)), 3),
-                "throughputPredPerSec": round(_to_float(r.get("throughput_rps", 0)), 2),
-                "trainingTimeSec": 0,
-                "modelSizeMb": 0,
-                "lastTrainedUtc": last_trained,
-                "samplesTrain": int(s.get("train_rows", 0)),
-                "samplesValidation": int(s.get("test_rows", 0)),
-                "evaluationDate": _utc_iso(r.get("evaluation_date")) if r.get("evaluation_date") else None,
-            }
-        )
-    return out
+    return _cosmos_ml_reads.get_ml_efficiency()
 
 
 def get_ml_problems() -> list[dict[str, Any]]:
-    """Derive the 'ML problems' catalogue from the active model registry.
-
-    Each row in dbo.ml_model_registry represents one trained ensemble member
-    for a task (forecast / risk / recommender). We collapse them into one row
-    per task so the UI's ``mlProblems`` view shows a single card per problem.
-    """
-    client = get_client()
-    # Same trained_at caveat as `_active_model_version_id` â€” the column may
-    # not be projected from the underlying Delta table, so MAX(trained_at) is
-    # omitted and we fall back to MAX(model_version_id) (a sortable timestamp
-    # prefix) as a proxy for "most recent".
-    rows = client.query(
-        """
-        SELECT
-            task,
-            COUNT(*)                                AS member_count,
-            MAX(model_version_id)                   AS latest_version_id,
-            STRING_AGG(algorithm, ' + ')            AS algos
-        FROM dbo.ml_model_registry
-        WHERE status = 'active'
-        GROUP BY task
-        ORDER BY task
-        """,
-        ttl=30,
-    )
-    titles = {
-        "demand_forecast": ("Forecasting", "Predict next-horizon shortage demand", ["forecast_qty", "MAE", "R2"]),
-        "risk_classifier": ("Risk Classification", "Predict shortage risk and severity", ["risk_score", "risk_band", "F1"]),
-        "action_recommender": ("Recommendation", "Rank action paths and expected impact", ["recommended_path", "expected_impact_usd"]),
-    }
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        task = str(r.get("task") or "")
-        title, objective, outputs = titles.get(
-            task, (task.replace("_", " ").title(), "", [])
-        )
-        out.append(
-            {
-                "task": task,
-                "title": title,
-                "objective": objective,
-                "algorithm": str(r.get("algos") or ""),
-                "memberCount": _to_int(r.get("member_count", 0)),
-                "latestVersionId": str(r.get("latest_version_id") or ""),
-                "lastTrainedUtc": None,
-                "outputs": outputs,
-            }
-        )
-    return out
-
-
-# ---------------------------------------------------------------------------
-# Chart data helpers for ML Performance page (per-task)
-# ---------------------------------------------------------------------------
-
-def _build_histogram(values: list[float], bins: int = 11) -> list[dict[str, Any]]:
-    """Bin a list of numeric values into ``bins`` equal-width buckets."""
-    if not values:
-        return []
-    lo = min(values)
-    hi = max(values)
-    if lo == hi:
-        return [{"bin": f"{lo:.1f}", "count": len(values)}]
-    width = (hi - lo) / bins
-    counts = [0] * bins
-    for v in values:
-        idx = min(bins - 1, max(0, int((v - lo) / width)))
-        counts[idx] += 1
-    out: list[dict[str, Any]] = []
-    for i in range(bins):
-        center = lo + width * (i + 0.5)
-        out.append({"bin": f"{center:.1f}", "count": counts[i]})
-    return out
-
-
-def _forecast_chart_data(client) -> dict[str, Any]:
-    """actualVsPredicted scatter + residualHistogram for demand_forecast.
-
-    Joins ``pred_demand_forecast`` to ``zspm_shortages`` on
-    (part_number, plant) to pair the predicted weekly forecast against the
-    observed shortage gap quantity, which is the closest stand-in for
-    "actual demand pressure" in the source data.
-    """
-    try:
-        rows = client.query(
-            """
-            SELECT TOP 500
-                pdf.forecast_qty AS pred,
-                CAST(ISNULL(TRY_CONVERT(int, s.gap), 0) AS float) AS actual
-            FROM dbo.pred_demand_forecast AS pdf
-            INNER JOIN dbo.zspm_shortages AS s
-              ON s.matnr = pdf.part_number AND s.werks = pdf.plant
-            WHERE pdf.forecast_qty IS NOT NULL
-            """,
-            ttl=300,
-        )
-    except OneLakeUnavailable:
-        return {}
-    if not rows:
-        return {}
-    points: list[dict[str, float]] = []
-    residuals: list[float] = []
-    for r in rows:
-        pred = _to_float(r.get("pred", 0))
-        actual = _to_float(r.get("actual", 0))
-        if actual == 0 and pred == 0:
-            continue
-        points.append({"x": round(actual, 2), "y": round(pred, 2)})
-        residuals.append(pred - actual)
-    if not points:
-        return {}
-    return {
-        "actualVsPredicted": points[:300],
-        "residualHistogram": _build_histogram(residuals, bins=11),
-    }
-
-
-def _risk_chart_data(client) -> dict[str, Any]:
-    """rocCurve (threshold sweep on risk_score) + confusionMatrix for risk_classifier.
-
-    Uses ``pred_shortage_risk.risk_score`` as the model score and treats
-    the shortage as a positive label when the source ``zspm_shortages`` row
-    is still open with a positive gap (i.e. a genuine shortage).
-    """
-    try:
-        rows = client.query(
-            """
-            SELECT TOP 5000
-                psr.risk_score,
-                psr.risk_band,
-                CASE
-                    WHEN ISNULL(s.zdone_cd, '') = '' AND ISNULL(TRY_CONVERT(int, s.gap), 0) > 0 THEN 1
-                    ELSE 0
-                END AS positive_label
-            FROM dbo.pred_shortage_risk AS psr
-            LEFT JOIN dbo.zspm_shortages AS s
-              ON s.zshortno = psr.shortage_id
-            """,
-            ttl=300,
-        )
-    except OneLakeUnavailable:
-        return {}
-    if not rows:
-        return {}
-    scored: list[tuple[float, int, str]] = []
-    for r in rows:
-        score = _to_float(r.get("risk_score", 0))
-        lbl = 1 if _to_int(r.get("positive_label", 0)) >= 1 else 0
-        band = str(r.get("risk_band") or "").strip()
-        scored.append((score, lbl, band))
-    pos = sum(1 for _, lbl, _ in scored if lbl == 1)
-    neg = sum(1 for _, lbl, _ in scored if lbl == 0)
-    chart: dict[str, Any] = {}
-    if pos > 0 and neg > 0:
-        roc: list[dict[str, float]] = []
-        for thr_pct in range(0, 101, 5):
-            thr = thr_pct / 100.0
-            tp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 1)
-            fp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 0)
-            roc.append({"fpr": round(fp / neg, 4), "tpr": round(tp / pos, 4)})
-        chart["rocCurve"] = roc
-    # 2x2 confusion matrix: predicted positive when band in {High, Critical}.
-    labels = ["Negative", "Positive"]
-    matrix = [[0, 0], [0, 0]]
-    for _, lbl, band in scored:
-        pred_pos = 1 if band in ("High", "Critical") else 0
-        matrix[lbl][pred_pos] += 1
-    if sum(sum(row) for row in matrix) > 0:
-        chart["confusionMatrix"] = {"labels": labels, "matrix": matrix}
-    return chart
-
-
-def _action_chart_data(client) -> dict[str, Any]:
-    """pathDistribution + topKAccuracy for action_recommender.
-
-    Distribution by ``recommended_path`` with approved-share derived from
-    whether the linked shortage has a non-empty ``zdone_cd`` (resolved).
-    Top-K is the cumulative approval rate across the K most recommended
-    paths.
-    """
-    try:
-        rows = client.query(
-            """
-            SELECT
-                par.recommended_path AS path,
-                ISNULL(s.zdone_cd, '') AS done_cd
-            FROM dbo.pred_action_recommendation AS par
-            LEFT JOIN dbo.zspm_shortages AS s
-              ON s.zshortno = par.shortage_id
-            """,
-            ttl=120,
-        )
-    except OneLakeUnavailable:
-        return {}
-    if not rows:
-        return {}
-    bucket: dict[str, dict[str, int]] = {}
-    total = 0
-    for r in rows:
-        path = str(r.get("path") or "").strip() or "Unspecified"
-        b = bucket.setdefault(path, {"n": 0, "approved": 0})
-        b["n"] += 1
-        if str(r.get("done_cd") or "").strip():
-            b["approved"] += 1
-        total += 1
-    if total == 0:
-        return {}
-    distribution: list[dict[str, Any]] = []
-    for path, b in sorted(bucket.items(), key=lambda kv: -kv[1]["n"]):
-        share = b["n"] / total
-        approved_share = b["approved"] / b["n"] if b["n"] else 0.0
-        distribution.append({
-            "path": path,
-            "share": round(share, 4),
-            "approvedShare": round(approved_share, 4),
-        })
-    top_k: list[dict[str, Any]] = []
-    cumulative_n = 0
-    cumulative_approved = 0
-    for idx, row in enumerate(distribution[:5], start=1):
-        b = bucket[row["path"]]
-        cumulative_n += b["n"]
-        cumulative_approved += b["approved"]
-        top_k.append({
-            "k": idx,
-            "value": round(cumulative_approved / cumulative_n if cumulative_n else 0.0, 4),
-        })
-    out: dict[str, Any] = {"pathDistribution": distribution}
-    if top_k:
-        out["topKAccuracy"] = top_k
-    return out
-
-
-def _chart_data_for_task(client, task: str) -> dict[str, Any]:
-    if task == "demand_forecast":
-        return _forecast_chart_data(client)
-    if task == "risk_classifier":
-        return _risk_chart_data(client)
-    if task == "action_recommender":
-        return _action_chart_data(client)
-    return {}
+    return _cosmos_ml_reads.get_ml_problems()
 
 
 def get_ml_performance_v2() -> list[dict[str, Any]]:
-    """Performance rows from dbo.ml_performance (preferred over the derived view).
-
-    Falls back to the derived `get_ml_performance` aggregator when the new
-    table is empty so the UI still has signal during the first deploy window
-    after Phase 2 lands but before the first run_pipeline execution.
-    """
-    client = get_client()
-    version_id = _active_model_version_id(client)
-    if version_id:
-        try:
-            rows = client.query(
-                """
-                SELECT model_version_id, task, evaluation_date, metric_name, value, sample_size
-                FROM dbo.ml_performance
-                WHERE model_version_id = ?
-                ORDER BY task, metric_name
-                """,
-                params=(version_id,),
-                ttl=60,
-            )
-        except OneLakeUnavailable as exc:
-            # The table is created lazily by ml_pipeline.record_performance().
-            # Until the first training run after the Phase 2 schema lands,
-            # the table (or the `value` column) won't exist. Swallow the
-            # 42S02 / 42S22 errors and fall back to the derived aggregator
-            # so the UI never goes empty.
-            msg = str(exc)
-            if "Invalid object name" in msg or "Invalid column name" in msg \
-               or "42S02" in msg or "42S22" in msg:
-                rows = []
-            else:
-                raise
-        if rows:
-            # Group rows by task -> {metric: value}, then assemble one
-            # MlProblemPerformance object per task.
-            by_task: dict[str, dict[str, float]] = {}
-            for r in rows:
-                t = str(r.get("task") or "")
-                m = str(r.get("metric_name") or "").lower()
-                by_task.setdefault(t, {})[m] = _to_float(r.get("value", 0))
-            out: list[dict[str, Any]] = []
-            for task, metrics in by_task.items():
-                profile = _TASK_PROFILE.get(task)
-                if not profile:
-                    continue  # skip tasks we don't know how to render
-                primary_name = profile["primary"]
-                primary_value = metrics.get(primary_name, 0.0)
-                primary_target = _METRIC_TARGETS.get(primary_name, 0.0)
-                secondaries = []
-                for sm in profile["secondaries"]:
-                    if sm in metrics:
-                        secondaries.append({
-                            "name": sm.upper(),
-                            "value": round(metrics[sm], 6),
-                            "target": round(_METRIC_TARGETS.get(sm, 0.0), 6),
-                            "lowerIsBetter": sm in ("mae", "rmse", "mape"),
-                        })
-                out.append({
-                    "problem": profile["problem"],
-                    "title": profile["title"],
-                    "task": task,
-                    "taskType": profile["taskType"],
-                    "primaryMetric": {
-                        "name": primary_name.upper(),
-                        "value": round(primary_value, 6),
-                        "target": round(primary_target, 6),
-                        "lowerIsBetter": profile["lowerIsBetter"],
-                    },
-                    "secondaryMetrics": secondaries,
-                    "sampleSize": int(metrics.get("train_rows", 0) + metrics.get("test_rows", 0)) or None,
-                })
-            if out:
-                # Attach per-task chart data (actualVsPredicted /
-                # residualHistogram / rocCurve / confusionMatrix /
-                # pathDistribution / topKAccuracy) so the ML Performance page
-                # can render the visualizations alongside the metric tiles.
-                # Helpers swallow OneLakeUnavailable individually so a
-                # missing source table never blanks out the whole response.
-                for item in out:
-                    try:
-                        chart_data = _chart_data_for_task(client, str(item.get("task") or ""))
-                    except Exception:
-                        chart_data = {}
-                    if chart_data:
-                        item.update(chart_data)
-                return out
-    # Fallback to derived aggregates so the UI never goes empty in the gap
-    # between Phase 2 deploy and first scheduled run.
-    return get_ml_performance()
-
-
-# ---------------------------------------------------------------------------
-# Customer-editable ML configuration (mlcfg.*)
-# ---------------------------------------------------------------------------
-
-# Wanted columns per mlcfg.* table, in select order. We intersect this with
-# the actual columns reported by INFORMATION_SCHEMA so a stale Delta schema
-# (e.g. an older seed without ``created_at``) cannot blow up the page with
-# 42S22 "Invalid column name". Missing columns just project as NULL.
-_ML_CONFIG_TABLE_COLUMNS: dict[str, list[str]] = {
-    "ml_config_model_selection": [
-        "config_version", "task", "model_id", "algorithm",
-        "hyperparams_json", "ensemble_weight", "is_active", "notes",
-        "created_at", "updated_by",
-    ],
-    "ml_config_feature_engineering": [
-        "config_version", "task", "feature_name", "source_table",
-        "transform_expr", "include_in_model", "fill_default",
-        "is_active", "created_at", "updated_by",
-    ],
-    "ml_config_action_paths": [
-        "config_version", "severity", "path_code", "path_label",
-        "expected_impact_usd", "is_active", "created_at", "updated_by",
-    ],
-}
-
-
-def _existing_columns(client, table: str) -> set[str]:
-    """Return the lowercased set of columns physically present in dbo.<table>.
-
-    Cached for 5 minutes via the client query TTL so we don't pay an extra
-    round-trip on every ml-config read.
-    """
-    try:
-        rows = client.query(
-            """
-            SELECT COLUMN_NAME
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
-            """,
-            params=[table],
-            ttl=300,
-        )
-    except OneLakeUnavailable:
-        # Re-raise so the caller can degrade gracefully — the API already
-        # converts OneLakeUnavailable into a soft warning banner.
-        raise
-    return {str(r.get("COLUMN_NAME", "")).strip().lower() for r in rows}
-
-
-def _select_existing(client, table: str) -> tuple[list[str], str]:
-    """Build the SELECT column list for a mlcfg.* table, skipping absent ones.
-
-    Returns ``(columns_to_request, select_clause)`` where ``select_clause``
-    is the SQL fragment after ``SELECT`` (handles the case where one or more
-    wanted columns are not present in the underlying Delta table).
-    """
-    wanted = _ML_CONFIG_TABLE_COLUMNS[table]
-    actual = _existing_columns(client, table)
-    if not actual:
-        # Table doesn't exist or metadata not yet synced — caller should see
-        # a clear OneLakeUnavailable downstream.
-        raise OneLakeUnavailable(f"dbo.{table} has no columns (table missing or stale metadata)")
-    cols = [c for c in wanted if c.lower() in actual]
-    if not cols:
-        raise OneLakeUnavailable(f"dbo.{table} has none of the expected mlcfg columns")
-    return cols, ", ".join(cols)
-
-
-def _active_config_version(client) -> str:
-    try:
-        cols, _ = _select_existing(client, "ml_config_model_selection")
-    except OneLakeUnavailable:
-        return "v1"
-    order_by = "created_at DESC" if "created_at" in cols else "config_version DESC"
-    row = client.query_one(
-        f"""
-        SELECT TOP 1 config_version
-        FROM dbo.ml_config_model_selection
-        WHERE is_active = 1
-        ORDER BY {order_by}
-        """,
-        ttl=30,
-    )
-    if row and row.get("config_version"):
-        return str(row["config_version"])
-    return "v1"
+    return _cosmos_ml_reads.get_ml_performance_v2()
 
 
 def get_ml_config_model_selection() -> list[dict[str, Any]]:
-    client = get_client()
-    _, select_clause = _select_existing(client, "ml_config_model_selection")
-    rows = client.query(
-        f"""
-        SELECT {select_clause}
-        FROM dbo.ml_config_model_selection
-        ORDER BY task, model_id
-        """,
-        ttl=30,
-    )
-    return [
-        {
-            "configVersion": str(r.get("config_version") or ""),
-            "task": str(r.get("task") or ""),
-            "modelId": str(r.get("model_id") or ""),
-            "algorithm": str(r.get("algorithm") or ""),
-            "hyperparams": str(r.get("hyperparams_json") or "{}"),
-            "ensembleWeight": round(_to_float(r.get("ensemble_weight", 1.0)), 4),
-            "isActive": bool(r.get("is_active")),
-            "notes": str(r.get("notes") or ""),
-            "createdAt": _utc_iso(r["created_at"]) if r.get("created_at") else None,
-            "updatedBy": str(r.get("updated_by") or ""),
-        }
-        for r in rows
-    ]
+    return _cosmos_ml_reads.get_ml_config_model_selection()
 
 
 def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
-    client = get_client()
-    _, select_clause = _select_existing(client, "ml_config_feature_engineering")
-    rows = client.query(
-        f"""
-        SELECT {select_clause}
-        FROM dbo.ml_config_feature_engineering
-        ORDER BY task, feature_name
-        """,
-        ttl=30,
-    )
-    return [
-        {
-            "configVersion": str(r.get("config_version") or ""),
-            "task": str(r.get("task") or ""),
-            "featureName": str(r.get("feature_name") or ""),
-            "sourceTable": str(r.get("source_table") or ""),
-            "transformExpr": str(r.get("transform_expr") or ""),
-            "includeInModel": bool(r.get("include_in_model")),
-            "fillDefault": _to_float(r.get("fill_default", 0)),
-            "isActive": bool(r.get("is_active")),
-            "createdAt": _utc_iso(r["created_at"]) if r.get("created_at") else None,
-            "updatedBy": str(r.get("updated_by") or ""),
-        }
-        for r in rows
-    ]
+    return _cosmos_ml_reads.get_ml_config_feature_engineering()
 
 
 def get_ml_config_action_paths() -> list[dict[str, Any]]:
-    client = get_client()
-    _, select_clause = _select_existing(client, "ml_config_action_paths")
-    rows = client.query(
-        f"""
-        SELECT {select_clause}
-        FROM dbo.ml_config_action_paths
-        ORDER BY severity
-        """,
-        ttl=30,
-    )
-    return [
-        {
-            "configVersion": str(r.get("config_version") or ""),
-            "severity": str(r.get("severity") or ""),
-            "pathCode": str(r.get("path_code") or ""),
-            "pathLabel": str(r.get("path_label") or ""),
-            "expectedImpactUsd": round(_to_float(r.get("expected_impact_usd", 0)), 2),
-            "isActive": bool(r.get("is_active")),
-            "createdAt": _utc_iso(r["created_at"]) if r.get("created_at") else None,
-            "updatedBy": str(r.get("updated_by") or ""),
-        }
-        for r in rows
-    ]
+    return _cosmos_ml_reads.get_ml_config_action_paths()
 
 
 # ---------------------------------------------------------------------------
-# Data Ingestion topics — shaped to match the UI's DataflowStep,
+# Data Ingestion topics â€” shaped to match the UI's DataflowStep,
 # IngestionVolumePoint and IngestionQualityPoint interfaces. All values are
-# derived from live OneLake / Lakehouse tables — never hardcoded mock data.
+# derived from live OneLake / Lakehouse tables â€” never hardcoded mock data.
 # ---------------------------------------------------------------------------
 
 # Source-table catalog for the ingestion screens. Limited to a handful of
@@ -2504,7 +1416,7 @@ def _count_table(client, physical_name: str) -> int:
 
 
 def get_dataflow_steps() -> list[dict[str, Any]]:
-    """Five-step dataflow narrative (ingest → harmonize → features → train → serve).
+    """Five-step dataflow narrative (ingest â†’ harmonize â†’ features â†’ train â†’ serve).
 
     Each step's ``details`` list is generated from live OneLake counts so the
     Data Ingestion admin page always reflects the current lakehouse state.
@@ -2513,27 +1425,36 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
     source_counts: dict[str, int] = {label: _count_table(client, tbl) for label, tbl, _ in _INGEST_SOURCE_TABLES}
     total_source_rows = sum(source_counts.values())
     ontology_rows = _count_table(client, "zspm_shortages")
-    risk_rows = _count_table(client, "pred_shortage_risk")
-    forecast_rows = _count_table(client, "pred_demand_forecast")
-    action_rows = _count_table(client, "pred_action_recommendation")
+
+    # ML output tables live in Cosmos now; count via the cosmos_tables shim.
+    def _cosmos_count(table: str) -> int:
+        try:
+            return len(_cosmos_tables.list_table_rows(_cosmos_tables.CONTAINER_MLOUTPUT, table))
+        except Exception:  # pragma: no cover - defensive
+            return 0
+
+    risk_rows = _cosmos_count("pred_shortage_risk")
+    forecast_rows = _cosmos_count("pred_demand_forecast")
+    action_rows = _cosmos_count("pred_action_recommendation")
     try:
-        model_row = client.query_one(
-            "SELECT COUNT(*) AS n FROM dbo.ml_model_registry WHERE status='active'", ttl=120
+        active_models = sum(
+            1
+            for r in _cosmos_tables.list_table_rows(_cosmos_tables.CONTAINER_MLOUTPUT, "ml_model_registry")
+            if str(r.get("status") or "").lower() == "active"
         )
-        active_models = _to_int(model_row.get("n", 0)) if model_row else 0
-    except OneLakeUnavailable:
+    except Exception:  # pragma: no cover - defensive
         active_models = 0
 
     return [
         {
             "id": "ingest",
-            "title": "1 · Ingest source systems",
+            "title": "1 Â· Ingest source systems",
             "summary": f"{total_source_rows:,} rows landed from {len(_INGEST_SOURCE_TABLES)} source tables.",
             "details": [f"{label}: {source_counts[label]:,} rows" for label, _, _ in _INGEST_SOURCE_TABLES],
         },
         {
             "id": "harmonize",
-            "title": "2 · Harmonize into ontology",
+            "title": "2 Â· Harmonize into ontology",
             "summary": f"{ontology_rows:,} shortage facts derived from raw sources.",
             "details": [
                 "Joins enforce supplier, plant, material and PO grain",
@@ -2542,7 +1463,7 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "features",
-            "title": "3 · Feature engineering",
+            "title": "3 Â· Feature engineering",
             "summary": "Active feature catalog and selected features per ML task.",
             "details": [
                 "Features published to ml_feature_importance for traceability",
@@ -2551,7 +1472,7 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "train",
-            "title": "4 · Train & register models",
+            "title": "4 Â· Train & register models",
             "summary": f"{active_models} active model versions in ml_model_registry.",
             "details": [
                 "Training metrics persisted to ml_training_metrics",
@@ -2560,9 +1481,9 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "serve",
-            "title": "5 · Serve predictions",
+            "title": "5 Â· Serve predictions",
             "summary": (
-                f"{risk_rows:,} risk · {forecast_rows:,} forecast · "
+                f"{risk_rows:,} risk Â· {forecast_rows:,} forecast Â· "
                 f"{action_rows:,} action recommendations available."
             ),
             "details": [
@@ -2579,7 +1500,7 @@ def get_ingestion_volume(weeks: int = 12) -> list[dict[str, Any]]:
 
     Buckets by ``zneed_dt`` (YYYYMMDD char/int) using TRY_CONVERT so malformed
     legacy rows don't crash the page. Returns up to ``weeks`` recent buckets
-    ordered oldest → newest.
+    ordered oldest â†’ newest.
     """
     client = get_client()
     try:

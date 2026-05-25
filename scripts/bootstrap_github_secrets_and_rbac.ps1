@@ -19,6 +19,8 @@ param(
     [string]$FabricWorkspaceAccessRight = "Admin",
     [string]$GithubOidcIdentityName = "gha-foundry-privatevnet-oidc",
     [string]$RuntimeUserAssignedIdentityName = "msi-fdryvnetgwapi-eastus",
+    [string]$CosmosAccountName,
+    [string]$ApiSystemMiPrincipalId,
     [string]$AzureConfigPath = "deployments/config/azure.config.json",
     [switch]$WhatIf
 )
@@ -40,6 +42,10 @@ if (Test-Path $AzureConfigPath) {
         if (-not $FoundryAccountName -and $azCfg.foundry.accountName)      { $FoundryAccountName = $azCfg.foundry.accountName }
         if (-not $FoundryProjectName -and $azCfg.foundry.projectName)      { $FoundryProjectName = $azCfg.foundry.projectName }
         if (-not $FabricWorkspaceId  -and $azCfg.fabric.workspaceId)       { $FabricWorkspaceId = $azCfg.fabric.workspaceId }
+        if (-not $CosmosAccountName  -and $azCfg.cosmos.accountName)       { $CosmosAccountName = $azCfg.cosmos.accountName }
+        if (-not $ApiSystemMiPrincipalId -and $azCfg.managedIdentity.appServicePrincipalId) {
+            $ApiSystemMiPrincipalId = $azCfg.managedIdentity.appServicePrincipalId
+        }
     } catch {
         throw "Failed to parse ${AzureConfigPath}: $_"
     }
@@ -354,6 +360,29 @@ $resourceGroupScope = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGr
 Ensure-RoleAssignment -AssigneeObjectId $oidcIdentity.principalId -Role "Contributor" -Scope $resourceGroupScope
 Ensure-RoleAssignment -AssigneeObjectId $oidcIdentity.principalId -Role "User Access Administrator" -Scope $resourceGroupScope
 Ensure-RoleAssignment -AssigneeObjectId $runtimeIdentity.principalId -Role "Cognitive Services OpenAI User" -Scope $foundryProject.id
+
+# Cosmos DB SQL data-plane RBAC. The API uses its system-assigned MI to read/write
+# the users, audit, mlconfig, and mloutput containers. "Cosmos DB Built-in Data
+# Contributor" (id 00000000-0000-0000-0000-000000000002) is a Cosmos-specific
+# role assigned via `az cosmosdb sql role assignment create`, NOT `az role
+# assignment create`.
+if (-not [string]::IsNullOrWhiteSpace($CosmosAccountName) -and -not [string]::IsNullOrWhiteSpace($ApiSystemMiPrincipalId)) {
+    $cosmosAccountScope = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup/providers/Microsoft.DocumentDB/databaseAccounts/$CosmosAccountName"
+    $cosmosDataContributorRoleId = "00000000-0000-0000-0000-000000000002"
+    $existingRaw = az cosmosdb sql role assignment list --account-name $CosmosAccountName --resource-group $ResourceGroup --query "[?principalId=='$ApiSystemMiPrincipalId' && roleDefinitionId=='$cosmosAccountScope/sqlRoleDefinitions/$cosmosDataContributorRoleId'] | length(@)" -o tsv 2>$null
+    $existing = 0
+    if ($existingRaw -match '^\d+$') { $existing = [int]$existingRaw }
+    if ($existing -gt 0) {
+        Write-Host "Cosmos data-plane role already assigned to API MI on $CosmosAccountName"
+    } elseif ($WhatIf) {
+        Write-Host "[WhatIf] az cosmosdb sql role assignment create --account-name $CosmosAccountName --principal-id $ApiSystemMiPrincipalId --role-definition-id $cosmosDataContributorRoleId --scope $cosmosAccountScope"
+    } else {
+        az cosmosdb sql role assignment create --account-name $CosmosAccountName --resource-group $ResourceGroup --scope $cosmosAccountScope --principal-id $ApiSystemMiPrincipalId --role-definition-id $cosmosDataContributorRoleId --only-show-errors | Out-Null
+        Write-Host "Created Cosmos data-plane role: Built-in Data Contributor on $CosmosAccountName for API system MI"
+    }
+} else {
+    Write-Host "Skipping Cosmos data-plane RBAC (CosmosAccountName or ApiSystemMiPrincipalId not provided)." -ForegroundColor Yellow
+}
 
 Ensure-WebAppVnetIntegration -WebAppName $ApiWebAppName -Vnet $VnetName -Subnet $ApiIntegrationSubnetName
 Ensure-ApiPrivateEndpoint -WebAppName $ApiWebAppName -PrivateEndpointName $ApiPrivateEndpointName -Vnet $VnetName -Subnet $ApiPrivateEndpointSubnetName -PrivateDnsZoneName "privatelink.azurewebsites.net"

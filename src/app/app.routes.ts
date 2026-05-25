@@ -25,6 +25,7 @@ type PageKey =
   | 'powerbi-predictions'
   | 'powerbi-feedback'
   | 'onelake-tables'
+  | 'cosmos-tables'
   | 'ontology-explorer'
   | 'prompts'
   | 'packaging'
@@ -76,6 +77,8 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
     import('./pages/powerbi-feedback/powerbi-feedback.page').then((module) => module.PowerBiFeedbackPage),
   'onelake-tables': () =>
     import('./pages/data-sources/onelake-tables.page').then((module) => module.OneLakeTablesPage),
+  'cosmos-tables': () =>
+    import('./pages/data-sources/cosmos-tables.page').then((module) => module.CosmosTablesPage),
   'ontology-explorer': () =>
     import('./pages/data-sources/ontology-explorer.page').then((module) => module.OntologyExplorerPage),
   prompts: () => import('./pages/prompts/prompts.page').then((module) => module.PromptsPage),
@@ -158,6 +161,7 @@ export const routes: Routes = [
   createRoute('admin/feedback-learning', 'feedback-learning', 'admin'),
   createRoute('admin/users', 'admin-users', 'admin', 'users_admin'),
   createRoute('admin/login-audit', 'admin-login-audit', 'admin', 'users_admin'),
+  createRoute('admin/cosmos-tables', 'cosmos-tables', 'cosmos_admin'),
   createRoute('admin/ml-config', 'ml-config', 'admin'),
   createRoute('admin/mlops', 'mlops', 'admin'),
   {

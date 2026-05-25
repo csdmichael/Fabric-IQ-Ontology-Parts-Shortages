@@ -339,6 +339,32 @@ export interface OneLakeTableImportResponse {
   readonly finalRowCount: number;
 }
 
+export type CosmosTableContainer = 'users' | 'audit' | 'mlconfig' | 'mloutput';
+export type CosmosTableCategory = 'users' | 'audit' | 'config' | 'output';
+
+export interface CosmosTableSummary {
+  readonly tableName: string;
+  readonly container: CosmosTableContainer;
+  readonly partitionKey: string;
+  readonly description: string;
+  readonly rowCount: number;
+  readonly columns: ReadonlyArray<string>;
+  readonly category: CosmosTableCategory;
+  readonly dataSource: string;
+  readonly updatedAtUtc: string;
+}
+
+export interface CosmosTableRowsResponse {
+  readonly tableName: string;
+  readonly container: CosmosTableContainer;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly totalRows: number;
+  readonly totalPages: number;
+  readonly columns: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<Record<string, string>>;
+}
+
 export interface OntologyTripleRow {
   readonly tripleId: string;
   readonly subject: string;
@@ -805,6 +831,72 @@ export class IntegrationDataService {
     } catch {
       return null;
     }
+  }
+
+  async getCosmosTables(): Promise<ReadonlyArray<CosmosTableSummary>> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return [];
+    }
+
+    for (const endpoint of this.getApiEndpointCandidates(
+      config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/cosmos/tables')
+    )) {
+      try {
+        const value = await firstValueFrom(
+          this.http.get<ReadonlyArray<CosmosTableSummary>>(endpoint)
+        );
+        if (Array.isArray(value)) {
+          return value;
+        }
+      } catch {
+        // Try next endpoint candidate.
+      }
+    }
+    return [];
+  }
+
+  async getCosmosTableRows(
+    tableName: string,
+    page: number,
+    pageSize: number
+  ): Promise<CosmosTableRowsResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+
+    const params: URLSearchParams = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+
+    for (const endpoint of this.getApiEndpointCandidates(
+      `${config.integrations.endpoints.lakehouseQuery.replace(
+        '/lakehouse/query',
+        `/cosmos/tables/${encodeURIComponent(tableName)}/rows`
+      )}?${params.toString()}`
+    )) {
+      try {
+        const value = await firstValueFrom(
+          this.http.get<CosmosTableRowsResponse>(endpoint)
+        );
+        if (value && Array.isArray(value.rows)) {
+          return value;
+        }
+      } catch {
+        // Try next endpoint candidate.
+      }
+    }
+    return null;
+  }
+
+  getCosmosTableDownloadUrl(tableName: string): string {
+    const config = this.configService.runtimeConfig;
+    return config.integrations.endpoints.lakehouseQuery.replace(
+      '/lakehouse/query',
+      `/cosmos/tables/${encodeURIComponent(tableName)}/download`
+    );
   }
 
   async browseOntologyTriples(

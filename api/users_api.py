@@ -139,9 +139,17 @@ class RoleAuditEntry(BaseModel):
 
 # Section catalog used by the UI. The API publishes this so the UI can derive
 # allowed routes from the role without duplicating logic on both sides.
+#
+# Sections:
+#   business     - Business & Operations dashboards.
+#   docs         - System Design & Documentation portal.
+#   admin        - IT/Admin Operations portal (everything except user maint.
+#                  and Cosmos DB direct table browser).
+#   users_admin  - User directory maintenance (app_owner only).
+#   cosmos_admin - Direct Cosmos DB table browser (app_owner + admin only).
 SECTIONS_BY_ROLE: dict[str, list[str]] = {
-    "app_owner": ["business", "docs", "admin", "users_admin"],
-    "admin": ["business", "docs", "admin"],
+    "app_owner": ["business", "docs", "admin", "users_admin", "cosmos_admin"],
+    "admin": ["business", "docs", "admin", "cosmos_admin"],
     "business_user": ["business"],
     "it_user": ["docs", "admin"],
 }

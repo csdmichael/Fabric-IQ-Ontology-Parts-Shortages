@@ -1,4 +1,4 @@
-"""Seed the customer-editable mlcfg.* OneLake tables with default config.
+"""Seed the customer-editable ``ml_config_*`` Cosmos DB tables with default config.
 
 Idempotent: only writes if the target table is empty (or --force is passed).
 The defaults mirror the values previously hardcoded in
@@ -6,14 +6,18 @@ The defaults mirror the values previously hardcoded in
 behaves identically to the pre-refactor pipeline.
 
 The customer (data scientist / ops admin) can subsequently edit these rows
-via the Admin UI (or directly via SQL) to retune the pipeline without a
-code change.
+via the Admin UI (or directly via the Cosmos data plane) to retune the
+pipeline without a code change.
 
 Usage:
     python scripts/seed_ml_config_tables.py            # write only if empty
     python scripts/seed_ml_config_tables.py --force    # overwrite
 
-Reads OneLake coordinates from deployments/config/deployment.target.json.
+Reads OneLake coordinates from deployments/config/deployment.target.json
+(still required because the seed log includes a `_refresh_sql_endpoint_metadata`
+call that keeps the INPUT-table SQL endpoint in sync). Cosmos credentials
+come from `AUTH_COSMOS_ENDPOINT` (preferred, uses DefaultAzureCredential)
+or `AUTH_COSMOS_CONNECTION_STRING`.
 """
 
 from __future__ import annotations
@@ -29,8 +33,10 @@ import pandas as pd
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO_ROOT / "api"))
+sys.path.insert(0, str(_REPO_ROOT / "fabric" / "notebooks"))
 
 from onelake_sql import OneLakeUnavailable, _load_deployment_target, get_client  # noqa: E402
+import cosmos_writes  # noqa: E402  (fabric/notebooks/cosmos_writes.py)
 
 
 CONFIG_VERSION = "v1"
@@ -388,51 +394,48 @@ def _table_uri(workspace_id: str, lakehouse_ref: str, table: str) -> str:
 
 
 def _row_count(client, table: str) -> int:
+    """Count rows in the Cosmos ``mlconfig`` partition for ``table``.
+
+    ``client`` is accepted for backwards compatibility but no longer used —
+    the OneLake table no longer exists. Returns 0 when Cosmos is
+    unreachable so the seed continues to write defaults.
+    """
+    _ = client
     try:
-        rows = client.query(f"SELECT COUNT(*) AS n FROM dbo.{table}", ttl=0)
-        return int(rows[0]["n"]) if rows else 0
-    except OneLakeUnavailable:
+        rows = cosmos_writes.read_table(
+            cosmos_writes.CONTAINER_MLCONFIG, table, limit=1
+        )
+        if rows:
+            # Cheap signal: at least one row exists. Do a full count via a
+            # partition scan only when the caller wants to know exactly.
+            full = cosmos_writes.read_table(
+                cosmos_writes.CONTAINER_MLCONFIG, table, limit=50_000
+            )
+            return len(full)
         return 0
     except Exception:
         return 0
 
 
 def _write_table(deployment: dict[str, Any], table: str, df: pd.DataFrame) -> str:
-    from deltalake import write_deltalake
-    import pyarrow as pa
+    """Replace the Cosmos ``mlconfig.<table>`` partition with ``df``.
 
-    workspace_id = str(deployment.get("workspaceId", "")).strip()
-    items = deployment.get("fabricItems") or {}
-    lakehouse_ref = (
-        str(items.get("lakehouseId", "")).strip()
-        or str(items.get("lakehouse", "")).strip()
-        or "lh_part_shortages"
+    ``deployment`` is retained for signature parity but is no longer used.
+    """
+    _ = deployment
+    if df.empty:
+        return f"cosmos/mlconfig/{table}: skipped (empty)"
+    if not cosmos_writes.cosmos_available():
+        raise OneLakeUnavailable(
+            "Cosmos DB unavailable. Set AUTH_COSMOS_ENDPOINT (preferred) or "
+            "AUTH_COSMOS_CONNECTION_STRING before running this seed."
+        )
+    return cosmos_writes.upsert_table(
+        cosmos_writes.CONTAINER_MLCONFIG,
+        table,
+        df,
+        replace=True,
     )
-    if not workspace_id:
-        raise OneLakeUnavailable("workspaceId missing from deployment.target.json")
-
-    for col in df.select_dtypes(include="object").columns:
-        df[col] = df[col].astype(str).replace({"None": None})
-
-    uri = _table_uri(workspace_id, lakehouse_ref, table)
-    arrow_table = pa.Table.from_pandas(df, preserve_index=False)
-
-    # Delta Lake rejects pa.null() column types (happens when a column is
-    # all-None, e.g. "notes" in ml_config_action_paths). Recast any null-type
-    # column to nullable string so write_deltalake can serialize it.
-    new_fields = [
-        pa.field(f.name, pa.string(), nullable=True) if pa.types.is_null(f.type) else f
-        for f in arrow_table.schema
-    ]
-    arrow_table = arrow_table.cast(pa.schema(new_fields))
-    write_deltalake(
-        uri,
-        arrow_table,
-        mode="overwrite",
-        storage_options=_storage_options(),
-        schema_mode="overwrite",
-    )
-    return uri
 
 
 def _stamp(rows: list[dict[str, Any]], updated_by: str) -> pd.DataFrame:
@@ -537,13 +540,18 @@ def seed(force: bool = False, updated_by: str = "system:seed") -> dict[str, str]
             results[table] = f"skipped (already has {existing} rows; use --force to overwrite)"
             continue
         df = _stamp(rows, updated_by)
-        uri = _write_table(deployment, table, df)
-        results[table] = f"wrote {len(df)} rows -> {uri}"
+        msg = _write_table(deployment, table, df)
+        results[table] = msg
 
-    # If anything was written (or --force), kick the SQL endpoint so the
-    # next query against dbo.* can see the new tables. Idempotent / cheap.
-    if any(msg.startswith("wrote ") for msg in results.values()) or force:
-        results["__sql_refresh__"] = _refresh_sql_endpoint_metadata(deployment)
+    # If anything was written (or --force), refresh the lakehouse SQL
+    # endpoint so future INPUT-table queries pick up any concurrent
+    # ingest activity. Pure best-effort: a failure here does not fail
+    # the seed.
+    if any("upserted" in msg or "replaced" in msg for msg in results.values()) or force:
+        try:
+            results["__sql_refresh__"] = _refresh_sql_endpoint_metadata(deployment)
+        except Exception as exc:  # noqa: BLE001
+            results["__sql_refresh__"] = f"refresh skipped: {exc}"
     return results
 
 

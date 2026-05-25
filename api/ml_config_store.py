@@ -1,57 +1,50 @@
-"""Staged ML-config edits store.
+"""ML configuration store (Cosmos DB direct write-through).
 
-The OneLake Lakehouse SQL endpoint we read from is read-only, so admin edits
-to ``mlcfg.ml_config_model_selection``, ``mlcfg.ml_config_feature_engineering``,
-``mlcfg.ml_config_action_paths`` and the active-model selector cannot be
-written back synchronously. Instead the API stages the desired state in a
-local JSON file. A Fabric notebook (``fabric/notebooks/ml_config.py``) is
-expected to pick up the pending payload on its next scheduled run, merge it
-into the Delta tables, and then clear the pending entry it consumed.
+Holds the three editable ML configuration tables that Admin Operations >
+ML Configuration writes to, plus the "currently active model" pointer. Each
+table is one logical group of rows discriminated by ``c.table`` inside the
+``mlconfig`` Cosmos container (partition key ``/table``).
 
-The file format is intentionally simple so the notebook side can read it with
-``json.load``:
+Tables
+------
+``ml_config_model_selection``        Per-target enabled-model rows.
+``ml_config_feature_engineering``    Feature flags + hyperparameters.
+``ml_config_action_paths``           Severity / action routing rows.
+``ml_config_active_model``           One row {id, modelVersionId, ...}.
 
-.. code-block:: json
-
-    {
-      "model_selection":     [ { ...row... }, ... ] | null,
-      "feature_engineering": [ { ...row... }, ... ] | null,
-      "action_paths":        [ { ...row... }, ... ] | null,
-      "activate_model":      "20260521T231556Z-..." | null,
-      "lastEditedAt":        "2026-05-21T22:00:00Z",
-      "lastEditedBy":        "user@example.com"
-    }
-
-``null`` (or a missing key) means "no pending change for this kind".
+Public surface
+--------------
+``get_table_rows(kind)``     -> ``list[dict]`` for one logical table.
+``replace_table_rows(kind, rows, user_email)`` -> overwrite a table.
+``get_active_model()``       -> ``str | None`` active modelVersionId.
+``set_active_model(id, user_email)`` -> set / clear the active pointer.
+``load_pending()``           -> backward-compat shape used by /admin/model-registry.
 """
 
 from __future__ import annotations
 
-import json
-import os
+import logging
 import threading
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Literal
 
-PendingKind = Literal["model_selection", "feature_engineering", "action_paths"]
+import cosmos_tables
 
-_VALID_KINDS: tuple[PendingKind, ...] = (
-    "model_selection",
-    "feature_engineering",
-    "action_paths",
-)
+logger = logging.getLogger("fabriciq.mlconfig")
 
-_HERE = Path(__file__).resolve()
-_ENV_ROOT = os.getenv("FABRICIQ_DATA_ROOT", "").strip()
-if _ENV_ROOT:
-    _ROOT = Path(_ENV_ROOT).resolve()
-elif _HERE.parent.name == "api":
-    _ROOT = _HERE.parents[1]
-else:
-    _ROOT = _HERE.parent
+ConfigKind = Literal["model_selection", "feature_engineering", "action_paths"]
 
-PENDING_FILE = _ROOT / "api" / "data" / "ml-config-pending.json"
+_KIND_TO_TABLE: dict[ConfigKind, str] = {
+    "model_selection": "ml_config_model_selection",
+    "feature_engineering": "ml_config_feature_engineering",
+    "action_paths": "ml_config_action_paths",
+}
+
+# Single-row "table" used to store the active-model pointer.
+ACTIVE_MODEL_TABLE = "ml_config_active_model"
+ACTIVE_MODEL_DOC_ID = "active"
+
+_VALID_KINDS: tuple[ConfigKind, ...] = tuple(_KIND_TO_TABLE.keys())  # type: ignore[assignment]
 
 _LOCK = threading.Lock()
 
@@ -60,75 +53,134 @@ def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def _empty_payload() -> dict[str, Any]:
-    return {
-        "model_selection": None,
-        "feature_engineering": None,
-        "action_paths": None,
-        "activate_model": None,
-        "lastEditedAt": None,
-        "lastEditedBy": None,
-    }
+# ---------------------------------------------------------------------------
+# Editable config tables (write-through)
+# ---------------------------------------------------------------------------
 
 
-def load_pending() -> dict[str, Any]:
-    """Return the current pending payload (empty skeleton when missing/corrupt)."""
-    if not PENDING_FILE.exists():
-        return _empty_payload()
-    try:
-        raw = json.loads(PENDING_FILE.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return _empty_payload()
-    if not isinstance(raw, dict):
-        return _empty_payload()
-    payload = _empty_payload()
-    payload.update({k: raw.get(k) for k in payload.keys() if k in raw})
+def get_table_rows(kind: ConfigKind) -> list[dict[str, Any]]:
+    """Return all rows for a logical ml-config table, newest first when timestamped."""
+    if kind not in _VALID_KINDS:
+        raise ValueError(f"unknown ml-config kind: {kind}")
+    table = _KIND_TO_TABLE[kind]
+    return cosmos_tables.list_table_rows(cosmos_tables.CONTAINER_MLCONFIG, table)
+
+
+def replace_table_rows(
+    kind: ConfigKind,
+    rows: list[dict[str, Any]] | None,
+    user_email: str,
+) -> list[dict[str, Any]]:
+    """Overwrite all rows for ``kind`` with ``rows`` (pass ``None`` to clear)."""
+    if kind not in _VALID_KINDS:
+        raise ValueError(f"unknown ml-config kind: {kind}")
+    table = _KIND_TO_TABLE[kind]
+    now = _utc_now_iso()
+    payload: list[dict[str, Any]] = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        enriched = dict(row)
+        enriched["lastEditedAt"] = now
+        enriched["lastEditedBy"] = user_email
+        payload.append(enriched)
+    with _LOCK:
+        cosmos_tables.replace_table_rows(cosmos_tables.CONTAINER_MLCONFIG, table, payload)
     return payload
 
 
-def _atomic_write(payload: dict[str, Any]) -> None:
-    PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = PENDING_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    tmp.replace(PENDING_FILE)
+# ---------------------------------------------------------------------------
+# Active-model pointer
+# ---------------------------------------------------------------------------
 
 
-def set_pending_kind(kind: PendingKind, rows: list[dict[str, Any]] | None, user_email: str) -> dict[str, Any]:
-    """Replace the pending row set for ``kind``. Pass ``None`` to clear."""
-    if kind not in _VALID_KINDS:
-        raise ValueError(f"unknown ml-config kind: {kind}")
-    with _LOCK:
-        payload = load_pending()
-        payload[kind] = list(rows) if rows is not None else None
-        payload["lastEditedAt"] = _utc_now_iso()
-        payload["lastEditedBy"] = user_email
-        _atomic_write(payload)
-        return payload
+def _active_doc() -> dict[str, Any] | None:
+    rows = cosmos_tables.list_table_rows(cosmos_tables.CONTAINER_MLCONFIG, ACTIVE_MODEL_TABLE)
+    return rows[0] if rows else None
 
 
-def set_pending_active_model(model_version_id: str | None, user_email: str) -> dict[str, Any]:
-    """Stage a new active-model selection. Pass ``None`` to clear."""
-    with _LOCK:
-        payload = load_pending()
-        payload["activate_model"] = model_version_id
-        payload["lastEditedAt"] = _utc_now_iso()
-        payload["lastEditedBy"] = user_email
-        _atomic_write(payload)
-        return payload
-
-
-def pending_for_kind(kind: PendingKind) -> list[dict[str, Any]] | None:
-    if kind not in _VALID_KINDS:
+def get_active_model() -> str | None:
+    doc = _active_doc()
+    if not doc:
         return None
-    payload = load_pending()
-    value = payload.get(kind)
-    if value is None:
-        return None
-    if isinstance(value, list):
-        return list(value)
+    value = doc.get("modelVersionId")
+    return str(value) if value else None
+
+
+def set_active_model(model_version_id: str | None, user_email: str) -> dict[str, Any]:
+    """Set (or clear with ``None``) the active model pointer.
+
+    The pointer is stored as a single document in the ``mlconfig`` container
+    so the same generic /cosmos/tables browser can inspect / edit it.
+    """
+    with _LOCK:
+        # Always delete first so an active_model of None really clears.
+        cosmos_tables.delete_table_rows(cosmos_tables.CONTAINER_MLCONFIG, ACTIVE_MODEL_TABLE)
+        if model_version_id:
+            cosmos_tables.append_table_rows(
+                cosmos_tables.CONTAINER_MLCONFIG,
+                ACTIVE_MODEL_TABLE,
+                [
+                    {
+                        "id": ACTIVE_MODEL_DOC_ID,
+                        "modelVersionId": model_version_id,
+                        "lastEditedAt": _utc_now_iso(),
+                        "lastEditedBy": user_email,
+                    }
+                ],
+            )
+    return load_pending()
+
+
+# ---------------------------------------------------------------------------
+# Backward-compat shim
+# ---------------------------------------------------------------------------
+
+
+def load_pending() -> dict[str, Any]:
+    """Return the same shape the old JSON-staged store exposed.
+
+    Several API endpoints (``/admin/ml-config/{kind}``, ``/admin/model-registry``)
+    rely on ``lastEditedAt`` / ``lastEditedBy`` from this payload to render the
+    "last change by X at Y" banner. With Cosmos write-through there is no
+    longer a *pending* concept -- edits are committed immediately -- but we
+    keep the field names stable so the front-end doesn't have to change.
+    """
+    doc = _active_doc() or {}
+    return {
+        "model_selection": None,   # write-through -> nothing is "pending"
+        "feature_engineering": None,
+        "action_paths": None,
+        "activate_model": doc.get("modelVersionId"),
+        "lastEditedAt": doc.get("lastEditedAt"),
+        "lastEditedBy": doc.get("lastEditedBy"),
+    }
+
+
+def pending_for_kind(kind: ConfigKind) -> list[dict[str, Any]] | None:
+    """Always ``None`` under the Cosmos write-through model.
+
+    The /admin/ml-config endpoints treat ``pending`` and ``committed`` the
+    same way now -- ``committed`` is what's in Cosmos. Kept so legacy callers
+    don't crash.
+    """
+    _ = kind
     return None
 
 
 def pending_active_model() -> str | None:
-    value = load_pending().get("activate_model")
-    return str(value) if value else None
+    return get_active_model()
+
+
+# ---------------------------------------------------------------------------
+# Legacy aliases (callers using the old verb)
+# ---------------------------------------------------------------------------
+
+
+def set_pending_kind(kind: ConfigKind, rows: list[dict[str, Any]] | None, user_email: str) -> dict[str, Any]:
+    replace_table_rows(kind, rows, user_email)
+    return load_pending()
+
+
+def set_pending_active_model(model_version_id: str | None, user_email: str) -> dict[str, Any]:
+    return set_active_model(model_version_id, user_email)
