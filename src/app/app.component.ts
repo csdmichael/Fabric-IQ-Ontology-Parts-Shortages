@@ -203,6 +203,7 @@ export class AppComponent {
       items: [
         { label: 'Home & Architecture', path: '/docs/home', icon: 'home-outline' },
         { label: 'OneLake Tables', path: '/docs/data-sources/onelake-tables', icon: 'layers-outline' },
+        { label: 'Cosmos DB Tables', path: '/docs/data-sources/cosmos-tables', icon: 'cube-outline' },
         { label: 'Ontology Explorer', path: '/docs/data-sources/ontology-explorer', icon: 'cube-outline' }
       ]
     },
@@ -283,6 +284,7 @@ export class AppComponent {
   private static readonly PATH_TO_REQUIRED_SECTION: Record<string, SiteSection> = {
     '/shortages-cockpit': 'business',
     '/docs/home': 'docs',
+    '/docs/data-sources/cosmos-tables': 'cosmos_admin',
     '/admin/data-ingestion': 'admin',
     '/admin/users': 'users_admin',
     '/admin/login-audit': 'users_admin',

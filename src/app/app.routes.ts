@@ -149,6 +149,7 @@ export const routes: Routes = [
   createRoute('prompts', 'prompts', 'docs'),
   createRoute('docs/home', 'home', 'docs'),
   createRoute('docs/data-sources/onelake-tables', 'onelake-tables', 'docs'),
+  createRoute('docs/data-sources/cosmos-tables', 'cosmos-tables', 'docs', 'cosmos_admin'),
   createRoute('docs/data-sources/ontology-explorer', 'ontology-explorer', 'docs'),
   createRoute('admin/data-ingestion', 'data-ingestion', 'admin'),
   createRoute('admin/feature-engineering', 'feature-engineering', 'admin'),
