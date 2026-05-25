@@ -85,10 +85,15 @@ def _resolve_repo_root() -> Path:
 
 def _auth_config_path() -> Path:
     root = _resolve_repo_root()
-    # Preferred: per-component api/config (current layout).
+    # Preferred: per-component api/config (current layout in the repo tree).
     primary = root / "api" / "config" / "auth.config.json"
     if primary.exists():
         return primary
+    # App Service flat-stage layout: api-stage/ is unpacked into wwwroot/, so
+    # main.py + auth.py + config/auth.config.json all sit at wwwroot root.
+    flat = root / "config" / "auth.config.json"
+    if flat.exists():
+        return flat
     # Backwards-compat fallback for older deployments where the file lived
     # under fabric/config/. Remove once all environments are redeployed.
     return root / "fabric" / "config" / "auth.config.json"
