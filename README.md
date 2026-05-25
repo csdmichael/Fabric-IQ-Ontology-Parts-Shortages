@@ -2,6 +2,8 @@
 
 Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
+> **Deploying into a customer tenant?** Follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) — a step-by-step, modular-by-technology runbook (resource group → Fabric → Foundry → networking → Cosmos → App Service → Entra → GitHub secrets/RBAC → workflows → data load) with milestone test cases after every module and a recommended deployment-VM pattern.
+
 ![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
 
 ![Fabric IQ Enterprise Numbered Dataflow](docs/enterprise-dataflow-numbered.png)
@@ -25,17 +27,18 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 12. [Configuration Files](#configuration-files)
 13. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
 14. [Deployment and Workflows](#deployment-and-workflows)
-15. [Managed Identity and RBAC](#managed-identity-and-rbac)
-16. [Authentication and Identity](#authentication-and-identity)
-17. [User Directory and Role-Based Access](#user-directory-and-role-based-access)
-18. [Private Networking](#private-networking)
-19. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-20. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-21. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
-22. [Execution Runbook](#execution-runbook)
-23. [Requirements Traceability Matrix](#requirements-traceability-matrix)
-24. [Repository Structure](#repository-structure)
-25. [License and Attribution](#license-and-attribution)
+15. [Customer Tenant Deployment Guide](docs/DEPLOYMENT_GUIDE.md) — modular runbook with milestone tests
+16. [Managed Identity and RBAC](#managed-identity-and-rbac)
+17. [Authentication and Identity](#authentication-and-identity)
+18. [User Directory and Role-Based Access](#user-directory-and-role-based-access)
+19. [Private Networking](#private-networking)
+20. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+21. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+22. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
+23. [Execution Runbook](#execution-runbook)
+24. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+25. [Repository Structure](#repository-structure)
+26. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -1105,6 +1108,8 @@ MLOps application details:
 
 ## Deployment and Workflows
 Numbered workflows align to the dataflow sequence. Each row links to the workflow source under [.github/workflows](.github/workflows) and lists what triggers it and what it produces.
+
+> 📘 **For a step-by-step customer deployment**, see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md). It walks the full path from empty subscription → deployment VM → resource group → Fabric capacity → Foundry → networking → Cosmos → App Service → Entra → GitHub secrets/RBAC → workflow execution → data load, with a milestone test case after every module.
 
 | # | Workflow | Purpose | Triggers | Onboarding tag |
 |---|---|---|---|---|
