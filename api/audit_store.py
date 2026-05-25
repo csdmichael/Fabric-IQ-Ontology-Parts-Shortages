@@ -349,15 +349,17 @@ def summarize_events(*, days: int = 14) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Compatibility shims for callers that referenced legacy OneLake mirror APIs
+# In-memory buffer flush (best-effort)
 # ---------------------------------------------------------------------------
 
 
-def flush_onelake_buffer() -> dict[str, Any]:
-    """No-op: the OneLake mirror was removed when audit moved to Cosmos.
+def flush_memory_buffer() -> dict[str, Any]:
+    """Report Cosmos backend status and the depth of the in-memory buffer.
 
-    Returned for compatibility with the existing ``/admin/audit/flush``
-    endpoint -- it now simply reports the Cosmos backend status.
+    When the Cosmos audit container is temporarily unavailable, write attempts
+    are queued in an in-memory buffer and retried in the background. This
+    endpoint is a read-only probe that surfaces the current backend state and
+    the buffered-event count to the Admin Operations area.
     """
     available = cosmos_tables.cosmos_available()
     with _MEMORY_LOCK:

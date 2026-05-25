@@ -1,9 +1,10 @@
 """Cosmos-backed implementations of the ML output / config readers.
 
-After the OneLake -> Cosmos split (May 2026), the 11 ML output tables, the
-3 customer-editable ML config tables, and the login audit log all live in
-Cosmos DB. This module owns the readers that surface those tables to the
-API in the exact UI shapes the front-end expects.
+The 11 ML output tables, the 4 customer-editable ML config tables, and the
+login audit log all live in Cosmos DB (database ``fabriciq``, containers
+``mloutput`` / ``mlconfig`` / ``audit``). This module owns the readers that
+surface those tables to the API in the exact UI shapes the front-end
+expects.
 
 Public functions mirror the equivalent helpers in ``onelake_queries`` so the
 ``api.main`` module can keep its import surface stable; ``onelake_queries``

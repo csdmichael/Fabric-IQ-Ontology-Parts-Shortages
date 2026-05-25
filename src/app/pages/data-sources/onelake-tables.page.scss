@@ -213,3 +213,50 @@ th {
   --padding-top: 0.25rem;
   --padding-bottom: 0.25rem;
 }
+
+.search-card {
+  height: 100%;
+}
+
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.search-input {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+
+.search-hint {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.search-hit {
+  padding: 0.75rem 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.search-hit:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.search-hit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.search-hit-table {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #0a3a6b;
+  margin-right: 0.25rem;
+}

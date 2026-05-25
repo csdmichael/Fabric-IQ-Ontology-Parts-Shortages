@@ -50,5 +50,5 @@ def get_login_audit_summary(
 
 @router.post("/login/flush")
 def post_flush_audit(_owner: AuthUser = Depends(require_app_owner)) -> dict[str, Any]:
-    """Force a flush of the in-memory OneLake mirror buffer (best-effort)."""
-    return audit_store.flush_onelake_buffer()
+    """Report the Cosmos audit backend status and the in-memory buffer depth."""
+    return audit_store.flush_memory_buffer()

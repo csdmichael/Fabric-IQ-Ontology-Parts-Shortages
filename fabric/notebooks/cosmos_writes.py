@@ -1,12 +1,15 @@
 """Cosmos DB bulk-upsert helpers for the Fabric ML pipeline notebooks.
 
-Since May 2026 every ML output (`pred_*`, `ml_model_registry`, `ml_feature_importance`,
+Every ML output (`pred_*`, `ml_model_registry`, `ml_feature_importance`,
 `ml_coefficient_matrix`, `ml_selected_features`, `ml_training_metrics`, `ml_efficiency`,
 `ml_performance`) and every ML config table (`ml_config_model_selection`,
 `ml_config_feature_engineering`, `ml_config_action_paths`,
-`ml_config_training_params`) lives in Cosmos DB rather than OneLake Delta. This
-module provides a tiny, self-contained set of functions so the pipeline does
-not have to import the API-side `cosmos_tables` module (different deploy
+`ml_config_training_params`) lives in Cosmos DB. The pipeline writes to the
+Cosmos `mloutput` and `mlconfig` containers directly so the customer-editable
+config and the model-output rows are immediately queryable by the API.
+
+This module provides a tiny, self-contained set of functions so the pipeline
+does not have to import the API-side `cosmos_tables` module (different deploy
 target, different sys.path on a Fabric runner).
 
 Required environment variables:

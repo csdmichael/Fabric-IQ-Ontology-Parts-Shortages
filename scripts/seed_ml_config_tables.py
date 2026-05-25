@@ -1,9 +1,8 @@
 """Seed the customer-editable ``ml_config_*`` Cosmos DB tables with default config.
 
 Idempotent: only writes if the target table is empty (or --force is passed).
-The defaults mirror the values previously hardcoded in
-``fabric/notebooks/ml_pipeline.py``, so the first post-refactor pipeline run
-behaves identically to the pre-refactor pipeline.
+The defaults are the production tuning values that the ML pipeline expects
+on a fresh deployment.
 
 The customer (data scientist / ops admin) can subsequently edit these rows
 via the Admin UI (or directly via the Cosmos data plane) to retune the
@@ -13,11 +12,11 @@ Usage:
     python scripts/seed_ml_config_tables.py            # write only if empty
     python scripts/seed_ml_config_tables.py --force    # overwrite
 
-Reads OneLake coordinates from deployments/config/deployment.target.json
-(still required because the seed log includes a `_refresh_sql_endpoint_metadata`
-call that keeps the INPUT-table SQL endpoint in sync). Cosmos credentials
-come from `AUTH_COSMOS_ENDPOINT` (preferred, uses DefaultAzureCredential)
-or `AUTH_COSMOS_CONNECTION_STRING`.
+Reads the Fabric lakehouse coordinates from
+deployments/config/deployment.target.json so the seed can refresh the
+lakehouse SQL analytics endpoint for any concurrent INPUT-table ingest.
+Cosmos credentials come from ``AUTH_COSMOS_ENDPOINT`` (preferred, uses
+DefaultAzureCredential) or ``AUTH_COSMOS_CONNECTION_STRING``.
 """
 
 from __future__ import annotations
@@ -35,7 +34,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO_ROOT / "api"))
 sys.path.insert(0, str(_REPO_ROOT / "fabric" / "notebooks"))
 
-from onelake_sql import OneLakeUnavailable, _load_deployment_target, get_client  # noqa: E402
+from onelake_sql import OneLakeUnavailable, _load_deployment_target  # noqa: E402
 import cosmos_writes  # noqa: E402  (fabric/notebooks/cosmos_writes.py)
 
 
@@ -54,9 +53,9 @@ NOW = datetime.now(UTC).replace(tzinfo=None)
 # but holdout metrics are noisier — *expected* and not a reason to dumb
 # down the production config.
 #
-# Every value below is also live-editable via SQL UPDATEs on the
-# `dbo.ml_config_model_selection` table (Fabric SQL endpoint) — ML Ops
-# can rebalance weights, swap algorithms, or tune hyperparams without
+# Every value below is also live-editable in Cosmos DB on the
+# `ml_config_model_selection` partition of the `mlconfig` container -- ML
+# Ops can rebalance weights, swap algorithms, or tune hyperparams without
 # touching any Python code.  Re-run `ml_pipeline.py` to pick up the
 # new config.
 # ======================================================================
@@ -197,11 +196,12 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
     },
     # --- Diagnostic linear baselines (ensemble_weight=0.0) -------------------
     # These are trained alongside the primary tree-based models so the
-    # ``mlout.ml_coefficient_matrix`` Delta table gets populated (it only
-    # accepts rows from estimators that expose ``coef_``). They contribute
-    # nothing to ensemble predictions (weight=0) but provide per-feature
-    # signed coefficients for the Feature Engineering / Coefficient Matrix
-    # dashboard tiles. Hyperparams are conservative to keep training cheap.
+    # ``mlout.ml_coefficient_matrix`` Cosmos partition gets populated (it
+    # only accepts rows from estimators that expose ``coef_``). They
+    # contribute nothing to ensemble predictions (weight=0) but provide
+    # per-feature signed coefficients for the Feature Engineering /
+    # Coefficient Matrix dashboard tiles. Hyperparams are conservative to
+    # keep training cheap.
     {
         "task": "risk_classifier",
         "model_id": "logreg_diagnostic",
@@ -242,8 +242,9 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
 # Feature catalog — every feature that build_feature_frame() can produce.
 # ======================================================================
 # Inclusion per task is governed by `include_in_model` in the seeded
-# rows. ML Ops can toggle any feature on/off via SQL UPDATE on
-# `dbo.ml_config_feature_engineering` without re-deploying code.
+# rows. ML Ops can toggle any feature on/off via Cosmos data-plane edits
+# on the `ml_config_feature_engineering` partition without re-deploying
+# code.
 #
 # Adding a NEW feature requires:
 #   1. Implement the computation in fabric/notebooks/ml_pipeline.py
@@ -287,10 +288,10 @@ FORECAST_LEAK = {"shrt_qty", "gap", "logistics_risk_score", "coverage_ratio",
                  "po_supply_ratio", "urgency_score", "composite_risk"}
 
 # ======================================================================
-# Per-task training knobs — governs splitting & CV behavior in
+# Per-task training knobs -- governs splitting & CV behavior in
 # ml_pipeline.train_task(). Loaded via MLConfig.training_params(task).
-# Every value is overridable via SQL UPDATE on
-# `dbo.ml_config_training_params` without redeploying the notebook.
+# Every value is overridable via Cosmos data-plane edits on the
+# `ml_config_training_params` partition without redeploying the notebook.
 # ======================================================================
 _DEFAULT_TRAINING_PARAMS: list[dict[str, Any]] = [
     {
@@ -371,36 +372,16 @@ DEFAULT_ACTION_PATHS: list[dict[str, Any]] = [
 
 
 # ---------------------------------------------------------------------------
-# OneLake write helpers (mirrors ml_pipeline.py)
+# Cosmos write helpers for the ml_config_* tables
 # ---------------------------------------------------------------------------
 
 
-def _storage_options() -> dict[str, str]:
-    from azure.identity import DefaultAzureCredential
-    cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
-    token = cred.get_token("https://storage.azure.com/.default").token
-    return {"bearer_token": token, "use_fabric_endpoint": "true"}
-
-
-def _table_uri(workspace_id: str, lakehouse_ref: str, table: str) -> str:
-    if len(lakehouse_ref) == 36 and lakehouse_ref.count("-") == 4:
-        item = lakehouse_ref
-    else:
-        item = f"{lakehouse_ref}.Lakehouse"
-    return (
-        f"abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/"
-        f"{item}/Tables/{table}"
-    )
-
-
-def _row_count(client, table: str) -> int:
+def _row_count(table: str) -> int:
     """Count rows in the Cosmos ``mlconfig`` partition for ``table``.
 
-    ``client`` is accepted for backwards compatibility but no longer used —
-    the OneLake table no longer exists. Returns 0 when Cosmos is
-    unreachable so the seed continues to write defaults.
+    Returns 0 when Cosmos is unreachable so the seed continues to write
+    defaults.
     """
-    _ = client
     try:
         rows = cosmos_writes.read_table(
             cosmos_writes.CONTAINER_MLCONFIG, table, limit=1
@@ -417,12 +398,8 @@ def _row_count(client, table: str) -> int:
         return 0
 
 
-def _write_table(deployment: dict[str, Any], table: str, df: pd.DataFrame) -> str:
-    """Replace the Cosmos ``mlconfig.<table>`` partition with ``df``.
-
-    ``deployment`` is retained for signature parity but is no longer used.
-    """
-    _ = deployment
+def _write_table(table: str, df: pd.DataFrame) -> str:
+    """Replace the Cosmos ``mlconfig.<table>`` partition with ``df``."""
     if df.empty:
         return f"cosmos/mlconfig/{table}: skipped (empty)"
     if not cosmos_writes.cosmos_available():
@@ -525,7 +502,6 @@ def _refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
 
 def seed(force: bool = False, updated_by: str = "system:seed") -> dict[str, str]:
     deployment = _load_deployment_target()
-    client = get_client()
 
     targets = [
         ("ml_config_model_selection",    DEFAULT_MODEL_SELECTION),
@@ -535,12 +511,12 @@ def seed(force: bool = False, updated_by: str = "system:seed") -> dict[str, str]
     ]
     results: dict[str, str] = {}
     for table, rows in targets:
-        existing = _row_count(client, table)
+        existing = _row_count(table)
         if existing > 0 and not force:
             results[table] = f"skipped (already has {existing} rows; use --force to overwrite)"
             continue
         df = _stamp(rows, updated_by)
-        msg = _write_table(deployment, table, df)
+        msg = _write_table(table, df)
         results[table] = msg
 
     # If anything was written (or --force), refresh the lakehouse SQL

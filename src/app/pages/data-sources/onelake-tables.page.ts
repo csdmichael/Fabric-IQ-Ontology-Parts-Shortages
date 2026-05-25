@@ -22,6 +22,7 @@ import {
 import {
   IntegrationDataService,
   OneLakeTableRowsResponse,
+  OneLakeTableSearchResponse,
   OneLakeTableSummary
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
@@ -66,12 +67,81 @@ export class OneLakeTablesPage implements OnInit {
   protected isBusy = false;
   protected jumpInput: string | number | null = '';
 
+  // Live, client-side filter on the cards grid by table name.
+  protected tableNameFilter = '';
+
+  // Server-side keyword search across all tables. ``keywordQuery`` mirrors
+  // the input; ``isSearching`` and ``searchResults`` reflect the in-flight
+  // and completed states of the search.
+  protected keywordQuery = '';
+  protected isSearching = false;
+  protected searchResults: OneLakeTableSearchResponse | null = null;
+  protected searchError: string | null = null;
+
   async ngOnInit(): Promise<void> {
     await this.loadTables();
   }
 
   protected get inputCount(): number {
     return this.tables.length;
+  }
+
+  protected get filteredTables(): ReadonlyArray<OneLakeTableSummary> {
+    const needle = this.tableNameFilter.trim().toLowerCase();
+    if (!needle) {
+      return this.tables;
+    }
+    return this.tables.filter((t) =>
+      t.tableName.toLowerCase().includes(needle) ||
+      (t.fileName ?? '').toLowerCase().includes(needle) ||
+      (t.description ?? '').toLowerCase().includes(needle) ||
+      (t.sourceDomain ?? '').toLowerCase().includes(needle)
+    );
+  }
+
+  protected clearTableNameFilter(): void {
+    this.tableNameFilter = '';
+    this.changeDetectorRef.markForCheck();
+  }
+
+  protected async runKeywordSearch(): Promise<void> {
+    const trimmed = this.keywordQuery.trim();
+    this.searchError = null;
+    if (trimmed.length < 2) {
+      this.searchError = 'Enter at least 2 characters.';
+      this.searchResults = null;
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
+    this.isSearching = true;
+    this.searchResults = null;
+    try {
+      const result = await this.integrationService.searchOneLakeTables(trimmed, 25);
+      if (!result) {
+        this.searchError = 'Search unavailable. Verify API connectivity.';
+      } else {
+        this.searchResults = result;
+      }
+    } finally {
+      this.isSearching = false;
+      this.changeDetectorRef.markForCheck();
+    }
+  }
+
+  protected clearKeywordSearch(): void {
+    this.keywordQuery = '';
+    this.searchResults = null;
+    this.searchError = null;
+    this.changeDetectorRef.markForCheck();
+  }
+
+  protected async openTableByName(physicalOrLogical: string): Promise<void> {
+    const match = this.tables.find(
+      (t) => t.tableName.toLowerCase() === physicalOrLogical.toLowerCase()
+    );
+    if (match) {
+      await this.openTable(match);
+    }
   }
 
   protected async loadTables(): Promise<void> {

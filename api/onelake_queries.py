@@ -58,13 +58,13 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # NOTE: As of May 2026 the 11 ML output tables, the 3 ML config tables,
-    # and the login audit log were moved out of OneLake into Cosmos DB
-    # (account ``cosmos-fabriciq-demo-01``, database ``fabriciq``,
-    # containers ``mloutput`` / ``mlconfig`` / ``audit``). They are not
-    # listed in PHYSICAL_TO_LOGICAL anymore so the /onelake/tables admin
-    # page only shows the 20 input tables that are actually backed by
-    # OneLake Delta. The Cosmos-backed tables are exposed via
+    # NOTE: This mapping intentionally lists only INPUT tables (customer
+    # source CSVs ingested into the lakehouse). The 11 ML output tables,
+    # the 4 ML config tables, the login audit log and the users directory
+    # live in Cosmos DB (database ``fabriciq``, containers ``mloutput`` /
+    # ``mlconfig`` / ``audit`` / ``users``) and are not part of this
+    # OneLake-only mapping. The /onelake/tables admin page therefore lists
+    # only INPUT tables; the Cosmos-backed tables are exposed via
     # /cosmos/tables (cosmos_admin section).
 }
 
@@ -400,6 +400,140 @@ def stream_table_rows(logical_or_physical: str) -> tuple[str, list[str], list[di
     column_names = [str(c.get("COLUMN_NAME", "")).strip() for c in columns_meta]
     rows = client.query(f"SELECT * FROM {_qualified(physical_name)}", ttl=30)
     return physical_name, column_names, rows
+
+
+# String-like SQL types we run LIKE against in cross-table keyword search.
+_TEXTLIKE_DATA_TYPES: frozenset[str] = frozenset({
+    "char", "varchar", "nchar", "nvarchar", "text", "ntext",
+})
+
+
+def search_across_tables(
+    keyword: str,
+    *,
+    limit_per_table: int = 25,
+    only_physical: list[str] | None = None,
+) -> dict[str, Any]:
+    """Find ``keyword`` (case-insensitive) across string columns of every
+    OneLake table.
+
+    For each table, scans all string-typed columns with ``LIKE '%kw%'`` and
+    returns up to ``limit_per_table`` matching rows together with the list of
+    columns where the match was found. Tables without text columns or with no
+    matches are omitted from the response.
+    """
+    needle = (keyword or "").strip()
+    if not needle:
+        return {"keyword": "", "totalMatches": 0, "tablesScanned": 0, "results": []}
+
+    client = get_client()
+    table_filter = None
+    if only_physical:
+        table_filter = {n.strip().lower() for n in only_physical if n and n.strip()}
+
+    # Pull every (table, column, dtype) once so we can group by table.
+    columns_rows = client.query(
+        """
+        SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = 'dbo'
+        ORDER BY TABLE_NAME, ORDINAL_POSITION
+        """,
+        ttl=300,
+    )
+
+    text_columns_by_table: dict[str, list[str]] = {}
+    for row in columns_rows:
+        table = str(row.get("TABLE_NAME", "")).strip().lower()
+        column = str(row.get("COLUMN_NAME", "")).strip()
+        dtype = str(row.get("DATA_TYPE", "")).strip().lower()
+        if not (table and column):
+            continue
+        if table_filter is not None and table not in table_filter:
+            continue
+        if dtype not in _TEXTLIKE_DATA_TYPES:
+            continue
+        text_columns_by_table.setdefault(table, []).append(column)
+
+    safe_limit = max(1, min(200, int(limit_per_table)))
+    pattern = f"%{needle}%"
+    results: list[dict[str, Any]] = []
+    total_matches = 0
+    tables_scanned = 0
+
+    for physical_name, text_columns in text_columns_by_table.items():
+        try:
+            qualified = _qualified(physical_name)
+        except ValueError:
+            continue
+        if not text_columns:
+            continue
+        tables_scanned += 1
+
+        # Build WHERE: column1 LIKE ? OR column2 LIKE ? OR ...
+        where_clauses: list[str] = []
+        params: list[Any] = []
+        for col in text_columns:
+            # Column names come from INFORMATION_SCHEMA -- safe to inline
+            # inside [brackets].
+            where_clauses.append(f"[{col}] LIKE ?")
+            params.append(pattern)
+        where_sql = " OR ".join(where_clauses)
+        params.append(safe_limit)
+
+        # Use a stable ORDER BY for OFFSET/FETCH-style limiting.
+        order_col = text_columns[0]
+        sql = (
+            f"SELECT TOP (?) * FROM {qualified} "
+            f"WHERE {where_sql} "
+            f"ORDER BY [{order_col}]"
+        )
+        # TOP placeholder appears first; move it to the front of params.
+        params = [safe_limit] + params[:-1]
+
+        try:
+            rows = client.query(sql, params=params, ttl=15)
+        except OneLakeUnavailable:
+            raise
+        except Exception:  # noqa: BLE001 - per-table failure shouldn't abort whole search
+            continue
+
+        if not rows:
+            continue
+
+        needle_lc = needle.lower()
+        matched_columns: set[str] = set()
+        str_rows: list[dict[str, str]] = []
+        for row in rows:
+            coerced: dict[str, str] = {}
+            for k, v in row.items():
+                coerced[k] = "" if v is None else str(v)
+            for col in text_columns:
+                cell = coerced.get(col, "")
+                if cell and needle_lc in cell.lower():
+                    matched_columns.add(col)
+            str_rows.append(coerced)
+
+        results.append({
+            "physicalName": physical_name,
+            "tableName": logical_table(physical_name),
+            "matchedColumns": sorted(matched_columns),
+            "rowCount": len(str_rows),
+            "rows": str_rows,
+        })
+        total_matches += len(str_rows)
+
+    # Surface tables with the most hits first so the admin sees what's
+    # interesting before scrolling.
+    results.sort(key=lambda r: (-int(r["rowCount"]), str(r["tableName"])))
+
+    return {
+        "keyword": needle,
+        "limitPerTable": safe_limit,
+        "tablesScanned": tables_scanned,
+        "totalMatches": total_matches,
+        "results": results,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1124,12 +1258,12 @@ def get_supplier_health() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# ML output + ML config topics (moved to Cosmos DB in May 2026 â€” see
-# api/cosmos_ml_reads.py). These names are re-exported as module-level
-# functions so api.main can keep calling onelake_queries.<func>(...) without
-# any import churn. Each delegation forwards positional/keyword arguments
-# verbatim to the Cosmos-backed implementation, which preserves the exact
-# UI response shape the front-end already expects.
+# ML output + ML config topics (Cosmos-backed -- see api/cosmos_ml_reads.py).
+# These names are re-exported as module-level functions so api.main can keep
+# calling onelake_queries.<func>(...) without any import churn. Each
+# delegation forwards positional/keyword arguments verbatim to the
+# Cosmos-backed implementation, which preserves the exact UI response shape
+# the front-end already expects.
 # ---------------------------------------------------------------------------
 
 def get_predictions_insights(part_number: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
@@ -1337,10 +1471,10 @@ def get_pipeline_health() -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------------------
 # ML registry / feature importance / training metrics / efficiency / problems /
-# performance v2 / mlconfig â€” all moved to Cosmos DB in May 2026. These names
-# remain on the onelake_queries module so api.main keeps a single import
-# surface; each one forwards to api/cosmos_ml_reads.py which owns the real
-# implementation against the Cosmos mloutput + mlconfig containers.
+# performance v2 / mlconfig -- Cosmos-backed (mloutput + mlconfig containers).
+# These names remain on the onelake_queries module so api.main keeps a single
+# import surface; each one forwards to api/cosmos_ml_reads.py which owns the
+# real implementation against the Cosmos mloutput + mlconfig containers.
 # ---------------------------------------------------------------------------
 
 def get_model_registry(limit: int = 50) -> list[dict[str, Any]]:

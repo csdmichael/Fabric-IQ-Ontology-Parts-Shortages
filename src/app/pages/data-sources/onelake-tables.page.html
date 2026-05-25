@@ -28,7 +28,149 @@
       </ion-row>
 
       <ion-row>
-        @for (table of tables; track table.tableName) {
+        <ion-col size="12" sizeMd="6">
+          <ion-card class="search-card">
+            <ion-card-header>
+              <ion-card-subtitle>Filter</ion-card-subtitle>
+              <ion-card-title>Find table by name</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <div class="search-row">
+                <ion-input
+                  fill="outline"
+                  type="search"
+                  placeholder="e.g. shortages, supplier, marc"
+                  aria-label="Filter tables by name"
+                  [(ngModel)]="tableNameFilter"
+                  class="search-input"
+                ></ion-input>
+                <ion-button
+                  fill="outline"
+                  size="small"
+                  [disabled]="!tableNameFilter"
+                  (click)="clearTableNameFilter()"
+                >Clear</ion-button>
+              </div>
+              <p class="search-hint">
+                Live filter on table name, file name, description, and source domain.
+                Showing <strong>{{ filteredTables.length }}</strong> of {{ inputCount }} tables.
+              </p>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <ion-col size="12" sizeMd="6">
+          <ion-card class="search-card">
+            <ion-card-header>
+              <ion-card-subtitle>Search</ion-card-subtitle>
+              <ion-card-title>Search keyword across all tables</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <div class="search-row">
+                <ion-input
+                  fill="outline"
+                  type="search"
+                  placeholder="Min 2 chars: part number, supplier name, plant, …"
+                  aria-label="Search keyword across all OneLake tables"
+                  [(ngModel)]="keywordQuery"
+                  (keyup.enter)="runKeywordSearch()"
+                  class="search-input"
+                ></ion-input>
+                <ion-button
+                  size="small"
+                  color="primary"
+                  [disabled]="isSearching || keywordQuery.trim().length < 2"
+                  (click)="runKeywordSearch()"
+                >Search</ion-button>
+                <ion-button
+                  fill="outline"
+                  size="small"
+                  [disabled]="!keywordQuery && !searchResults"
+                  (click)="clearKeywordSearch()"
+                >Clear</ion-button>
+              </div>
+              @if (searchError) {
+                <ion-text color="danger" class="search-hint">{{ searchError }}</ion-text>
+              } @else {
+                <p class="search-hint">
+                  Server-side scan: matches against every string column of every input table.
+                  Up to 25 rows returned per table.
+                </p>
+              }
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+
+      @if (isSearching) {
+        <ion-row>
+          <ion-col size="12">
+            <app-loading-panel label="Searching across all OneLake tables…" />
+          </ion-col>
+        </ion-row>
+      }
+
+      @if (searchResults) {
+        <ion-row>
+          <ion-col size="12">
+            <ion-card>
+              <ion-card-header>
+                <ion-card-subtitle>Keyword: "{{ searchResults.keyword }}"</ion-card-subtitle>
+                <ion-card-title>
+                  {{ searchResults.totalMatches }} match{{ searchResults.totalMatches === 1 ? '' : 'es' }}
+                  across {{ searchResults.results.length }} table{{ searchResults.results.length === 1 ? '' : 's' }}
+                  (scanned {{ searchResults.tablesScanned }})
+                </ion-card-title>
+              </ion-card-header>
+              <ion-card-content>
+                @if (!searchResults.results.length) {
+                  <ion-text color="medium">No matches found.</ion-text>
+                } @else {
+                  @for (hit of searchResults.results; track hit.tableName) {
+                    <div class="search-hit">
+                      <div class="search-hit-header">
+                        <span class="search-hit-table">{{ hit.tableName }}</span>
+                        <ion-chip color="primary">{{ hit.rowCount }} row{{ hit.rowCount === 1 ? '' : 's' }}</ion-chip>
+                        @for (col of hit.matchedColumns; track col) {
+                          <ion-chip color="medium">{{ col }}</ion-chip>
+                        }
+                        <ion-button
+                          size="small"
+                          fill="outline"
+                          (click)="openTableByName(hit.tableName)"
+                        >Open table</ion-button>
+                      </div>
+                      <div class="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              @for (col of hit.matchedColumns; track col) {
+                                <th>{{ col }}</th>
+                              }
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (row of hit.rows; track $index) {
+                              <tr>
+                                @for (col of hit.matchedColumns; track col) {
+                                  <td>{{ row[col] }}</td>
+                                }
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  }
+                }
+              </ion-card-content>
+            </ion-card>
+          </ion-col>
+        </ion-row>
+      }
+
+      <ion-row>
+        @for (table of filteredTables; track table.tableName) {
           <ion-col size="12" sizeMd="6" sizeXl="4">
             <ion-card class="table-card" button="true" (click)="openTable(table)">
               <ion-card-header>
@@ -61,6 +203,21 @@
             <ion-card>
               <ion-card-content>
                 <ion-text color="warning">No OneLake table metadata was returned. Check API/CORS and deployment artifacts.</ion-text>
+              </ion-card-content>
+            </ion-card>
+          </ion-col>
+        </ion-row>
+      }
+
+      @if (tables.length && !filteredTables.length && !isBusy) {
+        <ion-row>
+          <ion-col size="12">
+            <ion-card>
+              <ion-card-content>
+                <ion-text color="medium">
+                  No tables match the filter "<strong>{{ tableNameFilter }}</strong>".
+                  Clear the filter to see all {{ inputCount }} tables.
+                </ion-text>
               </ion-card-content>
             </ion-card>
           </ion-col>

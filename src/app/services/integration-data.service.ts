@@ -339,6 +339,22 @@ export interface OneLakeTableImportResponse {
   readonly finalRowCount: number;
 }
 
+export interface OneLakeTableSearchHit {
+  readonly tableName: string;
+  readonly physicalName: string;
+  readonly matchedColumns: ReadonlyArray<string>;
+  readonly rowCount: number;
+  readonly rows: ReadonlyArray<Record<string, string>>;
+}
+
+export interface OneLakeTableSearchResponse {
+  readonly keyword: string;
+  readonly limitPerTable: number;
+  readonly tablesScanned: number;
+  readonly totalMatches: number;
+  readonly results: ReadonlyArray<OneLakeTableSearchHit>;
+}
+
 export type CosmosTableContainer = 'users' | 'audit' | 'agentchat' | 'mlconfig' | 'mloutput';
 export type CosmosTableCategory = 'users' | 'audit' | 'config' | 'output' | 'system';
 
@@ -808,6 +824,34 @@ export class IntegrationDataService {
   getOneLakeTableDownloadUrl(tableName: string): string {
     const config = this.configService.runtimeConfig;
     return config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/download`);
+  }
+
+  async searchOneLakeTables(keyword: string, limitPerTable: number = 25): Promise<OneLakeTableSearchResponse | null> {
+    const trimmed = (keyword ?? '').trim();
+    if (trimmed.length < 2) {
+      return null;
+    }
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+    const params = new URLSearchParams({
+      keyword: trimmed,
+      limitPerTable: String(limitPerTable)
+    });
+    for (const endpoint of this.getApiEndpointCandidates(
+      `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', '/onelake/tables/search')}?${params.toString()}`
+    )) {
+      try {
+        const value = await firstValueFrom(this.http.get<OneLakeTableSearchResponse>(endpoint));
+        if (value && Array.isArray(value.results)) {
+          return value;
+        }
+      } catch {
+        // Try next endpoint candidate.
+      }
+    }
+    return null;
   }
 
   async importOneLakeTableCsv(tableName: string, file: File, mode: 'replace' | 'append'): Promise<OneLakeTableImportResponse | null> {
