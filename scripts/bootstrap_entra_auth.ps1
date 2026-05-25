@@ -74,29 +74,50 @@
 [CmdletBinding()]
 param(
     [string] $TenantId,
-    [string] $ApiAppName = 'fabriciq-shortages-api',
-    [string] $UiAppName = 'fabriciq-shortages-ui-spa',
+    [string] $ApiAppName,
+    [string] $UiAppName,
     [string[]] $UiRedirectUris,
     [string[]] $UiPostLogoutRedirectUris,
-    [string] $ApiAppIdUriPrefix = 'api://',
-    [string] $ApiScopeName = 'access_as_user',
+    [string] $ApiAppIdUriPrefix,
+    [string] $ApiScopeName,
     [string] $RepoSlug,
     [string] $SmtpHost,
     [int]    $SmtpPort = 587,
     [string] $SmtpUsername,
-    [string] $SmtpFrom = 'fabriciq-noreply@example.com',
+    [string] $SmtpFrom,
     [string] $SmtpPasswordEnvVar = 'AUTH_SMTP_PASSWORD',
+    [string] $ClientSecretDisplayNamePrefix,
     [string] $AzureConfigPath = 'deployments/config/azure.config.json',
     [switch] $SkipSecretUpload,
     [switch] $RotateClientSecret
 )
 
-# Load tenant + UI URL from deployments/config/azure.config.json so nothing
-# is hardcoded in this script. Caller-supplied values always win.
+# Load tenant + UI URL + Entra app metadata from deployments/config/azure.config.json so
+# nothing is hardcoded in this script. Caller-supplied values always win.
 if (Test-Path $AzureConfigPath) {
     try {
         $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
         if (-not $TenantId -and $azCfg.tenantId) { $TenantId = $azCfg.tenantId }
+        $entraCfg = if ($azCfg.PSObject.Properties.Name -contains 'entra') { $azCfg.entra } else { $null }
+        $namePrefix = if ($azCfg.namePrefix) { $azCfg.namePrefix } else { 'fabriciq' }
+        if (-not $ApiAppName) {
+            $ApiAppName = if ($entraCfg -and $entraCfg.apiAppName) { $entraCfg.apiAppName } else { "$namePrefix-api" }
+        }
+        if (-not $UiAppName) {
+            $UiAppName = if ($entraCfg -and $entraCfg.uiAppName) { $entraCfg.uiAppName } else { "$namePrefix-ui-spa" }
+        }
+        if (-not $ApiAppIdUriPrefix) {
+            $ApiAppIdUriPrefix = if ($entraCfg -and $entraCfg.apiAppIdUriPrefix) { $entraCfg.apiAppIdUriPrefix } else { 'api://' }
+        }
+        if (-not $ApiScopeName) {
+            $ApiScopeName = if ($entraCfg -and $entraCfg.apiScopeName) { $entraCfg.apiScopeName } else { 'access_as_user' }
+        }
+        if (-not $SmtpFrom) {
+            $SmtpFrom = if ($entraCfg -and $entraCfg.smtpFrom) { $entraCfg.smtpFrom } else { "$namePrefix-noreply@example.com" }
+        }
+        if (-not $ClientSecretDisplayNamePrefix) {
+            $ClientSecretDisplayNamePrefix = if ($entraCfg -and $entraCfg.clientSecretDisplayNamePrefix) { $entraCfg.clientSecretDisplayNamePrefix } else { $namePrefix }
+        }
         $uiPublic = $azCfg.apps.ui.publicUrl
         if (-not $UiRedirectUris -or $UiRedirectUris.Count -eq 0) {
             $UiRedirectUris = @(
@@ -400,7 +421,7 @@ function Ensure-ApiClientSecret([pscustomobject] $apiApp) {
         return $null
     }
 
-    $newSecret = Invoke-AzJson @('ad', 'app', 'credential', 'reset', '--id', $apiApp.AppId, '--append', '--years', '1', '--display-name', "fabriciq-$(Get-Date -Format yyyyMMdd-HHmm)")
+    $newSecret = Invoke-AzJson @('ad', 'app', 'credential', 'reset', '--id', $apiApp.AppId, '--append', '--years', '1', '--display-name', "$ClientSecretDisplayNamePrefix-$(Get-Date -Format yyyyMMdd-HHmm)")
     if (-not $newSecret -or -not $newSecret.password) {
         throw 'Failed to mint API client secret.'
     }
@@ -541,4 +562,4 @@ Write-Host 'Next steps:'
 Write-Host '  1. (If using SMTP) Set AUTH_SMTP_PASSWORD as a GitHub repository secret manually.'
 Write-Host '  2. Re-run the API deploy workflow (.github/workflows/04-dataflow-deploy-api.yml) so the new app settings flow through.'
 Write-Host '  3. Re-run the UI deploy workflow (.github/workflows/05-dataflow-deploy-ui.yml) so sync_fabric_ui_config.py picks up the new client IDs.'
-Write-Host '  4. Grant tenant admin consent on the UI app (Entra portal -> Enterprise applications -> fabriciq-shortages-ui-spa -> Permissions -> Grant admin consent).'
+Write-Host ('  4. Grant tenant admin consent on the UI app (Entra portal -> Enterprise applications -> {0} -> Permissions -> Grant admin consent).' -f $UiAppName)

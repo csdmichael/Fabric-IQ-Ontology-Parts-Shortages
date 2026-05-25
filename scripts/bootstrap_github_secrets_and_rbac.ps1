@@ -6,19 +6,19 @@ param(
     [string]$ApiWebAppName,
     [string]$UiPublicUrl,
     [string]$ApiBaseUrl,
-    [string]$VnetName = "vnet-fdryvnetgw-eastus",
-    [string]$ApiIntegrationSubnetName = "appsvc-integration",
-    [string]$ApiPrivateEndpointSubnetName = "private-endpoints",
-    [string]$ApiPrivateEndpointName = "pe-foundry-privatevnet-api",
+    [string]$VnetName,
+    [string]$ApiIntegrationSubnetName,
+    [string]$ApiPrivateEndpointSubnetName,
+    [string]$ApiPrivateEndpointName,
     [string]$FoundryAccountName,
     [string]$FoundryProjectName,
-    [string]$FoundryPrivateEndpointName = "pe-fdryvnetgwfdry-eastus",
+    [string]$FoundryPrivateEndpointName,
     [string]$FoundryPrivateDnsZoneName = "privatelink.services.ai.azure.com",
     [string]$FabricWorkspaceId,
     [ValidateSet("Admin", "Member", "Contributor", "Viewer")]
     [string]$FabricWorkspaceAccessRight = "Admin",
-    [string]$GithubOidcIdentityName = "gha-foundry-privatevnet-oidc",
-    [string]$RuntimeUserAssignedIdentityName = "msi-fdryvnetgwapi-eastus",
+    [string]$GithubOidcIdentityName,
+    [string]$RuntimeUserAssignedIdentityName,
     [string]$CosmosAccountName,
     [string]$ApiSystemMiPrincipalId,
     [string]$AzureConfigPath = "deployments/config/azure.config.json",
@@ -43,6 +43,14 @@ if (Test-Path $AzureConfigPath) {
         if (-not $FoundryProjectName -and $azCfg.foundry.projectName)      { $FoundryProjectName = $azCfg.foundry.projectName }
         if (-not $FabricWorkspaceId  -and $azCfg.fabric.workspaceId)       { $FabricWorkspaceId = $azCfg.fabric.workspaceId }
         if (-not $CosmosAccountName  -and $azCfg.cosmos.accountName)       { $CosmosAccountName = $azCfg.cosmos.accountName }
+        if (-not $VnetName           -and $azCfg.networking.vnet.name)     { $VnetName = $azCfg.networking.vnet.name }
+        if (-not $ApiIntegrationSubnetName     -and $azCfg.networking.subnets.appservice.name)       { $ApiIntegrationSubnetName     = $azCfg.networking.subnets.appservice.name }
+        if (-not $ApiPrivateEndpointSubnetName -and $azCfg.networking.subnets.privateEndpoints.name) { $ApiPrivateEndpointSubnetName = $azCfg.networking.subnets.privateEndpoints.name }
+        $peCfg = if ($azCfg.networking.PSObject.Properties.Name -contains 'privateEndpoints') { $azCfg.networking.privateEndpoints } else { $null }
+        if (-not $ApiPrivateEndpointName     -and $peCfg -and $peCfg.api)     { $ApiPrivateEndpointName     = $peCfg.api }
+        if (-not $FoundryPrivateEndpointName -and $peCfg -and $peCfg.foundry) { $FoundryPrivateEndpointName = $peCfg.foundry }
+        if (-not $GithubOidcIdentityName          -and $azCfg.identities.githubOidc.name) { $GithubOidcIdentityName          = $azCfg.identities.githubOidc.name }
+        if (-not $RuntimeUserAssignedIdentityName -and $azCfg.identities.runtime.name)    { $RuntimeUserAssignedIdentityName = $azCfg.identities.runtime.name }
         if (-not $ApiSystemMiPrincipalId -and $azCfg.managedIdentity.appServicePrincipalId) {
             $ApiSystemMiPrincipalId = $azCfg.managedIdentity.appServicePrincipalId
         }
@@ -51,7 +59,7 @@ if (Test-Path $AzureConfigPath) {
     }
 }
 
-foreach ($required in @('ResourceGroup','SubscriptionId','UiWebAppName','ApiWebAppName','UiPublicUrl','ApiBaseUrl','FoundryAccountName','FoundryProjectName','FabricWorkspaceId')) {
+foreach ($required in @('ResourceGroup','SubscriptionId','UiWebAppName','ApiWebAppName','UiPublicUrl','ApiBaseUrl','FoundryAccountName','FoundryProjectName','FabricWorkspaceId','VnetName','ApiIntegrationSubnetName','ApiPrivateEndpointSubnetName','ApiPrivateEndpointName','FoundryPrivateEndpointName','GithubOidcIdentityName','RuntimeUserAssignedIdentityName','CosmosAccountName')) {
     if ([string]::IsNullOrWhiteSpace((Get-Variable -Name $required -ValueOnly))) {
         throw "Missing required parameter '$required'. Pass it explicitly or populate $AzureConfigPath."
     }

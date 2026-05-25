@@ -41,6 +41,10 @@
         "addressPrefix": "10.1.2.0/24"
       }
     },
+    "privateEndpoints": {
+      "api": "pe-foundry-privatevnet-api",
+      "foundry": "pe-fdryvnetgwfdry-eastus"
+    },
     "privateDnsZones": [
       "privatelink.azurewebsites.net",
       "privatelink.documents.azure.com",
@@ -68,6 +72,14 @@
       "name": "msi-fdryvnetgwapi-eastus",
       "description": "Runtime UAMI for the API web app -- has 'Cognitive Services OpenAI User' on the Foundry project."
     }
+  },
+  "entra": {
+    "apiAppName": "fabriciq-shortages-api",
+    "uiAppName": "fabriciq-shortages-ui-spa",
+    "apiAppIdUriPrefix": "api://",
+    "apiScopeName": "access_as_user",
+    "smtpFrom": "fabriciq-noreply@example.com",
+    "clientSecretDisplayNamePrefix": "fabriciq"
   },
   "fabric": {
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",

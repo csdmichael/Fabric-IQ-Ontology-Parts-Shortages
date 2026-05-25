@@ -1,15 +1,33 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Local UI deploy to fabriciq-shortages-ui-b3 via raw Kudu zipdeploy.
-  Mirrors the GitHub Actions deploy step in 05-dataflow-deploy-ui.yml.
+  Local UI deploy via raw Kudu zipdeploy. Target App Service is read from
+  deployments/config/azure.config.json (apps.ui.name) -- no resource names
+  are hardcoded in this script. Mirrors the GitHub Actions deploy step in
+  05-dataflow-deploy-ui.yml.
 #>
 param(
-  [string]$AppName = "fabriciq-shortages-ui-b3",
-  [string]$ZipPath = "ui-dist/ui-package.zip"
+  [string]$AppName,
+  [string]$ZipPath = "ui-dist/ui-package.zip",
+  [string]$AzureConfigPath = "deployments/config/azure.config.json"
 )
 
 $ErrorActionPreference = "Stop"
+
+if (-not $AppName) {
+  if (-not (Test-Path $AzureConfigPath)) {
+    throw "AppName not supplied and config file '$AzureConfigPath' is missing."
+  }
+  try {
+    $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
+  } catch {
+    throw "Failed to parse ${AzureConfigPath}: $_"
+  }
+  if (-not $azCfg.apps.ui.name) {
+    throw "$AzureConfigPath is missing apps.ui.name. Populate it before running this script."
+  }
+  $AppName = $azCfg.apps.ui.name
+}
 
 if (-not (Test-Path $ZipPath)) {
   throw "Zip not found at $ZipPath"

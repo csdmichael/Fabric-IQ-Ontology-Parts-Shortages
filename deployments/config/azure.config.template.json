@@ -41,6 +41,10 @@
         "addressPrefix": "10.20.2.0/24"
       }
     },
+    "privateEndpoints": {
+      "api": "pe-fabriciq-api",
+      "foundry": "pe-fabriciq-foundry"
+    },
     "privateDnsZones": [
       "privatelink.azurewebsites.net",
       "privatelink.documents.azure.com",
@@ -52,9 +56,11 @@
     "accountName": "cosmos-fabriciq",
     "databaseName": "fabriciq",
     "containers": [
-      { "name": "users",   "partitionKey": "/id" },
-      { "name": "audit",   "partitionKey": "/userId" },
-      { "name": "mlconfig","partitionKey": "/id" }
+      { "name": "users",     "partitionKey": "/email" },
+      { "name": "audit",     "partitionKey": "/email" },
+      { "name": "agentchat", "partitionKey": "/tool"  },
+      { "name": "mlconfig",  "partitionKey": "/table" },
+      { "name": "mloutput",  "partitionKey": "/table" }
     ]
   },
   "identities": {
@@ -66,6 +72,14 @@
       "name": "uami-fabriciq-runtime",
       "description": "Runtime UAMI assigned 'Cognitive Services OpenAI User' on the Foundry project for the API web app."
     }
+  },
+  "entra": {
+    "apiAppName": "fabriciq-shortages-api",
+    "uiAppName": "fabriciq-shortages-ui-spa",
+    "apiAppIdUriPrefix": "api://",
+    "apiScopeName": "access_as_user",
+    "smtpFrom": "fabriciq-noreply@example.com",
+    "clientSecretDisplayNamePrefix": "fabriciq"
   },
   "fabric": {
     "workspaceId": "<FABRIC_WORKSPACE_ID>",

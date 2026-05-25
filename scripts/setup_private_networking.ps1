@@ -44,7 +44,8 @@
     Resource group containing the app services + Cosmos account.
 
 .PARAMETER Vnet
-    VNet to integrate with. Default: vnet-salespoc-westus2
+    VNet to integrate with. Loaded from deployments/config/azure.config.json
+    (networking.vnet.name) when omitted.
 
 .PARAMETER AppServiceSubnet
     Subnet for App Service VNet integration. Must be delegated to
@@ -84,12 +85,12 @@
 param(
     [string]$SubscriptionId,
     [string]$ResourceGroup,
-    [string]$Vnet                = 'vnet-salespoc-westus2',
-    [string]$AppServiceSubnet    = 'snet-appservice',
-    [string]$PrivateEndpointSubnet = 'snet-private-endpoints',
+    [string]$Vnet,
+    [string]$AppServiceSubnet,
+    [string]$PrivateEndpointSubnet,
     [string]$ApiAppName,
     [string]$UiAppName,
-    [string]$CosmosAccountName   = 'cosmos-fabriciq-demo-01',
+    [string]$CosmosAccountName,
     [string]$AzureConfigPath     = 'deployments/config/azure.config.json',
     [switch]$UpgradePlan,
     [switch]$DisablePublic,
@@ -101,16 +102,20 @@ $ErrorActionPreference = 'Stop'
 if (Test-Path $AzureConfigPath) {
     try {
         $azCfg = Get-Content $AzureConfigPath -Raw | ConvertFrom-Json
-        if (-not $SubscriptionId -and $azCfg.subscriptionId)    { $SubscriptionId = $azCfg.subscriptionId }
-        if (-not $ResourceGroup  -and $azCfg.resourceGroup)     { $ResourceGroup  = $azCfg.resourceGroup }
-        if (-not $ApiAppName     -and $azCfg.apps.api.name)     { $ApiAppName     = $azCfg.apps.api.name }
-        if (-not $UiAppName      -and $azCfg.apps.ui.name)      { $UiAppName      = $azCfg.apps.ui.name }
+        if (-not $SubscriptionId        -and $azCfg.subscriptionId)                          { $SubscriptionId        = $azCfg.subscriptionId }
+        if (-not $ResourceGroup         -and $azCfg.resourceGroup)                           { $ResourceGroup         = $azCfg.resourceGroup }
+        if (-not $ApiAppName            -and $azCfg.apps.api.name)                           { $ApiAppName            = $azCfg.apps.api.name }
+        if (-not $UiAppName             -and $azCfg.apps.ui.name)                            { $UiAppName             = $azCfg.apps.ui.name }
+        if (-not $Vnet                  -and $azCfg.networking.vnet.name)                    { $Vnet                  = $azCfg.networking.vnet.name }
+        if (-not $AppServiceSubnet      -and $azCfg.networking.subnets.appservice.name)      { $AppServiceSubnet      = $azCfg.networking.subnets.appservice.name }
+        if (-not $PrivateEndpointSubnet -and $azCfg.networking.subnets.privateEndpoints.name) { $PrivateEndpointSubnet = $azCfg.networking.subnets.privateEndpoints.name }
+        if (-not $CosmosAccountName     -and $azCfg.cosmos.accountName)                      { $CosmosAccountName     = $azCfg.cosmos.accountName }
     } catch {
         throw "Failed to parse ${AzureConfigPath}: $_"
     }
 }
 
-foreach ($required in @('SubscriptionId','ResourceGroup','ApiAppName','UiAppName')) {
+foreach ($required in @('SubscriptionId','ResourceGroup','ApiAppName','UiAppName','Vnet','AppServiceSubnet','PrivateEndpointSubnet','CosmosAccountName')) {
     if ([string]::IsNullOrWhiteSpace((Get-Variable -Name $required -ValueOnly))) {
         throw "Missing required parameter '$required'. Pass it explicitly or populate $AzureConfigPath."
     }
