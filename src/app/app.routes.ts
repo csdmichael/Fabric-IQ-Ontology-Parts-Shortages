@@ -148,8 +148,6 @@ export const routes: Routes = [
   createRoute('recommendation-copilot', 'recommendation-copilot', 'business'),
   createRoute('prompts', 'prompts', 'docs'),
   createRoute('docs/home', 'home', 'docs'),
-  createRoute('docs/data-sources/onelake-tables', 'onelake-tables', 'docs'),
-  createRoute('docs/data-sources/cosmos-tables', 'cosmos-tables', 'docs', 'cosmos_admin'),
   createRoute('docs/data-sources/ontology-explorer', 'ontology-explorer', 'docs'),
   createRoute('admin/data-ingestion', 'data-ingestion', 'admin'),
   createRoute('admin/feature-engineering', 'feature-engineering', 'admin'),
@@ -162,6 +160,7 @@ export const routes: Routes = [
   createRoute('admin/feedback-learning', 'feedback-learning', 'admin'),
   createRoute('admin/users', 'admin-users', 'admin', 'users_admin'),
   createRoute('admin/login-audit', 'admin-login-audit', 'admin', 'users_admin'),
+  createRoute('admin/onelake-tables', 'onelake-tables', 'admin'),
   createRoute('admin/cosmos-tables', 'cosmos-tables', 'cosmos_admin'),
   createRoute('admin/ml-config', 'ml-config', 'admin'),
   createRoute('admin/mlops', 'mlops', 'admin'),
@@ -170,9 +169,21 @@ export const routes: Routes = [
     redirectTo: 'docs/home',
     pathMatch: 'full'
   },
+  // Legacy URLs from when these tables lived under System Design & Documentation.
+  // Both pages now sit under Admin Operations only; redirect any bookmarks.
   {
     path: 'data-sources/onelake-tables',
-    redirectTo: 'docs/data-sources/onelake-tables',
+    redirectTo: 'admin/onelake-tables',
+    pathMatch: 'full'
+  },
+  {
+    path: 'docs/data-sources/onelake-tables',
+    redirectTo: 'admin/onelake-tables',
+    pathMatch: 'full'
+  },
+  {
+    path: 'docs/data-sources/cosmos-tables',
+    redirectTo: 'admin/cosmos-tables',
     pathMatch: 'full'
   },
   {

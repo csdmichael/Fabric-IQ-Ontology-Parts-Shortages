@@ -202,8 +202,6 @@ export class AppComponent {
       title: 'System Design & Documentation',
       items: [
         { label: 'Home & Architecture', path: '/docs/home', icon: 'home-outline' },
-        { label: 'OneLake Tables', path: '/docs/data-sources/onelake-tables', icon: 'layers-outline' },
-        { label: 'Cosmos DB Tables', path: '/docs/data-sources/cosmos-tables', icon: 'cube-outline' },
         { label: 'Ontology Explorer', path: '/docs/data-sources/ontology-explorer', icon: 'cube-outline' }
       ]
     },
@@ -233,6 +231,7 @@ export class AppComponent {
         { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' },
         { label: 'Users', path: '/admin/users', icon: 'people-outline' },
         { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' },
+        { label: 'OneLake Tables', path: '/admin/onelake-tables', icon: 'layers-outline' },
         { label: 'Cosmos DB Tables', path: '/admin/cosmos-tables', icon: 'cube-outline' }
       ]
     },
@@ -284,10 +283,10 @@ export class AppComponent {
   private static readonly PATH_TO_REQUIRED_SECTION: Record<string, SiteSection> = {
     '/shortages-cockpit': 'business',
     '/docs/home': 'docs',
-    '/docs/data-sources/cosmos-tables': 'cosmos_admin',
     '/admin/data-ingestion': 'admin',
     '/admin/users': 'users_admin',
     '/admin/login-audit': 'users_admin',
+    '/admin/onelake-tables': 'admin',
     '/admin/cosmos-tables': 'cosmos_admin'
   };
 
