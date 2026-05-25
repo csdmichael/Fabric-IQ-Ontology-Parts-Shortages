@@ -1,25 +1,78 @@
 {
   "$schema": "./azure.config.schema.json",
-  "description": "Azure resource coordinates for deployment scripts and CI workflows. Component-owned config: read by scripts/bootstrap_*.ps1, scripts/setup_private_networking.ps1, fabric/deploy/*.ps1, and GitHub workflows. Update here only — code must not hardcode these values.",
+  "description": "Azure resource coordinates for deployment scripts and CI workflows. Component-owned config: read by scripts/bootstrap_*.ps1, scripts/setup_private_networking.ps1, scripts/deploy/*.ps1, fabric/deploy/*.ps1, and GitHub workflows. Update here only -- code must not hardcode these values. For a brand-new customer deployment, copy azure.config.template.json over this file and fill in the placeholders, then run scripts/deploy/01_provision_infra.ps1.",
   "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
   "tenantId": "b158173c-91f6-4f99-b5e9-aa9bcb463863",
   "resourceGroup": "ai-myaacoub",
   "location": "eastus",
+  "namePrefix": "fabriciq-shortages",
+  "plan": {
+    "name": "asp-fabriciq-shortages",
+    "sku": "S1",
+    "linux": true
+  },
   "apps": {
     "ui": {
       "name": "fabriciq-shortages-ui-b3",
+      "runtime": "NODE|20-lts",
       "publicUrl": "https://fabriciq-shortages-ui-b3.azurewebsites.net",
       "scmHost": "fabriciq-shortages-ui-b3.scm.azurewebsites.net"
     },
     "api": {
       "name": "fabriciq-shortages-api-b3",
+      "runtime": "PYTHON|3.12",
       "publicUrl": "https://fabriciq-shortages-api-b3.azurewebsites.net",
       "privateUrl": "https://fabriciq-shortages-api-b3.privatelink.azurewebsites.net",
       "scmHost": "fabriciq-shortages-api-b3.scm.azurewebsites.net"
     }
   },
+  "networking": {
+    "vnet": {
+      "name": "vnet-fdryvnetgw-eastus",
+      "addressPrefix": "10.1.0.0/16"
+    },
+    "subnets": {
+      "appservice": {
+        "name": "appsvc-integration",
+        "addressPrefix": "10.1.1.0/24"
+      },
+      "privateEndpoints": {
+        "name": "private-endpoints",
+        "addressPrefix": "10.1.2.0/24"
+      }
+    },
+    "privateDnsZones": [
+      "privatelink.azurewebsites.net",
+      "privatelink.documents.azure.com",
+      "privatelink.services.ai.azure.com",
+      "privatelink.cognitiveservices.azure.com"
+    ]
+  },
+  "cosmos": {
+    "accountName": "cosmos-fabriciq-demo-01",
+    "databaseName": "fabriciq",
+    "containers": [
+      { "name": "users",    "partitionKey": "/id" },
+      { "name": "audit",    "partitionKey": "/userId" },
+      { "name": "mlconfig", "partitionKey": "/id" }
+    ]
+  },
+  "identities": {
+    "githubOidc": {
+      "name": "gha-foundry-privatevnet-oidc",
+      "description": "GitHub Actions OIDC federated credential principal."
+    },
+    "runtime": {
+      "name": "msi-fdryvnetgwapi-eastus",
+      "description": "Runtime UAMI for the API web app -- has 'Cognitive Services OpenAI User' on the Foundry project."
+    }
+  },
   "fabric": {
-    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d"
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "capacityName": "",
+    "lakehouseName": "lh_part_shortages",
+    "warehouseName": "wh_part_shortages",
+    "semanticModelName": "sm_part_shortages"
   },
   "foundry": {
     "accountName": "002-ai-poc-private",
@@ -31,3 +84,4 @@
     "appServicePrincipalId": "0cebfed9-2875-4177-a06e-76038688076f"
   }
 }
+

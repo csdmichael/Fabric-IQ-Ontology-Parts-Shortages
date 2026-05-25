@@ -1,0 +1,86 @@
+{
+  "$schema": "./azure.config.schema.json",
+  "description": "TEMPLATE for a new customer-tenant deployment. Copy to azure.config.json and edit the <PLACEHOLDER> values, then run scripts/deploy/01_provision_infra.ps1. Single source of truth for all deployment scripts and GitHub workflows.",
+  "subscriptionId": "<AZURE_SUBSCRIPTION_ID>",
+  "tenantId": "<AZURE_TENANT_ID>",
+  "resourceGroup": "rg-fabriciq-shortages",
+  "location": "eastus",
+  "namePrefix": "fabriciq-shortages",
+  "plan": {
+    "name": "asp-fabriciq-shortages",
+    "sku": "S1",
+    "linux": true
+  },
+  "apps": {
+    "ui": {
+      "name": "fabriciq-shortages-ui",
+      "runtime": "NODE|20-lts",
+      "publicUrl": "https://fabriciq-shortages-ui.azurewebsites.net",
+      "scmHost": "fabriciq-shortages-ui.scm.azurewebsites.net"
+    },
+    "api": {
+      "name": "fabriciq-shortages-api",
+      "runtime": "PYTHON|3.12",
+      "publicUrl": "https://fabriciq-shortages-api.azurewebsites.net",
+      "privateUrl": "https://fabriciq-shortages-api.privatelink.azurewebsites.net",
+      "scmHost": "fabriciq-shortages-api.scm.azurewebsites.net"
+    }
+  },
+  "networking": {
+    "vnet": {
+      "name": "vnet-fabriciq",
+      "addressPrefix": "10.20.0.0/16"
+    },
+    "subnets": {
+      "appservice": {
+        "name": "snet-appservice",
+        "addressPrefix": "10.20.1.0/24"
+      },
+      "privateEndpoints": {
+        "name": "snet-private-endpoints",
+        "addressPrefix": "10.20.2.0/24"
+      }
+    },
+    "privateDnsZones": [
+      "privatelink.azurewebsites.net",
+      "privatelink.documents.azure.com",
+      "privatelink.services.ai.azure.com",
+      "privatelink.cognitiveservices.azure.com"
+    ]
+  },
+  "cosmos": {
+    "accountName": "cosmos-fabriciq",
+    "databaseName": "fabriciq",
+    "containers": [
+      { "name": "users",   "partitionKey": "/id" },
+      { "name": "audit",   "partitionKey": "/userId" },
+      { "name": "mlconfig","partitionKey": "/id" }
+    ]
+  },
+  "identities": {
+    "githubOidc": {
+      "name": "uami-fabriciq-github-oidc",
+      "description": "GitHub Actions OIDC federated credential principal."
+    },
+    "runtime": {
+      "name": "uami-fabriciq-runtime",
+      "description": "Runtime UAMI assigned 'Cognitive Services OpenAI User' on the Foundry project for the API web app."
+    }
+  },
+  "fabric": {
+    "workspaceId": "<FABRIC_WORKSPACE_ID>",
+    "capacityName": "<FABRIC_CAPACITY_NAME>",
+    "lakehouseName": "lh_part_shortages",
+    "warehouseName": "wh_part_shortages",
+    "semanticModelName": "sm_part_shortages"
+  },
+  "foundry": {
+    "accountName": "<FOUNDRY_ACCOUNT_NAME>",
+    "projectName": "proj-default",
+    "projectEndpoint": "<https://<account>.services.ai.azure.com/api/projects/proj-default>",
+    "modelDeployment": "gpt-4.1"
+  },
+  "managedIdentity": {
+    "appServicePrincipalId": "<filled-by-01_provision_infra.ps1>"
+  }
+}
