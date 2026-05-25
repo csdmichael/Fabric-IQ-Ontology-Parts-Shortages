@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
@@ -21,6 +21,7 @@ export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
+  private readonly cdr: ChangeDetectorRef = inject(ChangeDetectorRef);
 
   @ViewChild('learningChart')
   private learningChartCanvas?: ElementRef<HTMLCanvasElement>;
@@ -41,8 +42,12 @@ export class FeedbackLearningPage implements OnInit, AfterViewInit, OnDestroy {
 
     try {
       this.cycleData = await this.integrationService.getFeedbackLearning(this.selectedPart ?? undefined);
+    } catch {
+      // Service already reports availability errors; ensure UI exits loading state.
+      this.cycleData = [];
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
       this.renderChart();
     }
   }

@@ -207,6 +207,20 @@ Acceptance criteria:
 - Output filename follows the pattern fabric-iq-ontology-on_part_shortages-<utc-timestamp>.docx.
 - README documents the export action under 'Semantic Model and Ontology' as an 'Ontology Word Document Export' subsection (with anchor link from the UI navigation breakdown) listing the document structure, implementation files (ontology-document.service.ts, ontology-explorer.page.ts/.html, angular.json asset rule), and the npm dependencies. Prompts.txt records this prompt for reproducibility."
 
+PROMPT 33 - CUSTOMER TENANT DEPLOYMENT GUIDE
+"Produce a comprehensive, step-by-step deployment guide for shipping the Fabric IQ Parts Shortages solution into a brand-new customer Azure tenant. Land it at docs/DEPLOYMENT_GUIDE.md, link to it from the main README near the top and inside the Deployment and Workflows section, and record this prompt for reproducibility.
+
+Acceptance criteria:
+- Modular structure organized by technology so each module can be executed and re-run independently: Deployment Workstation, Resource Group, Microsoft Fabric, Azure AI Foundry, Networking (VNet/subnets/private DNS), Cosmos DB, App Service, Managed Identities + GitHub OIDC federated credential, Entra ID app registrations, GitHub repo secrets + RBAC, Private Networking Lockdown, Foundry agent provisioning, Application deployment via workflows 01-08, Customer data load.
+- Section 1 must recommend provisioning a dedicated Windows Server 2022 deployment VM in the same customer resource group instead of running scripts from a developer laptop, and must include a comparison table that calls out laptop-specific risks (machine lock during long deploys, personal identity bleed into RBAC and federated-credential subject, inability to reach private endpoints after lockdown, tool version drift, missing audit trail, no replay path after handover). Include the az vm create command (Standard_D4s_v5, WS2022 Azure Edition), a one-shot winget bootstrap script that installs Az CLI, GitHub CLI, PowerShell 7, Node 20 LTS, Python 3.12, Git, OpenSSL, and Angular CLI 18 in pinned minimum versions, and the gh/az login steps.
+- Single source of truth for every resource name is deployments/config/azure.config.json. The guide must NOT hardcode resource names anywhere else and must show the template JSON shape with placeholders.
+- Each module ends with a numbered milestone test case (Test 1 through Test 15) consisting of copy-pasteable PowerShell commands and explicit pass criteria, so the operator can validate green before advancing to the next module. Tests must cover: workstation, resource group, Fabric capacity/workspace/lakehouse/warehouse, Foundry account + gpt-4.1 deployment, VNet subnets + private DNS zones, Cosmos account + container, App Service shells + system-assigned MIs, OIDC UAMI + federated credential subject, Entra API + UI SPA app registrations, full GitHub secret + role-assignment inventory, private networking lockdown (in-VNet 200 vs off-VNet 403), Foundry agents listed, application deployment (UI 200, /api/health 200, /api/mlops/drift-status 401, OpenAPI route registration), customer data load (20 OneLake tables populated, Fabric Data Agent answers grounded), and both auth flows (Entra + OTP) plus role guard.
+- Include a complete GitHub secret and variable inventory table mapping every required name to its source (bootstrap script vs manual gh secret set) and to the consuming workflow.
+- Provide both deployment paths: Path A via GitHub Actions workflows (recommended) and Path B via manual Kudu zipdeploy from the VM (Appendix A). Appendix A must use the proven POSIX-path System.IO.Compression.ZipArchive recipe for both API (vendored cp312 manylinux_2_28 wheels) and UI (Angular dist + Express host + pre-installed node_modules), with raw Kudu /api/zipdeploy?isAsync=true&clean=true via curl (NOT az webapp deploy --async true), and document the single-file Kudu VFS hot-fix pattern.
+- Appendix B covers GitHub Actions billing operational notes (org billing must be active or workflows queue silently, free public-repo minutes do not apply to private repos with zero spending limit, deployment VM is the fallback during a billing outage, concurrency is 1 per branch on deploy workflows).
+- Appendix C is a troubleshooting table for the highest-frequency failure modes: AADSTS50020 cross-tenant login, gh secret 403 missing scope, GLIBC_2.33 wheel mismatch, Windows zip Linux flatten bug, Cosmos data-plane RBAC missing after lockdown, Foundry 403 InvalidApiKey, az webapp deploy --async hang/false-fail, Fabric tenant SP API setting disabled, and empty/placeholder API_PRIVATE_FQDN causing post-Entra redirect to /login.
+- A final customer sign-off checklist with owner columns for foundation, Fabric, Foundry, networking, identity, data, functional, operational, and documentation items, including operational tasks for rotating bootstrap engineer credentials and tearing down the deployment VM after handover."
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.
@@ -720,3 +734,284 @@ Each row links to the concrete source files and notes the staged-edits
 contract (api/data/ml-config-pending.json) and the read-only SQL endpoint
 constraint.
 -----
+
+
+================================================================================
+PROMPT ML6 - SEPARATE ML DESIGN FROM ML EXECUTION + DRIFT-TRIGGERED MLOPS PAGE
+================================================================================
+
+Goal:
+The single ml_pipeline.py mixes "decide which algorithm, which features,
+and which ensemble weights are best for the current data" (a slow, drift-
+triggered activity) with "score the next batch of rows against the
+currently-active model" (a fast, frequent activity). Split the two so
+prediction can run on its own schedule against a stable, registered
+model_version_id while a redesign is only initiated when accuracy drifts.
+
+Backend (api/):
+- api/mlops_store.py -- durable job/phase state with PHASES tuple
+  ('snapshot_config', 'feature_scan', 'model_selection',
+  'ensemble_assembly', 'stage_new_version', 'stage_active_pointer',
+  'done'). Single-flight: returns the in-flight jobId if one is running.
+- api/mlops_runner.py -- background orchestrator that walks the 7
+  phases, persists status, and shells out to ml_design_pipeline.py.
+- api/main.py -- new admin-gated routes (require_admin):
+    GET    /mlops/drift-status   -> {driftDetected, warningOnly, tasks[]}
+    POST   /mlops/redesign       -> {jobId, status: 'started' |
+                                     'already-running', triggerReason}
+    GET    /mlops/jobs/{jobId}   -> phase-by-phase progress
+    GET    /mlops/jobs?limit=N   -> recent history (wrapped {jobs:[]})
+    GET    /mlops/latest         -> last job ({status:'none'} when empty)
+
+Notebooks (fabric/notebooks/):
+- ml_design_pipeline.py -- DESIGN entrypoint. Reads mlcfg.*, runs
+  feature_scan + model_selection + ensemble_assembly across all three
+  tasks (forecasting, risk classification, action recommendation),
+  persists joblib artifacts under
+  abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/{item}/Files/
+  ml_artifacts/{version_id}/{task}__{model_id}.joblib, writes
+  ml_model_registry / ml_training_metrics / ml_feature_importance /
+  ml_coefficient_matrix / ml_selected_features / ml_performance /
+  ml_efficiency, and flips ml_model_registry.status='active'. Does NOT
+  score. Emits design report at fabric/output/ml_design/design_report_
+  <version_id>.json. CLI: --dry-run, --config-version (default 'v1');
+  forecast_weeks=0; exit 2 on validation failure, exit 3 on runtime.
+- ml_prediction_pipeline.py -- EXECUTION entrypoint. Resolves the active
+  model_version_id from registry, loads joblibs via
+  DataLakeFileSystemClient + DefaultAzureCredential, rebuilds per-task
+  Ensemble objects, and writes ONLY mlout.pred_shortage_risk,
+  mlout.pred_demand_forecast, mlout.pred_action_recommendation,
+  mlout.pred_shortage_insights. Never touches the registry. CLI:
+  --dry-run, --predictions-dir, --forecast-weeks=4,
+  --model-version-id (override).
+
+UI (src/app/):
+- New page /admin/mlops -- single-CTA progress bar (no input forms).
+  Shows current drift snapshot, "Run MLOps redesign" button, and an
+  ordered phase checklist (succeeded=green, running=blue, failed=red,
+  skipped=warning, pending=dimmed). Polls /mlops/jobs/{jobId} every
+  2500ms while queued/running.
+- src/app/services/ml-config-admin.service.ts -- new types
+  MlopsPhaseStatus, MlopsJobRecord, MlopsDriftStatus, etc., and methods
+  getMlopsDriftStatus(), startMlopsRedesign(triggerReason?),
+  getMlopsJob(jobId), getLatestMlopsJob() (unwraps
+  {status:'none'}->null), listMlopsJobs(limit=20) (unwraps
+  {jobs:[]}|[] union).
+- src/app/pages/ml-performance/ml-performance.page.* -- non-blocking
+  drift banner: red "Model accuracy degraded" when driftDetected,
+  amber "Approaching threshold" when warningOnly; both deep-link to
+  /admin/mlops.
+- src/app/app.routes.ts + app.component.ts -- register page key 'mlops',
+  add route /admin/mlops (admin guard), and add "MLOps Redesign" nav
+  item under Admin Operations.
+
+UX constraint:
+The MLOps page must NOT expose input forms. Customer wants a one-button
+operation with progress visibility. All configuration is already
+edited on /admin/ml-config (mlcfg.* tables).
+
+Traceability:
+- README row R25 added covering the design/execution split and the
+  /admin/mlops page.
+-----
+
+
+================================================================================
+PROMPT AUD1 - LOGIN AUDIT LOG + APP-OWNER ONLY ADMIN PAGE
+================================================================================
+
+Add an audit log that records every step of the user sign-in flow on the
+FastAPI backend, expose a per-page admin UI under Admin Operations that
+is accessible by the App Owner role only, and mirror the audit table to
+OneLake.
+
+Backend (api/):
+- New module audit_store.py with:
+  * Append-only JSON ring buffer at api/data/login-audit-log.json
+    (bounded to 5000 entries, written via a process-wide lock).
+  * record_login_event(event_type, email, provider, success, message,
+    request) helper that auth.py calls from each step of the flow.
+  * Event type catalog: email_entered, otp_requested, otp_verified,
+    entra_signin, allowlist_denied, signin_failed.
+  * Best-effort OneLake mirror to Delta table dbo.login_audit_log when
+    FABRIC_AUDIT_ONELAKE_ENABLED=1, FABRIC_AUDIT_WORKSPACE_ID, and
+    FABRIC_AUDIT_LAKEHOUSE_ID are set. Uses DefaultAzureCredential token
+    for https://storage.azure.com/.default and deltalake.write_deltalake
+    with use_fabric_endpoint=true. Buffered + flushed off the request
+    thread; auth path must never block or fail because of audit writes.
+  * list_events() and summarize_events() helpers powering the admin UI
+    (pagination + filter by event type, success, email substring, date).
+- New router audit_api.py mounted under /audit, gated by users_api
+  require_app_owner: GET /audit/login (paginated), GET /audit/login/summary,
+  POST /audit/login/flush.
+- Wire api/main.py to include the new router after the users router.
+- Instrument api/auth.py:
+  * otp_request -> emit email_entered; emit otp_requested success on
+    delivery, failure on HTTPException; emit allowlist_denied on
+    allow-list rejection.
+  * otp_verify -> emit otp_verified success/failure (missing code,
+    wrong code, too many attempts, dev bypass).
+  * get_current_user -> on RS256 (Entra) tokens, dedupe per-sub in a
+    1h in-memory window and emit entra_signin success; emit
+    signin_failed if _verify_entra_token raises; emit allowlist_denied
+    if _enforce_user_allowlist raises 403.
+
+Frontend (src/app/):
+- Extend services/user-management.service.ts with LoginAuditEntry,
+  LoginAuditPage, LoginAuditSummary types plus listLoginAudit() and
+  getLoginAuditSummary().
+- New page pages/admin-login-audit/admin-login-audit.page.{ts,html,scss}
+  - signals + OnPush, Chart.js doughnut (success vs failed) and stacked
+    bar chart (daily site visits)
+  - paginated, filterable audit table (25 rows/page, filters: outcome
+    segment, event type select, email contains)
+  - export chips (Excel/PDF/Word) reusing exportFromTrigger
+- Move addIcons() into pages/admin-login-audit/admin-login-audit.icons.ts
+  so the VS Code Ionic extension auto-formatter cannot inject duplicate
+  shorthand+kebab keys into the @Component file.
+- Register the route in app.routes.ts as
+  createRoute('admin/login-audit', 'admin-login-audit', 'admin', 'users_admin')
+  and add the nav item plus PATH_TO_REQUIRED_SECTION entry in
+  app.component.ts.
+
+Notes:
+- Page is App Owner only by reusing the users_admin SiteSection (only the
+  app_owner role carries that section per users_api.SECTIONS_BY_ROLE).
+- The OneLake mirror requires the API web app's system-assigned MI to be
+  a Workspace Member on the target Fabric workspace.
+
+-----
+
+
+================================================================================
+PROMPT AUD2 - EXPORT-FROM-TRIGGER SCOPE FIX
+================================================================================
+
+Fix the bug where the Excel/PDF/Word export chips downloaded the same
+payload regardless of which page they were clicked on.
+
+Root cause: exportFromTrigger in src/app/pages/_shared/asset-export.util.ts
+walked up to the nearest ancestor matching
+"closest('.page-section, section, ion-content, .page-wrapper, .ion-page')"
+after the ion-card check failed. Page-level export chips live inside a
+<section class="glass-card header-card"> at the top of every page, so the
+fallback matched the header section first and only scraped the eyebrow,
+title, persona chips, and description -- the same shape on every page.
+
+Fix: change the scope-resolution chain to prefer
+- [data-export-scope] explicit opt-in
+- closest('ion-card') for in-card export buttons
+- closest('ion-content') for page-level export chips (the full page body)
+- document.querySelector('ion-content') fallback
+- document.body last
+This skips the local header <section> entirely so the scraper sees the
+whole page's tables, KPIs, and chart legends.
+
+-----
+
+
+================================================================================
+PROMPT USERS-GUIDE-EXPORT - HOME-PAGE USERS GUIDE WORD DOCUMENT
+================================================================================
+
+Goal:
+Add a one-click client-side Word users guide exporter to the Home page that
+covers every UI surface, every role, and the supporting Foundry / Fabric
+documentation, branded with the Microsoft logo and a "prepared by" footer
+with live page numbers.
+
+UI changes (src/app/pages/home/):
+- Add a new browser-only generator service user-guide.service.ts that uses
+  `docx` (Header/Footer/PageNumber/ImageRun/Table) plus `file-saver` to
+  build a multi-section Word document end-to-end on the client. No API
+  call, no server round-trip.
+- Sections (in order):
+    1. Title page (system name, tagline, UTC generation timestamp).
+    2. Login & Authentication (sign-in screenshot, role matrix for
+       Admin / Business User / Read-Only / Auditor, supported auth
+       methods: email + one-time password, Microsoft Entra ID).
+    3. Business Operations (every business surface with a captioned
+       screenshot: Operations Cockpit, Shortage Insights, At-Risk Parts,
+       Supplier Health, Pipeline Health, Action Recommendations,
+       Feedback Learning, Fabric Data Agent, Recommendation Copilot,
+       Foundry Orchestrator, Prompt Lab, ...).
+    4. Admin Operations (User Management, ML Configuration tabs --
+       Model Selection / Feature Engineering / Action Paths -- Login
+       Audit, OneLake Tables browser, Packaging Center).
+    5. System Documentation (Architecture, Solution Dataflow, ML
+       Algorithms, Ontology Explorer, Application URLs, README,
+       Prompts).
+    6. Foundry Agents (three Foundry portal screenshots: Fabric Data
+       Agent skill, Foundry orchestrator project, Recommendation
+       Copilot deployment).
+    7. Fabric Items (Fabric workspace items + three Ontology entity
+       screenshots: ShortageEvent, MaterialPlant, MachineConfigHeader).
+- Document chrome (every page):
+    * Header: right-aligned Microsoft logo loaded from
+      `assets/images/microsoft-logo.png` (text fallback if the PNG
+      can't be fetched), sized 110x24.
+    * Footer line 1: centered "Fabric IQ -- Part Shortages Intelligence
+      System  ·  prepared by Michael Yaacoub | Sr Solution Engineer".
+    * Footer line 2: centered `Page {PageNumber.CURRENT} of
+      {PageNumber.TOTAL_PAGES}` using docx field codes so Word
+      recomputes them when the file is opened.
+- Wire a "Download Users Guide (DOCX)" button into the Home hero glass
+  card (home.page.html / .ts / .scss):
+    * Add IonButton, IonIcon, IonSpinner to the HomePage imports.
+    * Register the `cloud-download-outline` icon via `addIcons`.
+    * Inject `UserGuideService`; expose `isGeneratingGuide` /
+      `userGuideError` signals and an async `downloadUserGuide()`
+      handler. Show a spinner + disabled state while generating; render
+      an inline error message on failure.
+- Output filename pattern:
+  `fabric-iq-user-guide-<utc-timestamp>.docx`.
+
+Asset wiring (angular.json):
+- Ensure `src/assets/docs-screenshots` is exposed at runtime under
+  `/assets/docs-screenshots/` (copy rule already present from prior
+  step). All screenshot URLs in the service URL-encode each path
+  segment via `encodeURIComponent` because some filenames include
+  spaces and dots.
+
+Documentation:
+- Add a `### Users Guide Word Document Export` section to README.md
+  directly after `### Ontology Word Document Export`, listing all
+  seven document sections, the header/footer chrome, page numbering, and
+  pointing to user-guide.service.ts + the home page files.
+- Append this prompt block to docs/Prompts.txt.
+
+================================================================================
+PROMPT ONELAKE-DOTTED-TABLE-FIX - SUPPORT DOTTED PHYSICAL NAMES
+================================================================================
+
+Goal:
+Stop the `/api/onelake/tables` endpoint from 500ing when a lakehouse
+table's physical name contains a literal dot (e.g. `audit.login_audit_log`
+created by `ensure_audit_table.py` via Spark `saveAsTable`).
+
+Root cause:
+- `_IDENT_RE` rejected any name containing a dot.
+- `_qualified()` therefore raised `ValueError` mid-UNION inside
+  `_batched_row_counts()`, killing the whole catalogue listing.
+- `physical_table()` additionally stripped the dot prefix and tried to
+  resolve `login_audit_log`, which does not exist in the lakehouse.
+
+API changes (api/onelake_queries.py):
+- Introduce `_PHYSICAL_NAME_RE` allowing one optional
+  `[A-Za-z_]\w*\.` prefix (so we accept `audit.login_audit_log` but
+  still reject quotes / brackets / semicolons).
+- Add `_known_physical_names()` that queries
+  `INFORMATION_SCHEMA.TABLES` with ttl=60 and returns a frozenset.
+- Rewrite `physical_table()` to try every plausible candidate
+  (`name` itself, `LOGICAL_TO_PHYSICAL[name]`,
+  `PHYSICAL_TO_LOGICAL[name]`, and the dot-stripped fallback), and
+  return whichever variant actually exists in the lakehouse. Fall back
+  to the first safely-shaped candidate when the catalogue is offline.
+- Update `_qualified()` to use `_PHYSICAL_NAME_RE` so dotted names
+  resolve to `dbo.[audit.login_audit_log]` (T-SQL brackets safely
+  escape the inner dot).
+- Harden `_batched_row_counts()`: skip names that fail the guard,
+  defensively escape single quotes in the literal label, and never let
+  a single bad table 500 the entire endpoint. Same defensive try/except
+  on the per-table COUNT_BIG fallback inside `list_known_tables()`.
+

@@ -10,6 +10,16 @@ export interface PromptCategory {
   readonly prompts: ReadonlyArray<string>;
 }
 
+export type AgentChatSuggestionKey =
+  | 'fabric-data-agent'
+  | 'recommendation-copilot'
+  | 'foundry-orchestrator';
+
+export interface AgentChatSuggestionCatalog {
+  readonly chatSuggestions: Readonly<Record<AgentChatSuggestionKey, ReadonlyArray<string>>>;
+  readonly packagingSamples: Readonly<Record<AgentChatSuggestionKey, ReadonlyArray<string>>>;
+}
+
 export interface DataflowStep {
   readonly id: string;
   readonly title: string;
@@ -295,7 +305,7 @@ export interface ChatAssistantExecution {
   readonly source: 'api' | 'fallback';
 }
 
-export type OneLakeTableCategory = 'input' | 'output' | 'config';
+export type OneLakeTableCategory = 'input' | 'output' | 'config' | 'system';
 
 export interface OneLakeTableSummary {
   readonly tableName: string;
@@ -385,12 +395,56 @@ interface OnelakeTableCatalogConfig {
 // Output tables = tables where ML algorithms and analytics pipelines write their results.
 // Input tables are sourced from ECC, MDM, SCM, ENG, PLAN, QUALITY systems and are read-only
 // from this UI's perspective.
+//
+// Kept in sync with api/main.py:OUTPUT_TABLE_NAMES so the chip counts match
+// regardless of which side filled in the category.
 const OUTPUT_TABLE_NAMES: ReadonlySet<string> = new Set([
   'mlout.pred_shortage_risk',
   'mlout.pred_action_recommendation',
   'mlout.pred_demand_forecast',
-  'mlout.pred_shortage_insights'
+  'mlout.pred_shortage_insights',
+  'mlout.ml_model_registry',
+  'mlout.ml_feature_importance',
+  'mlout.ml_coefficient_matrix',
+  'mlout.ml_selected_features',
+  'mlout.ml_training_metrics',
+  'mlout.ml_performance',
+  'mlout.ml_efficiency'
 ]);
+
+// Prefix-based fallback so the OneLake Tables admin page still renders
+// mlout.* / mlcfg.* / audit.* under the right chip when the canonical
+// JSON catalog (assets/config/onelake-table-descriptions.json) failed to
+// load or the API response is missing tableCategory.
+function categoryFromTableName(rawName: string): OneLakeTableCategory {
+  const name = rawName.trim().toLowerCase();
+  if (!name) {
+    return 'input';
+  }
+  if (OUTPUT_TABLE_NAMES.has(name)) {
+    return 'output';
+  }
+  const namespace = name.includes('.') ? name.split('.', 1)[0] : name.split('_', 1)[0];
+  if (namespace === 'mlout') {
+    return 'output';
+  }
+  if (namespace === 'mlcfg') {
+    return 'config';
+  }
+  if (namespace === 'audit' || name === 'login_audit_log') {
+    return 'system';
+  }
+  if (name.startsWith('pred_') || name.startsWith('ml_model_') || name.startsWith('ml_feature_') ||
+      name.startsWith('ml_coefficient_') || name.startsWith('ml_selected_') ||
+      name.startsWith('ml_training_') || name.startsWith('ml_performance') ||
+      name.startsWith('ml_efficiency')) {
+    return 'output';
+  }
+  if (name.startsWith('ml_config_')) {
+    return 'config';
+  }
+  return 'input';
+}
 
 const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }> = [
   { tableName: 'ecc.ekko', description: 'Purchase order header from SAP ECC (EKKO).', tableCategory: 'input', sampleColumns: ['ebeln'] },
@@ -416,7 +470,8 @@ const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }
   { tableName: 'mlout.pred_shortage_risk', description: 'Per-part shortage risk scores written by the risk classifier notebook.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'risk_score', 'risk_band', 'scored_at'] },
   { tableName: 'mlout.pred_action_recommendation', description: 'Recommended Path A/B/C/D action per part with expected impact.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'recommended_path', 'expected_impact_usd', 'rationale', 'scored_at'] },
   { tableName: 'mlout.pred_demand_forecast', description: 'Forecasted weekly demand and on-hand projections per part.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'forecast_week', 'forecast_qty', 'forecast_low', 'forecast_high', 'scored_at'] },
-  { tableName: 'mlout.pred_shortage_insights', description: 'Composite scoring rollup: risk, supplier health, quality, logistics, and recommended action per part.', tableCategory: 'output', sampleColumns: ['part_number', 'risk_score', 'supplier_health_score', 'quality_risk_score', 'logistics_risk_score', 'recommended_path', 'scored_at'] }
+  { tableName: 'mlout.pred_shortage_insights', description: 'Composite scoring rollup: risk, supplier health, quality, logistics, and recommended action per part.', tableCategory: 'output', sampleColumns: ['part_number', 'risk_score', 'supplier_health_score', 'quality_risk_score', 'logistics_risk_score', 'recommended_path', 'scored_at'] },
+  { tableName: 'audit.login_audit_log', description: 'Append-only sign-in audit log — one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations → Login Audit dashboard.', tableCategory: 'system', sampleColumns: ['eventId', 'eventType', 'occurredAtUtc', 'email', 'provider', 'success', 'message', 'clientIp', 'userAgent', 'sessionHint'] }
 ];
 
 @Injectable({
@@ -489,6 +544,41 @@ export class IntegrationDataService {
       return fallbackResult ?? [];
     } catch {
       return [];
+    }
+  }
+
+  /**
+   * Load chat suggestions for the 3 agent pages and the packaging-page sample
+   * prompts from a static JSON asset. Returns empty catalogs on failure so
+   * callers can safely default to an empty array.
+   */
+  async getAgentChatSuggestions(): Promise<AgentChatSuggestionCatalog> {
+    const emptyCatalog: AgentChatSuggestionCatalog = {
+      chatSuggestions: {
+        'fabric-data-agent': [],
+        'recommendation-copilot': [],
+        'foundry-orchestrator': []
+      },
+      packagingSamples: {
+        'fabric-data-agent': [],
+        'recommendation-copilot': [],
+        'foundry-orchestrator': []
+      }
+    };
+
+    const fallbackPath =
+      this.configService.runtimeConfig.integrations.fallbackAssets?.agentChatSuggestions;
+    if (!fallbackPath) {
+      return emptyCatalog;
+    }
+
+    try {
+      const result = await firstValueFrom(
+        this.http.get<AgentChatSuggestionCatalog>(fallbackPath)
+      );
+      return result ?? emptyCatalog;
+    } catch {
+      return emptyCatalog;
     }
   }
 
@@ -784,11 +874,11 @@ export class IntegrationDataService {
   }
 
   private annotateTableCategory(table: OneLakeTableSummary): OneLakeTableSummary {
-    if (table.tableCategory) {
-      return table;
+    const supplied = (table.tableCategory ?? '').toString().trim().toLowerCase();
+    if (supplied === 'input' || supplied === 'output' || supplied === 'config' || supplied === 'system') {
+      return { ...table, tableCategory: supplied as OneLakeTableCategory };
     }
-    const cat = OUTPUT_TABLE_NAMES.has(table.tableName.trim().toLowerCase()) ? 'output' : 'input';
-    return { ...table, tableCategory: cat as OneLakeTableCategory };
+    return { ...table, tableCategory: categoryFromTableName(table.tableName) };
   }
 
   private overlayCatalog(

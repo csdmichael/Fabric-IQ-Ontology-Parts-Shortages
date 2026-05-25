@@ -2,6 +2,8 @@
 
 Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
+> **Deploying into a customer tenant?** Follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) — a step-by-step, modular-by-technology runbook (resource group → Fabric → Foundry → networking → Cosmos → App Service → Entra → GitHub secrets/RBAC → workflows → data load) with milestone test cases after every module and a recommended deployment-VM pattern.
+
 ![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
 
 ![Fabric IQ Enterprise Numbered Dataflow](docs/enterprise-dataflow-numbered.png)
@@ -25,17 +27,18 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 12. [Configuration Files](#configuration-files)
 13. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
 14. [Deployment and Workflows](#deployment-and-workflows)
-15. [Managed Identity and RBAC](#managed-identity-and-rbac)
-16. [Authentication and Identity](#authentication-and-identity)
-17. [User Directory and Role-Based Access](#user-directory-and-role-based-access)
-18. [Private Networking](#private-networking)
-19. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-20. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-21. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
-22. [Execution Runbook](#execution-runbook)
-23. [Requirements Traceability Matrix](#requirements-traceability-matrix)
-24. [Repository Structure](#repository-structure)
-25. [License and Attribution](#license-and-attribution)
+15. [Customer Tenant Deployment Guide](docs/DEPLOYMENT_GUIDE.md) — modular runbook with milestone tests
+16. [Managed Identity and RBAC](#managed-identity-and-rbac)
+17. [Authentication and Identity](#authentication-and-identity)
+18. [User Directory and Role-Based Access](#user-directory-and-role-based-access)
+19. [Private Networking](#private-networking)
+20. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+21. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+22. [Customer Portability for Existing Fabric and OneLake](#customer-portability-for-existing-fabric-and-onelake)
+23. [Execution Runbook](#execution-runbook)
+24. [Requirements Traceability Matrix](#requirements-traceability-matrix)
+25. [Repository Structure](#repository-structure)
+26. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -111,7 +114,8 @@ Status legend:
 | R21 | Customer-editable ML configuration (algorithm + hyperparameters per task, feature inclusion list, severity-to-action-path mapping) without code changes | [fabric/sql/create_ml_config_tables.sql](fabric/sql/create_ml_config_tables.sql), [fabric/notebooks/ml_config.py](fabric/notebooks/ml_config.py), [api/onelake_queries.py](api/onelake_queries.py), [api/ml_config_store.py](api/ml_config_store.py), [api/main.py](api/main.py), [src/app/services/ml-config-admin.service.ts](src/app/services/ml-config-admin.service.ts), [src/app/pages/ml-config/ml-config.page.ts](src/app/pages/ml-config/ml-config.page.ts) | Implemented | Three Delta tables under `mlcfg.*` (`ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`) drive `ml_pipeline.py` at runtime. The `/admin/ml-config` page in the Admin Zone exposes editable tables (read-only SQL endpoint means writes stage to `api/data/ml-config-pending.json`; the next notebook run merges and clears them). |
 | R22 | No hardcoded data fallbacks — UI and API must always reflect live OneLake data and surface an explicit error banner when it is unavailable | [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/components/data-availability-banner/data-availability-banner.component.ts](src/app/components/data-availability-banner/data-availability-banner.component.ts), [src/app/services/data-availability.service.ts](src/app/services/data-availability.service.ts) | Implemented | API raises `503 ONELAKE_UNAVAILABLE` / `ONELAKE_TOPIC_UNAVAILABLE` instead of serving stale JSON. UI removed `getFallbackTopicData()`, the `powerBiAssets`/`feedbackLearning` mock catalogs, and the `FALLBACK_ONTOLOGY_ROWS` array. Pages now render the shared `<app-data-availability-banner>` with retry when a topic 503s. |
 | R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/sql/create_ml_output_tables.sql](fabric/sql/create_ml_output_tables.sql), [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Eight `mlout.*` tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`, plus `pred_*` outputs) write per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with status chip and an Activate action (staged via `api/data/ml-config-pending.json`). |
-| R24 | OneLake Tables admin page must distinguish input vs ML output vs customer-editable config tables | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts) | Implemented | `OneLakeTableCategory = 'input' \| 'output' \| 'config'`. The Data Sources → OneLake Tables page provides three filter chips (Input, Output (ML), Config) and renders a purple `Config` badge plus a colored left border on `mlcfg.*` cards. Catalog file is the single source of truth. |
+| R24 | OneLake Tables admin page must distinguish input vs ML output vs customer-editable config vs system/operational tables | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts) | Implemented | `OneLakeTableCategory = 'input' \| 'output' \| 'config' \| 'system'`. The Data Sources → OneLake Tables page provides four filter chips (Input, Output (ML), Config, System) and renders matching colored badges plus a left-border accent on `mlcfg.*` (purple) and `audit.*` (orange) cards. Catalog file is the single source of truth. |
+| R25 | Separate ML **design** (drift-triggered re-training of feature engineering + algorithm selection + ensemble assembly) from ML **execution** (frequent prediction scoring against the active model version) | [api/mlops_store.py](api/mlops_store.py), [api/mlops_runner.py](api/mlops_runner.py), [api/main.py](api/main.py), [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py), [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py), [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Design entrypoint runs 7 phases (snapshot_config → feature_scan → model_selection → ensemble_assembly → stage_new_version → stage_active_pointer → done) and stages a new `model_version_id` with `status='active'`. Prediction entrypoint resolves the active version, loads joblib artifacts from `Files/ml_artifacts/{version_id}/`, and writes `mlout.pred_*` tables only — no re-training. The `/admin/mlops` Admin Operations page exposes a single-CTA progress bar with phase checklist. The `/admin/ml-performance` page shows a drift banner that deep-links to the MLOps page when accuracy degrades. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -372,7 +376,9 @@ Quality gates:
 ## Machine Learning Problems and Algorithms
 
 Implementation artifacts:
-- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`).
+- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`). Used by the scheduled training workflow (`02-dataflow-model-train.yml`) and by hand-run notebook wrappers below.
+- [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py) — **design** entrypoint invoked when drift breaches the threshold. Runs feature scan + algorithm selection + ensemble assembly across all three tasks and stages a new `model_version_id` with `status='active'` in `mlout.ml_model_registry`. **Does not score**. Backing API: `POST /mlops/redesign` (orchestrated by [api/mlops_runner.py](api/mlops_runner.py), state in [api/mlops_store.py](api/mlops_store.py)). UI driver: `/admin/mlops` page.
+- [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py) — **execution** entrypoint that runs on a frequent cadence. Resolves the active `model_version_id` from the registry, loads joblib artifacts from `Files/ml_artifacts/{version_id}/{task}__{model_id}.joblib` via `DataLakeFileSystemClient`, and writes only the `mlout.pred_*` tables. **Does not re-train**.
 - [fabric/notebooks/ml_config.py](fabric/notebooks/ml_config.py) — loads the customer-editable `mlcfg.*` tables (model selection, feature inclusion, action paths) at the start of every pipeline run so retraining honors UI edits without code changes.
 - [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) — Fabric notebook wrappers that delegate into `ml_pipeline.py`.
 - Output tables (4 predictions + 7 ML diagnostics): `mlout.pred_shortage_risk`, `mlout.pred_action_recommendation`, `mlout.pred_demand_forecast`, `mlout.pred_shortage_insights`, plus `mlout.ml_model_registry`, `mlout.ml_training_metrics`, `mlout.ml_feature_importance`, `mlout.ml_coefficient_matrix`, `mlout.ml_selected_features`, `mlout.ml_performance`, `mlout.ml_efficiency`. Every row carries `model_version_id` so the registry's active version determines what the UI surfaces.
@@ -563,6 +569,25 @@ Implementation:
 - Source of truth: [src/app/pages/data-sources/ontology-catalog.generated.ts](src/app/pages/data-sources/ontology-catalog.generated.ts) (regenerated by `scripts/build_ontology_artifacts.py`).
 
 Output file name pattern: `fabric-iq-ontology-on_part_shortages-<utc-timestamp>.docx`.
+
+### Users Guide Word Document Export
+The Home page (`/home`) hero card ships with a **Download Users Guide (DOCX)** button that produces a portable, fully branded users guide in the browser — no API call, no server round-trip. Every page carries a right-aligned **Microsoft logo header** and a centered footer with the system name plus *“prepared by Michael Yaacoub | Sr Solution Engineer”* and live **Page X of Y** numbering. The exported document includes:
+
+1. **Title page** with system name, tagline, and generation timestamp.
+2. **Login & Authentication** — sign-in flow screenshot, role matrix (Admin / Business User / Read-Only / Auditor) and the supported authentication methods (Email + One-Time Password, Microsoft Entra ID).
+3. **Business Operations** — every business-side surface (Operations Cockpit, Shortage Insights, At-Risk Parts, Supplier Health, Pipeline Health, Action Recommendations, Feedback Learning, Fabric Data Agent, Recommendation Copilot, Foundry Orchestrator, Prompt Lab, ...) with a captioned screenshot for each page.
+4. **Admin Operations** — User Management, ML Configuration (Model Selection, Feature Engineering, Action Paths), Login Audit, OneLake Tables browser, and the Packaging Center.
+5. **System Documentation** — Architecture diagram, Solution Dataflow, ML Algorithms tab, Ontology Explorer, Application URLs, and the bundled README/Prompts surfaces.
+6. **Foundry Agents** — three captures from the Foundry portal (Fabric Data Agent skill, Foundry orchestrator project, Recommendation Copilot deployment).
+7. **Fabric Items** — Fabric workspace items capture and three Ontology captures (`ShortageEvent`, `MaterialPlant`, `MachineConfigHeader`).
+
+Implementation:
+- Browser-side generator: [src/app/pages/home/user-guide.service.ts](src/app/pages/home/user-guide.service.ts) (uses [`docx`](https://docx.js.org/) `Header`/`Footer` + [`file-saver`](https://github.com/eligrey/FileSaver.js)).
+- UI wiring: [src/app/pages/home/home.page.ts](src/app/pages/home/home.page.ts) / [.html](src/app/pages/home/home.page.html) / [.scss](src/app/pages/home/home.page.scss).
+- Screenshot assets exposed at runtime under `/assets/docs-screenshots/` via the build-time copy rule in [angular.json](angular.json); Microsoft logo at `/assets/images/microsoft-logo.png`.
+- Page numbers rendered via `docx` `PageNumber.CURRENT` / `PageNumber.TOTAL_PAGES` field codes (Word recomputes them on open).
+
+Output file name pattern: `fabric-iq-user-guide-<utc-timestamp>.docx`.
 
 ## AI Agents Layer (Foundry)
 Foundry project endpoint (live):
@@ -771,6 +796,23 @@ Canonical catalog of the **20 source tables** (all sourced from `SILK Prod`) tha
 | 19 | `eng.zt_iplm_problem_report` | Engineering problem reports — drives "sub-tier issue" routing. |
 | 20 | `eng.zt_iplm_part_pr` | Part-to-problem-report linkage table. |
 
+### System / Operational Tables (1 table)
+The lakehouse also hosts operational tables that are written by the API runtime (not the customer contract). They surface in Data Sources → OneLake Tables under the **System** filter chip with an orange `System` badge.
+
+| # | Table | Description |
+|---|-------|-------------|
+| 21 | `audit.login_audit_log` | Append-only sign-in audit log — one row per email / OTP request / OTP verify / Entra sign-in / allowlist-deny step with a success or failure outcome. Powers the **Admin Operations → Login Audit** dashboard ([src/app/pages/admin/login-audit.page.ts](src/app/pages/admin/login-audit.page.ts), App Owner only). Records are written by [api/audit_store.py](api/audit_store.py) and primarily persisted to the ring buffer at `api/data/login-audit-log.json`. When `FABRIC_AUDIT_ONELAKE_ENABLED=1` plus `FABRIC_AUDIT_WORKSPACE_ID` and `FABRIC_AUDIT_LAKEHOUSE_ID` are set on the API app, events are also mirrored as Delta append writes to this OneLake table. Schema: `eventId`, `eventType`, `occurredAtUtc`, `email`, `provider`, `success`, `message`, `clientIp`, `userAgent`, `sessionHint` (see [fabric/sql/create_audit_tables.sql](fabric/sql/create_audit_tables.sql)). |
+
+> **Provisioning the audit table.** The OneLake mirror auto-creates on the first successful flush, but to make the table visible in the UI immediately (and to fail fast if Fabric Workspace Member permissions are missing), run the idempotent provisioner once per workspace:
+>
+> ```powershell
+> $env:FABRIC_AUDIT_WORKSPACE_ID = "<workspace-guid>"
+> $env:FABRIC_AUDIT_LAKEHOUSE_ID = "<lakehouse-guid>"
+> python scripts/ensure_audit_table.py
+> ```
+>
+> Requires `pip install deltalake pyarrow azure-identity` in the local Python env and an Azure CLI / managed identity login that holds the **Fabric Workspace Member** role on the target workspace.
+
 > To update a description, edit only [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json). The API hot-reloads on file-mtime change; the UI picks it up at the next build via the Angular asset glob defined in [angular.json](angular.json).
 
 Runtime table discovery behavior:
@@ -885,7 +927,8 @@ The UI is separated into three subsites under the same application service and b
    ├─ /admin/packaging
    ├─ /admin/visualization-layer
    ├─ /admin/feedback-learning
-   └─ /admin/users (requires sections: admin + users_admin)
+   ├─ /admin/users (requires sections: admin + users_admin)
+   └─ /admin/login-audit (App Owner only — login & site-visit audit log)
 ```
 
 ### Business Portal (`/`)
@@ -952,6 +995,15 @@ Every Business Portal page renders this context inline (the **"For:"** chips and
 - **Agent Packaging**
 - **Visualization Layer**
 - **Feedback & Learning**
+- **Login Audit & Site Visits** *(App Owner only)* — records every step of the
+  sign-in flow (email entered, OTP requested, OTP verified, Entra ID sign-in,
+  allow-list denials) with a success/failure outcome plus client IP and user
+  agent. Renders a Successful-vs-Failed doughnut, a daily site-visits bar
+  chart, and a paginated, filterable audit table. Backed by
+  `api/data/login-audit-log.json` and, when `FABRIC_AUDIT_ONELAKE_ENABLED=1`
+  plus `FABRIC_AUDIT_WORKSPACE_ID`/`FABRIC_AUDIT_LAKEHOUSE_ID` are set,
+  mirrored to the OneLake Delta table `dbo.login_audit_log` via the API's
+  system-assigned managed identity.
 
 ### No-data diagnostics (UI reports/charts)
 Primary causes for empty visualization/report pages:
@@ -997,7 +1049,27 @@ Configuration governance:
 - Restrict production config changes to approved pipeline paths.
 
 ## MLOps and Continuous Learning Lifecycle
-Training and evaluation flow:
+
+### Design vs execution split
+The pipeline is intentionally split into two entrypoints that run on very different cadences:
+
+| Phase | Entrypoint | Cadence | What it does | What it does *not* do |
+|---|---|---|---|---|
+| **Design** | [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py) | Drift-triggered (banner on `/admin/ml-performance` → CTA on `/admin/mlops`) | Snapshot config → feature scan → algorithm selection → ensemble assembly → stage new `model_version_id` with `status='active'` in `mlout.ml_model_registry` (and persist `.joblib` artifacts under `Files/ml_artifacts/{version_id}/`) | Score new rows. Touch `mlout.pred_*` tables. |
+| **Execution** | [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py) | Frequent (scheduled / on-demand) | Resolve the active `model_version_id`, load joblib artifacts, rebuild ensembles, write `mlout.pred_shortage_risk`, `mlout.pred_demand_forecast`, `mlout.pred_action_recommendation`, `mlout.pred_shortage_insights` | Retrain. Rank algorithms. Re-scan features. Mutate the registry. |
+
+API contract (admin-only, gated by `Depends(require_admin)`):
+- `GET /mlops/drift-status` — feeds the drift banner on `/admin/ml-performance` and the snapshot card on `/admin/mlops`.
+- `POST /mlops/redesign` — starts a design job (idempotent; returns the in-flight `jobId` if one is already running).
+- `GET /mlops/jobs/{jobId}` — phase-by-phase status used by the progress bar.
+- `GET /mlops/latest` and `GET /mlops/jobs?limit=N` — recent history.
+
+Implementation modules:
+- [api/mlops_store.py](api/mlops_store.py) — phase tuple and durable job state.
+- [api/mlops_runner.py](api/mlops_runner.py) — single-flight background orchestrator (skips re-entry if a job is already running).
+- [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts) — single-CTA progress page (no input forms; design intentionally read-only-with-one-button).
+
+### Training and evaluation flow
 1. Build feature snapshots from curated OneLake/Warehouse sources.
 2. Train forecasting, classification, and recommendation models.
 3. Generate metrics and artifact manifests.
@@ -1036,6 +1108,8 @@ MLOps application details:
 
 ## Deployment and Workflows
 Numbered workflows align to the dataflow sequence. Each row links to the workflow source under [.github/workflows](.github/workflows) and lists what triggers it and what it produces.
+
+> 📘 **For a step-by-step customer deployment**, see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md). It walks the full path from empty subscription → deployment VM → resource group → Fabric capacity → Foundry → networking → Cosmos → App Service → Entra → GitHub secrets/RBAC → workflow execution → data load, with a milestone test case after every module.
 
 | # | Workflow | Purpose | Triggers | Onboarding tag |
 |---|---|---|---|---|

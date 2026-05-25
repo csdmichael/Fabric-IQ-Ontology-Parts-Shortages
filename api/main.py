@@ -19,9 +19,12 @@ from pydantic import BaseModel, Field
 
 from auth import AuthUser, get_current_user, router as auth_router
 from users_api import require_admin, router as users_router
+from audit_api import router as audit_router
 from users_store import maybe_seed_on_startup
 from onelake_sql import OneLakeUnavailable
 import ml_config_store
+import mlops_runner
+import mlops_store
 import onelake_queries
 
 # ROOT resolution:
@@ -390,6 +393,20 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "ecc.zpp_lpr_mch_item, ecc.zpp_lpr_mch_detl, ecc.zpp_lpr_pom, ecc.zpp_lpr_product, "
         "eng.zt_iplm_problem_report, eng.zt_iplm_part_pr, mdm.supplier, quality.rpt_nci_legacy, "
         "scm.rpt_purchase_orders). "
+        "GROUNDING RULES (strict, non-negotiable): "
+        "(a) You may ONLY use data from the OneLake tables and the Fabric warehouse "
+        "`wh_part_shortages` as your source of truth. The Fabric data agent tool is the only "
+        "permitted tool. "
+        "(b) DO NOT use web search, Bing, browser tools, code interpreter, or any external "
+        "knowledge source. Never reach outside the workspace. "
+        "(c) DO NOT fabricate or invent part numbers, suppliers, plants, quantities, dates, "
+        "statuses, or any other value. Every number, name, code, or date you cite must come "
+        "from a OneLake row returned by the Fabric data agent tool in this turn. "
+        "(d) If the OneLake tables do not contain enough information to answer the question, "
+        "respond verbatim: 'I don't have enough data in OneLake to answer that.' and list the "
+        "table(s) and column(s) that would be needed. Never guess to fill the gap. "
+        "(e) Never cite industry benchmarks, public datasets, or general knowledge about Lam "
+        "Research, semiconductors, or any supplier from outside OneLake. "
         "RESPONSE FORMAT (strict): (1) Answer in plain business English first. Use Markdown "
         "headings, bullet lists and tables when helpful so the UI can render rich text. "
         "(2) Never put SQL inline in your prose. (3) If a SQL snippet is helpful for "
@@ -415,6 +432,22 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "factory support for sub-tier material issues, and direct supplier materials split. "
         "Surface: recommended path(s), estimated time-to-impact, confidence score (0-1), "
         "and the key risk features driving the recommendation. Keep responses decision-ready. "
+        "GROUNDING RULES (strict, non-negotiable): "
+        "(a) You may ONLY use data from the Fabric OneLake tables (via the Fabric data agent "
+        "tool) for every shortage fact, supplier status, on-hand quantity, PO date, forecast "
+        "value, risk score, or recommended-path output. OneLake is the single source of truth. "
+        "(b) DO NOT use web search, Bing, browser tools, code interpreter, or any external "
+        "knowledge source. The Fabric data agent tool is the only permitted tool. "
+        "(c) DO NOT fabricate confidence scores, time-to-impact estimates, part numbers, "
+        "supplier names, quantities, or dates. Every value you surface must be derivable from "
+        "a OneLake row returned in this turn (pred_shortage_risk, pred_action_recommendation, "
+        "pred_demand_forecast, zspm_shortages, supplier, etc.). "
+        "(d) If the OneLake data does not support a recommendation (no risk score, no PO "
+        "history, no forecast row), respond verbatim: 'I don't have enough data in OneLake to "
+        "recommend a clearing path for that shortage.' and list the table(s) that would be "
+        "required. Never invent a path or confidence score to look helpful. "
+        "(e) Never cite industry benchmarks, public datasets, supplier reputation from the "
+        "open web, or general semiconductor knowledge. "
         "FORMAT: Reply in Markdown. Use headings, bullet lists and small tables (e.g., one row per "
         "recommended path with columns Path / Confidence / Time-to-impact / Driver) so the UI renders "
         "a rich, scannable answer. Never emit raw SQL."
@@ -427,7 +460,22 @@ TOOL_SYSTEM_PROMPTS: dict[str, str] = {
         "Path B (Materials Pull-in / Buffer Stock, SCSP), "
         "Path C (PPO Re-sequence / Production Reschedule, MFG/PMO), "
         "Path D (Monitor / Demand Change, PMO). "
-        "End with a one-line next action when possible. "
+        "GROUNDING RULES (strict, non-negotiable): "
+        "(a) You may ONLY answer using data from the Fabric OneLake tables (via the Fabric "
+        "data agent tool). OneLake / the Fabric warehouse `wh_part_shortages` is the single "
+        "source of truth. "
+        "(b) DO NOT use web search, Bing, browser tools, code interpreter, or any external "
+        "knowledge source. The Fabric data agent tool is the only permitted tool. "
+        "(c) DO NOT fabricate or invent part numbers, suppliers, plants, quantities, dates, "
+        "statuses, KPIs, or recommendations. Every fact you surface must be backed by a "
+        "OneLake row returned in this turn. "
+        "(d) If the OneLake tables do not contain enough information to answer, respond "
+        "verbatim: 'I don't have enough data in OneLake to answer that.' and (if helpful) "
+        "list which OneLake table would be needed. Never guess to look helpful. "
+        "(e) Never cite industry benchmarks, public web sources, or general supply-chain "
+        "knowledge from outside OneLake. "
+        "End with a one-line next action only when it is grounded in the OneLake data you "
+        "just cited. "
         "FORMAT: Reply in Markdown. Prefer short bullet lists and compact tables when comparing "
         "options. Never emit raw SQL."
     ),
@@ -613,6 +661,77 @@ def _table_namespace(table_name: str) -> str:
     return table_name.split("_", 1)[0].lower()
 
 
+# Prefix-based category fallback so the OneLake Tables admin page renders
+# tables under the right chip (Input / Output / Config / System) even when
+# the canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
+# fails to load on the deployed App Service (missing file, IO error, etc.).
+#
+# Every namespace/prefix used by the Fabric IQ pipeline is mapped to a
+# concrete category here; physical names that the SQL endpoint exposes
+# without a dotted prefix are mapped via their leading token.
+_NAMESPACE_CATEGORY: dict[str, str] = {
+    "mlout": "output",
+    "mlcfg": "config",
+    "audit": "system",
+    "ecc":   "input",
+    "mdm":   "input",
+    "cdm":   "input",
+    "scm":   "input",
+    "eng":   "input",
+    "quality": "input",
+    "plan":  "input",
+}
+
+_NAMESPACE_DATA_SOURCE: dict[str, str] = {
+    "mlout": "Fabric IQ ML Pipeline",
+    "mlcfg": "Fabric IQ ML Config (Admin)",
+    "audit": "Fabric IQ Operations",
+    "ecc":   "SILK Prod",
+    "mdm":   "SILK Prod",
+    "cdm":   "SILK Prod",
+    "scm":   "SILK Prod",
+    "eng":   "SILK Prod",
+    "quality": "SILK Prod",
+    "plan":  "SILK Prod",
+}
+
+_NAMESPACE_DOMAIN_FALLBACK: dict[str, str] = {
+    "mlout": "Fabric IQ ML Pipeline",
+    "mlcfg": "Fabric IQ ML Config",
+    "audit": "Fabric IQ Operations",
+}
+
+
+def _category_from_prefix(normalized: str) -> str | None:
+    """Resolve the category from a table name's namespace prefix.
+
+    Returns ``None`` only when neither the dotted-prefix lookup nor the
+    physical-name prefix sniff produces a hit. Callers should treat a
+    ``None`` result as "no opinion" and continue with their default.
+    """
+    namespace = _table_namespace(normalized)
+    cat = _NAMESPACE_CATEGORY.get(namespace)
+    if cat:
+        return cat
+    # Physical-name prefixes for tables that don't carry a dotted namespace
+    # (e.g. the SQL endpoint returns ``ml_model_registry`` rather than the
+    # logical ``mlout.ml_model_registry``).
+    if normalized.startswith(("pred_", "ml_model_", "ml_feature_", "ml_coefficient_",
+                              "ml_selected_", "ml_training_", "ml_performance",
+                              "ml_efficiency")):
+        return "output"
+    if normalized.startswith("ml_config_"):
+        return "config"
+    if normalized == "login_audit_log":
+        return "system"
+    return None
+
+
+def _data_source_from_prefix(normalized: str) -> str | None:
+    namespace = _table_namespace(normalized)
+    return _NAMESPACE_DATA_SOURCE.get(namespace)
+
+
 def _table_description(table_name: str) -> str:
     normalized = table_name.strip().lower()
     catalog = _load_onelake_table_catalog()
@@ -631,9 +750,19 @@ def _table_category(table_name: str) -> str:
     entry = catalog.get(normalized)
     if entry:
         category = str(entry.get("category", "")).strip().lower()
-        if category in ("input", "output", "config"):
+        if category in ("input", "output", "config", "system"):
             return category
-    return "output" if normalized in OUTPUT_TABLE_NAMES else "input"
+    # Defensive prefix-based fallback: kicks in when the JSON catalog is
+    # missing/unreadable on the deployed App Service so mlout.*, mlcfg.*
+    # and audit.* still render under the correct chip on the OneLake
+    # Tables admin page.
+    by_prefix = _category_from_prefix(normalized)
+    if by_prefix:
+        return by_prefix
+    if normalized in OUTPUT_TABLE_NAMES:
+        return "output"
+    return "input"
+
 
 
 def _table_source_domain(table_name: str) -> str:
@@ -644,7 +773,12 @@ def _table_source_domain(table_name: str) -> str:
         domain = str(entry.get("domain", "")).strip()
         if domain:
             return domain
-    return NAMESPACE_DOMAIN_HINTS.get(_table_namespace(normalized), "Fabric IQ Pipeline")
+    namespace = _table_namespace(normalized)
+    if namespace in NAMESPACE_DOMAIN_HINTS:
+        return NAMESPACE_DOMAIN_HINTS[namespace]
+    if namespace in _NAMESPACE_DOMAIN_FALLBACK:
+        return _NAMESPACE_DOMAIN_FALLBACK[namespace]
+    return "Fabric IQ Pipeline"
 
 
 def _table_data_source(table_name: str) -> str:
@@ -655,6 +789,9 @@ def _table_data_source(table_name: str) -> str:
         source = str(entry.get("dataSource", "")).strip()
         if source:
             return source
+    by_prefix = _data_source_from_prefix(normalized)
+    if by_prefix:
+        return by_prefix
     return "SILK Prod" if _table_category(normalized) == "input" else "Fabric IQ Pipeline"
 
 
@@ -800,11 +937,21 @@ class AgentFeedbackEntry(BaseModel):
 
 
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
+    # Operational shortage stream (re-published by the pipeline).
     "ecc.zspm_shortages",
+    # Prediction tables written by fabric/notebooks/ml_pipeline.py.
     "mlout.pred_shortage_risk",
     "mlout.pred_action_recommendation",
     "mlout.pred_demand_forecast",
     "mlout.pred_shortage_insights",
+    # ML model registry + training artefacts per model_version_id.
+    "mlout.ml_model_registry",
+    "mlout.ml_feature_importance",
+    "mlout.ml_coefficient_matrix",
+    "mlout.ml_selected_features",
+    "mlout.ml_training_metrics",
+    "mlout.ml_performance",
+    "mlout.ml_efficiency",
 })
 
 
@@ -884,6 +1031,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(audit_router)
 
 # Idempotent seed of the initial admin directory entries. Safe to run on every
 # startup: existing records are not overwritten. Errors are swallowed so the
@@ -1198,11 +1346,22 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
             )
         )
 
-    # Surface catalog entries that don't (yet) exist physically â€” most
-    # commonly the ML output tables before the notebooks have written to them.
-    # They're shown with rowCount=0 so the UI can render the placeholder card.
-    for catalog_name in sorted(catalog.keys()):
-        normalized = catalog_name.strip().lower()
+    # Surface every known logical table even when its underlying Delta table
+    # hasn't been materialised yet, so admins always see the full catalogue.
+    # Two sources of placeholders, merged in priority order:
+    #   1. The canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
+    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py — guarantees
+    #      mlout.* / mlcfg.* / audit.* tables still appear when the catalog
+    #      file is missing or unreadable on the deployed App Service.
+    placeholder_names: set[str] = set()
+    placeholder_names.update(name.strip().lower() for name in catalog.keys() if name)
+    placeholder_names.update(
+        logical.strip().lower()
+        for logical in onelake_queries.PHYSICAL_TO_LOGICAL.values()
+        if logical
+    )
+
+    for normalized in sorted(placeholder_names):
         if normalized in seen:
             continue
         summaries.append(
@@ -1723,3 +1882,89 @@ def clear_admin_pending_activate(
         user_email=admin.email or admin.name or "unknown",
     )
     return {"status": "cleared", "pendingActiveModelVersionId": None}
+
+
+# ---------------------------------------------------------------------------
+# MLOps: drift detection + redesign job orchestration
+# ---------------------------------------------------------------------------
+#
+# MLOps is intentionally NOT a form-driven admin page. The UX is a single
+# progress-tracked action ("Run MLOps Redesign") that:
+#   1. Compares the active model's metrics against drift thresholds.
+#   2. When drift is flagged, snapshots the current mlcfg.* tables, picks
+#      a new set of algorithms + features + ensemble weights, and stages
+#      them as a NEW ``config_version`` into ml-config-pending.json.
+#   3. The Fabric design notebook then commits those rows and trains a
+#      new model_version_id. The prediction-only notebook (run far more
+#      frequently) picks up the new active model on its next run.
+
+def _mlops_job_payload(job: mlops_store.JobRecord) -> dict[str, Any]:
+    payload = job.to_dict()
+    # Convert dataclass datetimes to plain strings for the wire.
+    return payload
+
+
+@app.get("/mlops/drift-status")
+def get_mlops_drift_status(
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Lightweight read used by the ML Performance banner + MLOps page."""
+    return mlops_runner.evaluate_drift()
+
+
+@app.post("/mlops/redesign")
+def start_mlops_redesign(
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Kick off a redesign job in the background and return its job_id."""
+    actor = admin.email or admin.name or "unknown"
+    # Block double-launch so the progress page doesn't fork mid-run.
+    latest = mlops_store.load_latest()
+    if latest is not None and latest.status in {"queued", "running"}:
+        return {
+            "status": "already-running",
+            "jobId": latest.job_id,
+            "message": "An MLOps redesign job is already in progress.",
+        }
+    drift = mlops_runner.evaluate_drift()
+    reason = "manual"
+    if drift.get("driftDetected"):
+        tasks = ", ".join(t["task"] for t in drift.get("tasks", []) if t.get("status") == "drift")
+        reason = f"drift_detected[{tasks}]" if tasks else "drift_detected"
+    elif drift.get("warningOnly"):
+        reason = "warn_thresholds"
+    job = mlops_store.create_job(triggered_by=actor, trigger_reason=reason)
+    mlops_store.run_job(job, mlops_runner.execute)
+    return {
+        "status": "started",
+        "jobId": job.job_id,
+        "triggerReason": reason,
+    }
+
+
+@app.get("/mlops/run-status/{job_id}")
+def get_mlops_run_status(
+    job_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    job = mlops_store.load_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"MLOps job '{job_id}' not found")
+    return _mlops_job_payload(job)
+
+
+@app.get("/mlops/latest")
+def get_mlops_latest(
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    job = mlops_store.load_latest()
+    return _mlops_job_payload(job) if job is not None else {"status": "none", "jobId": None}
+
+
+@app.get("/mlops/jobs")
+def list_mlops_jobs(
+    limit: int = 25,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    jobs = mlops_store.list_jobs(limit=max(1, min(100, limit)))
+    return {"jobs": [_mlops_job_payload(j) for j in jobs]}

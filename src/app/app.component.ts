@@ -118,6 +118,32 @@ export class AppComponent {
     }
   }
 
+  /**
+   * Footer/identity values read from app-config.json -> branding.technicalOwner.
+   * Returns safe empty strings when config has not loaded yet so the template
+   * can render without throwing.
+   */
+  protected get technicalOwner(): {
+    footerText: string;
+    linkedinUrl: string;
+    githubUrl: string;
+    showLinkedin: boolean;
+    showGithub: boolean;
+  } {
+    try {
+      const owner = this.appConfigService.branding.technicalOwner;
+      return {
+        footerText: owner.footerText || owner.name || '',
+        linkedinUrl: owner.linkedinUrl || '',
+        githubUrl: owner.githubUrl || '',
+        showLinkedin: Boolean(owner.linkedinUrl),
+        showGithub: Boolean(owner.githubUrl)
+      };
+    } catch {
+      return { footerText: '', linkedinUrl: '', githubUrl: '', showLinkedin: false, showGithub: false };
+    }
+  }
+
   private readonly _currentUrl = signal(this.router.url);
   protected readonly showAppChrome = computed(() => !this.isAuthRoute(this._currentUrl()));
   protected readonly showFloatingChat = computed(
@@ -198,12 +224,14 @@ export class AppComponent {
         { label: 'Model Training', path: '/admin/model-training', icon: 'flask-outline' },
         { label: 'ML Performance & Drift', path: '/admin/ml-performance', icon: 'analytics-outline' },
         { label: 'ML Configuration', path: '/admin/ml-config', icon: 'construct-outline' },
+        { label: 'MLOps Redesign', path: '/admin/mlops', icon: 'sync-outline' },
         { label: 'Predictions & Insights', path: '/admin/predictions-insights', icon: 'bulb-outline' },
         { label: 'Agent Orchestration', path: '/admin/agent-orchestration', icon: 'git-network-outline' },
         { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },
         { label: 'Visualization Layer', path: '/admin/visualization-layer', icon: 'grid-outline' },
         { label: 'Feedback & Learning', path: '/admin/feedback-learning', icon: 'infinite-outline' },
-        { label: 'Users', path: '/admin/users', icon: 'people-outline' }
+        { label: 'Users', path: '/admin/users', icon: 'people-outline' },
+        { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' }
       ]
     },
     {
@@ -255,7 +283,8 @@ export class AppComponent {
     '/shortages-cockpit': 'business',
     '/docs/home': 'docs',
     '/admin/data-ingestion': 'admin',
-    '/admin/users': 'users_admin'
+    '/admin/users': 'users_admin',
+    '/admin/login-audit': 'users_admin'
   };
 
   protected get portalTitle(): string {

@@ -20,6 +20,8 @@ __pycache__/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+/applogs_*
+/ui-logs
 
 # IDE
 .vscode/*
@@ -29,3 +31,8 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Build artifacts (zip packages)
+api-package.zip
+ui-package.zip
+*.zip

@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   IonBadge,
   IonAccordion,
   IonAccordionGroup,
+  IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -11,16 +12,21 @@ import {
   IonContent,
   IonGrid,
   IonCol,
+  IonIcon,
   IonRow,
   IonModal,
   IonItem,
   IonLabel,
   IonSegment,
-  IonSegmentButton
+  IonSegmentButton,
+  IonSpinner
 } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { cloudDownloadOutline } from 'ionicons/icons';
 import { DataflowStep, IntegrationDataService } from '../../services/integration-data.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { UserGuideService } from './user-guide.service';
 
 type HomeTab = 'architecture' | 'dataflow' | 'ml' | 'urls';
 
@@ -67,15 +73,18 @@ interface HomeMlProblem {
     IonModal,
     IonCard,
     IonBadge,
+    IonButton,
     IonCardHeader,
     IonCardTitle,
     IonCardContent,
     IonAccordionGroup,
     IonAccordion,
+    IonIcon,
     IonItem,
     IonLabel,
     IonSegment,
     IonSegmentButton,
+    IonSpinner,
     LoadingPanelComponent
   ],
   templateUrl: './home.page.html',
@@ -85,10 +94,13 @@ interface HomeMlProblem {
 export class HomePage implements OnInit {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
   private readonly appConfigService: AppConfigService = inject(AppConfigService);
+  private readonly userGuideService: UserGuideService = inject(UserGuideService);
 
   protected activeTab: HomeTab = 'architecture';
   protected isArchitectureZoomOpen = false;
   protected isLoading = true;
+  protected readonly isGeneratingGuide = signal(false);
+  protected readonly userGuideError = signal<string | null>(null);
   protected dataflowSteps: ReadonlyArray<DataflowStep> = [];
   protected readonly architectureHighlights: ReadonlyArray<string> = [
     'Fabric OneLake and Warehouse remain the system of record for shortage, supplier, inventory, and planning signals.',
@@ -305,7 +317,8 @@ export class HomePage implements OnInit {
     const workspaceId = cfg?.fabric?.workspaceId ?? '';
     const tenantId = cfg?.auth?.tenantId ?? '';
     const apiBaseUrl = cfg?.auth?.apiBaseUrl ?? '';
-    return [
+    const githubUrl = this.appConfigService.branding?.technicalOwner?.githubUrl ?? '';
+    const links: ApplicationLink[] = [
       {
         title: 'Fabric Workspace',
         description: 'Open the Fabric IQ Parts Shortages workspace in Power BI/Fabric.',
@@ -315,13 +328,16 @@ export class HomePage implements OnInit {
         title: 'API Swagger Documentation',
         description: 'Open live FastAPI Swagger docs for shortages endpoints.',
         href: `${apiBaseUrl}/docs`
-      },
-      {
-        title: 'GitHub README',
-        description: 'Open repository README with architecture, workflows, and runbooks.',
-        href: 'https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages#readme'
       }
     ];
+    if (githubUrl) {
+      links.push({
+        title: 'GitHub Repository',
+        description: 'Open the source repository for this system.',
+        href: githubUrl
+      });
+    }
+    return links;
   }
 
   protected onTabChanged(event: CustomEvent): void {
@@ -339,7 +355,25 @@ export class HomePage implements OnInit {
     this.isArchitectureZoomOpen = false;
   }
 
+  protected async downloadUserGuide(): Promise<void> {
+    if (this.isGeneratingGuide()) {
+      return;
+    }
+    this.isGeneratingGuide.set(true);
+    this.userGuideError.set(null);
+    try {
+      await this.userGuideService.generateAndDownload();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to generate the users guide.';
+      this.userGuideError.set(msg);
+      console.error('[HomePage] Users guide generation failed', err);
+    } finally {
+      this.isGeneratingGuide.set(false);
+    }
+  }
+
   async ngOnInit(): Promise<void> {
+    addIcons({ cloudDownloadOutline });
     try {
       this.dataflowSteps = await this.integrationService.getDataflowSteps();
     } finally {

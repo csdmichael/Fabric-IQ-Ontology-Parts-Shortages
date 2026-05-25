@@ -34,6 +34,16 @@
                 "output": "/assets/config/"
               },
               {
+                "glob": "user-guide.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
+                "glob": "ontology-document.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
                 "glob": "**/*.json",
                 "input": "src/config/profiles",
                 "output": "/assets/config/profiles/"
@@ -42,6 +52,11 @@
                 "glob": "*.png",
                 "input": "docs/Screenshots/Fabric IQ Ontology",
                 "output": "/assets/ontology-screenshots/"
+              },
+              {
+                "glob": "**/*.png",
+                "input": "docs/Screenshots",
+                "output": "/assets/docs-screenshots/"
               }
             ],
             "styles": [
@@ -103,6 +118,16 @@
                 "output": "/assets/config/"
               },
               {
+                "glob": "user-guide.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
+                "glob": "ontology-document.json",
+                "input": "src/config",
+                "output": "/assets/config/"
+              },
+              {
                 "glob": "**/*.json",
                 "input": "src/config/profiles",
                 "output": "/assets/config/profiles/"
@@ -111,6 +136,11 @@
                 "glob": "*.png",
                 "input": "docs/Screenshots/Fabric IQ Ontology",
                 "output": "/assets/ontology-screenshots/"
+              },
+              {
+                "glob": "**/*.png",
+                "input": "docs/Screenshots",
+                "output": "/assets/docs-screenshots/"
               }
             ],
             "styles": [

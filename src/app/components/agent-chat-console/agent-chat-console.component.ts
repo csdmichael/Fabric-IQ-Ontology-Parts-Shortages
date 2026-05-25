@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy, SimpleChanges, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import {
@@ -12,11 +12,13 @@ import {
   IonSelectOption,
   IonTextarea
 } from '@ionic/angular/standalone';
+import { Chart } from 'chart.js';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { AgentChatService } from '../../services/agent-chat.service';
 import { AgentTool } from '../../services/chat-bus.service';
 import { registerAgentChatIcons } from '../agent-chat-icons';
+import { ChartSpec, destroyCharts, extractCharts, mountCharts } from '../chat-charts';
 
 interface ConsoleTurn {
   readonly id: string;
@@ -24,6 +26,7 @@ interface ConsoleTurn {
   readonly response: string;
   readonly prose: string;
   readonly proseHtml: SafeHtml;
+  readonly charts: ReadonlyArray<ChartSpec>;
   readonly sqlBlocks: ReadonlyArray<string>;
   readonly timestamp: string;
   readonly source: 'api' | 'fallback';
@@ -61,9 +64,10 @@ interface ConsoleTurn {
   styleUrl: './agent-chat-console.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AgentChatConsoleComponent implements OnChanges {
+export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
   private readonly chatService = inject(AgentChatService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly liveCharts = new Map<string, Chart>();
   private readonly defaultToolLabels: Readonly<Record<AgentTool, string>> = {
     'fabric-data-agent': 'Operations Data Assistant',
     'foundry-orchestrator': 'Operations Orchestration Assistant',
@@ -102,6 +106,10 @@ export class AgentChatConsoleComponent implements OnChanges {
     if ('autoSendPrompt' in changes) {
       void this.tryAutoSendPrompt();
     }
+  }
+
+  ngOnDestroy(): void {
+    destroyCharts(this.liveCharts);
   }
 
   protected onDraftChange(value: string | number | null | undefined): void {
@@ -146,6 +154,7 @@ export class AgentChatConsoleComponent implements OnChanges {
   }
 
   protected clearHistory(): void {
+    destroyCharts(this.liveCharts);
     this.turns.set([]);
     this.sessionId.set(undefined);
   }
@@ -180,12 +189,19 @@ export class AgentChatConsoleComponent implements OnChanges {
         sessionId: this.sessionId()
       });
       const parsed = this.parseResponse(result.response);
+      const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      // Charts are derived from the SQL-stripped prose: explicit ```chart
+      // fences first, otherwise auto-derive a bar chart from the first
+      // numeric GFM table so visualisations appear without the agent having
+      // to know about chart syntax.
+      const { prose: proseAfterCharts, charts } = extractCharts(parsed.prose, turnId);
       const turn: ConsoleTurn = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: turnId,
         prompt,
         response: result.response,
-        prose: parsed.prose,
-        proseHtml: this.renderProse(parsed.prose),
+        prose: proseAfterCharts || parsed.prose,
+        proseHtml: this.renderProse(proseAfterCharts || parsed.prose),
+        charts,
         sqlBlocks: parsed.sqlBlocks,
         timestamp: result.timestamp,
         source: result.source,
@@ -202,6 +218,10 @@ export class AgentChatConsoleComponent implements OnChanges {
         this.sessionId.set(result.sessionId);
       }
       this.draft.set('');
+      if (turn.charts.length > 0) {
+        // Defer until @if/@for blocks have created the <canvas> elements.
+        setTimeout(() => mountCharts(turn.charts, this.liveCharts), 0);
+      }
     } finally {
       this.sending.set(false);
     }

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   IonBadge,
   IonCard,
@@ -15,6 +15,7 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronDownOutline, constructOutline, sparklesOutline } from 'ionicons/icons';
 import { AppConfigService } from '../../services/app-config.service';
+import { IntegrationDataService } from '../../services/integration-data.service';
 import { AgentChatConsoleComponent } from '../../components/agent-chat-console/agent-chat-console.component';
 
 @Component({
@@ -38,17 +39,14 @@ import { AgentChatConsoleComponent } from '../../components/agent-chat-console/a
   styleUrl: './ai-agents.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AiAgentsPage {
+export class AiAgentsPage implements OnInit {
   private readonly configService: AppConfigService = inject(AppConfigService);
 
   protected readonly config = this.configService.runtimeConfig;
+  private readonly integrationDataService = inject(IntegrationDataService);
 
-  protected readonly chatSuggestions: ReadonlyArray<string> = [
-    'Stellaris: coordinate the next 4 hours of shortage response across procurement, planning, and operations for BRICKRED/BLACK shortages at plants USFR, USOR, MYJB, DEMU.',
-    'Stellaris: propose Path A (expedite supplier allocation via VOR-100) vs Path B (pull regional buffer from USFR) for the top supplier-driven shortage on CHM-1000 and explain trade-offs.',
-    'Stellaris: draft an escalation note to the supply chain VP summarizing today\'s P1 shortages (BRICKRED+BLACK) and our recommended AI Action Queue paths.',
-    'Stellaris: generate a 3-step recovery plan for plant DEMU if material MTL-1008 misses its ZPH-220 (Zephyr Metalworks) inbound ETA by 48 hours.'
-  ];
+  /** Chat-console quick-start prompts. Populated from the agent-chat-suggestions.json asset on init. */
+  protected readonly chatSuggestions = signal<ReadonlyArray<string>>([]);
 
   protected readonly rbacRoles: ReadonlyArray<{ role: string; scope: string }> = [
     {
@@ -75,5 +73,10 @@ export class AiAgentsPage {
       'construct-outline': constructOutline,
       'sparkles-outline': sparklesOutline
     });
+  }
+
+  async ngOnInit(): Promise<void> {
+    const catalog = await this.integrationDataService.getAgentChatSuggestions();
+    this.chatSuggestions.set(catalog.chatSuggestions['foundry-orchestrator'] ?? []);
   }
 }

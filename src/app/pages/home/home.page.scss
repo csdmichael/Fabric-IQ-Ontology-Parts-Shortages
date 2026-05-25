@@ -25,6 +25,28 @@
     color: #2f4f49;
     line-height: 1.6;
   }
+
+  .hero-actions {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+
+    ion-button {
+      --border-radius: 999px;
+      --padding-start: 1.1rem;
+      --padding-end: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .hero-action-error {
+      color: #b3261e;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+  }
 }
 
 .home-tabs {

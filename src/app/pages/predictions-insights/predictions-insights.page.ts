@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonContent, IonGrid, IonCol, IonIcon, IonRow } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
@@ -27,6 +27,7 @@ export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy
   private readonly shortageInsightsService: ShortageInsightsService = inject(ShortageInsightsService);
   private readonly partSelectionService: PartSelectionService = inject(PartSelectionService);
   private readonly router: Router = inject(Router);
+  private readonly cdr: ChangeDetectorRef = inject(ChangeDetectorRef);
   private readonly _exportIcons = registerExportChipIcons();
 
   @ViewChild('predictionChart')
@@ -60,8 +61,13 @@ export class PredictionsInsightsPage implements OnInit, AfterViewInit, OnDestroy
 
       this.selectedPart = this.predictions[0]?.partNumber ?? null;
       this.partSelectionService.setSelectedPart(this.selectedPart);
+    } catch {
+      // Service already reports availability errors; ensure UI exits loading state.
+      this.predictions = [];
+      this.selectedPart = null;
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
       this.renderChart();
     }
   }

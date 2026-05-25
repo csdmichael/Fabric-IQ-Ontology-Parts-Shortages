@@ -1,0 +1,248 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">IT / Admin Operations</p>
+          <h1>
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+            Login Audit & Site Visits
+          </h1>
+          <p>
+            Every step of the sign-in flow is recorded here: an email being
+            entered on the login screen, the one-time code being requested or
+            verified, a successful Microsoft Entra ID sign-in, and any
+            allow-list denials. Visible to <strong>App Owner</strong> only.
+          </p>
+          <div class="header-stats">
+            @if (summary(); as s) {
+              <ion-chip color="success">
+                <ion-icon name="shield-checkmark-outline"></ion-icon>
+                <ion-label>{{ s.successTotal }} successful</ion-label>
+              </ion-chip>
+              <ion-chip color="danger">
+                <ion-icon name="close-circle-outline"></ion-icon>
+                <ion-label>{{ s.failureTotal }} failed</ion-label>
+              </ion-chip>
+              <ion-chip color="primary">
+                <ion-icon name="document-text-outline"></ion-icon>
+                <ion-label>{{ s.uniqueEmails }} unique emails</ion-label>
+              </ion-chip>
+              <ion-chip>
+                <ion-icon name="time-outline"></ion-icon>
+                <ion-label>last {{ s.windowDays }} days</ion-label>
+              </ion-chip>
+            }
+            <ion-button size="small" fill="outline" (click)="refreshAll()">
+              <ion-icon slot="start" name="refresh-outline"></ion-icon>
+              Refresh
+            </ion-button>
+            <div class="export-format-icons">
+              <ion-button size="small" fill="clear" (click)="onExport($event, 'excel')">
+                <ion-icon slot="start" name="cloud-download-outline"></ion-icon>
+                Excel
+              </ion-button>
+              <ion-button size="small" fill="clear" (click)="onExport($event, 'pdf')">
+                <ion-icon slot="start" name="cloud-download-outline"></ion-icon>
+                PDF
+              </ion-button>
+              <ion-button size="small" fill="clear" (click)="onExport($event, 'word')">
+                <ion-icon slot="start" name="cloud-download-outline"></ion-icon>
+                Word
+              </ion-button>
+            </div>
+          </div>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (summaryError()) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card class="error-card">
+            <ion-card-content>
+              <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+              {{ summaryError() }}
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12" size-lg="5">
+        <ion-card class="chart-card">
+          <ion-card-header>
+            <ion-card-title>
+              <ion-icon name="pie-chart-outline"></ion-icon>
+              Successful vs failed attempts
+            </ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @if (summaryLoading()) {
+              <div class="loading-row">
+                <ion-spinner name="crescent"></ion-spinner>
+                Loading...
+              </div>
+            }
+            <div class="chart-wrapper donut">
+              <canvas #outcomeCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="12" size-lg="7">
+        <ion-card class="chart-card">
+          <ion-card-header>
+            <ion-card-title>
+              <ion-icon name="analytics-outline"></ion-icon>
+              Daily site visits
+            </ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            @if (summaryLoading()) {
+              <div class="loading-row">
+                <ion-spinner name="crescent"></ion-spinner>
+                Loading...
+              </div>
+            }
+            <div class="chart-wrapper bars">
+              <canvas #dailyCanvas></canvas>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card class="audit-card">
+          <ion-card-header>
+            <ion-card-title>
+              <ion-icon name="document-text-outline"></ion-icon>
+              Audit Log
+            </ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="filter-bar">
+              <ion-segment
+                [value]="outcomeFilter()"
+                (ionChange)="onOutcomeChange($any($event.detail.value))"
+              >
+                <ion-segment-button value="all"><ion-label>All</ion-label></ion-segment-button>
+                <ion-segment-button value="success"><ion-label>Successful</ion-label></ion-segment-button>
+                <ion-segment-button value="failure"><ion-label>Failed</ion-label></ion-segment-button>
+              </ion-segment>
+
+              <ion-item lines="none" class="filter-item">
+                <ion-icon name="filter-outline" slot="start"></ion-icon>
+                <ion-label position="stacked">Event type</ion-label>
+                <ion-select
+                  interface="popover"
+                  [value]="eventTypeFilter()"
+                  (ionChange)="onEventTypeChange($any($event.detail.value))"
+                >
+                  @for (e of eventTypes; track e.value) {
+                    <ion-select-option [value]="e.value">{{ e.label }}</ion-select-option>
+                  }
+                </ion-select>
+              </ion-item>
+
+              <ion-item lines="none" class="filter-item">
+                <ion-label position="stacked">Email contains</ion-label>
+                <ion-input
+                  type="email"
+                  placeholder="user@example.com"
+                  [value]="emailFilter()"
+                  (ionInput)="onEmailChange($any($event.detail.value))"
+                  (keyup.enter)="applyEmailFilter()"
+                ></ion-input>
+              </ion-item>
+              <ion-button size="small" fill="outline" (click)="applyEmailFilter()">
+                Apply
+              </ion-button>
+            </div>
+
+            @if (listError()) {
+              <div class="row-message error">
+                <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+                {{ listError() }}
+              </div>
+            }
+            @if (listLoading()) {
+              <div class="loading-row">
+                <ion-spinner name="crescent"></ion-spinner>
+                Loading audit entries...
+              </div>
+            }
+
+            <div class="table-wrapper">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Email</th>
+                    <th>Event</th>
+                    <th>Provider</th>
+                    <th>Outcome</th>
+                    <th>Client IP</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of entries(); track entry.eventId) {
+                    <tr>
+                      <td>{{ entry.occurredAtUtc }}</td>
+                      <td>{{ entry.email || '—' }}</td>
+                      <td>{{ eventLabel(entry.eventType) }}</td>
+                      <td>{{ entry.provider }}</td>
+                      <td>
+                        <ion-badge [color]="outcomeBadgeColor(entry.success)">
+                          {{ entry.success ? 'Success' : 'Failed' }}
+                        </ion-badge>
+                      </td>
+                      <td>{{ entry.clientIp || '—' }}</td>
+                      <td class="details-cell" [title]="entry.message">{{ entry.message }}</td>
+                    </tr>
+                  }
+                  @if (entries().length === 0 && !listLoading()) {
+                    <tr>
+                      <td colspan="7" class="empty-row">No audit entries match the current filters.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="pager">
+              <div class="pager-info">
+                Page {{ pageIndex() + 1 }} of {{ pageCount() }}
+                · {{ total() }} total events
+              </div>
+              <div class="pager-actions">
+                <ion-button
+                  size="small"
+                  fill="outline"
+                  [disabled]="!hasPrev() || listLoading()"
+                  (click)="prevPage()"
+                >
+                  <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+                  Prev
+                </ion-button>
+                <ion-button
+                  size="small"
+                  fill="outline"
+                  [disabled]="!hasNext() || listLoading()"
+                  (click)="nextPage()"
+                >
+                  Next
+                  <ion-icon slot="end" name="arrow-forward-outline"></ion-icon>
+                </ion-button>
+              </div>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

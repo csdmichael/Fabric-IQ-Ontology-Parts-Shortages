@@ -39,6 +39,9 @@
 .cat-btn.cat-config { border-color: rgba(123, 31, 162, 0.4); color: #4a148c; }
 .cat-btn.cat-config.active { background: #7b1fa2; color: white; border-color: #7b1fa2; }
 
+.cat-btn.cat-system { border-color: rgba(245, 124, 0, 0.4); color: #bf360c; }
+.cat-btn.cat-system.active { background: #f57c00; color: white; border-color: #f57c00; }
+
 .cat-count {
   background: rgba(255,255,255,0.35);
   border-radius: 10px;
@@ -73,6 +76,11 @@
   color: #4a148c;
 }
 
+.system-badge {
+  background: #fff3e0;
+  color: #bf360c;
+}
+
 .domain-badge {
   background: #ede7f6;
   color: #4527a0;
@@ -102,6 +110,10 @@
 
 .table-card-config {
   border-left: 3px solid #7b1fa2;
+}
+
+.table-card-system {
+  border-left: 3px solid #f57c00;
 }
 
 .meta {

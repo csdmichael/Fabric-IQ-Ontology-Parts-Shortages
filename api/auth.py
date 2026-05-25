@@ -56,6 +56,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 
+import audit_store
 from users_store import SEED_USERS, get_user_by_email
 
 logger = logging.getLogger("fabriciq.auth")
@@ -848,15 +849,74 @@ def get_current_user(
 
     header = _decode_unverified_header(token)
     alg = (header.get("alg") or "").upper()
+    is_entra = alg in ("RS256", "RS384", "RS512", "PS256")
     if alg == "HS256":
         user = _verify_app_jwt(token)
-    elif alg in ("RS256", "RS384", "RS512", "PS256"):
-        user = _verify_entra_token(token)
+    elif is_entra:
+        try:
+            user = _verify_entra_token(token)
+        except HTTPException as exc:
+            audit_store.record_login_event(
+                event_type=audit_store.EVENT_SIGNIN_FAILED,
+                email="",
+                provider="entra-id",
+                success=False,
+                message=f"Entra token validation failed: {exc.detail}",
+                request=request,
+            )
+            raise
     else:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Unsupported token algorithm: {alg}")
 
-    _enforce_user_allowlist(user)
+    try:
+        _enforce_user_allowlist(user)
+    except HTTPException as exc:
+        # Only log denials (403). 401/etc are bubbled up untouched.
+        if exc.status_code == status.HTTP_403_FORBIDDEN:
+            audit_store.record_login_event(
+                event_type=audit_store.EVENT_ALLOWLIST_DENIED,
+                email=user.email,
+                provider=user.provider,
+                success=False,
+                message="Account not in App Owner allow-list.",
+                request=request,
+            )
+        raise
+
+    if is_entra and _should_log_entra_signin(user.sub):
+        audit_store.record_login_event(
+            event_type=audit_store.EVENT_ENTRA_SIGNIN,
+            email=user.email,
+            provider="entra-id",
+            success=True,
+            message="Entra ID sign-in token accepted.",
+            request=request,
+        )
     return user
+
+
+# Track which Entra subjects we've already audited within the dedupe window
+# so we don't emit a sign-in audit row on every API call.
+_ENTRA_AUDIT_DEDUPE: dict[str, float] = {}
+_ENTRA_AUDIT_DEDUPE_LOCK = threading.Lock()
+_ENTRA_AUDIT_DEDUPE_TTL_SECONDS = 3600
+
+
+def _should_log_entra_signin(sub: str) -> bool:
+    if not sub:
+        return False
+    now = time.time()
+    with _ENTRA_AUDIT_DEDUPE_LOCK:
+        last = _ENTRA_AUDIT_DEDUPE.get(sub, 0.0)
+        if (now - last) < _ENTRA_AUDIT_DEDUPE_TTL_SECONDS:
+            return False
+        _ENTRA_AUDIT_DEDUPE[sub] = now
+        # Light pruning: cap the dict so it doesn't grow unbounded.
+        if len(_ENTRA_AUDIT_DEDUPE) > 1024:
+            cutoff = now - _ENTRA_AUDIT_DEDUPE_TTL_SECONDS
+            for key in [k for k, ts in _ENTRA_AUDIT_DEDUPE.items() if ts < cutoff]:
+                _ENTRA_AUDIT_DEDUPE.pop(key, None)
+        return True
 
 
 # ---------------------------------------------------------------------------
@@ -891,14 +951,32 @@ def get_auth_meta() -> AuthMeta:
 
 
 @router.post("/otp/request")
-def otp_request(body: OtpRequestBody) -> dict[str, Any]:
+def otp_request(body: OtpRequestBody, request: Request) -> dict[str, Any]:
     cfg = load_auth_config()
     ext = cfg.get("external", {}) or {}
     internal_domains = {d.lower() for d in (cfg.get("internalDomains") or [])}
     email = body.email.lower().strip()
     domain = email.rsplit("@", 1)[-1] if "@" in email else ""
+    # Always record the email-entered event. We capture both success and
+    # failure paths below so the admin audit page sees the whole funnel.
+    audit_store.record_login_event(
+        event_type=audit_store.EVENT_EMAIL_ENTERED,
+        email=email,
+        provider="unknown",
+        success=True,
+        message="Email submitted on login form.",
+        request=request,
+    )
 
     if domain in internal_domains:
+        audit_store.record_login_event(
+            event_type=audit_store.EVENT_OTP_REQUESTED,
+            email=email,
+            provider="entra-id",
+            success=True,
+            message="Internal domain — redirected to Entra ID.",
+            request=request,
+        )
         return {
             "status": "redirect_to_entra",
             "provider": "entra-id",
@@ -911,6 +989,14 @@ def otp_request(body: OtpRequestBody) -> dict[str, Any]:
     # email addresses from triggering email delivery and gives the UI an
     # immediate, descriptive 403 to render the access-denied page.
     if os.getenv("AUTH_DISABLE_ALLOWLIST", "0").strip() != "1" and not _user_is_in_directory(email):
+        audit_store.record_login_event(
+            event_type=audit_store.EVENT_ALLOWLIST_DENIED,
+            email=email,
+            provider="email-otp",
+            success=False,
+            message="Email not on the app-owner allow list.",
+            request=request,
+        )
         _raise_user_not_allowed(email)
 
     otp_length = int(ext.get("otpLength", 6))
@@ -942,7 +1028,26 @@ def otp_request(body: OtpRequestBody) -> dict[str, Any]:
         }
         _write_otp_store(store)
 
-    channel = _send_otp_email(email, code_digits, expires_at)
+    try:
+        channel = _send_otp_email(email, code_digits, expires_at)
+    except HTTPException as exc:
+        audit_store.record_login_event(
+            event_type=audit_store.EVENT_OTP_REQUESTED,
+            email=email,
+            provider="email-otp",
+            success=False,
+            message=f"OTP delivery failed: {exc.detail}",
+            request=request,
+        )
+        raise
+    audit_store.record_login_event(
+        event_type=audit_store.EVENT_OTP_REQUESTED,
+        email=email,
+        provider="email-otp",
+        success=True,
+        message=f"OTP delivered via {channel}.",
+        request=request,
+    )
     return {
         "status": "sent",
         "provider": "email-otp",
@@ -953,7 +1058,7 @@ def otp_request(body: OtpRequestBody) -> dict[str, Any]:
 
 
 @router.post("/otp/verify", response_model=AuthResponse)
-def otp_verify(body: OtpVerifyBody) -> AuthResponse:
+def otp_verify(body: OtpVerifyBody, request: Request) -> AuthResponse:
     cfg = load_auth_config()
     ext = cfg.get("external", {}) or {}
     jwt_cfg = cfg.get("jwt", {}) or {}
@@ -972,6 +1077,14 @@ def otp_verify(body: OtpVerifyBody) -> AuthResponse:
             isInternal=False,
         )
         token = _issue_app_jwt(user, session_ttl)
+        audit_store.record_login_event(
+            event_type=audit_store.EVENT_OTP_VERIFIED,
+            email=email,
+            provider="email-otp",
+            success=True,
+            message="Dev bypass code accepted.",
+            request=request,
+        )
         return AuthResponse(accessToken=token, expiresIn=session_ttl, user=user)
 
     with _OTP_STORE_LOCK:
@@ -979,11 +1092,27 @@ def otp_verify(body: OtpVerifyBody) -> AuthResponse:
         _prune_expired(store)
         record = store.get("codes", {}).get(email)
         if not record:
+            audit_store.record_login_event(
+                event_type=audit_store.EVENT_OTP_VERIFIED,
+                email=email,
+                provider="email-otp",
+                success=False,
+                message="No active verification code on file.",
+                request=request,
+            )
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No active verification code for this email.")
         record["attempts"] = int(record.get("attempts", 0)) + 1
         if record["attempts"] > max_attempts:
             store["codes"].pop(email, None)
             _write_otp_store(store)
+            audit_store.record_login_event(
+                event_type=audit_store.EVENT_OTP_VERIFIED,
+                email=email,
+                provider="email-otp",
+                success=False,
+                message="Too many failed verification attempts.",
+                request=request,
+            )
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
                 "Too many failed attempts. Request a new verification code.",
@@ -993,6 +1122,14 @@ def otp_verify(body: OtpVerifyBody) -> AuthResponse:
         actual = _hash_code(email, code, salt)
         if not hmac.compare_digest(expected, actual):
             _write_otp_store(store)
+            audit_store.record_login_event(
+                event_type=audit_store.EVENT_OTP_VERIFIED,
+                email=email,
+                provider="email-otp",
+                success=False,
+                message="Invalid verification code.",
+                request=request,
+            )
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid verification code.")
         # Single-use: consume the code on success.
         store["codes"].pop(email, None)
@@ -1006,6 +1143,14 @@ def otp_verify(body: OtpVerifyBody) -> AuthResponse:
         isInternal=False,
     )
     token = _issue_app_jwt(user, session_ttl)
+    audit_store.record_login_event(
+        event_type=audit_store.EVENT_OTP_VERIFIED,
+        email=email,
+        provider="email-otp",
+        success=True,
+        message="OTP verified.",
+        request=request,
+    )
     return AuthResponse(accessToken=token, expiresIn=session_ttl, user=user)
 
 

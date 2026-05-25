@@ -70,6 +70,11 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ml_config_model_selection":     "mlcfg.ml_config_model_selection",
     "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
     "ml_config_action_paths":        "mlcfg.ml_config_action_paths",
+    # Operational / system tables produced by the API runtime.
+    # ``audit.login_audit_log`` is the OneLake mirror of every sign-in step
+    # (email -> OTP -> verify -> Entra) surfaced by the Admin Operations >
+    # Login Audit page.
+    "login_audit_log":               "audit.login_audit_log",
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}
@@ -87,20 +92,75 @@ ML_OUTPUT_PHYSICAL: frozenset[str] = frozenset(
 # from user input directly, but this still protects against any accidental
 # injection if the mapping is extended.
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+# Lakehouse table names: some tables are stored with a literal dot in their
+# name (e.g. ``audit.login_audit_log`` -- created by Spark ``saveAsTable``
+# with the qualified name as the table id). We allow a single optional
+# dot-separated prefix here so those tables resolve to ``dbo.[a.b]`` in T-SQL
+# (square brackets safely escape the inner dot).
+_PHYSICAL_NAME_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]{0,127}(\.[A-Za-z_][A-Za-z0-9_]{0,127})?$"
+)
+
+
+def _known_physical_names() -> frozenset[str]:
+    """Return the set of physical table names present in the lakehouse.
+
+    Used by :func:`physical_table` to disambiguate between the short form
+    (``login_audit_log``) and the qualified form (``audit.login_audit_log``)
+    when both could plausibly be valid. Returns an empty set if the lakehouse
+    isn't reachable -- callers must tolerate that and fall back to the input.
+    """
+    try:
+        client = get_client()
+        rows = client.query(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo'",
+            ttl=60,
+        )
+    except OneLakeUnavailable:
+        return frozenset()
+    return frozenset(
+        str(r.get("TABLE_NAME", "")).strip().lower()
+        for r in rows
+        if str(r.get("TABLE_NAME", "")).strip()
+    )
 
 
 def physical_table(logical_or_physical: str) -> str:
+    """Resolve a UI/logical table name to the actual lakehouse SQL identifier.
+
+    The lakehouse stores some tables with a literal dot in their name
+    (e.g. ``audit.login_audit_log``) and others as flat identifiers
+    (e.g. ``zspm_shortages``). Callers may pass either the dotted display
+    form or the flat short form; we return whichever variant is actually
+    present in the lakehouse catalogue, falling back to the safest candidate
+    if the catalogue is offline.
+    """
     name = (logical_or_physical or "").strip().lower()
     if not name:
         raise ValueError("Empty table name")
+    candidates: list[str] = [name]
     if name in LOGICAL_TO_PHYSICAL:
-        return LOGICAL_TO_PHYSICAL[name]
-    # Strip leading namespace prefix (e.g. "ecc.foo" -> "foo") and accept as-is.
+        candidates.append(LOGICAL_TO_PHYSICAL[name])  # dotted -> short
+    if name in PHYSICAL_TO_LOGICAL:
+        candidates.append(PHYSICAL_TO_LOGICAL[name])  # short  -> dotted
     if "." in name:
-        name = name.split(".", 1)[1]
-    if not _IDENT_RE.match(name):
-        raise ValueError(f"Unsafe table identifier: {logical_or_physical!r}")
-    return name
+        candidates.append(name.split(".", 1)[1])
+    # De-dupe while preserving order.
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for c in candidates:
+        if c and c not in seen:
+            ordered.append(c)
+            seen.add(c)
+    known = _known_physical_names()
+    for candidate in ordered:
+        if candidate in known and _PHYSICAL_NAME_RE.match(candidate):
+            return candidate
+    # Catalogue offline or no match -- fall back to the first safe candidate.
+    for candidate in ordered:
+        if _PHYSICAL_NAME_RE.match(candidate):
+            return candidate
+    raise ValueError(f"Unsafe table identifier: {logical_or_physical!r}")
 
 
 def logical_table(physical_name: str) -> str:
@@ -108,7 +168,7 @@ def logical_table(physical_name: str) -> str:
 
 
 def _qualified(physical_name: str) -> str:
-    if not _IDENT_RE.match(physical_name):
+    if not _PHYSICAL_NAME_RE.match(physical_name):
         raise ValueError(f"Unsafe table identifier: {physical_name!r}")
     return f"dbo.[{physical_name}]"
 
@@ -212,7 +272,7 @@ def list_known_tables() -> list[dict[str, Any]]:
                     ttl=60,
                     default=0,
                 )
-            except OneLakeUnavailable:
+            except (OneLakeUnavailable, ValueError):
                 row_count = 0
         summaries.append(
             {
@@ -226,15 +286,27 @@ def list_known_tables() -> list[dict[str, Any]]:
 
 
 def _batched_row_counts(physical_names: list[str]) -> dict[str, int]:
-    """Single-roundtrip row counter using UNION ALL over all tables."""
+    """Single-roundtrip row counter using UNION ALL over all tables.
+
+    Names that fail the identifier guard (or that the lakehouse rejects) are
+    silently skipped so a single bad table never 500s the whole catalogue
+    endpoint -- the caller fills in 0 for any missing entries.
+    """
     if not physical_names:
         return {}
     client = get_client()
     # Names come from INFORMATION_SCHEMA so they are safe to inline.
-    union_parts = [
-        f"SELECT '{name}' AS t, COUNT_BIG(*) AS n FROM {_qualified(name)}"
-        for name in physical_names
-    ]
+    union_parts: list[str] = []
+    for name in physical_names:
+        try:
+            qualified = _qualified(name)
+        except ValueError:
+            continue
+        # Escape any single quotes in the table-name literal defensively.
+        literal = name.replace("'", "''")
+        union_parts.append(f"SELECT '{literal}' AS t, COUNT_BIG(*) AS n FROM {qualified}")
+    if not union_parts:
+        return {}
     sql = " UNION ALL ".join(union_parts)
     try:
         rows = client.query(sql, ttl=60)
@@ -1949,6 +2021,198 @@ def get_ml_problems() -> list[dict[str, Any]]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Chart data helpers for ML Performance page (per-task)
+# ---------------------------------------------------------------------------
+
+def _build_histogram(values: list[float], bins: int = 11) -> list[dict[str, Any]]:
+    """Bin a list of numeric values into ``bins`` equal-width buckets."""
+    if not values:
+        return []
+    lo = min(values)
+    hi = max(values)
+    if lo == hi:
+        return [{"bin": f"{lo:.1f}", "count": len(values)}]
+    width = (hi - lo) / bins
+    counts = [0] * bins
+    for v in values:
+        idx = min(bins - 1, max(0, int((v - lo) / width)))
+        counts[idx] += 1
+    out: list[dict[str, Any]] = []
+    for i in range(bins):
+        center = lo + width * (i + 0.5)
+        out.append({"bin": f"{center:.1f}", "count": counts[i]})
+    return out
+
+
+def _forecast_chart_data(client) -> dict[str, Any]:
+    """actualVsPredicted scatter + residualHistogram for demand_forecast.
+
+    Joins ``pred_demand_forecast`` to ``zspm_shortages`` on
+    (part_number, plant) to pair the predicted weekly forecast against the
+    observed shortage gap quantity, which is the closest stand-in for
+    "actual demand pressure" in the source data.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT TOP 500
+                pdf.forecast_qty AS pred,
+                CAST(ISNULL(TRY_CONVERT(int, s.gap), 0) AS float) AS actual
+            FROM dbo.pred_demand_forecast AS pdf
+            INNER JOIN dbo.zspm_shortages AS s
+              ON s.matnr = pdf.part_number AND s.werks = pdf.plant
+            WHERE pdf.forecast_qty IS NOT NULL
+            """,
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    points: list[dict[str, float]] = []
+    residuals: list[float] = []
+    for r in rows:
+        pred = _to_float(r.get("pred", 0))
+        actual = _to_float(r.get("actual", 0))
+        if actual == 0 and pred == 0:
+            continue
+        points.append({"x": round(actual, 2), "y": round(pred, 2)})
+        residuals.append(pred - actual)
+    if not points:
+        return {}
+    return {
+        "actualVsPredicted": points[:300],
+        "residualHistogram": _build_histogram(residuals, bins=11),
+    }
+
+
+def _risk_chart_data(client) -> dict[str, Any]:
+    """rocCurve (threshold sweep on risk_score) + confusionMatrix for risk_classifier.
+
+    Uses ``pred_shortage_risk.risk_score`` as the model score and treats
+    the shortage as a positive label when the source ``zspm_shortages`` row
+    is still open with a positive gap (i.e. a genuine shortage).
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT TOP 5000
+                psr.risk_score,
+                psr.risk_band,
+                CASE
+                    WHEN ISNULL(s.zdone_cd, '') = '' AND ISNULL(TRY_CONVERT(int, s.gap), 0) > 0 THEN 1
+                    ELSE 0
+                END AS positive_label
+            FROM dbo.pred_shortage_risk AS psr
+            LEFT JOIN dbo.zspm_shortages AS s
+              ON s.zshortno = psr.shortage_id
+            """,
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    scored: list[tuple[float, int, str]] = []
+    for r in rows:
+        score = _to_float(r.get("risk_score", 0))
+        lbl = 1 if _to_int(r.get("positive_label", 0)) >= 1 else 0
+        band = str(r.get("risk_band") or "").strip()
+        scored.append((score, lbl, band))
+    pos = sum(1 for _, lbl, _ in scored if lbl == 1)
+    neg = sum(1 for _, lbl, _ in scored if lbl == 0)
+    chart: dict[str, Any] = {}
+    if pos > 0 and neg > 0:
+        roc: list[dict[str, float]] = []
+        for thr_pct in range(0, 101, 5):
+            thr = thr_pct / 100.0
+            tp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 1)
+            fp = sum(1 for s, lbl, _ in scored if s >= thr and lbl == 0)
+            roc.append({"fpr": round(fp / neg, 4), "tpr": round(tp / pos, 4)})
+        chart["rocCurve"] = roc
+    # 2x2 confusion matrix: predicted positive when band in {High, Critical}.
+    labels = ["Negative", "Positive"]
+    matrix = [[0, 0], [0, 0]]
+    for _, lbl, band in scored:
+        pred_pos = 1 if band in ("High", "Critical") else 0
+        matrix[lbl][pred_pos] += 1
+    if sum(sum(row) for row in matrix) > 0:
+        chart["confusionMatrix"] = {"labels": labels, "matrix": matrix}
+    return chart
+
+
+def _action_chart_data(client) -> dict[str, Any]:
+    """pathDistribution + topKAccuracy for action_recommender.
+
+    Distribution by ``recommended_path`` with approved-share derived from
+    whether the linked shortage has a non-empty ``zdone_cd`` (resolved).
+    Top-K is the cumulative approval rate across the K most recommended
+    paths.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT
+                par.recommended_path AS path,
+                ISNULL(s.zdone_cd, '') AS done_cd
+            FROM dbo.pred_action_recommendation AS par
+            LEFT JOIN dbo.zspm_shortages AS s
+              ON s.zshortno = par.shortage_id
+            """,
+            ttl=120,
+        )
+    except OneLakeUnavailable:
+        return {}
+    if not rows:
+        return {}
+    bucket: dict[str, dict[str, int]] = {}
+    total = 0
+    for r in rows:
+        path = str(r.get("path") or "").strip() or "Unspecified"
+        b = bucket.setdefault(path, {"n": 0, "approved": 0})
+        b["n"] += 1
+        if str(r.get("done_cd") or "").strip():
+            b["approved"] += 1
+        total += 1
+    if total == 0:
+        return {}
+    distribution: list[dict[str, Any]] = []
+    for path, b in sorted(bucket.items(), key=lambda kv: -kv[1]["n"]):
+        share = b["n"] / total
+        approved_share = b["approved"] / b["n"] if b["n"] else 0.0
+        distribution.append({
+            "path": path,
+            "share": round(share, 4),
+            "approvedShare": round(approved_share, 4),
+        })
+    top_k: list[dict[str, Any]] = []
+    cumulative_n = 0
+    cumulative_approved = 0
+    for idx, row in enumerate(distribution[:5], start=1):
+        b = bucket[row["path"]]
+        cumulative_n += b["n"]
+        cumulative_approved += b["approved"]
+        top_k.append({
+            "k": idx,
+            "value": round(cumulative_approved / cumulative_n if cumulative_n else 0.0, 4),
+        })
+    out: dict[str, Any] = {"pathDistribution": distribution}
+    if top_k:
+        out["topKAccuracy"] = top_k
+    return out
+
+
+def _chart_data_for_task(client, task: str) -> dict[str, Any]:
+    if task == "demand_forecast":
+        return _forecast_chart_data(client)
+    if task == "risk_classifier":
+        return _risk_chart_data(client)
+    if task == "action_recommender":
+        return _action_chart_data(client)
+    return {}
+
+
 def get_ml_performance_v2() -> list[dict[str, Any]]:
     """Performance rows from dbo.ml_performance (preferred over the derived view).
 
@@ -2022,6 +2286,19 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
                     "sampleSize": int(metrics.get("train_rows", 0) + metrics.get("test_rows", 0)) or None,
                 })
             if out:
+                # Attach per-task chart data (actualVsPredicted /
+                # residualHistogram / rocCurve / confusionMatrix /
+                # pathDistribution / topKAccuracy) so the ML Performance page
+                # can render the visualizations alongside the metric tiles.
+                # Helpers swallow OneLakeUnavailable individually so a
+                # missing source table never blanks out the whole response.
+                for item in out:
+                    try:
+                        chart_data = _chart_data_for_task(client, str(item.get("task") or ""))
+                    except Exception:
+                        chart_data = {}
+                    if chart_data:
+                        item.update(chart_data)
                 return out
     # Fallback to derived aggregates so the UI never goes empty in the gap
     # between Phase 2 deploy and first scheduled run.
@@ -2032,13 +2309,82 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
 # Customer-editable ML configuration (mlcfg.*)
 # ---------------------------------------------------------------------------
 
+# Wanted columns per mlcfg.* table, in select order. We intersect this with
+# the actual columns reported by INFORMATION_SCHEMA so a stale Delta schema
+# (e.g. an older seed without ``created_at``) cannot blow up the page with
+# 42S22 "Invalid column name". Missing columns just project as NULL.
+_ML_CONFIG_TABLE_COLUMNS: dict[str, list[str]] = {
+    "ml_config_model_selection": [
+        "config_version", "task", "model_id", "algorithm",
+        "hyperparams_json", "ensemble_weight", "is_active", "notes",
+        "created_at", "updated_by",
+    ],
+    "ml_config_feature_engineering": [
+        "config_version", "task", "feature_name", "source_table",
+        "transform_expr", "include_in_model", "fill_default",
+        "is_active", "created_at", "updated_by",
+    ],
+    "ml_config_action_paths": [
+        "config_version", "severity", "path_code", "path_label",
+        "expected_impact_usd", "is_active", "created_at", "updated_by",
+    ],
+}
+
+
+def _existing_columns(client, table: str) -> set[str]:
+    """Return the lowercased set of columns physically present in dbo.<table>.
+
+    Cached for 5 minutes via the client query TTL so we don't pay an extra
+    round-trip on every ml-config read.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+            """,
+            params=[table],
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        # Re-raise so the caller can degrade gracefully — the API already
+        # converts OneLakeUnavailable into a soft warning banner.
+        raise
+    return {str(r.get("COLUMN_NAME", "")).strip().lower() for r in rows}
+
+
+def _select_existing(client, table: str) -> tuple[list[str], str]:
+    """Build the SELECT column list for a mlcfg.* table, skipping absent ones.
+
+    Returns ``(columns_to_request, select_clause)`` where ``select_clause``
+    is the SQL fragment after ``SELECT`` (handles the case where one or more
+    wanted columns are not present in the underlying Delta table).
+    """
+    wanted = _ML_CONFIG_TABLE_COLUMNS[table]
+    actual = _existing_columns(client, table)
+    if not actual:
+        # Table doesn't exist or metadata not yet synced — caller should see
+        # a clear OneLakeUnavailable downstream.
+        raise OneLakeUnavailable(f"dbo.{table} has no columns (table missing or stale metadata)")
+    cols = [c for c in wanted if c.lower() in actual]
+    if not cols:
+        raise OneLakeUnavailable(f"dbo.{table} has none of the expected mlcfg columns")
+    return cols, ", ".join(cols)
+
+
 def _active_config_version(client) -> str:
+    try:
+        cols, _ = _select_existing(client, "ml_config_model_selection")
+    except OneLakeUnavailable:
+        return "v1"
+    order_by = "created_at DESC" if "created_at" in cols else "config_version DESC"
     row = client.query_one(
-        """
+        f"""
         SELECT TOP 1 config_version
         FROM dbo.ml_config_model_selection
         WHERE is_active = 1
-        ORDER BY created_at DESC
+        ORDER BY {order_by}
         """,
         ttl=30,
     )
@@ -2049,11 +2395,10 @@ def _active_config_version(client) -> str:
 
 def get_ml_config_model_selection() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_model_selection")
     rows = client.query(
-        """
-        SELECT
-            config_version, task, model_id, algorithm, hyperparams_json,
-            ensemble_weight, is_active, notes, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_model_selection
         ORDER BY task, model_id
         """,
@@ -2078,11 +2423,10 @@ def get_ml_config_model_selection() -> list[dict[str, Any]]:
 
 def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_feature_engineering")
     rows = client.query(
-        """
-        SELECT
-            config_version, task, feature_name, source_table, transform_expr,
-            include_in_model, fill_default, is_active, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_feature_engineering
         ORDER BY task, feature_name
         """,
@@ -2107,11 +2451,10 @@ def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
 
 def get_ml_config_action_paths() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_action_paths")
     rows = client.query(
-        """
-        SELECT
-            config_version, severity, path_code, path_label, expected_impact_usd,
-            is_active, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_action_paths
         ORDER BY severity
         """,

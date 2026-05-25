@@ -275,6 +275,14 @@
       "dataSource": "Customer-editable",
       "category": "config",
       "description": "Customer-editable severity-to-action-path mapping with expected USD impact."
+    },
+    {
+      "tableName": "audit.login_audit_log",
+      "displayOrder": 60,
+      "domain": "Fabric IQ Operations",
+      "dataSource": "API runtime (api/audit_store.py)",
+      "category": "system",
+      "description": "Append-only sign-in audit log \u2014 one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations \u2192 Login Audit dashboard (App Owner only). Provisioned by scripts/ensure_audit_table.py."
     }
   ]
 }

@@ -5,7 +5,7 @@
         <section class="glass-card header-card">
           <p class="eyebrow">Data Sources</p>
           <h1>OneLake Tables</h1>
-          <p>Browse curated OneLake tables grouped by <strong>Input</strong> (source data) and <strong>Output</strong> (ML/analytics results). Inspect paged rows and import CSV in replace or append mode.</p>
+          <p>Browse curated OneLake tables grouped by <strong>Input</strong> (source data), <strong>Output</strong> (ML/analytics results), <strong>Config</strong> (customer-editable settings), and <strong>System</strong> (operational/audit logs). Inspect paged rows and import CSV in replace or append mode.</p>
         </section>
       </ion-col>
     </ion-row>
@@ -34,6 +34,9 @@
             <button class="cat-btn cat-config" [class.active]="categoryFilter === 'config'" (click)="setCategoryFilter('config')">
               Config Tables <span class="cat-count">{{ configCount }}</span>
             </button>
+            <button class="cat-btn cat-system" [class.active]="categoryFilter === 'system'" (click)="setCategoryFilter('system')">
+              System Tables <span class="cat-count">{{ systemCount }}</span>
+            </button>
           </div>
         </ion-col>
       </ion-row>
@@ -41,7 +44,7 @@
       <ion-row>
         @for (table of filteredTables; track table.tableName) {
           <ion-col size="12" sizeMd="6" sizeXl="4">
-            <ion-card class="table-card" [class.table-card-output]="table.tableCategory === 'output'" [class.table-card-config]="table.tableCategory === 'config'" button="true" (click)="openTable(table)">
+            <ion-card class="table-card" [class.table-card-output]="table.tableCategory === 'output'" [class.table-card-config]="table.tableCategory === 'config'" [class.table-card-system]="table.tableCategory === 'system'" button="true" (click)="openTable(table)">
               <ion-card-header>
                 <ion-card-subtitle>{{ table.fileName }}</ion-card-subtitle>
                 <ion-card-title>{{ table.tableName }}</ion-card-title>
@@ -52,6 +55,8 @@
                     <span class="cat-badge output-badge">Output (ML)</span>
                   } @else if (table.tableCategory === 'config') {
                     <span class="cat-badge config-badge">Config</span>
+                  } @else if (table.tableCategory === 'system') {
+                    <span class="cat-badge system-badge">System</span>
                   } @else {
                     <span class="cat-badge input-badge">Input</span>
                   }
@@ -98,6 +103,8 @@
                   <span class="cat-badge output-badge">Output (ML)</span>
                 } @else if (selectedTable.tableCategory === 'config') {
                   <span class="cat-badge config-badge">Config</span>
+                } @else if (selectedTable.tableCategory === 'system') {
+                  <span class="cat-badge system-badge">System</span>
                 } @else {
                   <span class="cat-badge input-badge">Input</span>
                 }

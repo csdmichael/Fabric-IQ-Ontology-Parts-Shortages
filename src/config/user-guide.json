@@ -1,0 +1,482 @@
+{
+  "systemName": "Fabric IQ — Part Shortages Intelligence System",
+  "screenshotBase": "assets/docs-screenshots",
+  "title": "Fabric IQ",
+  "subtitle": "User Guide",
+  "tagline": "Part Shortages Intelligence System",
+  "authMethods": [
+    {
+      "name": "Entra ID Single Sign-On (SSO)",
+      "description": "Internal users sign in via Microsoft Entra ID using their corporate identity. PKCE-based OAuth 2.0 with MSAL. No password is exchanged with the application."
+    },
+    {
+      "name": "One-Time Passcode (OTP) over email",
+      "description": "External or guest users request a one-time passcode sent to their registered email. Codes are short-lived and limited to a small number of attempts before lockout."
+    }
+  ],
+  "roles": [
+    {
+      "role": "app_owner",
+      "sections": "Business · Admin/IT · System Documentation · Users Admin",
+      "persona": "Solution owner / power user. Full access including user lifecycle and role assignment."
+    },
+    {
+      "role": "admin",
+      "sections": "Business · Admin/IT · System Documentation",
+      "persona": "Platform administrator. Manages ML pipeline, monitors ingestion and model performance."
+    },
+    {
+      "role": "business_user",
+      "sections": "Business",
+      "persona": "Supplier Business Manager (SPM). Reviews shortages, applies AI recommendations, approves mitigation paths."
+    },
+    {
+      "role": "it_user",
+      "sections": "Admin/IT · System Documentation",
+      "persona": "IT operator / data engineer. Operates the data + ML pipeline; no business-decision rights."
+    }
+  ],
+  "sections": [
+    {
+      "heading": "1. Login, Authentication, and User Roles",
+      "intro": "The system supports two authentication methods so both internal Microsoft identities and external collaborators can use the application. After sign-in, the user role determines which sections of the navigation are exposed.",
+      "screenshots": [
+        {
+          "label": "Login via SSO or OTP",
+          "path": "UI/Login via SSO or OTP.png",
+          "caption": "Sign-in surface. Internal users pick \"Sign in with Microsoft\" (Entra ID SSO). External users enter their email and receive a one-time passcode.",
+          "details": [
+            "Single sign-in surface for the whole solution. Internal users see the Microsoft-branded SSO button (Entra ID with PKCE OAuth 2.0); external users enter their corporate email and receive a one-time passcode that grants a short-lived session token.",
+            "Sign-in policy, role assignment, and session lifetime are all controlled in the Users Admin area and propagate through the JWT issued by the API."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "2. Business Operations",
+      "intro": "The Business Operations area is for Supplier Business Managers (SPMs) and business stakeholders. It exposes the executive dashboards, the operational shortage queues, the AI assistants, and the feedback learning loop. This area is available to the business_user, admin, and app_owner roles.",
+      "screenshots": [
+        {
+          "label": "Business Operations menu",
+          "path": "UI/1. Business Operations/Dashboards and Reports/01. Menu.png",
+          "caption": "Left-rail navigation showing the Business Operations sections: dashboards, reports, AI assistants, and feedback learning.",
+          "details": [
+            "Left-rail menu of the Business Operations area. The grouping mirrors how an SPM thinks: dashboards first, then assistants, then the learning loop. Items are role-gated so unauthorized users do not see them."
+          ]
+        },
+        {
+          "label": "Part Shortages — Executive Dashboard",
+          "path": "UI/1. Business Operations/Dashboards and Reports/02. Part Shortages - Executive Dashboard.png",
+          "caption": "Top-line shortage KPIs, severity mix, and recent trend. The entry point for SPMs and executives.",
+          "details": [
+            "Top-line entry KPI: number of open shortage events, exposure by severity, and a 30-day trend sparkline. This is the single landing page every SPM starts from each morning."
+          ]
+        },
+        {
+          "label": "Top At-Risk Parts",
+          "path": "UI/1. Business Operations/Dashboards and Reports/03. Top At Risk Parts.png",
+          "caption": "Ranked list of materials with the highest predicted shortage risk, with recommended mitigation paths inline.",
+          "details": [
+            "Ranked list of materials with the highest predicted shortage risk over the next 14 days. Each row links to its recommended mitigation path so an SPM can act without leaving the table."
+          ]
+        },
+        {
+          "label": "Shortages by Severity",
+          "path": "UI/1. Business Operations/Dashboards and Reports/04.a. Shortages by Severity.png",
+          "caption": "Severity-banded view (BRICKRED / BLACK / RED / YELLOW / GREEN) of all open shortage events.",
+          "details": [
+            "Severity-banded stacked view of all open shortage events. Bands are BRICKRED (catastrophic, fab-down), BLACK (critical, line-down), RED (severe, schedule slip), YELLOW (watch), GREEN (resolved). Hover a band for its definition."
+          ]
+        },
+        {
+          "label": "Shortages by Severity — Detail List",
+          "path": "UI/1. Business Operations/Dashboards and Reports/04.b. Shortages by Severity - List.png",
+          "caption": "Drill-through detail grid behind each severity band, with material, supplier, plant, and predicted recovery.",
+          "details": [
+            "Drill-through grid behind the severity bands. Each row carries the material, supplier, plant, predicted recovery date, and the active mitigation path so the SPM can triage row-by-row."
+          ]
+        },
+        {
+          "label": "Shortage Resolution Paths",
+          "path": "UI/1. Business Operations/Dashboards and Reports/05. Shortage Resolution different Path.png",
+          "caption": "Side-by-side comparison of mitigation paths (A: expedite, B: alt source, C: buffer, D: redesign) ranked by the recommender.",
+          "details": [
+            "Side-by-side comparison of the four mitigation paths for the selected shortage. Path A expedites open POs, Path B switches to an alternate source, Path C builds a buffer / safety stock, Path D redesigns or substitutes. Each column shows projected cost, lead-time impact, and recommender confidence."
+          ]
+        },
+        {
+          "label": "Shortages by Plant",
+          "path": "UI/1. Business Operations/Dashboards and Reports/06. Shortages by Plant.png",
+          "caption": "Plant-level breakdown showing where shortages concentrate and where capacity is most exposed.",
+          "details": [
+            "Plant-level breakdown. Highlights which facilities carry the highest shortage exposure and supports capacity / sourcing decisions across the manufacturing footprint."
+          ]
+        },
+        {
+          "label": "Supplier Health — On-Time Delivery",
+          "path": "UI/1. Business Operations/Dashboards and Reports/07.a. Supplier Health OTD.png",
+          "caption": "Supplier-level on-time-delivery rate, quality score, and risk band rolled up from purchase-order history.",
+          "details": [
+            "Rolling supplier scorecard built from purchase-order history. Tracks OTD%, quality (NCR/PPM), and a composite risk band. Used to flag suppliers that should be re-sourced or audited."
+          ]
+        },
+        {
+          "label": "Supplier Health — Detail",
+          "path": "UI/1. Business Operations/Dashboards and Reports/07.b. Supplier Health - Detail.png",
+          "caption": "Per-supplier detail panel with PO line history, NCR / problem-report counts, and quality trend.",
+          "details": [
+            "Per-supplier deep-dive: PO line history, non-conformance count, problem reports, and a quality trend chart for the last 12 rolling months."
+          ]
+        },
+        {
+          "label": "Operational Report",
+          "path": "UI/1. Business Operations/Dashboards and Reports/08. Operational Report.png",
+          "caption": "Operational daily report combining shortages, PO escalations, and SPM-approved actions over the last 24 hours.",
+          "details": [
+            "Daily operational report combining shortages, PO escalations, and SPM-approved actions over the last 24 hours. Ready for email distribution or stand-up review."
+          ]
+        },
+        {
+          "label": "Executive Dashboard",
+          "path": "UI/1. Business Operations/Dashboards and Reports/09. Executive Dashboard.png",
+          "caption": "Executive scorecard with shortage volume, exposure by severity, and supplier risk concentration over time.",
+          "details": [
+            "Executive scorecard with shortage volume, exposure by severity, supplier risk concentration, and pipeline velocity trended over the last 13 weeks."
+          ]
+        },
+        {
+          "label": "Predictions and Recommendations",
+          "path": "UI/1. Business Operations/Dashboards and Reports/10.a. Predictions and recommendations.png",
+          "caption": "ML-generated risk scores, recommended action paths, and confidence bands per shortage event.",
+          "details": [
+            "ML output surface: per shortage event, the predicted risk score, the recommended action path, and the model's confidence band. The ranking is what the Recommendation Copilot explains in natural language."
+          ]
+        },
+        {
+          "label": "Predictions Feed",
+          "path": "UI/1. Business Operations/Dashboards and Reports/10.b. Predictions Feed.png",
+          "caption": "Streaming feed of new predictions as the ML pipeline publishes them to OneLake.",
+          "details": [
+            "Streaming feed of new predictions as the ML pipeline publishes them to OneLake. Useful for real-time monitoring during incident response."
+          ]
+        },
+        {
+          "label": "Feedback Learning Cycle",
+          "path": "UI/1. Business Operations/Dashboards and Reports/11. Feedback Learning Cycle.png",
+          "caption": "Closed-loop view: SPM approve / reject events flow back into the training set and drive the next retraining run.",
+          "details": [
+            "Closed-loop dashboard: approve / reject events from SPMs flow back into the training set and drive the next retraining run. Visualises the volume of new labels and the freshness of the model."
+          ]
+        },
+        {
+          "label": "Operations Data Assistant — Try",
+          "path": "UI/1. Business Operations/AI Assistants/01.a. Operations Data Assistant - Try.png",
+          "caption": "Conversational interface for the Fabric Data Agent. Ask natural-language questions about shortages, suppliers, and forecasts.",
+          "details": [
+            "Conversational front-end for the Fabric Data Agent. Type a question in plain English and the assistant routes it through Microsoft Foundry to the Fabric Data Agent tool, which translates it into KQL or SQL against the OneLake tables and returns a grounded, ontology-aware answer.",
+            "Best used for ad-hoc lookups across shortages, suppliers, purchase orders, machine configurations, and forecasts — for example \"Which suppliers have the highest open-PO exposure for material 12345 over the last 90 days?\" or \"Show me the top 5 plants by red-band shortage count this week.\".",
+            "Every prompt creates a turn in the conversation transcript so the Trace and Feedback tabs always have something to inspect. The system prompt anchors the agent to the shortage triage use case and forbids freelancing outside the registered toolset."
+          ]
+        },
+        {
+          "label": "Operations Data Assistant — Trace",
+          "path": "UI/1. Business Operations/AI Assistants/01.b. Operations Data Assistant - Trace.png",
+          "caption": "Per-turn trace showing tool calls, generated KQL/SQL, and source tables used to answer.",
+          "details": [
+            "Diagnostic view of the most recent assistant turn. Shows the prompt that was sent, the tool the agent invoked, the generated KQL/SQL, the OneLake tables that were queried, the row counts returned, and the final composed answer.",
+            "Use this when validating new prompt patterns, troubleshooting an unexpected answer, or auditing whether the agent is grounding its answers in the right source tables. The same trace is also captured to OneLake for retrospective analysis by the Foundry continuous-eval pipeline."
+          ]
+        },
+        {
+          "label": "Operations Data Assistant — Feedback",
+          "path": "UI/1. Business Operations/AI Assistants/01.c. Operations Data Assistant - Feedback.png",
+          "caption": "Thumbs up/down feedback captured per response and persisted to OneLake for evaluation and retraining.",
+          "details": [
+            "Thumbs-up / thumbs-down rating per response with an optional free-text note. The rating, conversation ID, turn ID, prompt, and answer are written to the agent_feedback table in OneLake along with the active user and the model version that produced the answer.",
+            "Feedback is consumed by the Foundry continuous-evaluation pipeline: high-quality positive examples become regression cases that block future deployments if they regress, and negative examples drive prompt refinements and dataset curation for the next agent revision."
+          ]
+        },
+        {
+          "label": "Recommendation Copilot",
+          "path": "UI/1. Business Operations/AI Assistants/02. Recommendation Copilot Assistant.png",
+          "caption": "Conversational SPM workflow: explain a recommended mitigation path, compare alternatives, and approve or reject.",
+          "details": [
+            "SPM-facing copilot that explains and ranks the four mitigation paths produced by the ML action-recommender: Path A (expedite open POs), Path B (alternate source), Path C (buffer / safety stock), and Path D (redesign / substitute).",
+            "The user can ask for the rationale behind a recommendation, compare two paths side-by-side, request cost and lead-time impact, and ultimately approve or reject the chosen path inline. The copilot grounds every claim in the predictions and supplier-health tables so SPMs can trust the rationale.",
+            "Approvals and rejections close the learning loop — they are written to the action_feedback table and become labelled training data for the next action-recommender refresh."
+          ]
+        },
+        {
+          "label": "Operations Orchestration Assistant",
+          "path": "UI/1. Business Operations/AI Assistants/03. Operations Orchestration Assistant.png",
+          "caption": "Foundry orchestrator that chains the Data Agent + Copilot to triage a shortage end-to-end and draft escalations.",
+          "details": [
+            "Top-level Foundry orchestrator that combines the Data Agent and the Recommendation Copilot into a single triage flow. Given a shortage event ID (or a material + plant pair) it pulls the relevant facts via the Data Agent, ranks mitigation paths via the Copilot, and drafts an escalation email or Teams message for the SPM — all in one conversation.",
+            "Designed for time-constrained SPMs who want a one-shot answer rather than navigating multiple dashboards. The orchestrator preserves the underlying tool traces so IT can still inspect every sub-step from the Trace tab."
+          ]
+        },
+        {
+          "label": "Agent Prompt Lab — Samples",
+          "path": "UI/1. Business Operations/AI Assistants/04.a. Agent Prompt Lab - Samples.png",
+          "caption": "Curated library of sample prompts per agent, sourced from the prompts catalog and tied to the underlying tool keys.",
+          "details": [
+            "Curated library of high-quality prompt samples per agent. Samples are sourced from docs/Prompts.txt and the Foundry prompt catalog and grouped by agent and intent (lookup, comparison, forecast, escalation, learning loop).",
+            "Useful for discovering what each agent can do, learning the prompt shapes that produce grounded answers, and onboarding new SPMs without requiring a separate training session."
+          ]
+        },
+        {
+          "label": "Agent Prompt Lab — Try in Chat",
+          "path": "UI/1. Business Operations/AI Assistants/04.b. Agent Prompt Lab - Try in Chat.png",
+          "caption": "One-click launch of any sample prompt directly into the matching agent chat surface.",
+          "details": [
+            "One-click launch of any sample prompt into the corresponding agent chat surface, with the text pre-populated and ready to send. Removes copy-paste friction and lets users iterate on phrasing quickly.",
+            "Works for all three agents — Data Agent, Recommendation Copilot, and Orchestration Assistant — so a single sample library covers the entire AI surface."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "3. Admin / IT Operations",
+      "intro": "The Admin / IT area exposes the data pipeline, feature engineering, model training, model performance, and the prediction outputs. It is the operations cockpit for the platform. This area is available to the admin, it_user, and app_owner roles.",
+      "screenshots": [
+        {
+          "label": "Admin / IT menu",
+          "path": "UI/2. Admin IT Operations/01. Menu.png",
+          "caption": "Left-rail navigation for the Admin / IT area: Data Ingestion, Feature Engineering, Model Training, ML Performance, Predictions & Insights.",
+          "details": [
+            "Left-rail navigation for the Admin / IT area. The order follows the data lifecycle: ingest, engineer, train, evaluate, publish."
+          ]
+        },
+        {
+          "label": "Data Ingestion",
+          "path": "UI/2. Admin IT Operations/02. Data Ingestion.png",
+          "caption": "Ingestion pipeline status: source tables, last refresh time, row counts, and quality flags.",
+          "details": [
+            "Ingestion pipeline status panel: source tables, last refresh time, row counts, and per-source quality flags. Failing flags link directly to the Fabric notebook that owns the source."
+          ]
+        },
+        {
+          "label": "Feature Engineering",
+          "path": "UI/2. Admin IT Operations/03.a. Feature Engineering.png",
+          "caption": "Feature-engineering view showing the derived feature set, encoders, and feature importance scores.",
+          "details": [
+            "End-to-end feature-engineering view. Shows the derived feature set, the encoders used, and the feature-importance scores produced during the most recent training run."
+          ]
+        },
+        {
+          "label": "Feature Engineering — Selected Features",
+          "path": "UI/2. Admin IT Operations/03.b. Feature Engineering - Selected Features.png",
+          "caption": "The features that survived selection and feed the trained models, with their importance and signal type.",
+          "details": [
+            "The subset of features that survived selection and actively feed the trained models, with their relative importance and signal type (numeric, categorical, temporal)."
+          ]
+        },
+        {
+          "label": "Model Training",
+          "path": "UI/2. Admin IT Operations/04. Model Training.png",
+          "caption": "Model training console: per-ensemble training metrics, run history, and registry version IDs.",
+          "details": [
+            "Model training console: per-ensemble training metrics, run history, registry version IDs, and the model that is currently promoted to production."
+          ]
+        },
+        {
+          "label": "ML Model Performance — Action Recommender",
+          "path": "UI/2. Admin IT Operations/05.a. ML Model Performance - Action Recommender.png",
+          "caption": "Live accuracy, F1, and per-class metrics for the mitigation-path recommender (Path A/B/C/D).",
+          "details": [
+            "Live accuracy, F1, and per-class precision/recall for the mitigation-path recommender (Path A/B/C/D). Calibration curves let IT confirm the recommender is not over-confident on any single path."
+          ]
+        },
+        {
+          "label": "ML Model Performance — Demand Forecaster",
+          "path": "UI/2. Admin IT Operations/05.b. ML Model Performance - Demand Forecaster.png",
+          "caption": "MAE, R², and forecast-vs-actual curves for the demand-forecast ensemble.",
+          "details": [
+            "MAE, MAPE, R², and forecast-vs-actual curves for the demand-forecast ensemble. Per-horizon error bands highlight where the model degrades so IT knows where to focus the next refinement."
+          ]
+        },
+        {
+          "label": "ML Model Performance — Shortage Risk Calculator",
+          "path": "UI/2. Admin IT Operations/05.c. ML Model Performance - Shortage Risk Calculator.png",
+          "caption": "Accuracy and F1 for the shortage-risk classifier, plus calibration curves per risk band.",
+          "details": [
+            "Accuracy, F1, and calibration curves for the shortage-risk classifier, broken down by severity band so IT can detect band-level drift early."
+          ]
+        },
+        {
+          "label": "Predictions and Insights",
+          "path": "UI/2. Admin IT Operations/06. Predictions and Insights.png",
+          "caption": "Inventory of published predictions across risk, action, and forecast tables, with model version ID and write timestamps.",
+          "details": [
+            "Inventory of every prediction artifact published by the ML pipeline: pred_action_recommendation, pred_demand_forecast, pred_shortage_risk, with the model version that produced each row."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "4. System Documentation",
+      "intro": "The System Documentation area exposes the technical architecture, the dataflow, the ML algorithm choices, the application URLs, and the underlying OneLake tables and ontology. This area is available to the admin, it_user, and app_owner roles.",
+      "screenshots": [
+        {
+          "label": "System Documentation menu",
+          "path": "UI/3. System Design and Documentation/01. Menu.png",
+          "caption": "Left-rail navigation for the System Documentation area.",
+          "details": [
+            "Left-rail menu for the System Documentation area. Combines architecture, data, ML, and ontology references in one place so an IT operator does not need to leave the app to onboard."
+          ]
+        },
+        {
+          "label": "Architecture",
+          "path": "UI/3. System Design and Documentation/02. Architecture.png",
+          "caption": "End-to-end architecture diagram: ingestion, OneLake, ML pipeline, agent layer, BI surface.",
+          "details": [
+            "End-to-end solution architecture: data sources, Fabric ingestion, OneLake medallion layout, ML pipeline, Foundry agent layer, and the BI / app surfaces. Every box maps to a real Azure / Fabric resource."
+          ]
+        },
+        {
+          "label": "Solution Dataflow",
+          "path": "UI/3. System Design and Documentation/03. Solution Dataflow.png",
+          "caption": "Numbered dataflow with the canonical order of operations from ingestion to feedback.",
+          "details": [
+            "Numbered dataflow showing the canonical order of operations from ingestion through ML scoring to the agent-driven feedback loop. Useful for onboarding and for change-management reviews."
+          ]
+        },
+        {
+          "label": "ML Algorithms",
+          "path": "UI/3. System Design and Documentation/04. ML Algos.png",
+          "caption": "Algorithm comparison and selection rationale for each ML track.",
+          "details": [
+            "Algorithm-by-algorithm comparison and selection rationale for each ML track: forecast (Prophet vs. LightGBM), risk (Random Forest vs. XGBoost), action recommender (multi-class XGBoost)."
+          ]
+        },
+        {
+          "label": "Application URLs",
+          "path": "UI/3. System Design and Documentation/05. App Urls.png",
+          "caption": "Quick links to the Fabric workspace, the API Swagger, and the GitHub README.",
+          "details": [
+            "Quick links to the Fabric workspace, the API Swagger surface, the GitHub repository, and the live UI host. All values are sourced from the runtime config that the API exposes at /api/config."
+          ]
+        },
+        {
+          "label": "OneLake Tables",
+          "path": "UI/3. System Design and Documentation/06. OneLake Tables.png",
+          "caption": "Browser over the source OneLake tables backing the solution, with schema and row counts.",
+          "details": [
+            "Browser over the source OneLake tables backing the solution, with schema, row counts, and last-write timestamps. Click a table to drill into its rows."
+          ]
+        },
+        {
+          "label": "ML Output Tables",
+          "path": "UI/3. System Design and Documentation/07. ML Output Tables.png",
+          "caption": "The pred_* and ml_* output tables published by the ML pipeline.",
+          "details": [
+            "The pred_* and ml_* output tables published by the ML pipeline. Each table is documented with its producer notebook and the consumer agent or report."
+          ]
+        },
+        {
+          "label": "OneLake Drill-through — Shortages",
+          "path": "UI/3. System Design and Documentation/08. Drill through OneLake Table - Shortages.png",
+          "caption": "Row-level drill into the shortages table for ad-hoc validation.",
+          "details": [
+            "Row-level drill into the shortages table for ad-hoc validation. Useful for confirming that what an SPM sees in a dashboard matches what is actually persisted in OneLake."
+          ]
+        },
+        {
+          "label": "Fabric Ontology Explorer",
+          "path": "UI/3. System Design and Documentation/09.a. Fabric Ontology Explorer.png",
+          "caption": "Interactive Ontology Explorer showing entities, relationships, and the OneLake binding for each entity.",
+          "details": [
+            "Interactive Ontology Explorer showing entities, relationships, and the OneLake table each entity binds to. The same ontology grounds the Fabric Data Agent's queries."
+          ]
+        },
+        {
+          "label": "Fabric Ontology Explorer — Relationships",
+          "path": "UI/3. System Design and Documentation/09.b. Fabric Ontology Explorer - Relationships.png",
+          "caption": "Relationships panel listing every directed relationship and its join keys.",
+          "details": [
+            "Relationships panel listing every directed relationship between entities, the cardinality, and the join keys used by the Fabric Data Agent and the semantic model."
+          ]
+        },
+        {
+          "label": "Fabric Ontology Explorer — Entities & Attributes",
+          "path": "UI/3. System Design and Documentation/09.c. Fabric Ontology Explorer - Entities and Attrs.png",
+          "caption": "Per-entity attribute catalog with ID columns, types, and descriptions.",
+          "details": [
+            "Per-entity attribute catalog showing the ID column, attribute name, data type, and a short description. This is the canonical reference for building new reports or prompts."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "5. Microsoft Foundry — Agents",
+      "intro": "Three Foundry agents power the AI surface of the system. Each agent has its own purpose, its own toolset, and is invoked from the AI Assistants area of the application.",
+      "screenshots": [
+        {
+          "label": "Foundry Orchestrator Agent",
+          "path": "Foundry Agents/01. Foundry Orchestrator Agent.png",
+          "caption": "Orchestration agent that chains tool calls across the Data Agent and Recommendation Copilot to triage shortages end-to-end.",
+          "details": [
+            "Top-level Foundry agent that powers the Operations Orchestration Assistant in the UI. It owns the conversation, decides which sub-agent to call (Data Agent for facts, Recommendation Copilot for actions), and assembles the final answer.",
+            "Configured with a system prompt that anchors it to the shortage triage use case and forbids freelancing outside the registered toolset. Tracing and continuous-eval are enabled by default so every conversation contributes to quality measurement."
+          ]
+        },
+        {
+          "label": "Fabric Data Agent",
+          "path": "Foundry Agents/02. Fabric Data Agent.png",
+          "caption": "Fabric Data Agent: natural-language querying of OneLake tables, ontology-grounded answers.",
+          "details": [
+            "Foundry-native agent backed by the Fabric Data Agent connector. Answers natural-language questions about OneLake tables by generating KQL/SQL against the lakehouse and returning grounded, citation-rich answers.",
+            "Schema-aware via the published Fabric ontology, so it understands the relationships between Material, Plant, Supplier, PurchaseOrder, ShortageEvent, MachineConfig, and the ML output tables. The ontology context dramatically improves answer fidelity over free-form SQL generation."
+          ]
+        },
+        {
+          "label": "Chat Assistant Agent",
+          "path": "Foundry Agents/03. Chat Assistant Agent.png",
+          "caption": "Recommendation Copilot chat agent: explains and ranks mitigation paths and captures SPM approval / rejection.",
+          "details": [
+            "The Recommendation Copilot conversation backend. Hosts the chat session, calls into the ML action-recommender output, explains and ranks mitigation paths, and captures SPM approve / reject decisions back to OneLake for the next training cycle.",
+            "Uses Foundry's eval + tracing hooks so every turn is visible to the continuous-eval pipeline. Approvals and rejections double as labelled training data for the next action-recommender refresh."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "6. Microsoft Fabric — Items & Ontology",
+      "intro": "The Fabric workspace hosts every persistent artifact of the solution: lakehouse, semantic model, dashboards, reports, and the ontology. The screenshots below show the workspace inventory and the ontology entities as they are defined inside Fabric.",
+      "screenshots": [
+        {
+          "label": "Fabric Items",
+          "path": "Fabric/01. Fabric Items.png",
+          "caption": "Fabric workspace inventory: lakehouse, warehouse, semantic model, reports, and notebooks for the solution.",
+          "details": [
+            "The complete Fabric workspace inventory for the solution: lakehouse, warehouse, semantic model, dashboards, reports, and the notebook set that produces the ML output tables."
+          ]
+        },
+        {
+          "label": "ShortageEvent — Ontology",
+          "path": "Fabric IQ Ontology/ShortageEvent.png",
+          "caption": "ShortageEvent entity in the Fabric ontology. Root domain object that links materials, suppliers, POs, and machine configurations.",
+          "details": [
+            "ShortageEvent entity in the Fabric ontology. It is the root domain object: every other entity (Material, Plant, Supplier, PurchaseOrder, MachineConfig) participates in at least one relationship to ShortageEvent."
+          ]
+        },
+        {
+          "label": "MaterialPlant — Ontology",
+          "path": "Fabric IQ Ontology/MaterialPlant.png",
+          "caption": "MaterialPlant entity: the canonical material master at a plant, anchoring inventory, valuation, forecasts, and quality records.",
+          "details": [
+            "MaterialPlant entity: the canonical material master at a specific plant. Anchors inventory, valuation, forecasts, and quality records, and is the level at which most predictions are scored."
+          ]
+        },
+        {
+          "label": "MachineConfigHeader — Ontology",
+          "path": "Fabric IQ Ontology/MachineConfigHeader.png",
+          "caption": "MachineConfigHeader entity: production configuration anchored to a sales order, parent for configuration items and milestones.",
+          "details": [
+            "MachineConfigHeader entity: the production configuration anchored to a sales order. Parent for configuration items and milestones, and the link from a shortage back to a customer commitment."
+          ]
+        }
+      ]
+    }
+  ]
+}

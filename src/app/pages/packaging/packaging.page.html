@@ -1,5 +1,85 @@
 <ion-content class="packaging-content">
-  <ion-grid fixed>
+  <ion-grid fixed class="page-shell">
+    <ion-row>
+      <ion-col size="12">
+        <section class="hero glass-card">
+          <p class="eyebrow">Admin Operations</p>
+          <h1>Agent Packaging</h1>
+          <p>
+            Build, version, and download per-agent packages for distribution via the Microsoft Teams
+            Developer Portal or direct Foundry import. Each agent ships with its manifest, prompt
+            catalog, and README so the receiving tenant can validate identity, endpoints, and
+            permissions before publishing.
+          </p>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    @if (errorMessage(); as msg) {
+      <ion-row>
+        <ion-col size="12">
+          <section class="banner banner-error">
+            <ion-icon name="cloud-download-outline" aria-hidden="true"></ion-icon>
+            <span>{{ msg }}</span>
+          </section>
+        </ion-col>
+      </ion-row>
+    }
+
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Per-Agent Packages</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <p class="card-intro">
+              Download a ready-to-import <code>.zip</code> bundle for each Fabric IQ agent. The
+              package is generated in the browser from the current runtime configuration, so the
+              embedded endpoints always reflect the live deployment.
+            </p>
+            <div class="agent-grid">
+              @for (agent of agents(); track agent.id) {
+                <article class="agent-card">
+                  <header class="agent-card-header">
+                    <ion-icon [name]="agent.icon" aria-hidden="true"></ion-icon>
+                    <div class="agent-card-title">
+                      <h3>{{ agent.name }}</h3>
+                      <ion-badge color="medium">{{ agent.toolKey }}</ion-badge>
+                    </div>
+                  </header>
+                  <p class="agent-desc">{{ agent.description }}</p>
+                  <div class="agent-capabilities">
+                    @for (capability of agent.capabilities; track capability) {
+                      <ion-chip color="tertiary" outline="true">
+                        <ion-label>{{ capability }}</ion-label>
+                      </ion-chip>
+                    }
+                  </div>
+                  <div class="agent-actions">
+                    <ion-button
+                      expand="block"
+                      color="primary"
+                      (click)="downloadAgent(agent)"
+                      [disabled]="busyAgentId() !== null"
+                      [attr.aria-label]="'Download ' + agent.name + ' package as zip'"
+                    >
+                      <ion-icon slot="start" name="cloud-download-outline" aria-hidden="true"></ion-icon>
+                      @if (busyAgentId() === agent.id) {
+                        <span>Building zip…</span>
+                      } @else {
+                        <span>Download zip</span>
+                      }
+                    </ion-button>
+                  </div>
+                </article>
+              }
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
     <ion-row>
       <ion-col size="12" sizeLg="7">
         <ion-card>
