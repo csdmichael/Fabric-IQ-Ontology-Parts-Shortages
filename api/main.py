@@ -1545,17 +1545,20 @@ def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[s
 
 @app.get("/onelake/tables", response_model=list[OneLakeTableSummary])
 def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[OneLakeTableSummary]:
-    """List every INPUT table that lives in the Fabric Lakehouse SQL endpoint.
+    """List every table that lives in the Fabric Lakehouse SQL endpoint.
 
-    Only ``input``-category tables are returned here. ML output, ML config,
-    audit and users tables now live in Cosmos DB (see ``/cosmos/tables``)
-    and are intentionally excluded — the lakehouse is the single source of
-    truth for raw operational data only.
+    Returns input, output, and config tables. The dual-write pipeline
+    (``fabric/notebooks/ml_pipeline.py``) now materialises every ML output
+    and ML config table as a Delta table in the Lakehouse alongside the
+    Cosmos DB system-of-record copy, so the Microsoft Fabric data agent
+    tool attached to the Foundry agents can ground answers in the same
+    rows the UI sees. Audit and users tables remain Cosmos-only and are
+    exposed via ``/cosmos/tables``.
 
     The lakehouse is queried directly; there is no local CSV fallback. The
-    UI-facing logical name (`ecc.zspm_shortages`, `mdm.supplier`, ...) is
-    derived from the catalog mapping while the row count and columns come
-    straight from `INFORMATION_SCHEMA`.
+    UI-facing logical name (``ecc.zspm_shortages``, ``mlout.pred_shortage_risk``,
+    ...) is derived from the catalog mapping while the row count and columns
+    come straight from ``INFORMATION_SCHEMA``.
     """
     try:
         summaries_raw = onelake_queries.list_known_tables()
@@ -1572,7 +1575,11 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
         if not physical_name:
             continue
         logical_name = str(entry.get("logicalName", physical_name)).strip().lower()
-        if _table_category(logical_name) != "input":
+        category = _table_category(logical_name)
+        # Audit / users tables are Cosmos-only and intentionally excluded from
+        # this Lakehouse-backed listing even if a stray row sneaks in via
+        # INFORMATION_SCHEMA (they're surfaced via /cosmos/tables).
+        if category == "system":
             continue
         seen.add(logical_name)
         summaries.append(
@@ -1583,21 +1590,18 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
                 rowCount=int(entry.get("rowCount", 0) or 0),
                 columns=list(entry.get("columns", []) or []),
                 updatedAtUtc=updated_at,
-                tableCategory="input",
+                tableCategory=category,
                 sourceDomain=_table_source_domain(logical_name),
                 dataSource=_table_data_source(logical_name),
             )
         )
 
-    # Surface every known logical INPUT table even when its underlying Delta
-    # table hasn't been materialised yet, so admins always see the full
-    # source-system catalogue. Two sources of placeholders, merged in
-    # priority order:
+    # Surface every known logical table (input + output + config) even when
+    # its underlying Delta table hasn't been materialised yet, so admins
+    # always see the full lakehouse catalogue. Two sources of placeholders,
+    # merged in priority order:
     #   1. The canonical JSON catalog (fabric/config/onelake-table-descriptions.json)
-    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py — which
-    #      only contains INPUT tables (customer source CSVs). ML output, ML
-    #      config, audit, and users tables live in Cosmos DB and are listed
-    #      separately via /cosmos/tables.
+    #   2. The PHYSICAL_TO_LOGICAL mapping in onelake_queries.py
     placeholder_names: set[str] = set()
     placeholder_names.update(name.strip().lower() for name in catalog.keys() if name)
     placeholder_names.update(
@@ -1609,7 +1613,8 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
     for normalized in sorted(placeholder_names):
         if normalized in seen:
             continue
-        if _table_category(normalized) != "input":
+        category = _table_category(normalized)
+        if category == "system":
             continue
         summaries.append(
             OneLakeTableSummary(
@@ -1619,7 +1624,7 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
                 rowCount=0,
                 columns=[],
                 updatedAtUtc=updated_at,
-                tableCategory="input",
+                tableCategory=category,
                 sourceDomain=_table_source_domain(normalized),
                 dataSource=_table_data_source(normalized),
             )

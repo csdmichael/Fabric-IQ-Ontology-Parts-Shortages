@@ -58,14 +58,29 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # NOTE: This mapping intentionally lists only INPUT tables (customer
-    # source CSVs ingested into the lakehouse). The 11 ML output tables,
-    # the 4 ML config tables, the login audit log and the users directory
-    # live in Cosmos DB (database ``fabriciq``, containers ``mloutput`` /
-    # ``mlconfig`` / ``audit`` / ``users``) and are not part of this
-    # OneLake-only mapping. The /onelake/tables admin page therefore lists
-    # only INPUT tables; the Cosmos-backed tables are exposed via
-    # /cosmos/tables (cosmos_admin section).
+    # ML output tables -- written by fabric/notebooks/ml_pipeline.py via the
+    # Option A dual-write (Cosmos DB remains the system of record for low-
+    # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
+    # data agent tool (attached to the Foundry agents) grounds its answers in).
+    "pred_shortage_risk": "mlout.pred_shortage_risk",
+    "pred_action_recommendation": "mlout.pred_action_recommendation",
+    "pred_demand_forecast": "mlout.pred_demand_forecast",
+    "pred_shortage_insights": "mlout.pred_shortage_insights",
+    "ml_model_registry": "mlout.ml_model_registry",
+    "ml_feature_importance": "mlout.ml_feature_importance",
+    "ml_coefficient_matrix": "mlout.ml_coefficient_matrix",
+    "ml_selected_features": "mlout.ml_selected_features",
+    "ml_training_metrics": "mlout.ml_training_metrics",
+    "ml_performance": "mlout.ml_performance",
+    "ml_efficiency": "mlout.ml_efficiency",
+    # ML config tables -- seeded by scripts/seed_ml_config_tables.py and
+    # also dual-written by ml_pipeline.py via record_* helpers in ml_config.py.
+    "ml_config_action_paths": "mlcfg.ml_config_action_paths",
+    "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
+    "ml_config_model_selection": "mlcfg.ml_config_model_selection",
+    "ml_config_training_params": "mlcfg.ml_config_training_params",
+    # NOTE: The 4 audit / users tables remain Cosmos-only (containers ``audit``
+    # and ``users`` of database ``fabriciq``) and are surfaced via /cosmos/tables.
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}

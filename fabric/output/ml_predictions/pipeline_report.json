@@ -1,9 +1,9 @@
 {
-  "model_version_id": "20260524T014330Z-76044f8e",
+  "model_version_id": "20260525T231152Z-5944afbf",
   "config_version": "v1",
-  "parent_version_id": null,
-  "scored_at": "2026-05-24T01:43:30+00:00",
-  "elapsed_seconds": 74.63,
+  "parent_version_id": "20260524T014330Z-76044f8e",
+  "scored_at": "2026-05-25T23:11:52+00:00",
+  "elapsed_seconds": 187.15,
   "feature_rows": 100,
   "ensembles": {
     "risk_classifier": [
@@ -12,8 +12,8 @@
         "algorithm": "HistGradientBoostingClassifier",
         "weight": 0.5,
         "metrics": {
-          "accuracy": 0.52,
-          "f1": 0.485,
+          "accuracy": 0.56,
+          "f1": 0.5375891341256367,
           "train_rows": 75,
           "test_rows": 25,
           "cv_accuracy": 0.52
@@ -24,11 +24,11 @@
         "algorithm": "RandomForestClassifier",
         "weight": 0.3,
         "metrics": {
-          "accuracy": 0.6,
-          "f1": 0.5866666666666667,
+          "accuracy": 0.64,
+          "f1": 0.6329064039408867,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.48
+          "cv_accuracy": 0.4666666666666666
         }
       },
       {
@@ -52,7 +52,7 @@
           "f1": 0.6,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.3466666666666666
+          "cv_accuracy": 0.36
         }
       }
     ],
@@ -63,10 +63,10 @@
         "weight": 0.5,
         "metrics": {
           "accuracy": 0.52,
-          "f1": 0.4586666666666666,
+          "f1": 0.44799999999999995,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.32
+          "cv_accuracy": 0.29333333333333333
         }
       },
       {
@@ -74,11 +74,11 @@
         "algorithm": "RandomForestClassifier",
         "weight": 0.3,
         "metrics": {
-          "accuracy": 0.36,
-          "f1": 0.3222857142857143,
+          "accuracy": 0.32,
+          "f1": 0.30646153846153845,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.3333333333333333
+          "cv_accuracy": 0.30666666666666664
         }
       },
       {
@@ -90,7 +90,7 @@
           "f1": 0.39122153209109733,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.30666666666666664
+          "cv_accuracy": 0.27999999999999997
         }
       },
       {
@@ -98,11 +98,11 @@
         "algorithm": "LogisticRegression",
         "weight": 0.0,
         "metrics": {
-          "accuracy": 0.12,
-          "f1": 0.16,
+          "accuracy": 0.08,
+          "f1": 0.11294117647058823,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_accuracy": 0.29333333333333333
+          "cv_accuracy": 0.27999999999999997
         }
       }
     ],
@@ -112,11 +112,11 @@
         "algorithm": "HistGradientBoostingRegressor",
         "weight": 0.5,
         "metrics": {
-          "mae": 1.3096326525431425,
-          "r2": -0.2174518302311208,
+          "mae": 1.27306122195811,
+          "r2": -0.2186433202309388,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_mae": 1.302112218663347
+          "cv_mae": 1.2638528804984799
         }
       },
       {
@@ -124,11 +124,11 @@
         "algorithm": "GradientBoostingRegressor",
         "weight": 0.3,
         "metrics": {
-          "mae": 1.6659165102611437,
-          "r2": -0.9837503539573087,
+          "mae": 1.6709183821378029,
+          "r2": -0.9076143608997809,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_mae": 1.575284133992493
+          "cv_mae": 1.569237175046995
         }
       },
       {
@@ -136,11 +136,11 @@
         "algorithm": "RandomForestRegressor",
         "weight": 0.2,
         "metrics": {
-          "mae": 1.303474597232833,
-          "r2": -0.2875677763976694,
+          "mae": 1.3148850062682416,
+          "r2": -0.2866647986678601,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_mae": 1.3281871259716653
+          "cv_mae": 1.3357456020400098
         }
       },
       {
@@ -148,11 +148,11 @@
         "algorithm": "Ridge",
         "weight": 0.0,
         "metrics": {
-          "mae": 1.3605713324845738,
-          "r2": -0.21919190798223243,
+          "mae": 1.377502468846568,
+          "r2": -0.234605086717113,
           "train_rows": 75,
           "test_rows": 25,
-          "cv_mae": 1.3016527402228242
+          "cv_mae": 1.3035851860497916
         }
       }
     ]
@@ -174,32 +174,32 @@
     "pred_shortage_insights": 100
   },
   "onelake_writes": {
-    "pred_shortage_risk": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_shortage_risk",
-    "pred_action_recommendation": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_action_recommendation",
-    "pred_demand_forecast": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_demand_forecast",
-    "pred_shortage_insights": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/pred_shortage_insights"
+    "pred_shortage_risk": "pred_shortage_risk: replaced 100 rows -> cosmos/mloutput | pred_shortage_risk: overwrite 100 rows -> lakehouse/Tables/pred_shortage_risk",
+    "pred_action_recommendation": "pred_action_recommendation: replaced 100 rows -> cosmos/mloutput | pred_action_recommendation: overwrite 100 rows -> lakehouse/Tables/pred_action_recommendation",
+    "pred_demand_forecast": "pred_demand_forecast: replaced 400 rows -> cosmos/mloutput | pred_demand_forecast: overwrite 400 rows -> lakehouse/Tables/pred_demand_forecast",
+    "pred_shortage_insights": "pred_shortage_insights: replaced 100 rows -> cosmos/mloutput | pred_shortage_insights: overwrite 100 rows -> lakehouse/Tables/pred_shortage_insights"
   },
   "artifact_uris": {
-    "risk_classifier/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/risk_classifier__hgbt_primary.joblib",
-    "risk_classifier/rf_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/risk_classifier__rf_secondary.joblib",
-    "risk_classifier/et_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/risk_classifier__et_tertiary.joblib",
-    "risk_classifier/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/risk_classifier__logreg_diagnostic.joblib",
-    "action_recommender/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/action_recommender__hgbt_primary.joblib",
-    "action_recommender/rf_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/action_recommender__rf_secondary.joblib",
-    "action_recommender/et_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/action_recommender__et_tertiary.joblib",
-    "action_recommender/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/action_recommender__logreg_diagnostic.joblib",
-    "demand_forecast/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/demand_forecast__hgbt_primary.joblib",
-    "demand_forecast/gb_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/demand_forecast__gb_secondary.joblib",
-    "demand_forecast/rf_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/demand_forecast__rf_tertiary.joblib",
-    "demand_forecast/ridge_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260524T014330Z-76044f8e/demand_forecast__ridge_diagnostic.joblib"
+    "risk_classifier/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/risk_classifier__hgbt_primary.joblib",
+    "risk_classifier/rf_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/risk_classifier__rf_secondary.joblib",
+    "risk_classifier/et_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/risk_classifier__et_tertiary.joblib",
+    "risk_classifier/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/risk_classifier__logreg_diagnostic.joblib",
+    "action_recommender/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/action_recommender__hgbt_primary.joblib",
+    "action_recommender/rf_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/action_recommender__rf_secondary.joblib",
+    "action_recommender/et_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/action_recommender__et_tertiary.joblib",
+    "action_recommender/logreg_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/action_recommender__logreg_diagnostic.joblib",
+    "demand_forecast/hgbt_primary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/demand_forecast__hgbt_primary.joblib",
+    "demand_forecast/gb_secondary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/demand_forecast__gb_secondary.joblib",
+    "demand_forecast/rf_tertiary": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/demand_forecast__rf_tertiary.joblib",
+    "demand_forecast/ridge_diagnostic": "abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Files/ml_artifacts/20260525T231152Z-5944afbf/demand_forecast__ridge_diagnostic.joblib"
   },
   "training_outputs": [
-    "ml_feature_importance: append 186 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_feature_importance",
-    "ml_coefficient_matrix: append 131 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_coefficient_matrix",
-    "ml_selected_features: append 69 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_selected_features",
-    "ml_training_metrics: append 60 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_training_metrics"
+    "ml_feature_importance: upserted 186 rows -> cosmos/mloutput | ml_feature_importance: append 186 rows -> lakehouse/Tables/ml_feature_importance",
+    "ml_coefficient_matrix: upserted 131 rows -> cosmos/mloutput | ml_coefficient_matrix: append 131 rows -> lakehouse/Tables/ml_coefficient_matrix",
+    "ml_selected_features: upserted 69 rows -> cosmos/mloutput | ml_selected_features: append 69 rows -> lakehouse/Tables/ml_selected_features",
+    "ml_training_metrics: upserted 60 rows -> cosmos/mloutput | ml_training_metrics: append 60 rows -> lakehouse/Tables/ml_training_metrics"
   ],
-  "efficiency": "ml_efficiency: append 3 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_efficiency",
-  "performance": "ml_performance: append 15 rows -> abfss://2b2c447d-86e1-4982-a5b6-09d2e0f3482d@onelake.dfs.fabric.microsoft.com/e37a4a36-465c-46ee-ac08-ede02adcaab3/Tables/ml_performance",
+  "efficiency": "ml_efficiency: upserted 3 rows -> cosmos/mloutput | ml_efficiency: append 3 rows -> lakehouse/Tables/ml_efficiency",
+  "performance": "ml_performance: upserted 15 rows -> cosmos/mloutput | ml_performance: append 15 rows -> lakehouse/Tables/ml_performance",
   "local_snapshot_dir": "C:\\Projects\\Fabric\\Fabric-IQ-Ontology-Parts-Shortages\\fabric\\output\\ml_predictions"
 }
