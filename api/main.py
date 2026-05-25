@@ -23,6 +23,8 @@ from audit_api import router as audit_router
 from users_store import maybe_seed_on_startup
 from onelake_sql import OneLakeUnavailable
 import ml_config_store
+import mlops_runner
+import mlops_store
 import onelake_queries
 
 # ROOT resolution:
@@ -1880,3 +1882,89 @@ def clear_admin_pending_activate(
         user_email=admin.email or admin.name or "unknown",
     )
     return {"status": "cleared", "pendingActiveModelVersionId": None}
+
+
+# ---------------------------------------------------------------------------
+# MLOps: drift detection + redesign job orchestration
+# ---------------------------------------------------------------------------
+#
+# MLOps is intentionally NOT a form-driven admin page. The UX is a single
+# progress-tracked action ("Run MLOps Redesign") that:
+#   1. Compares the active model's metrics against drift thresholds.
+#   2. When drift is flagged, snapshots the current mlcfg.* tables, picks
+#      a new set of algorithms + features + ensemble weights, and stages
+#      them as a NEW ``config_version`` into ml-config-pending.json.
+#   3. The Fabric design notebook then commits those rows and trains a
+#      new model_version_id. The prediction-only notebook (run far more
+#      frequently) picks up the new active model on its next run.
+
+def _mlops_job_payload(job: mlops_store.JobRecord) -> dict[str, Any]:
+    payload = job.to_dict()
+    # Convert dataclass datetimes to plain strings for the wire.
+    return payload
+
+
+@app.get("/mlops/drift-status")
+def get_mlops_drift_status(
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Lightweight read used by the ML Performance banner + MLOps page."""
+    return mlops_runner.evaluate_drift()
+
+
+@app.post("/mlops/redesign")
+def start_mlops_redesign(
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    """Kick off a redesign job in the background and return its job_id."""
+    actor = admin.email or admin.name or "unknown"
+    # Block double-launch so the progress page doesn't fork mid-run.
+    latest = mlops_store.load_latest()
+    if latest is not None and latest.status in {"queued", "running"}:
+        return {
+            "status": "already-running",
+            "jobId": latest.job_id,
+            "message": "An MLOps redesign job is already in progress.",
+        }
+    drift = mlops_runner.evaluate_drift()
+    reason = "manual"
+    if drift.get("driftDetected"):
+        tasks = ", ".join(t["task"] for t in drift.get("tasks", []) if t.get("status") == "drift")
+        reason = f"drift_detected[{tasks}]" if tasks else "drift_detected"
+    elif drift.get("warningOnly"):
+        reason = "warn_thresholds"
+    job = mlops_store.create_job(triggered_by=actor, trigger_reason=reason)
+    mlops_store.run_job(job, mlops_runner.execute)
+    return {
+        "status": "started",
+        "jobId": job.job_id,
+        "triggerReason": reason,
+    }
+
+
+@app.get("/mlops/run-status/{job_id}")
+def get_mlops_run_status(
+    job_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    job = mlops_store.load_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"MLOps job '{job_id}' not found")
+    return _mlops_job_payload(job)
+
+
+@app.get("/mlops/latest")
+def get_mlops_latest(
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    job = mlops_store.load_latest()
+    return _mlops_job_payload(job) if job is not None else {"status": "none", "jobId": None}
+
+
+@app.get("/mlops/jobs")
+def list_mlops_jobs(
+    limit: int = 25,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    jobs = mlops_store.list_jobs(limit=max(1, min(100, limit)))
+    return {"jobs": [_mlops_job_payload(j) for j in jobs]}

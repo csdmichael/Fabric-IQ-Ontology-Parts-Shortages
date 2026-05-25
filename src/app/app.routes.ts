@@ -32,7 +32,8 @@ type PageKey =
   | 'recommendation-copilot'
   | 'admin-users'
   | 'admin-login-audit'
-  | 'ml-config';
+  | 'ml-config'
+  | 'mlops';
 
 const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
@@ -90,7 +91,8 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
       (module) => module.AdminLoginAuditPage
     ),
   'ml-config': () =>
-    import('./pages/ml-config/ml-config.page').then((module) => module.MlConfigPage)
+    import('./pages/ml-config/ml-config.page').then((module) => module.MlConfigPage),
+  mlops: () => import('./pages/mlops/mlops.page').then((module) => module.MlopsPage)
 };
 
 const createRoute = (path: string, page: PageKey, ...sections: SiteSection[]): Route => ({
@@ -157,6 +159,7 @@ export const routes: Routes = [
   createRoute('admin/users', 'admin-users', 'admin', 'users_admin'),
   createRoute('admin/login-audit', 'admin-login-audit', 'admin', 'users_admin'),
   createRoute('admin/ml-config', 'ml-config', 'admin'),
+  createRoute('admin/mlops', 'mlops', 'admin'),
   {
     path: 'home',
     redirectTo: 'docs/home',

@@ -85,6 +85,60 @@ export interface AdminApiError {
   readonly message: string;
 }
 
+export type MlopsPhaseStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped';
+export type MlopsJobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface MlopsPhaseRecord {
+  readonly name: string;
+  readonly status: MlopsPhaseStatus;
+  readonly started_at?: string | null;
+  readonly finished_at?: string | null;
+  readonly detail?: string | null;
+}
+
+export interface MlopsDriftTaskRow {
+  readonly task: string;
+  readonly metric: string;
+  readonly value: number;
+  readonly threshold: number;
+  readonly status: 'ok' | 'warn' | 'drift';
+  readonly lowerIsBetter: boolean;
+}
+
+export interface MlopsDriftStatus {
+  readonly checkedAt: string;
+  readonly driftDetected: boolean;
+  readonly warningOnly: boolean;
+  readonly tasks: ReadonlyArray<MlopsDriftTaskRow>;
+  readonly activeModelVersionId?: string | null;
+  readonly lastRedesignJobId?: string | null;
+  readonly error?: string | null;
+}
+
+export interface MlopsJobRecord {
+  readonly job_id: string;
+  readonly status: MlopsJobStatus;
+  readonly started_at: string;
+  readonly finished_at?: string | null;
+  readonly triggered_by: string;
+  readonly trigger_reason: string;
+  readonly parent_config_version?: string | null;
+  readonly new_config_version?: string | null;
+  readonly parent_model_version_id?: string | null;
+  readonly new_model_version_pointer?: string | null;
+  readonly drift_snapshot?: Record<string, unknown>;
+  readonly summary?: Record<string, unknown>;
+  readonly error?: string | null;
+  readonly phases: ReadonlyArray<MlopsPhaseRecord>;
+}
+
+export interface MlopsRedesignStartResponse {
+  readonly status: 'started' | 'already-running';
+  readonly jobId: string;
+  readonly triggerReason?: string;
+  readonly message?: string;
+}
+
 const KIND_LABELS: Record<MlConfigKind, string> = {
   'model-selection': 'Model Selection',
   'feature-engineering': 'Feature Engineering',
@@ -152,6 +206,66 @@ export class MlConfigAdminService {
     const url = this.adminUrl('/admin/model-registry/pending-activate');
     try {
       await firstValueFrom(this.http.delete(url));
+    } catch (err) {
+      throw this.toApiError(err);
+    }
+  }
+
+  // ---- MLOps redesign (drift-triggered training) -------------------------
+  async getMlopsDriftStatus(): Promise<MlopsDriftStatus> {
+    const url = this.adminUrl('/mlops/drift-status');
+    try {
+      return await firstValueFrom(this.http.get<MlopsDriftStatus>(url));
+    } catch (err) {
+      throw this.toApiError(err);
+    }
+  }
+
+  async startMlopsRedesign(triggerReason?: string): Promise<MlopsRedesignStartResponse> {
+    const url = this.adminUrl('/mlops/redesign');
+    const body: Record<string, unknown> = {};
+    if (triggerReason) {
+      body['triggerReason'] = triggerReason;
+    }
+    try {
+      return await firstValueFrom(this.http.post<MlopsRedesignStartResponse>(url, body));
+    } catch (err) {
+      throw this.toApiError(err);
+    }
+  }
+
+  async getMlopsJob(jobId: string): Promise<MlopsJobRecord> {
+    const url = this.adminUrl(`/mlops/run-status/${encodeURIComponent(jobId)}`);
+    try {
+      return await firstValueFrom(this.http.get<MlopsJobRecord>(url));
+    } catch (err) {
+      throw this.toApiError(err);
+    }
+  }
+
+  async getLatestMlopsJob(): Promise<MlopsJobRecord | null> {
+    const url = this.adminUrl('/mlops/latest');
+    try {
+      const raw = await firstValueFrom(this.http.get<MlopsJobRecord | { status: 'none'; jobId: null }>(url));
+      if (raw && typeof raw === 'object' && (raw as { status?: unknown }).status === 'none') {
+        return null;
+      }
+      return raw as MlopsJobRecord;
+    } catch (err) {
+      throw this.toApiError(err);
+    }
+  }
+
+  async listMlopsJobs(limit = 20): Promise<ReadonlyArray<MlopsJobRecord>> {
+    const url = this.adminUrl(`/mlops/jobs?limit=${encodeURIComponent(String(limit))}`);
+    try {
+      const raw = await firstValueFrom(
+        this.http.get<{ jobs: ReadonlyArray<MlopsJobRecord> } | ReadonlyArray<MlopsJobRecord>>(url)
+      );
+      if (Array.isArray(raw)) {
+        return raw;
+      }
+      return (raw as { jobs?: ReadonlyArray<MlopsJobRecord> })?.jobs ?? [];
     } catch (err) {
       throw this.toApiError(err);
     }

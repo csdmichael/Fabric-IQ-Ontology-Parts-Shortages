@@ -112,6 +112,7 @@ Status legend:
 | R22 | No hardcoded data fallbacks — UI and API must always reflect live OneLake data and surface an explicit error banner when it is unavailable | [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/components/data-availability-banner/data-availability-banner.component.ts](src/app/components/data-availability-banner/data-availability-banner.component.ts), [src/app/services/data-availability.service.ts](src/app/services/data-availability.service.ts) | Implemented | API raises `503 ONELAKE_UNAVAILABLE` / `ONELAKE_TOPIC_UNAVAILABLE` instead of serving stale JSON. UI removed `getFallbackTopicData()`, the `powerBiAssets`/`feedbackLearning` mock catalogs, and the `FALLBACK_ONTOLOGY_ROWS` array. Pages now render the shared `<app-data-availability-banner>` with retry when a topic 503s. |
 | R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/sql/create_ml_output_tables.sql](fabric/sql/create_ml_output_tables.sql), [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Eight `mlout.*` tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`, plus `pred_*` outputs) write per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with status chip and an Activate action (staged via `api/data/ml-config-pending.json`). |
 | R24 | OneLake Tables admin page must distinguish input vs ML output vs customer-editable config vs system/operational tables | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts) | Implemented | `OneLakeTableCategory = 'input' \| 'output' \| 'config' \| 'system'`. The Data Sources → OneLake Tables page provides four filter chips (Input, Output (ML), Config, System) and renders matching colored badges plus a left-border accent on `mlcfg.*` (purple) and `audit.*` (orange) cards. Catalog file is the single source of truth. |
+| R25 | Separate ML **design** (drift-triggered re-training of feature engineering + algorithm selection + ensemble assembly) from ML **execution** (frequent prediction scoring against the active model version) | [api/mlops_store.py](api/mlops_store.py), [api/mlops_runner.py](api/mlops_runner.py), [api/main.py](api/main.py), [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py), [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py), [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Design entrypoint runs 7 phases (snapshot_config → feature_scan → model_selection → ensemble_assembly → stage_new_version → stage_active_pointer → done) and stages a new `model_version_id` with `status='active'`. Prediction entrypoint resolves the active version, loads joblib artifacts from `Files/ml_artifacts/{version_id}/`, and writes `mlout.pred_*` tables only — no re-training. The `/admin/mlops` Admin Operations page exposes a single-CTA progress bar with phase checklist. The `/admin/ml-performance` page shows a drift banner that deep-links to the MLOps page when accuracy degrades. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -372,7 +373,9 @@ Quality gates:
 ## Machine Learning Problems and Algorithms
 
 Implementation artifacts:
-- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`).
+- [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py) — canonical OneLake-native end-to-end pipeline (reads from `dbo.*` via Fabric SQL endpoint, writes Delta tables under `mlout.*`). Used by the scheduled training workflow (`02-dataflow-model-train.yml`) and by hand-run notebook wrappers below.
+- [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py) — **design** entrypoint invoked when drift breaches the threshold. Runs feature scan + algorithm selection + ensemble assembly across all three tasks and stages a new `model_version_id` with `status='active'` in `mlout.ml_model_registry`. **Does not score**. Backing API: `POST /mlops/redesign` (orchestrated by [api/mlops_runner.py](api/mlops_runner.py), state in [api/mlops_store.py](api/mlops_store.py)). UI driver: `/admin/mlops` page.
+- [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py) — **execution** entrypoint that runs on a frequent cadence. Resolves the active `model_version_id` from the registry, loads joblib artifacts from `Files/ml_artifacts/{version_id}/{task}__{model_id}.joblib` via `DataLakeFileSystemClient`, and writes only the `mlout.pred_*` tables. **Does not re-train**.
 - [fabric/notebooks/ml_config.py](fabric/notebooks/ml_config.py) — loads the customer-editable `mlcfg.*` tables (model selection, feature inclusion, action paths) at the start of every pipeline run so retraining honors UI edits without code changes.
 - [fabric/notebooks/01_forecasting_pipeline.ipynb](fabric/notebooks/01_forecasting_pipeline.ipynb), [fabric/notebooks/02_risk_classification_pipeline.ipynb](fabric/notebooks/02_risk_classification_pipeline.ipynb), [fabric/notebooks/03_action_recommender_pipeline.ipynb](fabric/notebooks/03_action_recommender_pipeline.ipynb) — Fabric notebook wrappers that delegate into `ml_pipeline.py`.
 - Output tables (4 predictions + 7 ML diagnostics): `mlout.pred_shortage_risk`, `mlout.pred_action_recommendation`, `mlout.pred_demand_forecast`, `mlout.pred_shortage_insights`, plus `mlout.ml_model_registry`, `mlout.ml_training_metrics`, `mlout.ml_feature_importance`, `mlout.ml_coefficient_matrix`, `mlout.ml_selected_features`, `mlout.ml_performance`, `mlout.ml_efficiency`. Every row carries `model_version_id` so the registry's active version determines what the UI surfaces.
@@ -1043,7 +1046,27 @@ Configuration governance:
 - Restrict production config changes to approved pipeline paths.
 
 ## MLOps and Continuous Learning Lifecycle
-Training and evaluation flow:
+
+### Design vs execution split
+The pipeline is intentionally split into two entrypoints that run on very different cadences:
+
+| Phase | Entrypoint | Cadence | What it does | What it does *not* do |
+|---|---|---|---|---|
+| **Design** | [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py) | Drift-triggered (banner on `/admin/ml-performance` → CTA on `/admin/mlops`) | Snapshot config → feature scan → algorithm selection → ensemble assembly → stage new `model_version_id` with `status='active'` in `mlout.ml_model_registry` (and persist `.joblib` artifacts under `Files/ml_artifacts/{version_id}/`) | Score new rows. Touch `mlout.pred_*` tables. |
+| **Execution** | [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py) | Frequent (scheduled / on-demand) | Resolve the active `model_version_id`, load joblib artifacts, rebuild ensembles, write `mlout.pred_shortage_risk`, `mlout.pred_demand_forecast`, `mlout.pred_action_recommendation`, `mlout.pred_shortage_insights` | Retrain. Rank algorithms. Re-scan features. Mutate the registry. |
+
+API contract (admin-only, gated by `Depends(require_admin)`):
+- `GET /mlops/drift-status` — feeds the drift banner on `/admin/ml-performance` and the snapshot card on `/admin/mlops`.
+- `POST /mlops/redesign` — starts a design job (idempotent; returns the in-flight `jobId` if one is already running).
+- `GET /mlops/jobs/{jobId}` — phase-by-phase status used by the progress bar.
+- `GET /mlops/latest` and `GET /mlops/jobs?limit=N` — recent history.
+
+Implementation modules:
+- [api/mlops_store.py](api/mlops_store.py) — phase tuple and durable job state.
+- [api/mlops_runner.py](api/mlops_runner.py) — single-flight background orchestrator (skips re-entry if a job is already running).
+- [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts) — single-CTA progress page (no input forms; design intentionally read-only-with-one-button).
+
+### Training and evaluation flow
 1. Build feature snapshots from curated OneLake/Warehouse sources.
 2. Train forecasting, classification, and recommendation models.
 3. Generate metrics and artifact manifests.

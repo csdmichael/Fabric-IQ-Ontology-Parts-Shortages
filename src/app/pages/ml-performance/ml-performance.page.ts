@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChildren, QueryList, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   IonBadge,
+  IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -9,11 +11,18 @@ import {
   IonCol,
   IonContent,
   IonGrid,
+  IonIcon,
   IonRow,
   IonSegment,
   IonSegmentButton,
   IonLabel
 } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import {
+  alertCircleOutline,
+  arrowForwardOutline,
+  warningOutline
+} from 'ionicons/icons';
 import { Chart, registerables } from 'chart.js';
 import {
   ConfusionMatrix,
@@ -22,6 +31,7 @@ import {
   MlProblemEfficiency,
   MlProblemPerformance
 } from '../../services/integration-data.service';
+import { MlConfigAdminService, MlopsDriftStatus } from '../../services/ml-config-admin.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
 
 Chart.register(...registerables);
@@ -37,7 +47,9 @@ interface CombinedProblemView {
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     IonBadge,
+    IonButton,
     IonCard,
     IonCardContent,
     IonCardHeader,
@@ -45,6 +57,7 @@ interface CombinedProblemView {
     IonCol,
     IonContent,
     IonGrid,
+    IonIcon,
     IonRow,
     IonSegment,
     IonSegmentButton,
@@ -57,7 +70,15 @@ interface CombinedProblemView {
 })
 export class MlPerformancePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly integrationService: IntegrationDataService = inject(IntegrationDataService);
+  private readonly mlConfigAdminService: MlConfigAdminService = inject(MlConfigAdminService);
   private readonly changeDetectorRef: ChangeDetectorRef = inject(ChangeDetectorRef);
+
+  protected driftStatus: MlopsDriftStatus | null = null;
+
+  constructor() {
+    // Icons used inside the drift banner template.
+    addIcons({ alertCircleOutline, arrowForwardOutline, warningOutline });
+  }
 
   @ViewChildren('performanceCanvas') private performanceCanvases?: QueryList<ElementRef<HTMLCanvasElement>>;
   @ViewChildren('secondaryCanvas') private secondaryCanvases?: QueryList<ElementRef<HTMLCanvasElement>>;
@@ -70,6 +91,19 @@ export class MlPerformancePage implements OnInit, AfterViewInit, OnDestroy {
   private chartRegistry: Chart[] = [];
 
   async ngOnInit(): Promise<void> {
+    // Drift status is a non-blocking read — fire it in parallel and ignore failures
+    // so the main performance dashboard always renders even if the admin API
+    // round-trips slowly.
+    void this.mlConfigAdminService
+      .getMlopsDriftStatus()
+      .then((status) => {
+        this.driftStatus = status;
+        this.changeDetectorRef.markForCheck();
+      })
+      .catch(() => {
+        // Banner stays hidden on error; nothing to surface here.
+      });
+
     try {
       const [performance, efficiency] = await Promise.all([
         this.integrationService.getMlPerformance(),

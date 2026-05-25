@@ -2309,13 +2309,82 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
 # Customer-editable ML configuration (mlcfg.*)
 # ---------------------------------------------------------------------------
 
+# Wanted columns per mlcfg.* table, in select order. We intersect this with
+# the actual columns reported by INFORMATION_SCHEMA so a stale Delta schema
+# (e.g. an older seed without ``created_at``) cannot blow up the page with
+# 42S22 "Invalid column name". Missing columns just project as NULL.
+_ML_CONFIG_TABLE_COLUMNS: dict[str, list[str]] = {
+    "ml_config_model_selection": [
+        "config_version", "task", "model_id", "algorithm",
+        "hyperparams_json", "ensemble_weight", "is_active", "notes",
+        "created_at", "updated_by",
+    ],
+    "ml_config_feature_engineering": [
+        "config_version", "task", "feature_name", "source_table",
+        "transform_expr", "include_in_model", "fill_default",
+        "is_active", "created_at", "updated_by",
+    ],
+    "ml_config_action_paths": [
+        "config_version", "severity", "path_code", "path_label",
+        "expected_impact_usd", "is_active", "created_at", "updated_by",
+    ],
+}
+
+
+def _existing_columns(client, table: str) -> set[str]:
+    """Return the lowercased set of columns physically present in dbo.<table>.
+
+    Cached for 5 minutes via the client query TTL so we don't pay an extra
+    round-trip on every ml-config read.
+    """
+    try:
+        rows = client.query(
+            """
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+            """,
+            params=[table],
+            ttl=300,
+        )
+    except OneLakeUnavailable:
+        # Re-raise so the caller can degrade gracefully — the API already
+        # converts OneLakeUnavailable into a soft warning banner.
+        raise
+    return {str(r.get("COLUMN_NAME", "")).strip().lower() for r in rows}
+
+
+def _select_existing(client, table: str) -> tuple[list[str], str]:
+    """Build the SELECT column list for a mlcfg.* table, skipping absent ones.
+
+    Returns ``(columns_to_request, select_clause)`` where ``select_clause``
+    is the SQL fragment after ``SELECT`` (handles the case where one or more
+    wanted columns are not present in the underlying Delta table).
+    """
+    wanted = _ML_CONFIG_TABLE_COLUMNS[table]
+    actual = _existing_columns(client, table)
+    if not actual:
+        # Table doesn't exist or metadata not yet synced — caller should see
+        # a clear OneLakeUnavailable downstream.
+        raise OneLakeUnavailable(f"dbo.{table} has no columns (table missing or stale metadata)")
+    cols = [c for c in wanted if c.lower() in actual]
+    if not cols:
+        raise OneLakeUnavailable(f"dbo.{table} has none of the expected mlcfg columns")
+    return cols, ", ".join(cols)
+
+
 def _active_config_version(client) -> str:
+    try:
+        cols, _ = _select_existing(client, "ml_config_model_selection")
+    except OneLakeUnavailable:
+        return "v1"
+    order_by = "created_at DESC" if "created_at" in cols else "config_version DESC"
     row = client.query_one(
-        """
+        f"""
         SELECT TOP 1 config_version
         FROM dbo.ml_config_model_selection
         WHERE is_active = 1
-        ORDER BY created_at DESC
+        ORDER BY {order_by}
         """,
         ttl=30,
     )
@@ -2326,11 +2395,10 @@ def _active_config_version(client) -> str:
 
 def get_ml_config_model_selection() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_model_selection")
     rows = client.query(
-        """
-        SELECT
-            config_version, task, model_id, algorithm, hyperparams_json,
-            ensemble_weight, is_active, notes, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_model_selection
         ORDER BY task, model_id
         """,
@@ -2355,11 +2423,10 @@ def get_ml_config_model_selection() -> list[dict[str, Any]]:
 
 def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_feature_engineering")
     rows = client.query(
-        """
-        SELECT
-            config_version, task, feature_name, source_table, transform_expr,
-            include_in_model, fill_default, is_active, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_feature_engineering
         ORDER BY task, feature_name
         """,
@@ -2384,11 +2451,10 @@ def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
 
 def get_ml_config_action_paths() -> list[dict[str, Any]]:
     client = get_client()
+    _, select_clause = _select_existing(client, "ml_config_action_paths")
     rows = client.query(
-        """
-        SELECT
-            config_version, severity, path_code, path_label, expected_impact_usd,
-            is_active, created_at, updated_by
+        f"""
+        SELECT {select_clause}
         FROM dbo.ml_config_action_paths
         ORDER BY severity
         """,

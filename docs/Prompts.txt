@@ -723,6 +723,86 @@ constraint.
 
 
 ================================================================================
+PROMPT ML6 - SEPARATE ML DESIGN FROM ML EXECUTION + DRIFT-TRIGGERED MLOPS PAGE
+================================================================================
+
+Goal:
+The single ml_pipeline.py mixes "decide which algorithm, which features,
+and which ensemble weights are best for the current data" (a slow, drift-
+triggered activity) with "score the next batch of rows against the
+currently-active model" (a fast, frequent activity). Split the two so
+prediction can run on its own schedule against a stable, registered
+model_version_id while a redesign is only initiated when accuracy drifts.
+
+Backend (api/):
+- api/mlops_store.py -- durable job/phase state with PHASES tuple
+  ('snapshot_config', 'feature_scan', 'model_selection',
+  'ensemble_assembly', 'stage_new_version', 'stage_active_pointer',
+  'done'). Single-flight: returns the in-flight jobId if one is running.
+- api/mlops_runner.py -- background orchestrator that walks the 7
+  phases, persists status, and shells out to ml_design_pipeline.py.
+- api/main.py -- new admin-gated routes (require_admin):
+    GET    /mlops/drift-status   -> {driftDetected, warningOnly, tasks[]}
+    POST   /mlops/redesign       -> {jobId, status: 'started' |
+                                     'already-running', triggerReason}
+    GET    /mlops/jobs/{jobId}   -> phase-by-phase progress
+    GET    /mlops/jobs?limit=N   -> recent history (wrapped {jobs:[]})
+    GET    /mlops/latest         -> last job ({status:'none'} when empty)
+
+Notebooks (fabric/notebooks/):
+- ml_design_pipeline.py -- DESIGN entrypoint. Reads mlcfg.*, runs
+  feature_scan + model_selection + ensemble_assembly across all three
+  tasks (forecasting, risk classification, action recommendation),
+  persists joblib artifacts under
+  abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/{item}/Files/
+  ml_artifacts/{version_id}/{task}__{model_id}.joblib, writes
+  ml_model_registry / ml_training_metrics / ml_feature_importance /
+  ml_coefficient_matrix / ml_selected_features / ml_performance /
+  ml_efficiency, and flips ml_model_registry.status='active'. Does NOT
+  score. Emits design report at fabric/output/ml_design/design_report_
+  <version_id>.json. CLI: --dry-run, --config-version (default 'v1');
+  forecast_weeks=0; exit 2 on validation failure, exit 3 on runtime.
+- ml_prediction_pipeline.py -- EXECUTION entrypoint. Resolves the active
+  model_version_id from registry, loads joblibs via
+  DataLakeFileSystemClient + DefaultAzureCredential, rebuilds per-task
+  Ensemble objects, and writes ONLY mlout.pred_shortage_risk,
+  mlout.pred_demand_forecast, mlout.pred_action_recommendation,
+  mlout.pred_shortage_insights. Never touches the registry. CLI:
+  --dry-run, --predictions-dir, --forecast-weeks=4,
+  --model-version-id (override).
+
+UI (src/app/):
+- New page /admin/mlops -- single-CTA progress bar (no input forms).
+  Shows current drift snapshot, "Run MLOps redesign" button, and an
+  ordered phase checklist (succeeded=green, running=blue, failed=red,
+  skipped=warning, pending=dimmed). Polls /mlops/jobs/{jobId} every
+  2500ms while queued/running.
+- src/app/services/ml-config-admin.service.ts -- new types
+  MlopsPhaseStatus, MlopsJobRecord, MlopsDriftStatus, etc., and methods
+  getMlopsDriftStatus(), startMlopsRedesign(triggerReason?),
+  getMlopsJob(jobId), getLatestMlopsJob() (unwraps
+  {status:'none'}->null), listMlopsJobs(limit=20) (unwraps
+  {jobs:[]}|[] union).
+- src/app/pages/ml-performance/ml-performance.page.* -- non-blocking
+  drift banner: red "Model accuracy degraded" when driftDetected,
+  amber "Approaching threshold" when warningOnly; both deep-link to
+  /admin/mlops.
+- src/app/app.routes.ts + app.component.ts -- register page key 'mlops',
+  add route /admin/mlops (admin guard), and add "MLOps Redesign" nav
+  item under Admin Operations.
+
+UX constraint:
+The MLOps page must NOT expose input forms. Customer wants a one-button
+operation with progress visibility. All configuration is already
+edited on /admin/ml-config (mlcfg.* tables).
+
+Traceability:
+- README row R25 added covering the design/execution split and the
+  /admin/mlops page.
+-----
+
+
+================================================================================
 PROMPT AUD1 - LOGIN AUDIT LOG + APP-OWNER ONLY ADMIN PAGE
 ================================================================================
 
