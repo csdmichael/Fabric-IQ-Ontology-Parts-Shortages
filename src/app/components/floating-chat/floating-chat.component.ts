@@ -27,6 +27,10 @@ interface ChatTurn {
   readonly tool: AgentTool;
   readonly sessionId?: string;
   readonly traceId?: string;
+  readonly chatId?: string;
+  readonly accuracyScore?: number;
+  readonly accuracyRationale?: string;
+  readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
   readonly timestamp: string;
   readonly source: 'api' | 'fallback';
   feedback: 'up' | 'down' | null;
@@ -156,6 +160,10 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
         tool,
         sessionId: result.sessionId,
         traceId: result.traceId,
+        chatId: result.chatId,
+        accuracyScore: result.accuracyScore,
+        accuracyRationale: result.accuracyRationale,
+        accuracyBreakdown: result.accuracyBreakdown,
         timestamp: result.timestamp,
         source: result.source,
         feedback: null,
@@ -201,6 +209,7 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
       tool: turn.tool,
       sessionId: turn.sessionId,
       traceId: turn.traceId,
+      chatId: turn.chatId,
       comments: turn.feedbackComment,
       surface: 'floating-chat'
     });

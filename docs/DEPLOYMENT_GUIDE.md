@@ -132,7 +132,7 @@ Run scripts in order. Each is idempotent (safe to re-run). Each prints smoke com
 
 | # | Script | Provisions / does | Verification test |
 |---|---|---|---|
-| 1 | [`scripts/deploy/01_provision_infra.ps1`](../scripts/deploy/01_provision_infra.ps1) | VNet + 2 subnets, 4 private DNS zones, App Service plan (S1 Linux), API web app (Python 3.12), UI web app (Node 20 LTS), Cosmos DB account + 4 containers (`users` /email, `audit` /email, `mlconfig` /table, `mloutput` /table), 2 UAMIs (GitHub OIDC + runtime) | `az webapp list -g <rg> --query "[].name"` shows both apps `Running`; `az cosmosdb show` returns `Succeeded` |
+| 1 | [`scripts/deploy/01_provision_infra.ps1`](../scripts/deploy/01_provision_infra.ps1) | VNet + 2 subnets, 4 private DNS zones, App Service plan (S1 Linux), API web app (Python 3.12), UI web app (Node 20 LTS), Cosmos DB account + 5 containers (`users` /email, `audit` /email, `agentchat` /tool, `mlconfig` /table, `mloutput` /table), 2 UAMIs (GitHub OIDC + runtime) | `az webapp list -g <rg> --query "[].name"` shows both apps `Running`; `az cosmosdb show` returns `Succeeded` |
 | 2 | [`scripts/deploy/02_bootstrap_identity.ps1`](../scripts/deploy/02_bootstrap_identity.ps1) | Entra app registrations (API + UI SPA), OAuth scopes + redirects, HS256 JWT key, GitHub OIDC federated credential, RBAC on RG (Contributor + UAA) + Foundry project (`Cognitive Services OpenAI User`) + Fabric workspace Admin, 18+ GitHub repo secrets | `gh secret list` shows `AZURE_CLIENT_ID`, `AUTH_ENTRA_UI_CLIENT_ID`, `AZURE_FOUNDRY_PROJECT_RESOURCE_ID`, etc.; `az role assignment list --assignee <oidc-mi>` shows `Contributor`, `User Access Administrator` |
 | 3 | [`scripts/deploy/03_deploy_application.ps1`](../scripts/deploy/03_deploy_application.ps1) | Triggers GitHub workflow `09-dataflow-orchestrator.yml` → Fabric items → load OneLake data → train models → API zipdeploy → UI zipdeploy → smoke + Foundry agents. Use `-Local` to bypass GitHub Actions (Kudu zipdeploy from workstation) | `curl -sI https://<ui>.azurewebsites.net/` returns `HTTP 200`; `curl -sI https://<ui>.azurewebsites.net/api/health` returns `HTTP 200` |
 | 4 | [`scripts/deploy/04_lockdown_network.ps1`](../scripts/deploy/04_lockdown_network.ps1) | Wraps `setup_private_networking.ps1`. PASS 1: VNet integration on both apps + API private endpoint + Cosmos private endpoint + Cosmos data-plane RBAC (`Cosmos DB Built-in Data Contributor`). PASS 2 (`-ApplyDeny`): sets `publicNetworkAccess=Disabled` on the API. | After PASS 1: `curl https://<ui>.azurewebsites.net/api/health` still returns `200`. After PASS 2: direct `https://<api>.azurewebsites.net/health` returns `403`; UI proxy still returns `200`. |
@@ -293,5 +293,5 @@ The `/admin/cosmos-tables` page in the UI lets App Owner + Admin users browse ev
 
 ---
 
-**Document version:** 2.1 (Cosmos-backed ML config/output/audit)
+**Document version:** 2.2 (Cosmos-backed ML config/output/audit + agent chat telemetry with API accuracy scoring and inline feedback)
 **Source of truth for resource names:** [deployments/config/azure.config.json](../deployments/config/azure.config.json)

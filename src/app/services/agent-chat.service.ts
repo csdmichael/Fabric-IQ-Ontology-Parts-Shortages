@@ -18,6 +18,14 @@ export interface AgentChatResponse {
   readonly tool?: AgentTool;
   /** "api" when Foundry returned content, "fallback" when the service degraded. */
   readonly source: 'api' | 'fallback';
+  /** Cosmos document id of the persisted chat turn (echoed back by /agents/chat). */
+  readonly chatId?: string;
+  /** API-side accuracy heuristic, 0.0-1.0 (rounded to two decimals). */
+  readonly accuracyScore?: number;
+  /** Plain-English explanation of the accuracy components used. */
+  readonly accuracyRationale?: string;
+  /** Per-component boolean breakdown (hasContent, citesTables, ...). */
+  readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
 }
 
 export type AgentFeedbackRating = 'up' | 'down';
@@ -29,6 +37,8 @@ export interface AgentFeedbackRequest {
   readonly tool: AgentTool;
   readonly sessionId?: string;
   readonly traceId?: string;
+  /** Cosmos chatId returned by /agents/chat. Links feedback to the persisted turn. */
+  readonly chatId?: string;
   readonly comments?: string;
   readonly surface?: string;
 }
@@ -39,6 +49,10 @@ interface BackendChatResponse {
   readonly traceId?: string;
   readonly timestamp?: string;
   readonly tool?: string;
+  readonly chatId?: string;
+  readonly accuracyScore?: number;
+  readonly accuracyRationale?: string;
+  readonly accuracyBreakdown?: Record<string, boolean>;
 }
 
 /**
@@ -85,7 +99,11 @@ export class AgentChatService {
         traceId: result?.traceId ?? '',
         timestamp: result?.timestamp ?? timestamp,
         tool: (result?.tool as AgentTool | undefined) ?? request.tool,
-        source: 'api'
+        source: 'api',
+        chatId: result?.chatId,
+        accuracyScore: typeof result?.accuracyScore === 'number' ? result.accuracyScore : undefined,
+        accuracyRationale: result?.accuracyRationale,
+        accuracyBreakdown: result?.accuracyBreakdown
       };
     } catch {
       return {

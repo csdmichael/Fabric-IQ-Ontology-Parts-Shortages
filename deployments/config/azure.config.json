@@ -52,10 +52,11 @@
     "accountName": "cosmos-fabriciq-demo-01",
     "databaseName": "fabriciq",
     "containers": [
-      { "name": "users",    "partitionKey": "/email" },
-      { "name": "audit",    "partitionKey": "/email" },
-      { "name": "mlconfig", "partitionKey": "/table" },
-      { "name": "mloutput", "partitionKey": "/table" }
+      { "name": "users",     "partitionKey": "/email" },
+      { "name": "audit",     "partitionKey": "/email" },
+      { "name": "agentchat", "partitionKey": "/tool"  },
+      { "name": "mlconfig",  "partitionKey": "/table" },
+      { "name": "mloutput",  "partitionKey": "/table" }
     ]
   },
   "identities": {

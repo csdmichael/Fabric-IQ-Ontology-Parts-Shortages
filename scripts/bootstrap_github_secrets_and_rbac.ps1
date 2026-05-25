@@ -362,7 +362,7 @@ Ensure-RoleAssignment -AssigneeObjectId $oidcIdentity.principalId -Role "User Ac
 Ensure-RoleAssignment -AssigneeObjectId $runtimeIdentity.principalId -Role "Cognitive Services OpenAI User" -Scope $foundryProject.id
 
 # Cosmos DB SQL data-plane RBAC. The API uses its system-assigned MI to read/write
-# the users, audit, mlconfig, and mloutput containers. "Cosmos DB Built-in Data
+# the users, audit, agentchat, mlconfig, and mloutput containers. "Cosmos DB Built-in Data
 # Contributor" (id 00000000-0000-0000-0000-000000000002) is a Cosmos-specific
 # role assigned via `az cosmosdb sql role assignment create`, NOT `az role
 # assignment create`.

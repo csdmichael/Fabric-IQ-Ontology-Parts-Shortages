@@ -27,6 +27,7 @@ import mlops_runner
 import mlops_store
 import onelake_queries
 import cosmos_tables
+import agent_chat_store
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -903,6 +904,10 @@ class PromptResponse(BaseModel):
     traceId: str
     timestamp: str
     tool: str | None = None
+    chatId: str | None = None
+    accuracyScore: float | None = None
+    accuracyRationale: str | None = None
+    accuracyBreakdown: dict[str, Any] | None = None
 
 
 class AgentConnectivityStatus(BaseModel):
@@ -933,6 +938,7 @@ class AgentFeedbackEntry(BaseModel):
     tool: str | None = None  # e.g. fabric-data-agent | foundry-orchestrator | chat-assistant
     sessionId: str | None = None
     traceId: str | None = None
+    chatId: str | None = None  # Links feedback to a prior /agents/chat turn (when known)
     comments: str = ""
     surface: str | None = None  # e.g. floating-chat | agent-lab | foundry-page | fabric-page
 
@@ -1510,6 +1516,9 @@ _COSMOS_TABLE_REGISTRY: list[dict[str, str]] = [
     {"table": t, "container": cosmos_tables.CONTAINER_AUDIT, "category": "system"}
     for t in cosmos_tables.AUDIT_TABLES
 ] + [
+    {"table": t, "container": cosmos_tables.CONTAINER_AGENTCHAT, "category": "system"}
+    for t in cosmos_tables.AGENTCHAT_TABLES
+] + [
     {"table": t, "container": cosmos_tables.CONTAINER_MLCONFIG, "category": "config"}
     for t in cosmos_tables.MLCONFIG_TABLES
 ] + [
@@ -1535,6 +1544,8 @@ def _cosmos_data_source_for(container: str) -> str:
         return "Fabric IQ Operations"
     if container == cosmos_tables.CONTAINER_USERS:
         return "Fabric IQ Operations"
+    if container == cosmos_tables.CONTAINER_AGENTCHAT:
+        return "Fabric IQ Agents (chat telemetry)"
     return "Cosmos DB"
 
 
@@ -1791,7 +1802,7 @@ def query_lakehouse_topic(
 @app.post("/agents/chat", response_model=PromptResponse)
 def execute_prompt(
     payload: PromptRequest,
-    _user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(get_current_user),
 ) -> PromptResponse:
     session_id = payload.sessionId or str(uuid4())
     trace_id = str(uuid4())
@@ -1803,36 +1814,58 @@ def execute_prompt(
     tool = (payload.tool or "chat-assistant").strip().lower() or "chat-assistant"
     system_prompt = _resolve_system_prompt(tool)
 
+    response_source = "api"
     if not project_endpoint.strip() or not model_deployment.strip():
         response_text = (
             "Foundry runtime is not fully configured. Set projectEndpoint/modelDeployment in request "
             "or provide FOUNDRY_PROJECT_ENDPOINT and FOUNDRY_MODEL_DEPLOYMENT environment variables."
         )
-        return PromptResponse(
-            response=response_text,
-            sessionId=session_id,
-            traceId=trace_id,
-            timestamp=_utc_now_iso(),
-            tool=tool,
-        )
+        response_source = "fallback"
+    else:
+        try:
+            runtime_payload = _invoke_foundry_chat(
+                project_endpoint=project_endpoint,
+                model_deployment=model_deployment,
+                prompt=payload.prompt,
+                auth_mode=auth_mode,
+                inference_endpoint=inference_endpoint,
+                system_prompt=system_prompt,
+            )
+            response_text = _extract_chat_response(runtime_payload)
+        except Exception as exc:
+            response_text = (
+                "Foundry runtime invocation failed. Verify private endpoint reachability, managed identity role assignment, "
+                "and deployment/model configuration. If private endpoint routing is not available from the API host, "
+                "configure FOUNDRY_INFERENCE_ENDPOINT to a reachable inference base URL. "
+                f"Details: {exc}"
+            )
+            response_source = "error"
 
+    accuracy = agent_chat_store.score_response(
+        tool=tool,
+        prompt=payload.prompt,
+        response=response_text,
+        response_source=response_source,
+    )
+
+    # Persist every chat turn (prompt + response + user + accuracy score) so
+    # the Admin Operations -> Cosmos DB Tables -> agent_chat_log browser and
+    # later feedback calls can join on chatId.
+    chat_id = ""
     try:
-        runtime_payload = _invoke_foundry_chat(
-            project_endpoint=project_endpoint,
-            model_deployment=model_deployment,
+        row = agent_chat_store.record_chat(
             prompt=payload.prompt,
-            auth_mode=auth_mode,
-            inference_endpoint=inference_endpoint,
-            system_prompt=system_prompt,
+            response=response_text,
+            tool=tool,
+            session_id=session_id,
+            trace_id=trace_id,
+            response_source=response_source,
+            submitted_by=(user.email or user.name or "anonymous"),
+            accuracy=accuracy,
         )
-        response_text = _extract_chat_response(runtime_payload)
-    except Exception as exc:
-        response_text = (
-            "Foundry runtime invocation failed. Verify private endpoint reachability, managed identity role assignment, "
-            "and deployment/model configuration. If private endpoint routing is not available from the API host, "
-            "configure FOUNDRY_INFERENCE_ENDPOINT to a reachable inference base URL. "
-            f"Details: {exc}"
-        )
+        chat_id = str(row.get("chatId", "")) if isinstance(row, dict) else ""
+    except Exception:  # pragma: no cover - chat persistence must never break the API
+        chat_id = ""
 
     return PromptResponse(
         response=response_text,
@@ -1840,6 +1873,10 @@ def execute_prompt(
         traceId=trace_id,
         timestamp=_utc_now_iso(),
         tool=tool,
+        chatId=chat_id,
+        accuracyScore=float(accuracy.get("score") or 0.0),
+        accuracyRationale=str(accuracy.get("rationale") or ""),
+        accuracyBreakdown=accuracy.get("breakdown") or {},
     )
 
 

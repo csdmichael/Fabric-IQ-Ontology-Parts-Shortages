@@ -40,6 +40,10 @@ const CONTAINER_LABELS: Record<CosmosTableContainer, { label: string; descriptio
     label: 'Audit Log',
     description: 'Sign-in and role-change events for compliance reporting (partition key: /email).'
   },
+  agentchat: {
+    label: 'Agent Chat',
+    description: 'Every prompt + response from the three agents, with the user who ran it, an API-computed accuracy score (0-1), and thumbs up/down feedback (partition key: /tool).'
+  },
   mlconfig: {
     label: 'ML Config',
     description: 'Customer-editable model selection, feature engineering, action paths, and training params (partition key: /table).'
@@ -53,6 +57,7 @@ const CONTAINER_LABELS: Record<CosmosTableContainer, { label: string; descriptio
 const CONTAINER_ORDER: ReadonlyArray<CosmosTableContainer> = [
   'mloutput',
   'mlconfig',
+  'agentchat',
   'users',
   'audit'
 ];

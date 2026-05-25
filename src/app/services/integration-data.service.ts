@@ -339,8 +339,8 @@ export interface OneLakeTableImportResponse {
   readonly finalRowCount: number;
 }
 
-export type CosmosTableContainer = 'users' | 'audit' | 'mlconfig' | 'mloutput';
-export type CosmosTableCategory = 'users' | 'audit' | 'config' | 'output';
+export type CosmosTableContainer = 'users' | 'audit' | 'agentchat' | 'mlconfig' | 'mloutput';
+export type CosmosTableCategory = 'users' | 'audit' | 'config' | 'output' | 'system';
 
 export interface CosmosTableSummary {
   readonly tableName: string;

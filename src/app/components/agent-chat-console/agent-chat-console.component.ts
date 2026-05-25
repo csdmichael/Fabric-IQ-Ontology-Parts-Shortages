@@ -32,6 +32,10 @@ interface ConsoleTurn {
   readonly source: 'api' | 'fallback';
   readonly sessionId?: string;
   readonly traceId?: string;
+  readonly chatId?: string;
+  readonly accuracyScore?: number;
+  readonly accuracyRationale?: string;
+  readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
   feedback: 'up' | 'down' | null;
   feedbackComment: string;
   feedbackOpen: boolean;
@@ -207,6 +211,10 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         source: result.source,
         sessionId: result.sessionId,
         traceId: result.traceId,
+        chatId: result.chatId,
+        accuracyScore: result.accuracyScore,
+        accuracyRationale: result.accuracyRationale,
+        accuracyBreakdown: result.accuracyBreakdown,
         feedback: null,
         feedbackComment: '',
         feedbackOpen: false,
@@ -254,6 +262,7 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
       tool: this.tool,
       sessionId: turn.sessionId,
       traceId: turn.traceId,
+      chatId: turn.chatId,
       comments: turn.feedbackComment,
       surface: this.surface
     });

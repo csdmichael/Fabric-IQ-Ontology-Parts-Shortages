@@ -110,7 +110,7 @@ Status legend:
 | R21 | Customer-editable ML configuration (algorithm + hyperparameters per task, feature inclusion list, severity-to-action-path mapping) without code changes | [fabric/notebooks/cosmos_writes.py](fabric/notebooks/cosmos_writes.py), [scripts/seed_ml_config_tables.py](scripts/seed_ml_config_tables.py), [api/ml_config_store.py](api/ml_config_store.py), [api/main.py](api/main.py), [src/app/services/ml-config-admin.service.ts](src/app/services/ml-config-admin.service.ts), [src/app/pages/ml-config/ml-config.page.ts](src/app/pages/ml-config/ml-config.page.ts) | Implemented | Four config tables (`ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`, `ml_config_training_params`) live in the Cosmos `mlconfig` container (PK `/table`) and drive `ml_pipeline.py` at runtime. The `/admin/ml-config` page exposes the first three for direct edit; the notebook reads all four. |
 | R22 | No hardcoded data fallbacks â€” UI and API must always reflect live OneLake data and surface an explicit error banner when it is unavailable | [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/components/data-availability-banner/data-availability-banner.component.ts](src/app/components/data-availability-banner/data-availability-banner.component.ts), [src/app/services/data-availability.service.ts](src/app/services/data-availability.service.ts) | Implemented | API raises `503 ONELAKE_UNAVAILABLE` / `ONELAKE_TOPIC_UNAVAILABLE` instead of serving stale JSON. UI removed `getFallbackTopicData()`, the `powerBiAssets`/`feedbackLearning` mock catalogs, and the `FALLBACK_ONTOLOGY_ROWS` array. Pages now render the shared `<app-data-availability-banner>` with retry when a topic 503s. |
 | R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/notebooks/ml_pipeline.py](fabric/notebooks/ml_pipeline.py), [fabric/notebooks/cosmos_writes.py](fabric/notebooks/cosmos_writes.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Seven `ml_*` registry tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`) plus four `pred_*` outputs all live in the Cosmos `mloutput` container (PK `/table`) and are partitioned by table name with per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with an Activate action. Joblib model binaries remain in OneLake at `Files/ml_artifacts/{model_version_id}/`. |
-| R24 | Admin browsing of platform tables must distinguish customer CSV inputs (OneLake) from ML output / config / system tables (Cosmos DB) | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts), [src/app/pages/data-sources/cosmos-tables.page.ts](src/app/pages/data-sources/cosmos-tables.page.ts) | Implemented | `/admin/onelake-tables` lists only the 20 customer CSV input tables. `/admin/cosmos-tables` (visible to App Owner + Admin only) groups the four Cosmos containers (`users`, `audit`, `mlconfig`, `mloutput`) and lists every table with row counts, PK, and a per-table CSV download. |
+| R24 | Admin browsing of platform tables must distinguish customer CSV inputs (OneLake) from ML output / config / system tables (Cosmos DB) | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts), [src/app/pages/data-sources/cosmos-tables.page.ts](src/app/pages/data-sources/cosmos-tables.page.ts) | Implemented | `/admin/onelake-tables` lists only the 20 customer CSV input tables. `/admin/cosmos-tables` (visible to App Owner + Admin only) groups the five Cosmos containers (`users`, `audit`, `agentchat`, `mlconfig`, `mloutput`) and lists every table with row counts, PK, and a per-table CSV download. |
 | R25 | Separate ML **design** (drift-triggered re-training of feature engineering + algorithm selection + ensemble assembly) from ML **execution** (frequent prediction scoring against the active model version) | [api/mlops_store.py](api/mlops_store.py), [api/mlops_runner.py](api/mlops_runner.py), [api/main.py](api/main.py), [fabric/notebooks/ml_design_pipeline.py](fabric/notebooks/ml_design_pipeline.py), [fabric/notebooks/ml_prediction_pipeline.py](fabric/notebooks/ml_prediction_pipeline.py), [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Design entrypoint runs 7 phases (snapshot_config â†’ feature_scan â†’ model_selection â†’ ensemble_assembly â†’ stage_new_version â†’ stage_active_pointer â†’ done) and stages a new `model_version_id` with `status='active'`. Prediction entrypoint resolves the active version, loads joblib artifacts from `Files/ml_artifacts/{version_id}/`, and writes only the `pred_*` rows back into Cosmos `mloutput` â€” no re-training. The `/admin/mlops` Admin Operations page exposes a single-CTA progress bar with phase checklist. The `/admin/ml-performance` page shows a drift banner that deep-links to the MLOps page when accuracy degrades. |
 
 ## Architecture and Diagram Gallery
@@ -643,7 +643,14 @@ The business operations subsite hosts three production agent surfaces plus a flo
 
 ### Feedback Loop
 
-Every agent response â€” in either the inline consoles or the floating chat â€” has a thumbs up / thumbs down control. Choosing one reveals an optional comment box; submitting calls `POST /api/agents/feedback` which appends a row to `api/data/agent-feedback-store.json` (capped at 2000 rows). Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=<tool>&rating=<rating>` for analysis or fine-tuning datasets.
+Every agent response — in either the inline consoles or the floating chat — has a thumbs up / thumbs down control. Choosing one reveals an optional comment box.
+
+Persistence happens in two places:
+
+1. **Cosmos DB `agentchat` container (primary)** — every `POST /api/agents/chat` call writes one document per turn into the [agent_chat_log](src/app/pages/data-sources/cosmos-tables.page.ts) logical table (PK `/tool`, one of `fabric-data-agent` / `foundry-orchestrator` / `chat-assistant`). The document captures `prompt`, `response`, `responseSource`, `submittedBy` (lowercased email of the calling user), `sessionId`, `traceId`, an API-computed `accuracyScore` (0.0-1.0) with its component `accuracyBreakdown` + `accuracyRationale`. When the user clicks thumbs up/down, `POST /api/agents/feedback` patches the matching document in-place with `feedbackRating`, `feedbackComments`, `feedbackBy`, and `feedbackAtUtc` — preserving the full prompt → response → score → feedback chain on a single Cosmos record. The Admin Operations → Cosmos DB Tables → **Agent Chat** view (App Owner + Admin only) renders every row with a CSV download.
+2. **Local JSON store (fallback)** — `POST /api/agents/feedback` also appends a low-fidelity row to `api/data/agent-feedback-store.json` (capped at 2000 rows) so the API stays operable when Cosmos data-plane RBAC is incomplete. Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=<tool>&rating=<rating>`; the API serves from Cosmos when available, otherwise from the JSON fallback.
+
+The accuracy score is a deterministic heuristic (NOT an LLM judge): six equally-weighted components — `hasContent`, `citesTables`, `noFabrication`, `inDomain`, `properFormat`, `sourceLive`. The score is shown as a colour-coded chip (green ≥ 0.75, amber 0.5-0.74, red < 0.5) next to each assistant response in both the inline console and the floating chat; hovering the chip reveals the rationale.
 
 ### API Contract
 
@@ -667,7 +674,11 @@ Every agent response â€” in either the inline consoles or the floating chat
   "sessionId": "uuid",
   "traceId": "trace-id",
   "tool": "fabric-data-agent",
-  "source": "api"               // or "fallback" if Foundry call failed
+  "source": "api",              // or "fallback" if Foundry call failed
+  "chatId": "<cosmos document id>",
+  "accuracyScore": 0.83,
+  "accuracyRationale": "Cites tables; in-domain; ...",
+  "accuracyBreakdown": { "hasContent": true, "citesTables": true, "noFabrication": true, "inDomain": true, "properFormat": true, "sourceLive": true }
 }
 ```
 
@@ -682,11 +693,13 @@ Every agent response â€” in either the inline consoles or the floating chat
   "tool": "fabric-data-agent",
   "sessionId": "uuid",
   "traceId": "trace-id",
+  "chatId": "<cosmos document id from prior /agents/chat>",
   "comments": "Optional reviewer comment",
   "surface": "fabric-data-agent-page" | "floating-chat" | "agent-lab"
 }
 
-// response â€” 200 OK; persisted to api/data/agent-feedback-store.json
+// response — 200 OK
+{ "status": "accepted", "feedbackId": "<uuid>", "chatId": "<...>", "persistedToCosmos": "true" }
 ```
 
 ### Deploy Automation
@@ -1102,7 +1115,7 @@ The full step-by-step procedure lives in **[docs/DEPLOYMENT_GUIDE.md](docs/DEPLO
 
 | # | Script | What it provisions |
 |---|---|---|
-| 1 | `01_provision_infra.ps1` | VNet + subnets, 4 private DNS zones, App Service plan, API + UI web apps, Cosmos DB + 4 containers (`users`, `audit`, `mlconfig`, `mloutput`), 2 UAMIs |
+| 1 | `01_provision_infra.ps1` | VNet + subnets, 4 private DNS zones, App Service plan, API + UI web apps, Cosmos DB + 5 containers (`users`, `audit`, `agentchat`, `mlconfig`, `mloutput`), 2 UAMIs |
 | 2 | `02_bootstrap_identity.ps1` | Entra app regs (API + UI SPA), GitHub OIDC federated credential, RG + Foundry + Fabric workspace RBAC, ~18 GitHub repo secrets |
 | 3 | `03_deploy_application.ps1` | Triggers workflow 09 (Fabric items -> data load -> ML train -> API -> UI -> smoke -> Foundry agents). `-Local` for Kudu fallback |
 | 4 | `04_lockdown_network.ps1` | VNet integration + private endpoints + Cosmos data-plane RBAC. `-ApplyDeny` sets `publicNetworkAccess=Disabled` on the API |

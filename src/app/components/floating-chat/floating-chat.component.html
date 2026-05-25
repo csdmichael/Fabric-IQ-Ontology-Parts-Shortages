@@ -66,6 +66,16 @@
                   @if (turn.source === 'fallback') {
                     <ion-badge color="warning">fallback</ion-badge>
                   }
+                  @if (turn.accuracyScore !== undefined && turn.accuracyScore !== null) {
+                    <ion-chip
+                      [color]="turn.accuracyScore >= 0.75 ? 'success' : (turn.accuracyScore >= 0.5 ? 'warning' : 'danger')"
+                      class="fc-accuracy-chip"
+                      [title]="turn.accuracyRationale || ('Accuracy score: ' + turn.accuracyScore)"
+                    >
+                      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+                      <ion-label>API {{ (turn.accuracyScore * 100).toFixed(0) }}%</ion-label>
+                    </ion-chip>
+                  }
                 </div>
                 <div class="fc-markdown" [innerHTML]="turn.proseHtml"></div>
                 @if (turn.charts.length > 0) {

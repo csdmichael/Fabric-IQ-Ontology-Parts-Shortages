@@ -5,18 +5,21 @@ wants to read or write a Cosmos document. It owns:
 
 * The lazy Cosmos ``DatabaseClient`` (one connection per worker, MSI-first
   with connection-string fallback for local dev).
-* Get-or-create wrappers for the four containers Fabric IQ uses:
+* Get-or-create wrappers for the five containers Fabric IQ uses:
 
-  ===========  ==========  ====================================================
-  Container    Partition   Holds
-  ===========  ==========  ====================================================
-  ``users``    ``/email``  User directory rows (one doc per user).
-  ``audit``    ``/email``  Login audit events (one doc per event).
-  ``mlconfig`` ``/table``  ML config rows (model_selection / feature_engineering
-                           / action_paths) discriminated by ``/table`` field.
-  ``mloutput`` ``/table``  ML prediction + registry/metrics rows discriminated
-                           by ``/table`` field (pred_*, ml_*).
-  ===========  ==========  ====================================================
+  ============  ==========  ====================================================
+  Container     Partition   Holds
+  ============  ==========  ====================================================
+  ``users``     ``/email``  User directory rows (one doc per user).
+  ``audit``     ``/email``  Login audit events (one doc per event).
+  ``mlconfig``  ``/table``  ML config rows (model_selection / feature_engineering
+                            / action_paths) discriminated by ``/table`` field.
+  ``mloutput``  ``/table``  ML prediction + registry/metrics rows discriminated
+                            by ``/table`` field (pred_*, ml_*).
+  ``agentchat`` ``/tool``   Agent chat turns (one doc per prompt/response with
+                            API-side accuracy score + user feedback patched
+                            in-place). Partition = agent tool name.
+  ============  ==========  ====================================================
 
 * Generic helpers used by ``audit_store``, ``ml_config_store`` and the new
   ``/cosmos/tables`` admin endpoints to read/write the discriminated
@@ -58,12 +61,14 @@ CONTAINER_USERS = "users"
 CONTAINER_AUDIT = "audit"
 CONTAINER_MLCONFIG = "mlconfig"
 CONTAINER_MLOUTPUT = "mloutput"
+CONTAINER_AGENTCHAT = "agentchat"
 
 CONTAINER_PARTITION_KEYS: dict[str, str] = {
     CONTAINER_USERS: "/email",
     CONTAINER_AUDIT: "/email",
     CONTAINER_MLCONFIG: "/table",
     CONTAINER_MLOUTPUT: "/table",
+    CONTAINER_AGENTCHAT: "/tool",
 }
 
 # Logical "tables" that live inside each discriminated container. The Admin
@@ -91,6 +96,7 @@ MLOUTPUT_TABLES: tuple[str, ...] = (
 
 AUDIT_TABLES: tuple[str, ...] = ("login_audit_log",)
 USERS_TABLES: tuple[str, ...] = ("users",)
+AGENTCHAT_TABLES: tuple[str, ...] = ("agent_chat_log",)
 
 
 # ---------------------------------------------------------------------------
@@ -214,13 +220,20 @@ def list_distinct_tables(container_name: str) -> list[dict[str, Any]]:
     container = get_container(container_name)
     if container is None:
         return []
-    # Users / audit have a hard-coded single logical table.
+    # Users / audit / agentchat have a hard-coded single logical table.
     if container_name == CONTAINER_USERS:
         return [{"tableName": "users", "rowCount": _safe_count(container, table=None)}]
     if container_name == CONTAINER_AUDIT:
         return [
             {
                 "tableName": "login_audit_log",
+                "rowCount": _safe_count(container, table=None),
+            }
+        ]
+    if container_name == CONTAINER_AGENTCHAT:
+        return [
+            {
+                "tableName": "agent_chat_log",
                 "rowCount": _safe_count(container, table=None),
             }
         ]
@@ -277,7 +290,7 @@ def list_table_rows(container_name: str, table: str, *, limit: int = 1000) -> li
         return []
     safe_limit = max(1, min(10_000, int(limit or 1000)))
     try:
-        if container_name in (CONTAINER_USERS, CONTAINER_AUDIT):
+        if container_name in (CONTAINER_USERS, CONTAINER_AUDIT, CONTAINER_AGENTCHAT):
             items = list(
                 container.query_items(
                     query=f"SELECT TOP {safe_limit} * FROM c",
