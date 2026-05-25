@@ -665,22 +665,41 @@ def build_prediction_frames(
 
 def write_predictions_to_cosmos(predictions: dict[str, pd.DataFrame], *,
                                 deployment: dict[str, Any]) -> dict[str, str]:
-    """Write the four per-run prediction tables (``pred_*``) to the
-    ``mloutput`` Cosmos container. Each table is overwritten so the API
-    layer always serves the most recent run; older runs survive only via
-    ``ml_model_registry`` history rows.
+    """Dual-write the four per-run prediction tables (``pred_*``) to BOTH
+    Cosmos DB (UI read path) and the Fabric Lakehouse (Foundry agent
+    grounding path).
 
-    ``deployment`` is accepted for signature parity with the OneLake-era
-    function but is no longer used (Cosmos credentials come from env vars).
+    Cosmos is the system of record: every prediction table is replaced so
+    the API layer always serves the most recent run (older runs survive only
+    via ``ml_model_registry`` history rows). The Cosmos write is required --
+    failures here abort the pipeline.
+
+    The Lakehouse write is best-effort: each prediction frame is also
+    written as a Delta table under ``Tables/{name}/`` so the Microsoft
+    Fabric data agent tool attached to the three Foundry agents can join
+    predictions with ``zspm_shortages`` and friends. Failures are logged
+    and surfaced in the result map but do not abort the pipeline.
+
+    The ``deployment`` dict supplies the Lakehouse coordinates; Cosmos
+    credentials still come from env vars (``AUTH_COSMOS_ENDPOINT`` /
+    ``AUTH_COSMOS_CONNECTION_STRING``).
     """
     from cosmos_writes import CONTAINER_MLOUTPUT, cosmos_available, upsert_table
 
-    _ = deployment
     if not cosmos_available():
         raise OneLakeUnavailable(
             "Cosmos DB unavailable. Set AUTH_COSMOS_ENDPOINT (preferred) or "
             "AUTH_COSMOS_CONNECTION_STRING before running with write_to_onelake=True."
         )
+
+    # Lakehouse dual-write is best-effort; resolve once and skip silently when
+    # unavailable (e.g. running locally without Fabric workspace access).
+    try:
+        from lakehouse_writes import lakehouse_available, upsert_table as lakehouse_upsert
+        lh_ready = lakehouse_available(deployment)
+    except Exception:  # pragma: no cover - import-time failure
+        lakehouse_upsert = None  # type: ignore[assignment]
+        lh_ready = False
 
     results: dict[str, str] = {}
     for table_name, df in predictions.items():
@@ -688,17 +707,24 @@ def write_predictions_to_cosmos(predictions: dict[str, pd.DataFrame], *,
             results[table_name] = "skipped (empty)"
             continue
         # Cosmos can't store NaT / NaN — let upsert_table do the coercion.
-        results[table_name] = upsert_table(
+        cosmos_msg = upsert_table(
             CONTAINER_MLOUTPUT,
             table_name,
             df,
             replace=True,
         )
+        if lh_ready and lakehouse_upsert is not None:
+            lh_msg = lakehouse_upsert(deployment, table_name, df, mode="overwrite")
+            results[table_name] = f"{cosmos_msg} | {lh_msg}"
+        else:
+            results[table_name] = cosmos_msg
     return results
 
 
 # Backwards-compatible alias for any external caller that still imports
 # the OneLake-era name (notebooks pinned by hash, scripts, tests, etc.).
+# Despite the name, this writer ALWAYS writes to Cosmos and ADDITIONALLY
+# dual-writes to the Fabric Lakehouse when reachable.
 write_predictions_to_onelake = write_predictions_to_cosmos
 
 

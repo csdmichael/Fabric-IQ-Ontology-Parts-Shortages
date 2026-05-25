@@ -543,24 +543,54 @@ def refresh_sql_endpoint_metadata(deployment: dict[str, Any]) -> str:
 
 def _append_or_overwrite(workspace_id: str, lakehouse_ref: str, table: str,
                          df: pd.DataFrame, mode: str = "append") -> str:
-    """Cosmos-backed shim that preserves the old (workspace, lakehouse, table)
-    signature so callers don't need touching. ``workspace_id`` and
-    ``lakehouse_ref`` are accepted but ignored — all ML output tables now
-    live in the ``mloutput`` Cosmos container.
+    """Dual-write shim that preserves the original ``(workspace, lakehouse,
+    table)`` signature so the existing ``record_*`` callers don't need
+    touching.
 
-    ``mode="overwrite"`` becomes a partition replace; ``mode="append"`` is a
-    plain upsert (each row gets a deterministic id so repeated calls with
-    the same dimensions are idempotent).
+    Cosmos DB (container ``mloutput``) is the system of record for the API /
+    UI read path -- the Cosmos write is required and any failure raises.
+
+    The Fabric Lakehouse Delta write is best-effort and happens AFTER the
+    Cosmos write so a Lakehouse outage never blocks the pipeline. It is the
+    grounding store for the Microsoft Fabric data agent tool attached to
+    the three Foundry agents -- without it the agents emit the verbatim
+    "I don't have enough data" refusal when asked about model registry,
+    feature importance, training metrics or efficiency / performance rows.
+
+    ``mode="overwrite"`` replaces both stores (partition replace in Cosmos,
+    schema-mode=overwrite in Delta). ``mode="append"`` is idempotent in
+    Cosmos via deterministic ids and schema-evolving append in Delta.
     """
-    _ = (workspace_id, lakehouse_ref)
     from cosmos_writes import CONTAINER_MLOUTPUT, upsert_table  # local import
 
-    return upsert_table(
+    cosmos_msg = upsert_table(
         CONTAINER_MLOUTPUT,
         table,
         df,
         replace=(mode == "overwrite"),
     )
+
+    # Best-effort Lakehouse mirror. Failures are logged into the return
+    # string but never re-raised so the Cosmos write (the UI's source of
+    # truth) always wins.
+    if not workspace_id:
+        return cosmos_msg
+    try:
+        from lakehouse_writes import (
+            lakehouse_available,
+            upsert_table as lakehouse_upsert,
+        )
+    except Exception as exc:  # pragma: no cover - import-time fault
+        return f"{cosmos_msg} | lakehouse skipped (import failed: {exc})"
+
+    deployment_stub = {
+        "workspaceId": workspace_id,
+        "fabricItems": {"lakehouseId": lakehouse_ref},
+    }
+    if not lakehouse_available(deployment_stub):
+        return f"{cosmos_msg} | lakehouse skipped (unavailable)"
+    lh_msg = lakehouse_upsert(deployment_stub, table, df, mode=mode)
+    return f"{cosmos_msg} | {lh_msg}"
 
 
 def _resolve_lakehouse(deployment: dict[str, Any]) -> tuple[str, str]:
