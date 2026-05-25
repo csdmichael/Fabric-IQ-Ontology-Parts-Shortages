@@ -91,6 +91,7 @@
   "foundry": {
     "accountName": "002-ai-poc-private",
     "projectName": "proj-default",
+    "fabricDataAgentConnectionId": "",
     "projectEndpoint": "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default",
     "modelDeployment": "gpt-4.1"
   },

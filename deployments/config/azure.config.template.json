@@ -92,7 +92,8 @@
     "accountName": "<FOUNDRY_ACCOUNT_NAME>",
     "projectName": "proj-default",
     "projectEndpoint": "<https://<account>.services.ai.azure.com/api/projects/proj-default>",
-    "modelDeployment": "gpt-4.1"
+    "modelDeployment": "gpt-4.1",
+    "fabricDataAgentConnectionId": ""
   },
   "managedIdentity": {
     "appServicePrincipalId": "<filled-by-01_provision_infra.ps1>"

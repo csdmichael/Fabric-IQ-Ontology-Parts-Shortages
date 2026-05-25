@@ -90,6 +90,27 @@ function Set-GitHubSecret {
     Write-Host "Updated GitHub secret: $Name"
 }
 
+function Set-GitHubVariable {
+    # GitHub Actions repository variable (non-secret). Used for non-sensitive
+    # config values referenced as ${{ vars.NAME }} in workflows — e.g. the
+    # Fabric data agent connection ID picked up by workflow 07.
+    param(
+        [string]$Name,
+        [string]$Value
+    )
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        throw "Cannot set empty variable value for $Name"
+    }
+
+    if ($WhatIf) {
+        Write-Host "[WhatIf] gh variable set $Name --body <value>"
+        return
+    }
+
+    gh variable set $Name --body $Value | Out-Null
+    Write-Host "Updated GitHub repo variable: $Name"
+}
+
 function Ensure-RoleAssignment {
     param(
         [string]$AssigneeObjectId,
@@ -419,7 +440,35 @@ Set-GitHubSecret -Name "AZURE_FOUNDRY_PRIVATE_ENDPOINT_RESOURCE_ID" -Value $foun
 Set-GitHubSecret -Name "AZURE_FOUNDRY_PRIVATE_DNS_ZONE_ID" -Value $foundryPrivateDnsZone.id
 Set-GitHubSecret -Name "AZURE_FOUNDRY_UAMI_PRINCIPAL_ID" -Value $runtimeIdentity.principalId
 
-Write-Host "Bootstrap complete."
+# Discover the Microsoft Fabric data agent connection on the Foundry project so
+# workflow 07 (provision_foundry_agents) can wire the fabric_dataagent_preview
+# tool onto every agent without the operator having to look this up manually.
+# Auto-discovery prefers an explicit override in azure.config.json, then a
+# name match starting with "fabric_dataagent_preview_" on the project's
+# connections list.
+$fabricConnectionId = $null
+if ($azCfg -and $azCfg.foundry.PSObject.Properties.Name -contains 'fabricDataAgentConnectionId') {
+    $fabricConnectionId = [string]$azCfg.foundry.fabricDataAgentConnectionId
+}
+if ([string]::IsNullOrWhiteSpace($fabricConnectionId)) {
+    try {
+        $connectionsUri = "https://management.azure.com$($foundryProject.id)/connections?api-version=2025-04-01-preview"
+        $connectionsJson = az rest --method get --uri $connectionsUri --only-show-errors 2>$null
+        if ($connectionsJson) {
+            $connections = ($connectionsJson | ConvertFrom-Json).value
+            $fabricConn = $connections | Where-Object { $_.name -like 'fabric_dataagent_preview*' } | Select-Object -First 1
+            if ($fabricConn) { $fabricConnectionId = $fabricConn.id }
+        }
+    } catch {
+        Write-Host "WARN: Could not auto-discover Fabric data agent connection on project ($_)." -ForegroundColor Yellow
+    }
+}
+if (-not [string]::IsNullOrWhiteSpace($fabricConnectionId)) {
+    Set-GitHubVariable -Name "FABRIC_DATAAGENT_CONNECTION_ID" -Value $fabricConnectionId
+    Set-GitHubVariable -Name "FOUNDRY_PROJECT_ENDPOINT" -Value ("https://$FoundryAccountName.services.ai.azure.com/api/projects/$FoundryProjectName")
+} else {
+    Write-Host "WARN: FABRIC_DATAAGENT_CONNECTION_ID not set. Create a Microsoft Fabric data agent connection on the Foundry project (Portal -> AI Foundry -> Project -> Connections -> Add -> Microsoft Fabric data agent) and re-run, OR set azCfg.foundry.fabricDataAgentConnectionId in deployments/config/azure.config.json. Workflow 07 will refuse to provision agents without it." -ForegroundColor Yellow
+}
 Write-Host "Repository: $repoSlug"
 Write-Host "UI URL: $UiPublicUrl"
 Write-Host "API URL: $ApiBaseUrl"

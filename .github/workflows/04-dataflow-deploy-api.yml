@@ -358,10 +358,13 @@ jobs:
 
           # --- AI agent (Foundry) app settings ------------------------------------------
           # Push Foundry endpoint + model deployment so the API can route /agents/chat
-          # to the configured project. Defaults match the private POC project endpoint.
+          # through the persistent agents. Repo variables are populated by
+          # scripts/bootstrap_github_secrets_and_rbac.ps1 (workflow 02) and can be
+          # overridden via the Actions UI for one-off runs.
           FOUNDRY_PROJECT_ENDPOINT_VAL="${{ vars.FOUNDRY_PROJECT_ENDPOINT }}"
           if [ -z "$FOUNDRY_PROJECT_ENDPOINT_VAL" ]; then
-            FOUNDRY_PROJECT_ENDPOINT_VAL="https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default"
+            echo "::error::FOUNDRY_PROJECT_ENDPOINT repo variable is not set. Re-run scripts/bootstrap_github_secrets_and_rbac.ps1 (or set the variable manually in the GitHub Actions UI)."
+            exit 1
           fi
           FOUNDRY_MODEL_DEPLOYMENT_VAL="${{ vars.FOUNDRY_MODEL_DEPLOYMENT }}"
           if [ -z "$FOUNDRY_MODEL_DEPLOYMENT_VAL" ]; then

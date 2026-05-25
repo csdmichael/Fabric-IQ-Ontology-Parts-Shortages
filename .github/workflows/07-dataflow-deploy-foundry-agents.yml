@@ -109,7 +109,7 @@ jobs:
             $projectEndpoint = '${{ vars.FOUNDRY_PROJECT_ENDPOINT }}'
           }
           if ([string]::IsNullOrWhiteSpace($projectEndpoint)) {
-            $projectEndpoint = 'https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default'
+            throw "Foundry project endpoint not configured. Set repo variable FOUNDRY_PROJECT_ENDPOINT (auto-populated by scripts/bootstrap_github_secrets_and_rbac.ps1) or pass it as the project_endpoint workflow input."
           }
 
           $modelDeployment = '${{ inputs.model_deployment }}'
@@ -125,8 +125,7 @@ jobs:
             $fabricConnectionId = '${{ vars.FABRIC_DATAAGENT_CONNECTION_ID }}'
           }
           if ([string]::IsNullOrWhiteSpace($fabricConnectionId)) {
-            # Default connection provisioned in the Foundry project for the Fabric data agent (preview) tool.
-            $fabricConnectionId = '/subscriptions/86b37969-9445-49cf-b03f-d8866235171c/resourceGroups/ai-myaacoub/providers/Microsoft.CognitiveServices/accounts/002-ai-poc-private/projects/proj-default/connections/fabric_dataagent_preview_d3b8e7'
+            throw "Fabric data agent connection ID not configured. Create a Microsoft Fabric data agent connection on the Foundry project (Portal -> AI Foundry -> Project -> Connections -> Add -> Microsoft Fabric data agent) and re-run scripts/bootstrap_github_secrets_and_rbac.ps1, OR pass it as the fabric_connection_id workflow input."
           }
 
           "projectEndpoint=$projectEndpoint" >> $env:GITHUB_OUTPUT
