@@ -632,7 +632,9 @@ Private endpoint policy for Foundry:
 
 ## AI Agents in Business Operations
 
-The business operations subsite hosts three production agent surfaces plus a floating chat companion. All three are backed by a single Azure AI Foundry deployment; each surface steers the model with a domain-specific system prompt selected by the `tool` key in `POST /api/agents/chat`.
+The business operations subsite hosts three production agent surfaces plus a floating chat companion. All three are backed by **persistent Microsoft Foundry agents** (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) provisioned by [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1). Each agent carries its own business-language instructions plus the `fabric_dataagent_preview` tool, so every chat turn is grounded in the live parts-shortages warehouse via the Microsoft Fabric data agent.
+
+`POST /api/agents/chat` selects the agent by the `tool` field in the request body, then invokes the **Foundry threads/runs API** (`POST /threads` → `POST /threads/{id}/messages` → `POST /threads/{id}/runs` → poll → read messages). Because the routing is agent-resident, the same agent definition serves the Fabric IQ web UI **and** any Microsoft Teams or M365 Copilot package built from the [Packaging Console](src/app/pages/packaging/packaging.page.ts) — operators get identical answers across every surface. The legacy chat-completion path remains as a soft fallback for local dev or short Foundry outages.
 
 ### Surfaces
 
@@ -674,13 +676,23 @@ The accuracy score is a deterministic heuristic (NOT an LLM judge): six equally-
   "sessionId": "uuid",
   "traceId": "trace-id",
   "tool": "fabric-data-agent",
-  "source": "api",              // or "fallback" if Foundry call failed
+  "source": "agent",            // "agent" = persistent Foundry agent run; "fallback" = chat-completion fallback; "error" = both paths failed
   "chatId": "<cosmos document id>",
   "accuracyScore": 0.83,
   "accuracyRationale": "Cites tables; in-domain; ...",
   "accuracyBreakdown": { "hasContent": true, "citesTables": true, "noFabrication": true, "inDomain": true, "properFormat": true, "sourceLive": true }
 }
 ```
+
+The `source` field surfaces the runtime path that produced the answer:
+
+| `source` | Meaning |
+|---|---|
+| `agent` | Routed through the persistent Foundry agent (`/threads` + `/runs`). Fabric data agent tool can be called inside the run. **Production default.** |
+| `fallback` | Agent run was unreachable, so the API answered with a plain chat completion + the per-tool system prompt. No tools called. |
+| `error` | Both the agent path and the chat-completion fallback failed. The response text contains the joined error chain. |
+
+Set the `FOUNDRY_AGENT_RUN_ENABLED=false` App Setting to force every call onto the chat-completion fallback (useful when iterating on local dev or while Foundry is being reprovisioned).
 
 `POST /api/agents/feedback`
 
@@ -710,12 +722,17 @@ The API deploy workflow ([.github/workflows/04-dataflow-deploy-api.yml](.github/
 |---|---|---|
 | `FOUNDRY_PROJECT_ENDPOINT` | GitHub Actions variable (optional) | `https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default` |
 | `FOUNDRY_MODEL_DEPLOYMENT` | GitHub Actions variable (optional) | `gpt-4.1-shortages` |
+| `FABRIC_DATAAGENT_CONNECTION_ID` | GitHub Actions secret (required for provisioning) | _(unset)_ — full Foundry connection resource ID `/subscriptions/.../accounts/{account}/projects/{project}/connections/{name}`. Read by [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1) to attach the `fabric_dataagent_preview` tool to every agent. |
+| `FOUNDRY_AGENT_RUN_ENABLED` | App Setting (optional) | `true` — when `false`, `/agents/chat` skips the persistent-agent threads/runs path and always uses the chat-completion fallback. |
 
 RBAC requirement â€” the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
 
 Foundry provisioning note:
-- Hosted prompt-agent creation is automated when the Foundry project endpoint follows `https://{account}.services.ai.azure.com/api/projects/{project}` and the account name satisfies Azure naming rules (starts with a letter).
-- If endpoint validation rejects the configured endpoint string, UI agent pages still operate through the `/agents/chat` fallback path with explicit diagnostic messaging so operators do not see unhandled runtime errors.
+- Persistent agents are created idempotently from [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1) on the v1 `/agents` route (Persistent Agents API). Each agent uses the `PromptAgentDefinition` shape `{ name, description, definition: { kind: "prompt", model, instructions, tools } }`.
+- Instructions are authored in **business language only** — no table names, schema names, column names, SQL, or warehouse identifiers. The agent's sole grounding source is the attached `fabric_dataagent_preview` tool (Microsoft Fabric data agent, preview).
+- Severity bands referenced in instructions: BRICKRED, BLACK, RED, AMBER, GREEN. Clearing-event paths referenced: Path A Expedite Alternate Source (SBM), Path B Materials Pull-in / Buffer Stock (SCSP/Procurement), Path C PPO Re-sequence / Production Reschedule (MFG/PMO), Path D Monitor / Demand Change (PMO).
+- The same persistent agent that backs the Fabric IQ web UI is the agent the [Packaging Console](src/app/pages/packaging/packaging.page.ts) exports for Microsoft Teams and M365 Copilot — operators get identical answers across surfaces.
+- If endpoint validation rejects the configured endpoint string, UI agent pages still operate through the `/agents/chat` chat-completion fallback path with explicit diagnostic messaging so operators do not see unhandled runtime errors.
 
 Direct REST provisioning workflow (MCP-bypass):
 - Script: [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1)

@@ -217,6 +217,17 @@ pwsh -File scripts/deploy/05_verify_deployment.ps1 -ExpectPrivate
 
 > Total wall time: ~25 min for scripts + ~30 min for workflow 09 (Fabric items + data load + ML training + deploys). Plan one half-day for a first-time deployment.
 
+### AI Agent Grounding — Foundry Persistent Agents
+
+Workflow 09 invokes [`scripts/provision_foundry_agents.ps1`](../scripts/provision_foundry_agents.ps1) which creates / updates **three persistent Foundry agents** (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) on the project endpoint. Two App Settings drive the runtime contract:
+
+| App Setting | Purpose | Default |
+|---|---|---|
+| `FABRIC_DATAAGENT_CONNECTION_ID` | Full resource ID of the Microsoft Fabric data agent connection on the Foundry project (`/subscriptions/.../accounts/{account}/projects/{project}/connections/{connectionName}`). The provisioning script attaches the `fabric_dataagent_preview` tool to every agent using this value, so each agent grounds answers in the live parts-shortages warehouse instead of guessing. **Required** for grounded answers. | _(unset — must be supplied as a GitHub secret before running workflow 09)_ |
+| `FOUNDRY_AGENT_RUN_ENABLED` | When `true` (default) the `/agents/chat` endpoint routes every chat turn through the Foundry Persistent Agents threads/runs API (`POST /threads` → `POST /threads/{id}/messages` → `POST /threads/{id}/runs` → poll → read messages). When `false` the endpoint falls back to a plain chat-completion call with a static per-tool system prompt — useful for short Foundry outages or local dev. | `true` |
+
+Because grounding lives **inside** the persistent agent definition, the same agent that backs the Fabric IQ web UI also backs any Microsoft Teams / M365 Copilot package built from the [Packaging Console](../src/app/pages/packaging/packaging.page.ts) — operators get identical answers across every surface. Agent instructions are authored in business language only (no OneLake / Cosmos table or column names); the Fabric data agent tool is the sole grounding source.
+
 ### Re-running and rollback
 
 - Every script is idempotent — re-running is safe and is the recommended way to recover from transient failures.

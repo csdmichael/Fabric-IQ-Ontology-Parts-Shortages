@@ -186,13 +186,26 @@ export class PackagingPage implements OnInit {
         packageId: `fabric-iq-${agent.id}`,
         packageName: agent.name,
         toolKey: agent.toolKey,
+        foundryAgentName: agent.toolKey,
         description: agent.description,
         uiPath: agent.uiPath,
         endpoints: {
           api: apiBaseUrl,
           ui: uiBaseUrl,
           foundryProject: foundryEndpoint,
-          agentChat: apiBaseUrl ? `${apiBaseUrl}/agents/${agent.toolKey}/chat` : ''
+          // Same Foundry persistent agent backs the UI consoles AND any Teams
+          // / M365 Copilot package built from this manifest — the API routes
+          // `/agents/chat` through the threads/runs API for the agent named
+          // by `tool`, so behaviour is identical across surfaces.
+          agentChat: apiBaseUrl ? `${apiBaseUrl}/agents/chat` : '',
+          agentChatRequest: {
+            method: 'POST',
+            body: {
+              tool: agent.toolKey,
+              prompt: '<user prompt>',
+              authMode: 'managed-identity'
+            }
+          }
         },
         capabilities: agent.capabilities,
         generatedAtUtc
@@ -261,7 +274,22 @@ export class PackagingPage implements OnInit {
       '1. Review the manifest and confirm the endpoints match your tenant.',
       '2. Add Teams `color.png` (192x192) and `outline.png` (32x32) icons if publishing to Microsoft Teams.',
       '3. Re-zip and import the package via Teams Developer Portal -> Apps -> Import app package.',
-      '4. Validate bot, messaging extension, and tenant distribution settings before publishing.'
+      '4. Validate bot, messaging extension, and tenant distribution settings before publishing.',
+      '',
+      '## Agent Parity (UI / Teams / M365 Copilot)',
+      '',
+      'The Fabric IQ API routes `POST /agents/chat` through the persistent Foundry',
+      `agent named \`${agent.toolKey}\` using the Foundry threads/runs API. The same`,
+      'agent definition (instructions + attached Microsoft Fabric data agent tool)',
+      'serves the Fabric IQ UI consoles and this package, so the answer your Teams',
+      'or M365 Copilot users get is identical to the answer the Fabric IQ web users',
+      'see for the same prompt.',
+      '',
+      'Example request body the Teams bot or M365 Copilot connector must send:',
+      '',
+      '```json',
+      JSON.stringify({ tool: agent.toolKey, prompt: '<user prompt>', authMode: 'managed-identity' }, null, 2),
+      '```'
     ].join('\n');
   }
 }

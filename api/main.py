@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -475,6 +476,209 @@ def _resolve_system_prompt(tool: str | None) -> str | None:
         return TOOL_SYSTEM_PROMPTS["chat-assistant"]
     key = tool.strip().lower()
     return TOOL_SYSTEM_PROMPTS.get(key, TOOL_SYSTEM_PROMPTS["chat-assistant"])
+
+
+# ---------------------------------------------------------------------------
+# Persistent Foundry agent invocation
+#
+# The `/agents/chat` endpoint primarily routes the user prompt through the
+# persistent Foundry agents provisioned by `scripts/provision_foundry_agents.ps1`
+# (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`). Each agent
+# carries its own business-language instructions plus the
+# `fabric_dataagent_preview` tool, so the Foundry runtime can call the
+# Microsoft Fabric data agent on every turn and ground the answer in the
+# live parts-shortages warehouse.
+#
+# Using the persistent agent for the chat surface is what gives Fabric IQ the
+# UI / Teams / M365 Copilot parity guarantee: the same agent definition (and
+# therefore the same instructions + tools) handles every channel. The legacy
+# chat-completion path with a per-tool system prompt remains as a soft
+# fallback for local dev or temporary Foundry outages, but it is never the
+# preferred path in production.
+# ---------------------------------------------------------------------------
+
+# Map the UI's `tool` key to the persistent Foundry agent name. Both sides
+# use the same string today; the indirection lets either side be renamed
+# without breaking the other.
+_TOOL_TO_AGENT_NAME: dict[str, str] = {
+    "fabric-data-agent": "fabric-data-agent",
+    "foundry-orchestrator": "foundry-orchestrator",
+    "chat-assistant": "chat-assistant",
+}
+
+
+def _is_agent_run_enabled() -> bool:
+    """Default to routing through the persistent agents; allow an opt-out."""
+    flag = str(os.getenv("FOUNDRY_AGENT_RUN_ENABLED", "true")).strip().lower()
+    return flag not in {"0", "false", "no", "off"}
+
+
+def _resolve_agent_name(tool: str | None) -> str | None:
+    if not tool:
+        return None
+    key = tool.strip().lower()
+    return _TOOL_TO_AGENT_NAME.get(key)
+
+
+def _invoke_foundry_agent_run(
+    *,
+    agent_name: str,
+    project_endpoint: str,
+    prompt: str,
+    auth_mode: str,
+    timeout_seconds: float = 90.0,
+) -> str:
+    """Run a persistent Foundry agent against a fresh thread and return its text.
+
+    Steps:
+      1. Create a thread.
+      2. Post the user prompt as a `user` message.
+      3. Start a run with `assistant_id` set to the agent name.
+      4. Poll the run until it reaches a terminal state.
+      5. Read the most recent assistant message and return its text content.
+
+    The same agent (name + version) backs both this endpoint and any package
+    delivered to Microsoft Teams / M365 Copilot, so the conversational result
+    is consistent across surfaces. If the run fails, raise ``RuntimeError``;
+    the chat endpoint may then fall back to a plain chat completion.
+    """
+    base = _normalize_project_endpoint(project_endpoint)
+    api_version = "v1"
+
+    normalized_auth_mode = (auth_mode or "").strip().lower().replace("_", "-")
+    use_managed_identity = normalized_auth_mode == "managed-identity"
+    api_key_value = ""
+    if not use_managed_identity:
+        api_key_value = str(os.getenv("AZURE_FOUNDRY_API_KEY", "")).strip()
+        if not api_key_value:
+            raise RuntimeError(
+                "AZURE_FOUNDRY_API_KEY is required when authMode is not managed-identity"
+            )
+
+    audiences = (
+        _audiences_for_base(base) if use_managed_identity else ["api-key"]
+    )
+    token_cache: dict[str, str] = {}
+
+    def _headers_for(audience: str) -> dict[str, str]:
+        if not use_managed_identity:
+            return {"Content-Type": "application/json", "api-key": api_key_value}
+        token = token_cache.get(audience)
+        if not token:
+            token = _fetch_managed_identity_token(resource=audience)
+            token_cache[audience] = token
+        return {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
+
+    def _call(method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        url = f"{base}{path}"
+        payload_bytes = json.dumps(body or {}).encode("utf-8") if body is not None else None
+        last_err: Exception | None = None
+        last_detail: str = ""
+        for audience in audiences:
+            try:
+                headers = _headers_for(audience)
+            except Exception as exc:  # noqa: BLE001
+                last_err = exc
+                last_detail = f"token acquisition failed for {audience}: {exc}"
+                continue
+            req = Request(url, data=payload_bytes, headers=headers, method=method)
+            try:
+                with urlopen(req, timeout=30) as response:
+                    raw = response.read().decode("utf-8")
+                    return json.loads(raw) if raw else {}
+            except HTTPError as exc:
+                body_text = _read_http_error_body(exc)
+                last_err = exc
+                last_detail = (
+                    f"HTTP {exc.code} {exc.reason} at {method} {url} "
+                    f"(audience={audience}): {body_text}"
+                )
+                # Only retry the next audience on auth-shaped failures.
+                if exc.code not in (401, 403):
+                    break
+            except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+                last_err = exc
+                last_detail = f"{type(exc).__name__} at {method} {url}: {exc}"
+                break
+        raise RuntimeError(f"Foundry agent call failed: {last_detail or last_err}")
+
+    # 1. Create thread.
+    thread = _call("POST", f"/threads?api-version={api_version}", body={})
+    thread_id = str(thread.get("id") or "").strip()
+    if not thread_id:
+        raise RuntimeError("Foundry agent call failed: thread response missing id")
+
+    # 2. Post the user message.
+    _call(
+        "POST",
+        f"/threads/{thread_id}/messages?api-version={api_version}",
+        body={"role": "user", "content": prompt},
+    )
+
+    # 3. Start a run with the persistent agent name as assistant_id.
+    run = _call(
+        "POST",
+        f"/threads/{thread_id}/runs?api-version={api_version}",
+        body={"assistant_id": agent_name},
+    )
+    run_id = str(run.get("id") or "").strip()
+    if not run_id:
+        raise RuntimeError("Foundry agent call failed: run response missing id")
+
+    # 4. Poll until the run reaches a terminal state.
+    terminal = {"completed", "failed", "cancelled", "expired"}
+    status = str(run.get("status") or "").strip().lower()
+    deadline = time.monotonic() + max(10.0, float(timeout_seconds))
+    poll_interval = 1.0
+    while status not in terminal and time.monotonic() < deadline:
+        time.sleep(poll_interval)
+        # Mild backoff so we don't spam the runs endpoint while tools execute.
+        poll_interval = min(poll_interval + 0.25, 3.0)
+        run = _call(
+            "GET",
+            f"/threads/{thread_id}/runs/{run_id}?api-version={api_version}",
+        )
+        status = str(run.get("status") or "").strip().lower()
+
+    if status != "completed":
+        last_error = run.get("last_error") or run.get("lastError") or {}
+        if isinstance(last_error, dict):
+            err_code = str(last_error.get("code") or "").strip()
+            err_msg = str(last_error.get("message") or "").strip()
+            detail = f"{err_code}: {err_msg}".strip(": ").strip()
+        else:
+            detail = str(last_error)
+        raise RuntimeError(
+            f"Foundry agent run for '{agent_name}' did not complete: status={status}"
+            + (f" :: {detail}" if detail else "")
+        )
+
+    # 5. Read messages, return the most recent assistant text chunk.
+    msgs = _call(
+        "GET",
+        f"/threads/{thread_id}/messages?api-version={api_version}&order=desc&limit=10",
+    )
+    for m in msgs.get("data", []) or []:
+        if str(m.get("role") or "").lower() != "assistant":
+            continue
+        for chunk in m.get("content", []) or []:
+            chunk_type = str(chunk.get("type") or "").lower()
+            if chunk_type == "text":
+                text_obj = chunk.get("text")
+                if isinstance(text_obj, dict):
+                    value = str(text_obj.get("value") or "").strip()
+                    if value:
+                        return value
+                elif isinstance(text_obj, str) and text_obj.strip():
+                    return text_obj.strip()
+            elif chunk_type == "output_text":
+                value = str(chunk.get("text") or "").strip()
+                if value:
+                    return value
+    return (
+        f"Foundry agent '{agent_name}' completed but returned no text. "
+        "Check the Foundry trace for tool errors."
+    )
 
 
 def _probe_foundry_endpoint(endpoint: str) -> tuple[bool, int | None, str | None]:
@@ -1869,24 +2073,52 @@ def execute_prompt(
         )
         response_source = "fallback"
     else:
-        try:
-            runtime_payload = _invoke_foundry_chat(
-                project_endpoint=project_endpoint,
-                model_deployment=model_deployment,
-                prompt=payload.prompt,
-                auth_mode=auth_mode,
-                inference_endpoint=inference_endpoint,
-                system_prompt=system_prompt,
-            )
-            response_text = _extract_chat_response(runtime_payload)
-        except Exception as exc:
-            response_text = (
-                "Foundry runtime invocation failed. Verify private endpoint reachability, managed identity role assignment, "
-                "and deployment/model configuration. If private endpoint routing is not available from the API host, "
-                "configure FOUNDRY_INFERENCE_ENDPOINT to a reachable inference base URL. "
-                f"Details: {exc}"
-            )
-            response_source = "error"
+        response_text = ""
+        agent_name = _resolve_agent_name(tool) if _is_agent_run_enabled() else None
+        agent_error: Exception | None = None
+        if agent_name:
+            try:
+                # Route the chat through the persistent Foundry agent so its
+                # attached Fabric data agent tool grounds the answer in live
+                # warehouse data. Same agent definition serves the UI here and
+                # any Teams / M365 Copilot package built from packaging.page.
+                response_text = _invoke_foundry_agent_run(
+                    agent_name=agent_name,
+                    project_endpoint=project_endpoint,
+                    prompt=payload.prompt,
+                    auth_mode=auth_mode,
+                )
+                response_source = "agent"
+            except Exception as exc:  # noqa: BLE001 -- fall back below
+                agent_error = exc
+                response_text = ""
+
+        if not response_text:
+            try:
+                runtime_payload = _invoke_foundry_chat(
+                    project_endpoint=project_endpoint,
+                    model_deployment=model_deployment,
+                    prompt=payload.prompt,
+                    auth_mode=auth_mode,
+                    inference_endpoint=inference_endpoint,
+                    system_prompt=system_prompt,
+                )
+                response_text = _extract_chat_response(runtime_payload)
+                # If the agent path failed but chat-completion succeeded, mark
+                # the response as a fallback so operators can see degraded mode
+                # in the agent_chat_log without losing the answer.
+                response_source = "fallback" if agent_error else "api"
+            except Exception as exc:
+                error_chain = f"{exc}"
+                if agent_error:
+                    error_chain = f"agent: {agent_error} | chat: {exc}"
+                response_text = (
+                    "Foundry runtime invocation failed. Verify private endpoint reachability, managed identity role assignment, "
+                    "and deployment/model configuration. If private endpoint routing is not available from the API host, "
+                    "configure FOUNDRY_INFERENCE_ENDPOINT to a reachable inference base URL. "
+                    f"Details: {error_chain}"
+                )
+                response_source = "error"
 
     accuracy = agent_chat_store.score_response(
         tool=tool,
