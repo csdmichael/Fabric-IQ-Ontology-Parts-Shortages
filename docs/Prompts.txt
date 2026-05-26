@@ -1028,3 +1028,75 @@ API changes (api/onelake_queries.py):
   a single bad table 500 the entire endpoint. Same defensive try/except
   on the per-table COUNT_BIG fallback inside `list_known_tables()`.
 
+
+
+================================================================================
+PROMPT NET2 - REUSE EXISTING PRIVATE-ENDPOINT INFRA FOR DEMO COSMOS ACCOUNT
+================================================================================
+
+When a customer onboards onto an existing demo Cosmos DB account (e.g.
+cosmos-fabriciq-demo-01 in westus, separate RG/region from the App
+Service), do NOT provision a brand-new VNet or private DNS zone. Reuse
+the App Service-side networking stack:
+
+- Existing snet-private-endpoints subnet (privateEndpointNetworkPolicies
+  Disabled) on vnet-salespoc-westus2.
+- Existing privatelink.documents.azure.com private DNS zone that is
+  already VNet-linked to vnet-salespoc-westus2.
+- Existing snet-appservice subnet (delegated Microsoft.Web/serverFarms)
+  already integrated with the API web app.
+
+Action list (idempotent, runnable from desktop with az CLI):
+1. az network private-endpoint create --name pe-cosmos-fabriciq
+   --vnet-name vnet-salespoc-westus2 --subnet snet-private-endpoints
+   --private-connection-resource-id <cosmos accountId> --group-id Sql
+   --connection-name conn-cosmos-fabriciq -g ai-myaacoub
+2. az network private-endpoint dns-zone-group create -g ai-myaacoub
+   --endpoint-name pe-cosmos-fabriciq --name default
+   --private-dns-zone privatelink.documents.azure.com
+   --zone-name privatelink.documents.azure.com
+   (this auto-populates A records for both <account> and
+   <account>-<region>)
+3. az role assignment create for the API web app's managed identity
+   on the Cosmos account scope: built-in role
+   00000000-0000-0000-0000-000000000002
+   (Cosmos DB Built-in Data Contributor).
+4. Restart the API; from Kudu SSH: getent hosts
+   <account>.documents.azure.com must return a 10.x private IP, and
+   curl -sS -o /dev/null -w "%{http_code}" https://<account>.documents.azure.com:443/
+   must return 401 (TLS through PE OK, auth header expected).
+5. Once verified, lock down: az cosmosdb update --name <account>
+   --public-network-access DISABLED.
+
+Document this lockdown in DEPLOYMENT_GUIDE.md Appendix C (UI Admin ->
+Cosmos DB Tables showing 0 rows symptom: re-run lockdown PASS 1; verify
+DNS resolves to a 10.x private IP).
+
+
+================================================================================
+PROMPT LOGIN1 - REQUEST ACCESS BUTTON ON LOGIN SCREEN
+================================================================================
+
+Add a 'Request access' action to the login screen that opens the user's
+mail client pre-filled with a request to the configured technical owner.
+The email address must NOT be hardcoded in components -- read it from
+src/config/app-config.json at branding.technicalOwner.supportEmail.
+
+- src/config/app-config.json: set branding.technicalOwner.supportEmail
+  to the customer technical owner mailbox.
+- src/app/pages/login/login.page.ts: add a computed signal
+  supportEmail() that returns
+  safeBranding()?.technicalOwner?.supportEmail?.trim() || ''. Add a
+  requestAccessMailto() computed that returns mailto:<supportEmail>?
+  subject=Access request: <systemName>&body=... with the entered email
+  account value pre-populated, or '' when no support email is
+  configured. Register the paperPlaneOutline icon via addIcons.
+- src/app/pages/login/login.page.html: after the email-step Continue
+  button, render @if (supportEmail()) { ion-button [href]=
+  "requestAccessMailto()" target="_blank" rel="noopener" with a
+  paper-plane-outline slot=start icon and the label 'Request access',
+  followed by an ion-note hint reading "Don't have an account? Send an
+  access request to <strong>{{ supportEmail() }}</strong>."
+
+The mailto pattern requires zero backend, zero new infra, and the
+button silently hides if no supportEmail is configured.

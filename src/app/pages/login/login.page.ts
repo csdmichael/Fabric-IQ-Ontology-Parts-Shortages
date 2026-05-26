@@ -17,7 +17,7 @@ import {
   IonIcon
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { mailOutline, keyOutline, refreshOutline } from 'ionicons/icons';
+import { mailOutline, keyOutline, refreshOutline, paperPlaneOutline } from 'ionicons/icons';
 
 import { AuthService } from '../../services/auth.service';
 import { AuthApiError } from '../../services/auth.service';
@@ -84,8 +84,28 @@ export class LoginPageComponent {
     return first ? `@${first}` : '';
   });
 
+  /** Support contact email from branding config; used for the "Request access" mailto link. */
+  readonly supportEmail = computed<string>(
+    () => this.safeBranding()?.technicalOwner?.supportEmail?.trim() || ''
+  );
+
+  /** mailto: link prefilled with a request-access message. */
+  readonly requestAccessMailto = computed<string>(() => {
+    const to = this.supportEmail();
+    if (!to) {
+      return '';
+    }
+    const system = this.systemName();
+    const subject = encodeURIComponent(`Access request: ${system}`);
+    const account = this.email().trim() || '<your work email>';
+    const body = encodeURIComponent(
+      `Hello,\n\nPlease grant me access to ${system}.\n\nWork email: ${account}\n\nThank you.`
+    );
+    return `mailto:${to}?subject=${subject}&body=${body}`;
+  });
+
   constructor() {
-    addIcons({ mailOutline, keyOutline, refreshOutline });
+    addIcons({ mailOutline, keyOutline, refreshOutline, paperPlaneOutline });
   }
 
   private safeBranding(): BrandingConfig | null {

@@ -58,6 +58,25 @@
           }
           Continue
         </ion-button>
+
+        @if (supportEmail()) {
+          <ion-button
+            type="button"
+            expand="block"
+            fill="outline"
+            class="login-card__request-access"
+            [href]="requestAccessMailto()"
+            target="_blank"
+            rel="noopener"
+          >
+            <ion-icon slot="start" name="paper-plane-outline" aria-hidden="true"></ion-icon>
+            Request access
+          </ion-button>
+          <ion-note class="login-card__hint">
+            Don't have an account? Send an access request to
+            <strong>{{ supportEmail() }}</strong>.
+          </ion-note>
+        }
       </form>
     } @else {
       <form (ngSubmit)="onSubmitOtp()" #otpForm="ngForm">

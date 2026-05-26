@@ -293,13 +293,15 @@ Copy-Item server.js $STAGE\
 '@ | Set-Content $STAGE\package.json
 Push-Location $STAGE; npm install --omit=dev --no-audit --no-fund --silent; Pop-Location
 
-# 3. POSIX-path zip
-pwsh -File scripts\_pack_ui_zip.ps1   # outputs ui-dist\ui-package.zip
+# 3. POSIX-path zip (Python zipfile — handles the full node_modules tree reliably;
+#    the previous PowerShell System.IO.Compression loop silently truncated at ~18K
+#    entries and produced 0-byte / unreadable zips on the ~24K-file UI stage)
+python scripts\_zip_ui_posix.py   # outputs ui-dist\fabriciq-ui.zip
 
 # 4. Deploy
 $TOKEN = az account get-access-token --resource https://management.azure.com --query accessToken -o tsv
 curl.exe -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/zip" `
-  --data-binary "@ui-dist\ui-package.zip" --max-time 300 `
+  --data-binary "@ui-dist\fabriciq-ui.zip" --max-time 300 `
   "https://$UIAPP.scm.azurewebsites.net/api/zipdeploy?isAsync=true&clean=true"
 ```
 
@@ -333,7 +335,8 @@ az webapp restart -g (Get-Content deployments\config\azure.config.json | Convert
 | `az login` returns `AADSTS50020` | Account is not a member of the customer tenant | Use `--use-device-code` and an external user; or guest the deploy account with the right roles |
 | `gh secret set` returns 403 | `gh` token missing `admin:repo_hook` scope | `gh auth refresh -s admin:repo_hook,repo,workflow` |
 | Workflow 04 fails with `GLIBC_2.33 not found` | CI runner pulled `manylinux_2_34` wheels (Ubuntu 24.04 default) | Confirm workflow YAML still pins `--platform manylinux_2_28_x86_64` — do not edit |
-| Workflow 05 deploys but UI 404s on every route | `index.html` placed flat at wwwroot root (Windows zip bug) | Confirm `scripts\_pack_ui_zip.ps1` (POSIX paths) was used, not `Compress-Archive` |
+| Workflow 05 deploys but UI 404s on every route | `index.html` placed flat at wwwroot root (Windows zip bug) | Confirm `scripts\_zip_ui_posix.py` (POSIX paths via Python `zipfile`) was used, not `Compress-Archive` or PowerShell `System.IO.Compression` |
+| UI Admin → Cosmos DB Tables shows 0 rows for every container | API web app cannot reach Cosmos: either VNet integration / DNS missing, or Cosmos account has `publicNetworkAccess=Disabled` with no private endpoint resolving to the integration VNet | Re-run `scripts/deploy/04_lockdown_network.ps1` PASS 1 (idempotent). Verify from Kudu SSH: `getent hosts <cosmos-account>.documents.azure.com` must return a `10.x` private IP; `curl -sS -o /dev/null -w "%{http_code}\n" https://<cosmos-account>.documents.azure.com:443/` must return `401` (TLS through PE OK, auth header expected). If DNS still returns a public IP, confirm the `privatelink.documents.azure.com` zone is VNet-linked and has A records for both `<account>` and `<account>-<region>`. |
 | API responds 200 on `/health` but 500 on protected routes after lockdown | API web app MI never got Cosmos role | Re-run `scripts/deploy/04_lockdown_network.ps1` (PASS 1 step 5 is idempotent) |
 | Foundry agent calls return `403 InvalidApiKey` | Runtime MI missing `Cognitive Services OpenAI User` on project scope | Re-run `scripts/deploy/02_bootstrap_identity.ps1` |
 | `az webapp deploy --async true` hangs ~11 min then false-fails | Az CLI does a sync warmup probe even in async mode | Use the raw Kudu `curl` recipe in Appendix A.1 (returns 202 in <60s) |
