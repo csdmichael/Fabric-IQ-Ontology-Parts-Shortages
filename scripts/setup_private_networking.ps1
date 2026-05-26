@@ -165,14 +165,17 @@ $skuTier = $planSku.sku.tier
 $skuName = $planSku.sku.name
 Write-Host ("Current SKU: {0} ({1})" -f $skuTier, $skuName)
 
-$basicTiers = @('Free','Shared','Basic')
-if ($basicTiers -contains $skuTier) {
+# Tiers that do NOT support Regional VNet Integration. Basic tier (B1/B2/B3)
+# supports VNet integration since 2023, so it is intentionally NOT included.
+$unsupportedTiers = @('Free','Shared')
+$basicSmallSkus   = @('B1','B2')
+if ($unsupportedTiers -contains $skuTier -or $basicSmallSkus -contains $skuName) {
     if ($UpgradePlan) {
-        Write-Host 'Upgrading plan to Standard S1 (required for VNet integration)...'
-        Invoke-Az appservice plan update --name $planName --resource-group $ResourceGroup --sku S1
+        Write-Host 'Upgrading plan to Basic B3 (required for adequate VNet integration capacity)...'
+        Invoke-Az appservice plan update --name $planName --resource-group $ResourceGroup --sku B3
     } else {
-        Write-Warning "Plan SKU $skuTier does NOT support Regional VNet Integration."
-        Write-Warning "Re-run with -UpgradePlan to upgrade to Standard S1, or upgrade manually."
+        Write-Warning "Plan SKU $skuTier/$skuName is too small for this workload."
+        Write-Warning "Re-run with -UpgradePlan to upgrade to Basic B3, or upgrade manually."
         Write-Warning "Skipping VNet integration steps."
         return
     }

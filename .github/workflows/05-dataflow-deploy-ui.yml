@@ -103,6 +103,36 @@ jobs:
           host_pkg_count="$(find ui-dist/staging/node_modules -mindepth 1 -maxdepth 1 -type d | wc -l)"
           echo "Vendored ${host_pkg_count} npm packages into staging/node_modules."
 
+          # Sanity check: assert critical express transitive deps are present.
+          # If npm dropped any (rare but seen on dirty caches) we want to fail
+          # here in CI rather than after deploy when the container exits 1.
+          missing=()
+          for dep in merge-descriptors methods on-finished parseurl path-to-regexp \
+                     proxy-addr qs range-parser safe-buffer send serve-static \
+                     setprototypeof statuses type-is utils-merge vary \
+                     mime-types accepts body-parser cookie debug requires-port \
+                     micromatch; do
+            test -d "ui-dist/staging/node_modules/${dep}" || missing+=("${dep}")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Vendored node_modules is missing critical transitive deps: ${missing[*]}"
+            exit 1
+          fi
+
+          # Pre-pack node_modules.tar.gz HERE instead of letting Kudu's
+          # auto-tar do it on deploy. Kudu's auto-tar packs only the
+          # top-level dependencies declared in package.json and silently
+          # drops ~149 transitive deps that npm normally hoists (including
+          # merge-descriptors and requires-port). The container then exits
+          # code 1 ~60ms into bootstrap with "Cannot find module
+          # 'merge-descriptors'". Packing the tarball ourselves preserves
+          # the full hoisted layout.
+          echo "Packing node_modules.tar.gz from staging..."
+          (cd ui-dist/staging && tar -czf node_modules.tar.gz node_modules && rm -rf node_modules)
+          tar_size="$(du -h ui-dist/staging/node_modules.tar.gz | cut -f1)"
+          tar_count="$(tar -tzf ui-dist/staging/node_modules.tar.gz | grep -c '^node_modules/[^/]*/package.json$' || true)"
+          echo "Packed node_modules.tar.gz size=${tar_size} top_level_packages=${tar_count}"
+
           python - << 'PY'
           from pathlib import Path
           import zipfile

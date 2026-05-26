@@ -8,7 +8,7 @@
   "namePrefix": "fabriciq-shortages",
   "plan": {
     "name": "asp-fabriciq-shortages",
-    "sku": "S1",
+    "sku": "B3",
     "linux": true
   },
   "apps": {

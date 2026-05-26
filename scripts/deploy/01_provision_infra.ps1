@@ -8,7 +8,7 @@
 
       1. Virtual Network + 2 subnets (App Service integration, private endpoints)
       2. 4 private DNS zones (azurewebsites, documents, services.ai, cognitiveservices) + VNet links
-      3. App Service plan (Linux S1)
+      3. App Service plan (Linux B3)
       4. 2 Web Apps (API Python 3.12, UI Node 20 LTS) with system-assigned managed identities
       5. Cosmos DB account (Standard, single region, public for now) + database + 5 containers
              (users, audit, agentchat, mlconfig, mloutput — see deployments/config/azure.config.json)
@@ -183,7 +183,7 @@ foreach ($zone in $cfg.networking.privateDnsZones) {
 }
 
 # ----------------------------------------------------------------------------
-# 3. App Service plan (Linux S1)
+# 3. App Service plan (Linux B3)
 # ----------------------------------------------------------------------------
 Write-Section '3. App Service plan'
 
