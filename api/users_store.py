@@ -72,7 +72,7 @@ SEED_USERS: tuple[dict[str, str], ...] = (
     {
         "name": "Michael Yaacoub",
         "email": "myaacoub@MngEnvMCAP829495.onmicrosoft.com",
-        "role": "admin",
+        "role": "app_owner",
         "provider": "entra-id",
     },
     {
