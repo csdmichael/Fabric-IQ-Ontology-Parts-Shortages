@@ -528,22 +528,27 @@ def _invoke_foundry_agent_run(
     auth_mode: str,
     timeout_seconds: float = 90.0,
 ) -> str:
-    """Run a persistent Foundry agent against a fresh thread and return its text.
+    """Run a persistent Foundry PromptAgent via the OpenAI-compat Responses API.
 
-    Steps:
-      1. Create a thread.
-      2. Post the user prompt as a `user` message.
-      3. Start a run with `assistant_id` set to the agent name.
-      4. Poll the run until it reaches a terminal state.
-      5. Read the most recent assistant message and return its text content.
+    Persistent Foundry agents created with ``agent_endpoint.protocols=["responses"]``
+    (the default for PromptAgent) cannot be driven by the Assistants ``/threads``
+    + ``/runs`` flow — that route requires an assistant id beginning with
+    ``asst_``. They are invoked instead via a single round-trip:
 
-    The same agent (name + version) backs both this endpoint and any package
-    delivered to Microsoft Teams / M365 Copilot, so the conversational result
-    is consistent across surfaces. If the run fails, raise ``RuntimeError``;
-    the chat endpoint may then fall back to a plain chat completion.
+        POST {project_endpoint}/openai/v1/responses
+        body: {"input": <prompt>, "store": false,
+               "agent_reference": {"name": <agent>, "type": "agent_reference"}}
+
+    The response carries an ``output[]`` list whose items include the tool
+    calls executed by the agent (e.g. ``fabric_dataagent_preview_call``) and
+    one ``message`` item with the final natural-language text. The same agent
+    (name + version) backs the Microsoft Teams / M365 Copilot package, so the
+    conversational result is consistent across surfaces.
+
+    If the call fails or returns no text, raise ``RuntimeError`` so the chat
+    endpoint can fall back to a plain chat completion.
     """
     base = _normalize_project_endpoint(project_endpoint)
-    api_version = "v1"
 
     normalized_auth_mode = (auth_mode or "").strip().lower().replace("_", "-")
     use_managed_identity = normalized_auth_mode == "managed-identity"
@@ -555,6 +560,8 @@ def _invoke_foundry_agent_run(
                 "AZURE_FOUNDRY_API_KEY is required when authMode is not managed-identity"
             )
 
+    # PromptAgents accept tokens issued for ai.azure.com; fall back to
+    # cognitiveservices.azure.com for older project shapes.
     audiences = (
         _audiences_for_base(base) if use_managed_identity else ["api-key"]
     )
@@ -569,115 +576,107 @@ def _invoke_foundry_agent_run(
             token_cache[audience] = token
         return {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
 
-    def _call(method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-        url = f"{base}{path}"
-        payload_bytes = json.dumps(body or {}).encode("utf-8") if body is not None else None
-        last_err: Exception | None = None
-        last_detail: str = ""
-        for audience in audiences:
-            try:
-                headers = _headers_for(audience)
-            except Exception as exc:  # noqa: BLE001
-                last_err = exc
-                last_detail = f"token acquisition failed for {audience}: {exc}"
-                continue
-            req = Request(url, data=payload_bytes, headers=headers, method=method)
-            try:
-                with urlopen(req, timeout=30) as response:
-                    raw = response.read().decode("utf-8")
-                    return json.loads(raw) if raw else {}
-            except HTTPError as exc:
-                body_text = _read_http_error_body(exc)
-                last_err = exc
-                last_detail = (
-                    f"HTTP {exc.code} {exc.reason} at {method} {url} "
-                    f"(audience={audience}): {body_text}"
-                )
-                # Only retry the next audience on auth-shaped failures.
-                if exc.code not in (401, 403):
-                    break
-            except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-                last_err = exc
-                last_detail = f"{type(exc).__name__} at {method} {url}: {exc}"
+    url = f"{base}/openai/v1/responses"
+    body = {
+        "input": prompt,
+        "store": False,
+        "agent_reference": {"name": agent_name, "type": "agent_reference"},
+    }
+    payload_bytes = json.dumps(body).encode("utf-8")
+
+    last_err: Exception | None = None
+    last_detail: str = ""
+    response_obj: dict[str, Any] | None = None
+    for audience in audiences:
+        try:
+            headers = _headers_for(audience)
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            last_detail = f"token acquisition failed for {audience}: {exc}"
+            continue
+        req = Request(url, data=payload_bytes, headers=headers, method="POST")
+        try:
+            with urlopen(req, timeout=max(15.0, float(timeout_seconds))) as response:
+                raw = response.read().decode("utf-8")
+                response_obj = json.loads(raw) if raw else {}
                 break
+        except HTTPError as exc:
+            body_text = _read_http_error_body(exc)
+            last_err = exc
+            last_detail = (
+                f"HTTP {exc.code} {exc.reason} at POST {url} "
+                f"(audience={audience}): {body_text}"
+            )
+            # Only retry the next audience on auth-shaped failures.
+            if exc.code not in (401, 403):
+                break
+        except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+            last_err = exc
+            last_detail = f"{type(exc).__name__} at POST {url}: {exc}"
+            break
+
+    if response_obj is None:
         raise RuntimeError(f"Foundry agent call failed: {last_detail or last_err}")
 
-    # 1. Create thread.
-    thread = _call("POST", f"/threads?api-version={api_version}", body={})
-    thread_id = str(thread.get("id") or "").strip()
-    if not thread_id:
-        raise RuntimeError("Foundry agent call failed: thread response missing id")
+    # Parse Responses-API shape. Successful runs carry:
+    #   {"output": [
+    #       {"type": "fabric_dataagent_preview_call", ...},
+    #       {"type": "fabric_dataagent_preview_call_output", "output": "..."},
+    #       {"type": "message", "content": [{"type":"output_text","text":"..."}]}
+    #   ], ...}
+    output_items = response_obj.get("output") or []
+    if not isinstance(output_items, list):
+        output_items = []
 
-    # 2. Post the user message.
-    _call(
-        "POST",
-        f"/threads/{thread_id}/messages?api-version={api_version}",
-        body={"role": "user", "content": prompt},
-    )
-
-    # 3. Start a run with the persistent agent name as assistant_id.
-    run = _call(
-        "POST",
-        f"/threads/{thread_id}/runs?api-version={api_version}",
-        body={"assistant_id": agent_name},
-    )
-    run_id = str(run.get("id") or "").strip()
-    if not run_id:
-        raise RuntimeError("Foundry agent call failed: run response missing id")
-
-    # 4. Poll until the run reaches a terminal state.
-    terminal = {"completed", "failed", "cancelled", "expired"}
-    status = str(run.get("status") or "").strip().lower()
-    deadline = time.monotonic() + max(10.0, float(timeout_seconds))
-    poll_interval = 1.0
-    while status not in terminal and time.monotonic() < deadline:
-        time.sleep(poll_interval)
-        # Mild backoff so we don't spam the runs endpoint while tools execute.
-        poll_interval = min(poll_interval + 0.25, 3.0)
-        run = _call(
-            "GET",
-            f"/threads/{thread_id}/runs/{run_id}?api-version={api_version}",
-        )
-        status = str(run.get("status") or "").strip().lower()
-
-    if status != "completed":
-        last_error = run.get("last_error") or run.get("lastError") or {}
-        if isinstance(last_error, dict):
-            err_code = str(last_error.get("code") or "").strip()
-            err_msg = str(last_error.get("message") or "").strip()
-            detail = f"{err_code}: {err_msg}".strip(": ").strip()
-        else:
-            detail = str(last_error)
-        raise RuntimeError(
-            f"Foundry agent run for '{agent_name}' did not complete: status={status}"
-            + (f" :: {detail}" if detail else "")
-        )
-
-    # 5. Read messages, return the most recent assistant text chunk.
-    msgs = _call(
-        "GET",
-        f"/threads/{thread_id}/messages?api-version={api_version}&order=desc&limit=10",
-    )
-    for m in msgs.get("data", []) or []:
-        if str(m.get("role") or "").lower() != "assistant":
+    message_text: str = ""
+    tool_error_text: str = ""
+    for item in output_items:
+        if not isinstance(item, dict):
             continue
-        for chunk in m.get("content", []) or []:
-            chunk_type = str(chunk.get("type") or "").lower()
-            if chunk_type == "text":
-                text_obj = chunk.get("text")
-                if isinstance(text_obj, dict):
-                    value = str(text_obj.get("value") or "").strip()
-                    if value:
-                        return value
-                elif isinstance(text_obj, str) and text_obj.strip():
-                    return text_obj.strip()
-            elif chunk_type == "output_text":
-                value = str(chunk.get("text") or "").strip()
-                if value:
-                    return value
-    return (
-        f"Foundry agent '{agent_name}' completed but returned no text. "
-        "Check the Foundry trace for tool errors."
+        item_type = str(item.get("type") or "").lower()
+        if item_type == "message":
+            for chunk in item.get("content") or []:
+                if not isinstance(chunk, dict):
+                    continue
+                chunk_type = str(chunk.get("type") or "").lower()
+                if chunk_type in ("output_text", "text"):
+                    text_val = chunk.get("text")
+                    if isinstance(text_val, dict):
+                        text_val = text_val.get("value")
+                    if isinstance(text_val, str) and text_val.strip():
+                        message_text = text_val.strip()
+                        break
+            if message_text:
+                # Keep walking in case a later message item overrides, but
+                # the Foundry agent typically produces a single final message.
+                pass
+        elif item_type.endswith("_call_output"):
+            # Capture the raw tool output so we can surface a meaningful
+            # diagnostic if the final message is empty or a refusal.
+            raw_out = item.get("output")
+            if isinstance(raw_out, str) and raw_out.strip():
+                tool_error_text = raw_out.strip()
+            elif isinstance(raw_out, dict):
+                tool_error_text = json.dumps(raw_out)[:500]
+
+    if message_text:
+        return message_text
+
+    # No message text — surface a helpful error so the caller can decide
+    # whether to fall back. Top-level `error` or tool output gives a clue.
+    err_block = response_obj.get("error") if isinstance(response_obj.get("error"), dict) else None
+    if err_block:
+        code = str(err_block.get("code") or "").strip()
+        msg = str(err_block.get("message") or "").strip()
+        raise RuntimeError(
+            f"Foundry agent '{agent_name}' returned error: {code}: {msg}".strip(": ").strip()
+        )
+    if tool_error_text:
+        raise RuntimeError(
+            f"Foundry agent '{agent_name}' tool reported: {tool_error_text[:400]}"
+        )
+    raise RuntimeError(
+        f"Foundry agent '{agent_name}' returned no text. status={response_obj.get('status')}"
     )
 
 
