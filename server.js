@@ -309,8 +309,12 @@ if (API_TARGET) {
       changeOrigin: true,
       xfwd: true,
       pathRewrite: { '^/api': '' },
-      proxyTimeout: 30000,
-      timeout: 30000,
+      // Foundry agent calls (chat, tool-augmented LLM) can run 30-90s, esp.
+      // on cold start. The default 30s timeout would 502 these and the UI
+      // would fall back to "Foundry agent endpoint is unavailable". Override
+      // via PROXY_TIMEOUT_MS env var if needed.
+      proxyTimeout: Number(process.env.PROXY_TIMEOUT_MS || 180000),
+      timeout: Number(process.env.PROXY_TIMEOUT_MS || 180000),
       onError(err, _req, res) {
         console.error('[fabriciq-ui] proxy error:', err.message);
         if (!res.headersSent) {
