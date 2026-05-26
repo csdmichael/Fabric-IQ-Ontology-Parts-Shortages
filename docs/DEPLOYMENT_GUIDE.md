@@ -13,6 +13,7 @@
    - [1.1 Required Access (Who Does What)](#11-required-access-who-does-what)
    - [1.2 Deployment Workstation (Recommended VM)](#12-deployment-workstation-recommended-vm)
    - [1.3 Required Tools](#13-required-tools)
+   - [1.4 Azure Services Required for the POC](#14-azure-services-required-for-the-poc)
 2. [Manual Steps (One-Time, ~15 min)](#2-manual-steps-one-time-15-min)
 3. [Automated Deployment — 5-Script Pipeline](#3-automated-deployment--5-script-pipeline)
 4. [Appendix A — Manual Kudu Deploy Fallback](#appendix-a--manual-kudu-deploy-fallback)
@@ -119,6 +120,37 @@ Install on the workstation (or VM from §1.2):
 | **PowerShell** | 7+ | All 5 deploy scripts target `pwsh` (not Windows PowerShell 5.1) |
 | **Python** | 3.12 | Only required for the `-Local` deploy path |
 | **Node.js** | 20 LTS | Only required for the `-Local` deploy path |
+
+### 1.4 Azure Services Required for the POC
+
+The full Fabric IQ POC stack is provisioned across the following Azure + Fabric services. Use this table to drive quota requests, cost forecasts, and cross-team approvals **before** running script 1 — once provisioning starts, missing capacity or unapproved services are the most common cause of mid-pipeline failures.
+
+| # | Service | SKU / Tier (POC default) | Region | Purpose | Provisioned by |
+|---|---|---|---|---|---|
+| 1 | **Microsoft Fabric Capacity** | F2 (min) — F4 recommended for parallel notebook runs | Same as resource group | Hosts the workspace, lakehouse (`lh_part_shortages`), warehouse, semantic model, Direct Lake Power BI report, and the Fabric data agent | Manual (§2 item 2) |
+| 2 | **Azure AI Foundry account + project** | Standard | East US 2 / West US 2 (model availability) | Hosts the 3 persistent agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) and the `gpt-4.1` model deployment that backs them | Manual (§2 item 3) |
+| 3 | **Azure OpenAI model deployment** (`gpt-4.1`) | Standard, 50K TPM (min) | Same as Foundry | Conversational + reasoning model behind every agent surface (UI chat, Teams, M365 Copilot) | Manual (§2 item 3) |
+| 4 | **Fabric Data Agent connection** (inside Foundry project) | n/a | Same as Foundry project | Grounds every agent answer in the live parts-shortages warehouse via the `fabric_dataagent_preview` tool | Manual (§2 item 3) |
+| 5 | **App Service Plan (Linux)** | B3 (POC) — P1v3 (prod) | Same as RG | Hosts the API + UI App Services | Script 1 |
+| 6 | **App Service — API** (FastAPI / Python 3.12) | Runs on plan above | Same as RG | `/agents/chat`, `/lakehouse/query`, `/auth/*`, `/audit/*` endpoints | Script 1 |
+| 7 | **App Service — UI** (Angular + Ionic, Node 20) | Runs on plan above | Same as RG | Static SPA hosting + Express front-controller (`server.js`) | Script 1 |
+| 8 | **Azure Cosmos DB (NoSQL)** | Serverless | Same as RG | Stores `agent_chat_log`, `agent_feedback`, `audit_log`, `users`, ML config tables. ~1 GB at steady state. | Script 1 |
+| 9 | **Virtual Network + 2 subnets** | `/24` VNet, `/26` App Service subnet, `/27` private endpoint subnet | Same as RG | Foundation for VNet integration, private endpoints, and lockdown PASS 2 | Script 1 |
+| 10 | **Private DNS Zones** | `privatelink.azurewebsites.net`, `privatelink.documents.azure.com`, `privatelink.openai.azure.com`, `privatelink.cognitiveservices.azure.com`, `privatelink.services.ai.azure.com` | Global | Resolves private endpoint FQDNs inside the VNet after lockdown | Script 1 |
+| 11 | **Private Endpoints** | 1 per locked-down resource (API, UI, Cosmos, Foundry account, OpenAI inference) | Same as RG | Replaces public network access in PASS 2 | Script 4 |
+| 12 | **User-Assigned Managed Identity — runtime** | n/a | Same as RG | Attached to both App Services; holds RBAC on Cosmos, Foundry, Fabric workspace, Key Vault | Script 1 |
+| 13 | **User-Assigned Managed Identity — GitHub OIDC** | n/a | Same as RG | Federated credential for GitHub Actions deploys (skip in `-Local` path) | Script 2 |
+| 14 | **Azure Key Vault** | Standard | Same as RG | Stores the `AUTH_JWT_SIGNING_KEY`, optional `AZURE_FOUNDRY_API_KEY`, and customer-specific secrets | Script 1 |
+| 15 | **Microsoft Entra ID — 2 app registrations** | n/a (tenant-level) | Tenant | API app (audience for Bearer tokens) + UI SPA app (interactive sign-in, PKCE) | [bootstrap_entra_auth.ps1](../scripts/bootstrap_entra_auth.ps1) by Entra team (§1.1a) |
+| 16 | **Application Insights + Log Analytics workspace** *(optional, recommended)* | Pay-as-you-go | Same as RG | Captures API request traces, agent latency, and `_invoke_foundry_agent_run` error chain | Script 1 (if `monitoring.enabled=true` in config) |
+
+**Quota items to validate ahead of time** (the three most common blockers):
+
+1. **Fabric capacity SKU** — F2 is sometimes blocked in EA / CSP tenants; request via the [Fabric admin portal](https://app.fabric.microsoft.com/admin-portal/capacities).
+2. **Azure OpenAI `gpt-4.1` TPM** — default tenant quota is 30K; the POC needs ≥50K to avoid throttling under concurrent chat. Raise via the **Quotas** blade in the Foundry portal.
+3. **App Service plan B3** in the chosen region — verify with `az appservice list-locations --sku B3 -o table`.
+
+**Estimated steady-state POC cost** (East US, ~$USD / month, list price): Fabric F2 ≈ $263, App Service B3 (1 plan, 2 apps) ≈ $110, Cosmos serverless ≈ $25, Foundry + `gpt-4.1` (1M tokens/day) ≈ $90, Key Vault + networking ≈ $15. **Total ≈ $500/mo.** Production sizing (F4 + P1v3 + provisioned throughput Cosmos) is ~3× higher.
 
 ---
 
