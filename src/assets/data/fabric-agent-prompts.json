@@ -2,88 +2,88 @@
   {
     "category": "Source Data — Shortage signals",
     "prompts": [
-      "Stellaris: List all open shortages at plant USFR where severity is BRICKRED or BLACK, sorted by need-by date.",
-      "Stellaris: For supplier VOR-100, show every open shortage with plant, material, description, severity, gap quantity, and required date.",
-      "Stellaris: Across plants USFR, USOR, MYJB and DEMU, list materials currently in shortage where on-hand stock is below the combined safety stock and reorder point.",
-      "Stellaris: For the Vacuum Pump commodity, list the 10 parts with the highest cumulative open shortage quantity right now.",
-      "Stellaris: Show every RED and BRICKRED shortage on material CHM-1000 across plants, including planned lead time and supplier.",
-      "Stellaris: Summarize weekly material requirement by plant for materials currently in shortage.",
-      "Stellaris: List shortages flagged as hard (not yet hot-fixed) — these are unmitigated production blockers.",
-      "Stellaris: Rank open shortages where on-hand cover is below 1.0 across plants USFR, USOR, MYJB and DEMU.",
-      "Stellaris: For customer Helix Memory Systems, list every open shortage with plant, supplier, severity, and buy group.",
-      "Stellaris: For customer Cygnus Microsystems, summarize shortage exposure by commodity sub-head and severity bucket.",
-      "Stellaris: For suppliers VOR-100, AXM-450, AMR-090 and ZPH-220, surface the Supplier Business Manager assigned to each open shortage.",
-      "Stellaris: List shortages where the supplier's expected delivery date has slipped past the need-by date — confirmed late-to-need cases."
+      "List all open shortages at plant USFR where severity is BRICKRED or BLACK, sorted by need-by date.",
+      "For supplier VOR-100 (Vortex Components Inc), show every open shortage with plant, material, description, severity, gap quantity and required date.",
+      "For material CHM-1000 (Vacuum Chamber Assembly), show every open shortage across plants USFR, USOR, MYJB and DEMU with supplier code and severity.",
+      "Summarize the current open shortages by severity band (BRICKRED, BLACK, RED, YELLOW, GREEN) and plant.",
+      "List all BRICKRED and BLACK shortages right now with material, plant, supplier code and need-by date.",
+      "For customer Helix Memory Systems, list every open shortage with plant, supplier code, severity and gap quantity.",
+      "For customer Andromeda Logic Corp, summarize open shortage exposure by plant and severity.",
+      "List the top 10 open shortages ranked by gap quantity with material, plant, supplier code and severity.",
+      "For suppliers VOR-100, AXM-450, AMR-090 and ZPH-220, count open shortages and show severity breakdown for each.",
+      "Show every open shortage at plant MYJB with material, supplier code, severity and gap quantity.",
+      "Compare open shortage volume between customers Helix Memory Systems and Cygnus Microsystems by plant.",
+      "List shortages where supply type is TRANSFER (inter-plant) and show source plant, destination plant, material and severity."
     ]
   },
   {
     "category": "Supplier & lead-time intelligence",
     "prompts": [
-      "Stellaris: Rank the 10 suppliers with the most open shortages right now and show each Supplier Business Manager and commodity sub-head.",
-      "Stellaris: For the top shortage-driving suppliers VOR-100, AXM-450, AMR-090, PRX-270 and ZPH-220, trend weekly shortage counts over the available history.",
-      "Stellaris: Identify suppliers whose planned lead time on currently open purchase orders is materially longer than typical for their commodity.",
-      "Stellaris: For the Vacuum Pump commodity, compare delivery performance across suppliers AXM-450, LXR-082 and HRM-103.",
-      "Stellaris: Identify single-source materials — only one approved supplier — that are currently in BRICKRED or BLACK shortage; these are the top sourcing risks.",
-      "Stellaris: For supplier ZPH-220, list every open shortage with confirmed quantity, delivered quantity, the gap, and the linked purchase order number.",
-      "Stellaris: Show shortages where a purchase order already exists but its quantity is less than the shortage quantity — confirmed under-allocated purchase orders.",
-      "Stellaris: For each plant USFR, USOR, MYJB and DEMU, list the top 3 suppliers contributing to the current shortage backlog with shortage count and unit gap."
+      "Rank the top 10 suppliers by open shortage count and show each supplier code, name and severity breakdown.",
+      "Which 5 suppliers have the most BRICKRED or BLACK shortages right now? Rank by supplier short code with count.",
+      "For supplier ZPH-220 (Zephyr Metalworks), list every open shortage with material, plant, severity and gap quantity.",
+      "For supplier AXM-450 (Axiom Materials Ltd), summarize the open shortage portfolio by plant and severity.",
+      "Compare supplier VOR-100 and supplier AXM-450 by total open shortage count and severity mix.",
+      "For each of plants USFR, USOR, MYJB and DEMU, list the top 3 suppliers contributing to current shortages with shortage count and total gap.",
+      "List every supplier whose open shortages include at least one BRICKRED row, with the supplier code and BRICKRED count.",
+      "For supplier AMR-090 (Amaranth Electronics), list shortages by customer with severity and gap quantity."
     ]
   },
   {
     "category": "Reports & dashboards (Power BI / semantic model)",
     "prompts": [
-      "Stellaris: Build a weekly shortage severity dashboard segmented by BRICKRED, BLACK, RED, YELLOW and GREEN for plants USFR, USOR, MYJB and DEMU.",
-      "Stellaris: Create a heatmap of shortage risk by plant and commodity group (Materials, Pump, Chamber, Electronics, Optical).",
-      "Stellaris: Produce a supplier performance scorecard ranked by open shortage count and average lead-time delta.",
-      "Stellaris: Generate a backlog-pressure ranking for the top 25 production-blocker materials currently in shortage.",
-      "Stellaris: Build an exec one-pager — total open shortages, BRICKRED plus BLACK count, top supplier, top plant, and recommended Path A/B/C/D mix.",
-      "Stellaris: Compare forecasted weekly demand against actual shortage rate by material family.",
-      "Stellaris: Surface quality-driven supply risks by linking non-conformance incidents to materials that are currently in shortage."
+      "Build a shortage severity dashboard segmented by BRICKRED, BLACK, RED, YELLOW and GREEN for plants USFR, USOR, MYJB and DEMU.",
+      "Produce a supplier scorecard ranked by open shortage count for the top 10 supplier codes.",
+      "Generate an exec one-pager: total open shortages, BRICKRED+BLACK count, top supplier code, top plant, and Path A/B/C/D recommendation mix.",
+      "Create a per-plant view ranking the top 5 materials by open shortage gap quantity.",
+      "Build a customer exposure ranking by total open shortages for Andromeda Logic Corp, Helix Memory Systems, Orion Foundries and Cygnus Microsystems.",
+      "Surface a 'Critical risk' view: every shortage with risk_band = 'Critical' from pred_shortage_risk, joined to material, plant and supplier code."
     ]
   },
   {
     "category": "Prediction & prescriptive AI",
     "prompts": [
-      "Stellaris: List the 10 materials with the highest predicted shortage risk over the next 14 days, by plant.",
-      "Stellaris: For shortage SHRT-2026-0003 on material CHM-1000 at plant USFR (supplier VOR-100), explain the recommended Path and the main features driving the prediction.",
-      "Stellaris: Summarize the current recommended Path A/B/C/D mix and explain which path dominates for supplier-driven versus plant-driven shortages.",
-      "Stellaris: Identify BRICKRED and BLACK shortages with no recommended action yet and propose the next best Path with expected time-to-impact.",
-      "Stellaris: Compare predicted shortage risk against actual severity for plant DEMU and flag any disagreements.",
-      "Stellaris: For material MTL-1008 at plant DEMU, compare Path A (expedite via supplier ZPH-220) versus Path B (regional buffer pull from USFR) and show expected resolution date and confidence.",
-      "Stellaris: Draft an SPM-ready decision pack for the 3 highest business-impact shortages affecting customer Helix Memory Systems, including the recommended Path and the Supplier Business Manager contact.",
-      "Stellaris: For the Specialty Material commodity, rank the top intervention opportunities this week with expected line-down prevention.",
-      "Stellaris: Show shortages where the recommended action is Path D (Monitor only) but the predicted severity is high — surface these for SPM review.",
-      "Stellaris: List the top 5 shortages where forecasted demand exceeds projected on-hand supply over the next 4 weeks."
+      "List the top 10 shortages ranked by predicted risk score with part number, plant, supplier id, risk band and risk score.",
+      "Show all shortages in the 'Critical' risk band with shortage id, part number, plant, risk score and recommended clearing path.",
+      "For shortage SHRT-2026-0001 on part MTL-1008 at plant DEMU, show the recommended clearing path with expected USD impact and rationale.",
+      "Summarize the recommended clearing-path mix across all 100 shortages — count per 'Path A: Expedite Alternate Source', 'Path B: Materials Pull-in / Buffer Stock', 'Path C: PPO Re-sequence / Production Reschedule', 'Path D: Monitor / Demand Change'.",
+      "List the top 10 shortages where the recommended path starts with 'Path A'. Show shortage id, part, plant and expected USD impact.",
+      "Which 5 shortages have the highest expected USD impact? Show shortage id, part, plant, recommended path and impact.",
+      "For plant DEMU, list every Critical-band shortage with risk score, days until need, and recommended clearing path.",
+      "For supplier VOR-100, list shortages with their recommended path and expected USD impact.",
+      "Rank the top 5 shortages by supplier health risk: surface shortage id, part, plant, supplier_health_score, recommended path.",
+      "For material CHM-1000, list every shortage with risk score, risk band and recommended clearing path.",
+      "Show the 4-week demand forecast for material MTL-1008 at plant DEMU — list forecast week, horizon, forecast qty, forecast low and forecast high.",
+      "List materials with the largest forecasted demand spike in the next 4 weeks across all plants."
     ]
   },
   {
     "category": "Engineering & quality cross-impact",
     "prompts": [
-      "Stellaris: For materials currently in shortage, surface any open engineering problem reports that could amplify the shortage.",
-      "Stellaris: Find recent quality incidents on shortage-critical parts MTL-1008, PMP-1027 and CHM-1000 and link each incident to its supplier.",
-      "Stellaris: Identify supplier-material pairs where quality incidents and shortage events co-occur — highest combined risk for engineering review."
+      "For shortage-critical parts MTL-1008, PMP-1027 and CHM-1000, find recent quality incidents and link each incident to the supplier.",
+      "Identify supplier-material pairs where quality issues and active shortages co-occur — flag highest combined risk for engineering review.",
+      "For materials currently in shortage, surface any open engineering problem reports that could amplify the shortage.",
+      "List the top 5 shortages where quality_risk_score from pred_shortage_insights is above 0.5, with part, plant, supplier code and recommended path."
     ]
   },
   {
     "category": "Feedback loop & continuous learning",
     "prompts": [
-      "Stellaris: For each Supplier Business Manager, summarize the open shortage portfolio they currently own by severity.",
-      "Stellaris: Detect materials that keep recurring in shortage (the same material appearing at least 3 times) and summarize the dominant supplier and plant.",
-      "Stellaris: For the top supplier-driven shortages, surface the recommended Path and the predicted success probability so SBMs can prioritize approvals.",
-      "Stellaris: Produce a decision trace for shortage SHRT-2026-0001 on material MTL-1008 at plant DEMU — severity, recommended Path, predicted risk, and current open status."
+      "Detect materials that recur in shortage (same material appearing 3+ times) and surface the dominant supplier code and plant.",
+      "Produce a decision trace for shortage SHRT-2026-0001 on material MTL-1008 at plant DEMU — severity, recommended path, predicted risk and current open status.",
+      "For the top 10 supplier-driven shortages, surface the recommended path and the expected USD impact so SBMs can prioritize approvals.",
+      "Compare predicted risk_band ('Critical' / 'Watch' / 'Monitor') against severity (BRICKRED / BLACK / RED / YELLOW / GREEN) for plant DEMU and flag disagreements."
     ]
   },
   {
     "category": "Ontology-grounded reasoning",
     "prompts": [
-      "Stellaris: Traverse from shortage event to supplier and list every open shortage grouped by Supplier Business Manager.",
-      "Stellaris: Rank material-and-plant combinations by total open gap quantity right now.",
-      "Stellaris: From supplier to material to shortage, identify suppliers with at least 3 distinct materials in BRICKRED state.",
-      "Stellaris: For one shortage event, summarize for the SPM: supplier, material, plant, severity, and recommended Path.",
-      "Stellaris: For the material-and-plant pair CHM-1000 at plant USFR, list every related open shortage with severity, lead time and supplier.",
-      "Stellaris: Identify suppliers in the master list that have no open shortage right now — these are the currently healthy suppliers.",
-      "Stellaris: Define a 'critical supplier view': suppliers linked to shortage events that are in BRICKRED or BLACK state.",
-      "Stellaris: For the top supplier-driven shortage clusters VOR-100, AXM-450, AMR-090, PRX-270 and ZPH-220, summarize the affected materials and customers."
+      "From supplier to material to shortage: identify suppliers with at least 3 distinct materials in BRICKRED state.",
+      "Rank material-and-plant combinations by total open gap quantity right now.",
+      "For the material-and-plant pair CHM-1000 at plant USFR, list every related open shortage with severity, supplier code and need-by date.",
+      "Identify suppliers from the master list that have no open shortage right now — these are currently healthy suppliers.",
+      "Define a 'critical supplier view': suppliers linked to shortages in BRICKRED or BLACK state with the count of those rows.",
+      "For supplier clusters VOR-100, AXM-450, AMR-090, PRX-270 and ZPH-220, summarize affected materials and customers."
     ]
   }
 ]

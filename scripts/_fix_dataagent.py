@@ -78,10 +78,12 @@ dbo.zspm_shortages -- the live open-shortage queue. One row per shortage.
                  or "for AMR-090" they ALWAYS mean supkz, not lifnr. Filter
                  supkz = 'VOR-100' (uppercase, no spaces).
   - name1      = supplier display name (e.g. "Vortex Components Inc")
-  - ztype      = severity band, one of: BRICKRED, BLACK, RED, AMBER (or YELLOW),
-                 GREEN. "Critical" or "Critical-tier" means ztype IN
-                 ('BRICKRED','BLACK'). "High" usually = RED. Do NOT filter for
-                 the literal string "Critical" -- the column does not contain it.
+  - ztype      = severity band, exactly one of: 'BRICKRED', 'BLACK', 'RED',
+                 'YELLOW', 'GREEN'  (uppercase, no other values exist).
+                 "Critical" / "critical-tier" / "worst" means ztype IN
+                 ('BRICKRED','BLACK'). "High" = 'RED'. "Watch" = 'YELLOW'.
+                 "Healthy" = 'GREEN'. NEVER filter ztype for the literal string
+                 'Critical' or 'AMBER' -- those values do not exist in the column.
   - customer   = end-customer display name (e.g. "Helix Memory Systems",
                  "Cygnus Microsystems", "Andromeda Logic Corp",
                  "Orion Foundries")
@@ -101,12 +103,31 @@ dbo.mbew / dbo.marc  -- material valuation / plant-material master.
 dbo.ekko             -- purchase order headers (open POs).
 dbo.vbap             -- sales order line items (customer demand).
 dbo.zmmforecast      -- weekly demand forecast.
-dbo.pred_shortage_risk        -- ML predicted shortage rows.
-   risk_score (float), risk_band ('Critical' / 'Watch' / 'Monitor'),
-   keyed by shortage_id (joins zspm_shortages.zshortno).
-dbo.pred_action_recommendation -- recommended clearing path A/B/C/D per shortage.
-dbo.pred_demand_forecast       -- forward demand by material+plant+week.
-dbo.pred_shortage_insights     -- narrative driver text per shortage.
+dbo.pred_shortage_risk        -- ML predicted shortage rows. 100 rows total.
+   IMPORTANT: column names differ from the source SAP tables.
+   - part_number   (joins zspm_shortages.matnr)
+   - plant         (joins zspm_shortages.werks)
+   - supplier_id   (joins zspm_shortages.lifnr -- NUMERIC vendor, NOT supkz)
+   - shortage_id   (joins zspm_shortages.zshortno, e.g. 'SHRT-2026-0001')
+   - risk_score    (float 0.0 - 1.0)
+   - risk_band     (string, exactly one of 'Critical' | 'Watch' | 'Monitor')
+   - days_until_need, gap_qty
+dbo.pred_action_recommendation -- recommended clearing path per shortage. 100 rows.
+   - part_number, plant, shortage_id
+   - recommended_path  (FULL string, e.g. 'Path A: Expedite Alternate Source',
+                        'Path B: Materials Pull-in / Buffer Stock',
+                        'Path C: PPO Re-sequence / Production Reschedule',
+                        'Path D: Monitor / Demand Change').
+                        Filter via LIKE 'Path A%' when user asks for "Path A".
+   - expected_impact_usd (float, USD impact estimate)
+   - rationale (free-text explanation)
+dbo.pred_demand_forecast       -- 400 rows. forward demand by part_number+plant+week.
+   - forecast_week_starting (date), forecast_horizon_weeks (1-4),
+     forecast_qty, forecast_low, forecast_high
+dbo.pred_shortage_insights     -- 100 rows. Per-shortage driver scores.
+   - part_number, plant, shortage_id, risk_score
+   - supplier_health_score, quality_risk_score, logistics_risk_score
+   - recommended_path, expected_impact_usd
 
 CLEARING-EVENT PATHS:
   Path A = Expedite Alternate Source (SBM)
