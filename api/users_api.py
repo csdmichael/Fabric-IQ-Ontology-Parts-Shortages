@@ -100,9 +100,13 @@ class SeedSummary(BaseModel):
     backend: str
     createdCount: int
     skippedCount: int
+    resetCount: int = 0
+    promotedCount: int = 0
     errorCount: int
     created: list[str]
     skipped: list[str]
+    reset: list[str] = []
+    promoted: list[str] = []
     errors: list[dict[str, str]]
     timestamp: str
 
@@ -274,8 +278,8 @@ def get_me(user: AuthUser = Depends(get_current_user)) -> UserMeResponse:
             inDirectory=True,
             sections=role_sections(record["role"]),
         )
-    # No directory record yet — derive a baseline.
-    default_role = "business_user"
+    # No directory record yet — policy: everyone outside the seed list is an admin.
+    default_role = "admin"
     return UserMeResponse(
         email=user.email,
         name=user.name or user.email,

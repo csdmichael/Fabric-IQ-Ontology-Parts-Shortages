@@ -50,9 +50,12 @@ DEFAULT_DATABASE = "fabriciq"
 DEFAULT_CONTAINER = "users"
 DEFAULT_PARTITION_KEY = "/email"
 
-# Seed users requested at project bootstrap. These are created on first startup
-# only when the directory is empty (or when a record is missing). Existing role
-# assignments are never overwritten by the seeder.
+# Seed users requested at project bootstrap. ``ensure_seed_users()`` enforces
+# the following invariant on every call:
+#
+#   * Seed users below are created if missing and *reset* back to the role
+#     listed here if their stored role has drifted.
+#   * Every other user in the directory is forced to role ``admin``.
 SEED_USERS: tuple[dict[str, str], ...] = (
     {
         "name": "Admin (Demo Tenant)",
@@ -391,34 +394,77 @@ def delete_user(email: str) -> bool:
 
 
 def ensure_seed_users() -> dict[str, Any]:
-    """Idempotently create the seed users when missing. Returns a summary."""
+    """Idempotently enforce the role policy in the directory.
+
+    Policy:
+      * Seed users (defined in :data:`SEED_USERS`) must always have the role
+        they were originally seeded with — if a seed user exists with a
+        different role it is reset back to the seeded role.
+      * Every other user in the directory is set to ``admin`` (so the only
+        non-admin accounts in production are the explicit seed entries).
+
+    Returns a summary describing what changed.
+    """
     created: list[str] = []
     skipped: list[str] = []
+    reset: list[str] = []
+    promoted: list[str] = []
     errors: list[dict[str, str]] = []
+
+    seed_by_email = {_normalize_email(entry["email"]): entry for entry in SEED_USERS}
+
+    # 1) Ensure each seed user exists and has the originally seeded role.
     for entry in SEED_USERS:
         email = entry["email"]
         try:
             existing = get_user_by_email(email)
-            if existing is not None:
-                skipped.append(email)
+            if existing is None:
+                create_user(
+                    name=entry["name"],
+                    email=email,
+                    role=entry["role"],
+                    provider=entry.get("provider", "entra-id"),
+                )
+                created.append(email)
                 continue
-            create_user(
-                name=entry["name"],
-                email=email,
-                role=entry["role"],
-                provider=entry.get("provider", "entra-id"),
-            )
-            created.append(email)
+            current_role = str(existing.get("role", "")).strip().lower()
+            if current_role != entry["role"]:
+                update_user(email=email, role=entry["role"])
+                reset.append(email)
+            else:
+                skipped.append(email)
         except Exception as exc:  # pragma: no cover
             errors.append({"email": email, "error": str(exc)})
+
+    # 2) For every other user already in the directory, force role = admin.
+    try:
+        for user in list_users():
+            email_norm = _normalize_email(str(user.get("email", "")))
+            if not email_norm or email_norm in seed_by_email:
+                continue
+            current_role = str(user.get("role", "")).strip().lower()
+            if current_role == "admin":
+                continue
+            try:
+                update_user(email=email_norm, role="admin")
+                promoted.append(email_norm)
+            except Exception as exc:  # pragma: no cover
+                errors.append({"email": email_norm, "error": str(exc)})
+    except Exception as exc:  # pragma: no cover
+        errors.append({"email": "*", "error": f"list_users failed: {exc}"})
+
     backend = storage_backend()
     summary = {
         "backend": backend,
         "createdCount": len(created),
         "skippedCount": len(skipped),
+        "resetCount": len(reset),
+        "promotedCount": len(promoted),
         "errorCount": len(errors),
         "created": created,
         "skipped": skipped,
+        "reset": reset,
+        "promoted": promoted,
         "errors": errors,
         "timestamp": _utc_now_iso(),
     }
@@ -426,10 +472,12 @@ def ensure_seed_users() -> dict[str, Any]:
         logger.warning("Seed users completed with errors: %s", errors)
     else:
         logger.info(
-            "Seed users ensured (backend=%s, created=%d, skipped=%d).",
+            "Seed users ensured (backend=%s, created=%d, skipped=%d, reset=%d, promoted=%d).",
             backend,
             len(created),
             len(skipped),
+            len(reset),
+            len(promoted),
         )
     return summary
 
