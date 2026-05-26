@@ -834,13 +834,18 @@ def get_current_user(
     with HTTP 403.
     """
     if os.getenv("AUTH_ALLOW_ANONYMOUS", "0").strip() == "1":
-        return AuthUser(
-            sub="anonymous",
-            email="anonymous@local",
-            name="Anonymous",
-            provider="anonymous",
-            isInternal=False,
-        )
+        # Only fall back to the anonymous identity when the caller did NOT
+        # present a Bearer token. If a token IS supplied (e.g. an Entra ID
+        # SSO access token from the SPA), validate it normally so the
+        # caller's directory role (app_owner/admin/etc.) is honored.
+        if credentials is None or not (credentials.credentials or "").strip():
+            return AuthUser(
+                sub="anonymous",
+                email="anonymous@local",
+                name="Anonymous",
+                provider="anonymous",
+                isInternal=False,
+            )
 
     if credentials is None or not credentials.credentials:
         raise HTTPException(
