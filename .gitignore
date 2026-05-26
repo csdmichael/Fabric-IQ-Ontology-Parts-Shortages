@@ -22,6 +22,11 @@ yarn-debug.log*
 yarn-error.log*
 /applogs_*
 /ui-logs
+/api-docker.log
+*.log
+
+# Ad-hoc HTTP response captures
+/response.html
 
 # IDE
 .vscode/*
