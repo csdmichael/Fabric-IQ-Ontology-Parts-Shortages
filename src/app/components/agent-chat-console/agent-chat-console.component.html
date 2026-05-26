@@ -80,12 +80,34 @@
             }
             @if (turn.citations.length > 0 || turn.traceId) {
               <aside class="acc-citations" aria-label="Sources">
-                <div class="acc-citations-title">Sources</div>
+                <div class="acc-citations-title">Sources &middot; cross-check against OneLake</div>
                 <ul class="acc-citations-list">
                   @for (cite of turn.citations; track $index) {
-                    <li>
+                    <li class="acc-citation-item">
                       <ion-icon name="server-outline" aria-hidden="true"></ion-icon>
-                      <span>{{ cite }}</span>
+                      <div class="acc-citation-body">
+                        <div class="acc-citation-head">
+                          <span class="acc-citation-table">{{ cite.table || cite.tables?.[0] || cite.tool }}</span>
+                          @if (formatCitationRowCount(cite)) {
+                            <span class="acc-citation-rows">{{ formatCitationRowCount(cite) }}</span>
+                          }
+                        </div>
+                        @if (formatCitationColumns(cite)) {
+                          <div class="acc-citation-sub"><strong>cols:</strong> {{ formatCitationColumns(cite) }}</div>
+                        }
+                        @if (formatCitationSample(cite)) {
+                          <div class="acc-citation-sub"><strong>sample:</strong> {{ formatCitationSample(cite) }}</div>
+                        }
+                        @if (cite.tables && cite.tables.length > 1) {
+                          <div class="acc-citation-sub"><strong>also joined:</strong> {{ cite.tables.slice(1).join(', ') }}</div>
+                        }
+                        @if (cite.sql) {
+                          <details class="acc-citation-sql">
+                            <summary>show query</summary>
+                            <pre>{{ cite.sql }}</pre>
+                          </details>
+                        }
+                      </div>
                     </li>
                   }
                   <li class="acc-citation-meta">

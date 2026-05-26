@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 import os
 import time
 from datetime import UTC, datetime, timedelta
@@ -520,6 +521,119 @@ def _resolve_agent_name(tool: str | None) -> str | None:
     return _TOOL_TO_AGENT_NAME.get(key)
 
 
+def _summarize_tool_output_for_citation(raw_out: Any) -> dict[str, Any]:
+    """Best-effort extract row count / columns / first-row sample from a
+    Fabric Data Agent tool output payload.
+
+    The Foundry Responses API surfaces tool output as either:
+    - a JSON string containing ``{"rows": [...], "schema": [...]}`` (most
+      common for ``fabric_dataagent_preview_call_output``), or
+    - a plain text rendering of the result table, or
+    - a dict already.
+
+    Returns a dict with keys ``rowCount`` (int|None), ``columns`` (list[str]),
+    ``sampleRow`` (dict|None), ``preview`` (short string suitable for UI),
+    ``tables`` (list[str] of referenced lakehouse tables, if discoverable).
+    """
+    summary: dict[str, Any] = {
+        "rowCount": None,
+        "columns": [],
+        "sampleRow": None,
+        "preview": "",
+        "tables": [],
+    }
+    payload: Any = raw_out
+    if isinstance(raw_out, str):
+        text = raw_out.strip()
+        # Try to parse as JSON; if that fails, keep as preview text.
+        try:
+            payload = json.loads(text)
+        except (ValueError, TypeError):
+            summary["preview"] = text[:280]
+            return summary
+    if isinstance(payload, list):
+        summary["rowCount"] = len(payload)
+        if payload and isinstance(payload[0], dict):
+            summary["columns"] = list(payload[0].keys())[:8]
+            summary["sampleRow"] = {k: payload[0].get(k) for k in summary["columns"]}
+        return summary
+    if isinstance(payload, dict):
+        rows = payload.get("rows") if isinstance(payload.get("rows"), list) else None
+        if rows is None and isinstance(payload.get("data"), list):
+            rows = payload["data"]
+        if rows is None and isinstance(payload.get("results"), list):
+            rows = payload["results"]
+        if rows is not None:
+            summary["rowCount"] = len(rows)
+            schema_block = payload.get("schema") or payload.get("columns")
+            if isinstance(schema_block, list) and schema_block:
+                # Schema can be ["name1","name2"] or [{"name":"x"}, ...].
+                names: list[str] = []
+                for col in schema_block[:8]:
+                    if isinstance(col, str):
+                        names.append(col)
+                    elif isinstance(col, dict):
+                        n = col.get("name") or col.get("columnName")
+                        if isinstance(n, str):
+                            names.append(n)
+                summary["columns"] = names
+            elif rows and isinstance(rows[0], dict):
+                summary["columns"] = list(rows[0].keys())[:8]
+            if rows and isinstance(rows[0], dict):
+                first = rows[0]
+                summary["sampleRow"] = {
+                    k: first.get(k) for k in (summary["columns"] or list(first.keys())[:8])
+                }
+        # Lakehouse / dataset references sometimes appear as ``tables`` or
+        # ``citations`` blocks.
+        for key in ("tables", "citations", "sources", "lakehouseTables"):
+            block = payload.get(key)
+            if isinstance(block, list):
+                for entry in block:
+                    if isinstance(entry, str) and entry.strip():
+                        summary["tables"].append(entry.strip())
+                    elif isinstance(entry, dict):
+                        n = entry.get("name") or entry.get("table") or entry.get("id")
+                        if isinstance(n, str) and n.strip():
+                            summary["tables"].append(n.strip())
+        # Provide a compact preview as fallback.
+        if not summary["preview"]:
+            try:
+                summary["preview"] = json.dumps(payload)[:280]
+            except (TypeError, ValueError):
+                summary["preview"] = str(payload)[:280]
+    return summary
+
+
+def _extract_tables_from_sql(sql_text: str) -> list[str]:
+    """Pull schema-qualified table names out of an arbitrary SQL string.
+
+    Matches ``FROM x``, ``JOIN x``, optionally bracketed/quoted, with up to
+    two dot-separated qualifiers (lakehouse.schema.table or schema.table).
+    Returns de-duplicated names in original order.
+    """
+    if not sql_text or not isinstance(sql_text, str):
+        return []
+    pattern = re.compile(
+        r"(?:\bfrom|\bjoin)\s+("
+        r"(?:\[[^\]]+\]|\"[^\"]+\"|`[^`]+`|[A-Za-z_][\w$]*)"
+        r"(?:\.(?:\[[^\]]+\]|\"[^\"]+\"|`[^`]+`|[A-Za-z_][\w$]*)){0,2}"
+        r")",
+        re.IGNORECASE,
+    )
+    seen: list[str] = []
+    seen_set: set[str] = set()
+    for match in pattern.finditer(sql_text):
+        raw = (match.group(1) or "").replace("[", "").replace("]", "").replace("`", "").replace('"', "").strip()
+        if not raw or raw.startswith("(") or raw.lower() in {"select", "with"}:
+            continue
+        if raw in seen_set:
+            continue
+        seen_set.add(raw)
+        seen.append(raw)
+    return seen
+
+
 def _invoke_foundry_agent_run(
     *,
     agent_name: str,
@@ -527,7 +641,7 @@ def _invoke_foundry_agent_run(
     prompt: str,
     auth_mode: str,
     timeout_seconds: float = 90.0,
-) -> str:
+) -> tuple[str, list[dict[str, Any]]]:
     """Run a persistent Foundry PromptAgent via the OpenAI-compat Responses API.
 
     Persistent Foundry agents created with ``agent_endpoint.protocols=["responses"]``
@@ -630,6 +744,25 @@ def _invoke_foundry_agent_run(
 
     message_text: str = ""
     tool_error_text: str = ""
+    # Citation harvest: pair each *_call item with its *_call_output sibling
+    # so the UI can show "this answer came from N rows in table X via SQL Y".
+    pending_calls: dict[str, dict[str, Any]] = {}
+    citations: list[dict[str, Any]] = []
+
+    def _arg_value(args: Any, *keys: str) -> str:
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except (ValueError, TypeError):
+                return ""
+        if not isinstance(args, dict):
+            return ""
+        for key in keys:
+            val = args.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return ""
+
     for item in output_items:
         if not isinstance(item, dict):
             continue
@@ -651,16 +784,51 @@ def _invoke_foundry_agent_run(
                 # the Foundry agent typically produces a single final message.
                 pass
         elif item_type.endswith("_call_output"):
-            # Capture the raw tool output so we can surface a meaningful
-            # diagnostic if the final message is empty or a refusal.
+            call_id = str(item.get("call_id") or item.get("id") or "")
             raw_out = item.get("output")
             if isinstance(raw_out, str) and raw_out.strip():
                 tool_error_text = raw_out.strip()
             elif isinstance(raw_out, dict):
                 tool_error_text = json.dumps(raw_out)[:500]
+            summary = _summarize_tool_output_for_citation(raw_out)
+            call_meta = pending_calls.pop(call_id, None) if call_id else None
+            tool_label = (
+                (call_meta or {}).get("tool")
+                or item_type[: -len("_call_output")]
+                or "tool"
+            )
+            sql_text = (call_meta or {}).get("sql", "")
+            sql_tables = _extract_tables_from_sql(sql_text)
+            tables = list(dict.fromkeys((summary.get("tables") or []) + sql_tables))
+            primary_table = tables[0] if tables else ""
+            citations.append(
+                {
+                    "tool": tool_label,
+                    "table": primary_table,
+                    "tables": tables[:6],
+                    "sql": sql_text,
+                    "rowCount": summary.get("rowCount"),
+                    "columns": summary.get("columns") or [],
+                    "sampleRow": summary.get("sampleRow"),
+                    "preview": summary.get("preview", ""),
+                }
+            )
+        elif item_type.endswith("_call"):
+            # Foundry emits the *_call item BEFORE its matching *_call_output.
+            call_id = str(item.get("id") or item.get("call_id") or "")
+            tool_label = item_type[: -len("_call")] or item.get("name") or "tool"
+            args = item.get("arguments") if "arguments" in item else item.get("input")
+            sql_text = _arg_value(args, "query", "sql", "queryText", "input")
+            pending_calls[call_id] = {"tool": tool_label, "sql": sql_text}
+        elif item_type in {"tool_use", "tool_call"}:
+            # Alternate Responses shape (Anthropic-style passthrough).
+            call_id = str(item.get("id") or item.get("call_id") or "")
+            tool_label = item.get("name") or "tool"
+            sql_text = _arg_value(item.get("input"), "query", "sql", "queryText")
+            pending_calls[call_id] = {"tool": tool_label, "sql": sql_text}
 
     if message_text:
-        return message_text
+        return message_text, citations
 
     # No message text — surface a helpful error so the caller can decide
     # whether to fall back. Top-level `error` or tool output gives a clue.
@@ -1097,6 +1265,11 @@ class PromptResponse(BaseModel):
     accuracyScore: float | None = None
     accuracyRationale: str | None = None
     accuracyBreakdown: dict[str, Any] | None = None
+    # Structured per-tool-call citations harvested from the Foundry agent's
+    # output[]. Each item: {tool, table, tables, sql, rowCount, columns,
+    # sampleRow, preview}. Empty when the response came from the plain
+    # chat-completion fallback path.
+    citations: list[dict[str, Any]] | None = None
 
 
 class AgentConnectivityStatus(BaseModel):
@@ -2070,6 +2243,7 @@ def execute_prompt(
     system_prompt = _resolve_system_prompt(tool)
 
     response_source = "api"
+    citations: list[dict[str, Any]] = []
     if not project_endpoint.strip() or not model_deployment.strip():
         response_text = (
             "Foundry runtime is not fully configured. Set projectEndpoint/modelDeployment in request "
@@ -2086,7 +2260,7 @@ def execute_prompt(
                 # attached Fabric data agent tool grounds the answer in live
                 # warehouse data. Same agent definition serves the UI here and
                 # any Teams / M365 Copilot package built from packaging.page.
-                response_text = _invoke_foundry_agent_run(
+                response_text, citations = _invoke_foundry_agent_run(
                     agent_name=agent_name,
                     project_endpoint=project_endpoint,
                     prompt=payload.prompt,
@@ -2096,6 +2270,7 @@ def execute_prompt(
             except Exception as exc:  # noqa: BLE001 -- fall back below
                 agent_error = exc
                 response_text = ""
+                citations = []
 
         if not response_text:
             try:
@@ -2160,6 +2335,7 @@ def execute_prompt(
         accuracyScore=float(accuracy.get("score") or 0.0),
         accuracyRationale=str(accuracy.get("rationale") or ""),
         accuracyBreakdown=accuracy.get("breakdown") or {},
+        citations=citations or None,
     )
 
 

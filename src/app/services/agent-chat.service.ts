@@ -10,6 +10,17 @@ export interface AgentChatRequest {
   readonly sessionId?: string;
 }
 
+export interface AgentChatCitation {
+  readonly tool: string;
+  readonly table: string;
+  readonly tables?: ReadonlyArray<string>;
+  readonly sql?: string;
+  readonly rowCount?: number | null;
+  readonly columns?: ReadonlyArray<string>;
+  readonly sampleRow?: Readonly<Record<string, unknown>> | null;
+  readonly preview?: string;
+}
+
 export interface AgentChatResponse {
   readonly response: string;
   readonly sessionId: string;
@@ -26,6 +37,8 @@ export interface AgentChatResponse {
   readonly accuracyRationale?: string;
   /** Per-component boolean breakdown (hasContent, citesTables, ...). */
   readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
+  /** Per-tool-call citations harvested from the Fabric Data Agent: table, sql, rowCount, columns, sample row. */
+  readonly citations?: ReadonlyArray<AgentChatCitation>;
 }
 
 export type AgentFeedbackRating = 'up' | 'down';
@@ -53,6 +66,7 @@ interface BackendChatResponse {
   readonly accuracyScore?: number;
   readonly accuracyRationale?: string;
   readonly accuracyBreakdown?: Record<string, boolean>;
+  readonly citations?: AgentChatCitation[] | null;
 }
 
 /**
@@ -103,7 +117,8 @@ export class AgentChatService {
         chatId: result?.chatId,
         accuracyScore: typeof result?.accuracyScore === 'number' ? result.accuracyScore : undefined,
         accuracyRationale: result?.accuracyRationale,
-        accuracyBreakdown: result?.accuracyBreakdown
+        accuracyBreakdown: result?.accuracyBreakdown,
+        citations: Array.isArray(result?.citations) ? result!.citations! : undefined
       };
     } catch {
       return {

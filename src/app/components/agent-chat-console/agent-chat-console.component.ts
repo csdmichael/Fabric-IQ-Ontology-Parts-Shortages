@@ -15,7 +15,7 @@ import {
 import { Chart } from 'chart.js';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { AgentChatService } from '../../services/agent-chat.service';
+import { AgentChatCitation, AgentChatService } from '../../services/agent-chat.service';
 import { AgentTool } from '../../services/chat-bus.service';
 import { registerAgentChatIcons } from '../agent-chat-icons';
 import { ChartSpec, destroyCharts, extractCharts, mountCharts } from '../chat-charts';
@@ -36,7 +36,7 @@ interface ConsoleTurn {
   readonly accuracyScore?: number;
   readonly accuracyRationale?: string;
   readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
-  readonly citations: ReadonlyArray<string>;
+  readonly citations: ReadonlyArray<AgentChatCitation>;
   feedback: 'up' | 'down' | null;
   feedbackComment: string;
   feedbackOpen: boolean;
@@ -153,32 +153,75 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
   }
 
   /**
-   * Extract table / view names referenced in the agent's SQL so the chat UI
-   * can render an "Sources" footer that justifies the answer. Catches
-   * `FROM x`, `JOIN x`, `FROM schema.x`, `FROM [schema].[x]`, and the
-   * lakehouse `OPENROWSET(...) AS x` pattern emitted by the Fabric Data Agent.
+   * Build a structured citations list for the response footer. Priority:
+   * 1) Backend-supplied citations (from Fabric Data Agent tool calls — these
+   *    include actual OneLake table names + row counts + sample columns).
+   * 2) Regex over fenced SQL blocks in the response (fallback when the agent
+   *    path is unavailable or the LLM emitted SQL directly).
    */
-  private extractCitations(sqlBlocks: ReadonlyArray<string>): string[] {
+  private buildCitations(
+    backendCitations: ReadonlyArray<AgentChatCitation> | undefined,
+    sqlBlocks: ReadonlyArray<string>
+  ): AgentChatCitation[] {
+    if (backendCitations && backendCitations.length > 0) {
+      return backendCitations.slice(0, 8);
+    }
     if (!sqlBlocks?.length) {
       return [];
     }
-    const found = new Set<string>();
+    const found = new Map<string, AgentChatCitation>();
     const tableRegex = /(?:\bfrom|\bjoin)\s+((?:\[[^\]]+\]|"[^"]+"|`[^`]+`|[A-Za-z_][\w$]*)(?:\.(?:\[[^\]]+\]|"[^"]+"|`[^`]+`|[A-Za-z_][\w$]*)){0,2})/gi;
     for (const block of sqlBlocks) {
       let match: RegExpExecArray | null;
       while ((match = tableRegex.exec(block)) !== null) {
         const raw = (match[1] ?? '').replace(/[\[\]`"]/g, '').trim();
-        if (!raw) {
+        if (!raw || raw.startsWith('(') || raw.toLowerCase() === 'select') {
           continue;
         }
-        // Skip subquery aliases like FROM ( ... ) and CTE refs we can't resolve.
-        if (raw.startsWith('(') || raw.toLowerCase() === 'select') {
-          continue;
+        if (!found.has(raw)) {
+          found.set(raw, { tool: 'sql', table: raw, sql: block });
         }
-        found.add(raw);
       }
     }
-    return Array.from(found).slice(0, 8);
+    return Array.from(found.values()).slice(0, 8);
+  }
+
+  protected formatCitationRowCount(c: AgentChatCitation): string {
+    if (typeof c.rowCount === 'number' && Number.isFinite(c.rowCount)) {
+      return `${c.rowCount} row${c.rowCount === 1 ? '' : 's'}`;
+    }
+    return '';
+  }
+
+  protected formatCitationColumns(c: AgentChatCitation): string {
+    if (!c.columns?.length) {
+      return '';
+    }
+    return c.columns.slice(0, 6).join(', ');
+  }
+
+  protected formatCitationSample(c: AgentChatCitation): string {
+    if (!c.sampleRow) {
+      return '';
+    }
+    const entries = Object.entries(c.sampleRow).slice(0, 4);
+    if (!entries.length) {
+      return '';
+    }
+    return entries
+      .map(([k, v]) => `${k}=${this.formatSampleValue(v)}`)
+      .join(', ');
+  }
+
+  private formatSampleValue(v: unknown): string {
+    if (v === null || v === undefined) {
+      return '∅';
+    }
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      return String(v);
+    }
+    const s = String(v);
+    return s.length > 40 ? `${s.slice(0, 37)}…` : s;
   }
 
   private renderProse(text: string): SafeHtml {
@@ -245,7 +288,7 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         accuracyScore: result.accuracyScore,
         accuracyRationale: result.accuracyRationale,
         accuracyBreakdown: result.accuracyBreakdown,
-        citations: this.extractCitations(parsed.sqlBlocks),
+        citations: this.buildCitations(result.citations, parsed.sqlBlocks),
         feedback: null,
         feedbackComment: '',
         feedbackOpen: false,
