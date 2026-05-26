@@ -34,7 +34,8 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 19. [Observability, Reliability, and DR](#observability-reliability-and-dr)
 20. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
 21. [Repository Structure](#repository-structure)
-22. [License and Attribution](#license-and-attribution)
+22. [Business Value and Cost Benefit Analysis](#business-value-and-cost-benefit-analysis)
+23. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -1264,6 +1265,11 @@ fabric/
 scripts/
 src/
 ```
+
+## Business Value and Cost Benefit Analysis
+Quantified dollar impact of the MVP - labor, expedite premium, and revenue-timing savings modeled from the 90K-shortage baseline in `docs/customer-requirements/MS Ontology POC Materials 1.pptx` and the OneLake `ecc.zspm_shortages` schema. Sensitivity table covers 10% to 75% shortage-reduction scenarios at week 1; stated MVP goal of 50% reduction maps to **~$20.3M / year** in modeled savings. All assumptions are explicit and customer-editable.
+
+Full analysis with formulas, source citations, and Mermaid diagrams: [docs/BUSINESS_VALUE.md](docs/BUSINESS_VALUE.md).
 
 ## License and Attribution
 - License: MIT ([LICENSE](LICENSE))
