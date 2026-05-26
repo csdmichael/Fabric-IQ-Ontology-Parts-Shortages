@@ -64,16 +64,6 @@
               @if (turn.source === 'fallback') {
                 <ion-badge color="warning">fallback</ion-badge>
               }
-              @if (turn.accuracyScore !== undefined && turn.accuracyScore !== null) {
-                <ion-chip
-                  [color]="turn.accuracyScore >= 0.75 ? 'success' : (turn.accuracyScore >= 0.5 ? 'warning' : 'danger')"
-                  class="acc-accuracy-chip"
-                  [title]="turn.accuracyRationale || ('Accuracy score: ' + turn.accuracyScore)"
-                >
-                  <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
-                  <ion-label>API accuracy {{ (turn.accuracyScore * 100).toFixed(0) }}%</ion-label>
-                </ion-chip>
-              }
             </div>
             <div class="acc-markdown" [innerHTML]="turn.proseHtml"></div>
             @if (turn.charts.length > 0) {
@@ -87,6 +77,29 @@
                   </div>
                 }
               </div>
+            }
+            @if (turn.citations.length > 0 || turn.traceId) {
+              <aside class="acc-citations" aria-label="Sources">
+                <div class="acc-citations-title">Sources</div>
+                <ul class="acc-citations-list">
+                  @for (cite of turn.citations; track $index) {
+                    <li>
+                      <ion-icon name="server-outline" aria-hidden="true"></ion-icon>
+                      <span>{{ cite }}</span>
+                    </li>
+                  }
+                  <li class="acc-citation-meta">
+                    <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
+                    <span>{{ displayToolLabel }}{{ turn.source === 'fallback' ? ' (fallback response, not from live data)' : '' }}</span>
+                  </li>
+                  @if (turn.traceId) {
+                    <li class="acc-citation-meta">
+                      <ion-icon name="finger-print-outline" aria-hidden="true"></ion-icon>
+                      <span>Trace {{ turn.traceId }}</span>
+                    </li>
+                  }
+                </ul>
+              </aside>
             }
             @if (turn.sqlBlocks.length > 0) {
               <div class="acc-trace">

@@ -439,6 +439,52 @@
   margin-top: 8px;
 }
 
+.acc-citations {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgba(14, 120, 121, 0.05);
+  border-left: 3px solid rgba(14, 120, 121, 0.4);
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #334e4d;
+}
+
+.acc-citations-title {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0e7879;
+  margin-bottom: 6px;
+}
+
+.acc-citations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    word-break: break-word;
+  }
+
+  ion-icon {
+    color: #0e7879;
+    flex: 0 0 auto;
+    font-size: 14px;
+  }
+}
+
+.acc-citation-meta {
+  color: #5a7271;
+  font-size: 11.5px;
+}
+
 .acc-trace-body {
   margin-top: 6px;
 }

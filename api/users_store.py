@@ -84,6 +84,26 @@ SEED_USERS: tuple[dict[str, str], ...] = (
 )
 
 
+def _load_internal_domains() -> set[str]:
+    """Return the lowercased SSO tenant domains from ``auth.config.json``.
+
+    Used by :func:`ensure_seed_users` to promote any directory user whose
+    email lives in the configured Entra tenant to ``app_owner``. Falls back
+    to the demo tenant if the config can't be read so an empty config never
+    silently downgrades the policy.
+    """
+    try:
+        from api import auth as _auth  # deferred to avoid import cycles
+        cfg = _auth.load_auth_config()
+        domains = cfg.get("internalDomains") or []
+        cleaned = {str(d).strip().lower() for d in domains if str(d).strip()}
+        if cleaned:
+            return cleaned
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("Could not load internalDomains from auth config: %s", exc)
+    return {"mngenvmcap829495.onmicrosoft.com"}
+
+
 # ---------------------------------------------------------------------------
 # Cosmos client (lazy)
 # ---------------------------------------------------------------------------
@@ -436,18 +456,25 @@ def ensure_seed_users() -> dict[str, Any]:
         except Exception as exc:  # pragma: no cover
             errors.append({"email": email, "error": str(exc)})
 
-    # 2) For every other user already in the directory, force role = admin.
+    # 2) For every other user already in the directory, force role based on
+    #    SSO tenant membership: internal-domain users -> app_owner, anyone
+    #    else (external / email-OTP) -> admin. Mirrors the /users/me runtime
+    #    policy so Cosmos eventually reflects the same effective role the UI
+    #    sees, even for users who haven't logged in yet.
+    internal_domains = _load_internal_domains()
     try:
         for user in list_users():
             email_norm = _normalize_email(str(user.get("email", "")))
             if not email_norm or email_norm in seed_by_email:
                 continue
+            domain = email_norm.split("@", 1)[1] if "@" in email_norm else ""
+            desired_role = "app_owner" if domain in internal_domains else "admin"
             current_role = str(user.get("role", "")).strip().lower()
-            if current_role == "admin":
+            if current_role == desired_role:
                 continue
             try:
-                update_user(email=email_norm, role="admin")
-                promoted.append(email_norm)
+                update_user(email=email_norm, role=desired_role)
+                promoted.append(f"{email_norm}->{desired_role}")
             except Exception as exc:  # pragma: no cover
                 errors.append({"email": email_norm, "error": str(exc)})
     except Exception as exc:  # pragma: no cover

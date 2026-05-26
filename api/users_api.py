@@ -266,20 +266,33 @@ def list_roles() -> list[str]:
 
 @router.get("/me", response_model=UserMeResponse)
 def get_me(user: AuthUser = Depends(get_current_user)) -> UserMeResponse:
-    """Return the caller's directory record (or a derived stub)."""
+    """Return the caller's directory record (or a derived stub).
+
+    Policy: any user whose email domain matches the SSO tenant's internal
+    domains (``internalDomains`` in ``auth.config.json``) is treated as an
+    App Owner regardless of what the directory says. This ensures that
+    everyone signing in via Entra SSO from the configured tenant has full
+    site access, even if Cosmos has not been re-seeded yet.
+    """
     record = get_user_by_email(user.email)
+    effective_role = (record or {}).get("role") if record else None
+    if user.isInternal:
+        effective_role = "app_owner"
     if record is not None:
+        role = effective_role or record["role"]
         return UserMeResponse(
             email=record["email"],
             name=record.get("name") or user.name,
-            role=record["role"],
+            role=role,
             provider=record.get("provider") or user.provider,
             isInternal=user.isInternal,
             inDirectory=True,
-            sections=role_sections(record["role"]),
+            sections=role_sections(role),
         )
-    # No directory record yet — policy: everyone outside the seed list is an admin.
-    default_role = "admin"
+    # No directory record yet. Internal SSO users default to app_owner; all
+    # other (external / OTP) callers default to admin until an app owner
+    # explicitly assigns them a narrower role via the Users admin page.
+    default_role = effective_role or "admin"
     return UserMeResponse(
         email=user.email,
         name=user.name or user.email,

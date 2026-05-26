@@ -36,6 +36,7 @@ interface ConsoleTurn {
   readonly accuracyScore?: number;
   readonly accuracyRationale?: string;
   readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
+  readonly citations: ReadonlyArray<string>;
   feedback: 'up' | 'down' | null;
   feedbackComment: string;
   feedbackOpen: boolean;
@@ -151,6 +152,35 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
     return { prose: prose || text || '', sqlBlocks };
   }
 
+  /**
+   * Extract table / view names referenced in the agent's SQL so the chat UI
+   * can render an "Sources" footer that justifies the answer. Catches
+   * `FROM x`, `JOIN x`, `FROM schema.x`, `FROM [schema].[x]`, and the
+   * lakehouse `OPENROWSET(...) AS x` pattern emitted by the Fabric Data Agent.
+   */
+  private extractCitations(sqlBlocks: ReadonlyArray<string>): string[] {
+    if (!sqlBlocks?.length) {
+      return [];
+    }
+    const found = new Set<string>();
+    const tableRegex = /(?:\bfrom|\bjoin)\s+((?:\[[^\]]+\]|"[^"]+"|`[^`]+`|[A-Za-z_][\w$]*)(?:\.(?:\[[^\]]+\]|"[^"]+"|`[^`]+`|[A-Za-z_][\w$]*)){0,2})/gi;
+    for (const block of sqlBlocks) {
+      let match: RegExpExecArray | null;
+      while ((match = tableRegex.exec(block)) !== null) {
+        const raw = (match[1] ?? '').replace(/[\[\]`"]/g, '').trim();
+        if (!raw) {
+          continue;
+        }
+        // Skip subquery aliases like FROM ( ... ) and CTE refs we can't resolve.
+        if (raw.startsWith('(') || raw.toLowerCase() === 'select') {
+          continue;
+        }
+        found.add(raw);
+      }
+    }
+    return Array.from(found).slice(0, 8);
+  }
+
   private renderProse(text: string): SafeHtml {
     const html = marked.parse(text ?? '', { breaks: true, gfm: true, async: false }) as string;
     const safe = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
@@ -215,6 +245,7 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         accuracyScore: result.accuracyScore,
         accuracyRationale: result.accuracyRationale,
         accuracyBreakdown: result.accuracyBreakdown,
+        citations: this.extractCitations(parsed.sqlBlocks),
         feedback: null,
         feedbackComment: '',
         feedbackOpen: false,
