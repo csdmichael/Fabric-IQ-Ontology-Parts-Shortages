@@ -281,6 +281,35 @@
     }
   }
 
+  /* Indeterminate progress strip that sits directly under the search
+     toolbar while a search / page-flip query is in flight. Sized to feel
+     like part of the input row, not a heavyweight loader. */
+  .table-search-progress {
+    flex: 1 1 100%;
+    margin-top: 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    ion-progress-bar {
+      --background: #e2e8f0;            /* slate-200 */
+      --progress-background: var(--explorer-accent);
+      height: 4px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .table-search-progress-label {
+      font-size: 0.8rem;
+      color: var(--explorer-text-muted);
+
+      strong {
+        color: var(--explorer-text-strong);
+        font-weight: 600;
+      }
+    }
+  }
+
   .table-search-hint {
     font-size: 0.8rem;
     color: var(--explorer-text-subtle);

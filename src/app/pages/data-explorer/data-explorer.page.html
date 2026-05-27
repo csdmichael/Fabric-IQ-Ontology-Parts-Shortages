@@ -147,6 +147,25 @@
                     Filtered by &ldquo;{{ masterRows?.searchKeyword }}&rdquo;
                   </ion-badge>
                 }
+                <!-- Indeterminate progress bar shown while a search /
+                     page-flip is in flight (and we still have prior
+                     data rendered). The full <app-loading-panel> below
+                     covers the first-ever load when masterRows is
+                     null. flex: 1 1 100% on .table-search-progress
+                     wraps this strip onto its own row inside the
+                     flexbox toolbar. -->
+                @if (isBusy && masterRows) {
+                  <div class="table-search-progress" role="status" aria-live="polite">
+                    <ion-progress-bar type="indeterminate" color="primary"></ion-progress-bar>
+                    <ion-text color="medium" class="table-search-progress-label">
+                      @if (masterRows.searchKeyword || (searchKeyword && searchKeyword.trim().length >= 2)) {
+                        Searching <strong>{{ activeTableLabel }}</strong> for &ldquo;{{ (searchKeyword || masterRows.searchKeyword || '').trim() }}&rdquo;…
+                      } @else {
+                        Loading rows from OneLake…
+                      }
+                    </ion-text>
+                  </div>
+                }
               </div>
             }
 
