@@ -524,6 +524,9 @@ Useful training parameters:
 - `--cache-dir` and `--disable-cache` control pipeline preprocessing cache behavior.
 
 ## Semantic Model and Ontology
+
+![Ontology Process Diagram](docs/Ontology%20Process%20Diagram.png)
+
 - TTL ontology artifact: [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl)
 - Ontology item source-of-truth (entities + relationships): [fabric/ontology/entities/](fabric/ontology/entities)
 - Semantic model artifact: [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json)
