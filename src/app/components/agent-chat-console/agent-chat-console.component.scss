@@ -295,17 +295,18 @@
 
   .acc-markdown {
     table {
-      border-color: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.35);
 
-      th, td { border-color: rgba(255, 255, 255, 0.18); }
+      th, td { border-color: rgba(255, 255, 255, 0.25); }
 
       thead th {
-        background: rgba(14, 120, 121, 0.28);
+        background: rgba(14, 120, 121, 0.40);
         color: #d6f4f3;
+        border-bottom-color: rgba(255, 255, 255, 0.45);
       }
 
       tbody tr:nth-child(even) td {
-        background: rgba(14, 120, 121, 0.10);
+        background: rgba(14, 120, 121, 0.14);
       }
     }
 
@@ -364,24 +365,26 @@
     border-collapse: collapse;
     margin: 10px 0;
     font-size: 13px;
-    border: 1px solid rgba(0, 0, 0, 0.22);
+    border: 1.5px solid #94a3b8;
+    border-radius: 4px;
 
     th, td {
-      border: 1px solid rgba(0, 0, 0, 0.18);
-      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
       text-align: left;
       vertical-align: top;
       white-space: nowrap;
     }
 
     thead th {
-      background: rgba(14, 120, 121, 0.12);
+      background: #e2e8f0;
       font-weight: 600;
       color: #0e3a3b;
+      border-bottom: 2px solid #94a3b8;
     }
 
     tbody tr:nth-child(even) td {
-      background: rgba(14, 120, 121, 0.05);
+      background: rgba(14, 120, 121, 0.06);
     }
   }
 

@@ -28,11 +28,15 @@ const CHART_PALETTE: ReadonlyArray<string> = [
   '#0e7879', '#f5a524', '#3b82f6', '#a855f7', '#ef4444', '#14b8a6'
 ];
 
-// Auto-derived bar charts are useful for compact tables; once a table grows
-// past ~25 rows the chart becomes unreadable and the underlying GFM table is
+// Auto-derived charts are useful for compact tables; once a table grows
+// past ~30 rows the chart becomes unreadable and the underlying GFM table is
 // the better presentation. Skip charting in that case.
-const MAX_DERIVED_ROWS = 25;
+const MAX_DERIVED_ROWS = 30;
 const MIN_DERIVED_ROWS = 2;
+// Tables with this many rows or fewer derive a doughnut chart (better for
+// part-to-whole comparisons like severity mix); larger tables derive a bar
+// chart (better for ranking / comparing many categories).
+const DOUGHNUT_THRESHOLD = 8;
 
 const ALLOWED_TYPES: ReadonlyArray<string> = ['bar', 'line', 'doughnut', 'pie', 'radar'];
 
@@ -226,29 +230,44 @@ function tableToBarSpec(table: ParsedTable, id: string): ChartSpec | null {
   const datasetLabel = (table.headers[numericColIdx] || 'Value').trim() || 'Value';
   const labelHeader = (table.headers[labelColIdx] || 'Item').trim() || 'Item';
   const title = `${datasetLabel} by ${labelHeader}`;
-  const color = CHART_PALETTE[0];
+  // Small tables → doughnut (part-to-whole). Large tables → bar (ranking).
+  const chartType: ChartType = table.rows.length <= DOUGHNUT_THRESHOLD ? 'doughnut' : 'bar';
+  const cleanData = data.map((v) => Number.isFinite(v) ? v : 0);
 
-  const datasets = [{
-    label: datasetLabel,
-    data: data.map((v) => Number.isFinite(v) ? v : 0),
-    backgroundColor: `${color}33`,
-    borderColor: color,
-    borderWidth: 2
-  }];
+  let datasets: Record<string, unknown>[];
+  if (chartType === 'doughnut') {
+    datasets = [{
+      label: datasetLabel,
+      data: cleanData,
+      backgroundColor: CHART_PALETTE.slice(0, cleanData.length),
+      borderColor: '#ffffff',
+      borderWidth: 2
+    }];
+  } else {
+    const color = CHART_PALETTE[0];
+    datasets = [{
+      label: datasetLabel,
+      data: cleanData,
+      backgroundColor: `${color}33`,
+      borderColor: color,
+      borderWidth: 2
+    }];
+  }
 
   return {
     id,
-    type: 'bar' as ChartType,
+    type: chartType,
     title,
     derived: true,
-    config: buildConfig('bar', labels, datasets, title)
+    config: buildConfig(chartType, labels, datasets, title)
   };
 }
 
 function pickFirstNumericColumn(table: ParsedTable): number {
-  // Skip column 0 first (typically the row label), then check it as a
-  // fallback. A "numeric" column has at least 60% finite parseable cells.
-  const threshold = Math.max(2, Math.ceil(table.rows.length * 0.6));
+  // A "numeric" column has at least 50% finite parseable cells (or >=2 if
+  // the table is tiny). We scan all non-first columns first (col 0 is
+  // typically the row label), then fall back to col 0 as a last resort.
+  const threshold = Math.max(2, Math.ceil(table.rows.length * 0.5));
   for (let c = 1; c < table.headers.length; c++) {
     const finiteCount = table.rows
       .map((r) => parseNumeric(r[c]))

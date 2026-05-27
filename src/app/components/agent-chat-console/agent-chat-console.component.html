@@ -122,9 +122,9 @@
                         class="acc-trace-toggle"
                         (click)="toggleTraceDetails(turn)"
                         [attr.aria-expanded]="turn.traceDetailsOpen"
-                        [title]="hasTraceDetails(turn) ? 'Click to expand trace · show the SQL run against OneLake' : 'Click to expand trace details'"
+                        [title]="turn.traceDetailsOpen ? 'Hide the SQL run against OneLake' : 'Show the SQL run against OneLake'"
                       >
-                        <span class="acc-trace-label">Trace</span>
+                        <span class="acc-trace-label">{{ turn.traceDetailsOpen ? 'Hide query trace' : 'Show query trace' }}</span>
                         <span class="acc-trace-id">{{ turn.traceId }}</span>
                         <ion-icon
                           [name]="turn.traceDetailsOpen ? 'chevron-down-outline' : 'chevron-forward-outline'"

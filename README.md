@@ -1017,6 +1017,20 @@ Every Business Portal page renders this context inline (the **"For:"** chips and
 - **Agent Packaging**
 - **Visualization Layer**
 - **Feedback & Learning**
+- **Data Explorer** -- master/detail OneLake table browser. The left rail
+  lists every OneLake table (grouped by category: input / output / config),
+  the right pane renders paginated rows with three demo-grade controls:
+  (1) **Exact-match keyword search** -- case-insensitive equality match across
+  every column (no partial matches; "USFR" matches only `USFR`, not `USFRX`).
+  (2) **Per-column funnel filters** -- a funnel icon next to each column header
+  opens a popover where you type an exact value to filter that column; active
+  filters surface as amber chips above the table with a per-chip remove `x`
+  and a single **Clear all** button. Multiple column filters compose with AND
+  semantics. Filters round-trip to the server as repeated `cf=<column>=<value>`
+  query params on `GET /onelake/tables/{name}/rows`.
+  (3) **CSV import/export** -- replace or append rows from CSV; append mode
+  de-duplicates on the table's natural keys. See
+  [src/app/pages/data-explorer/data-explorer.page.ts](src/app/pages/data-explorer/data-explorer.page.ts).
 - **Login Audit & Site Visits** *(App Owner only)* -- records every step of the
   sign-in flow (email entered, OTP requested, OTP verified, Entra ID sign-in,
   allow-list denials) with a success/failure outcome plus client IP and user
@@ -1026,6 +1040,42 @@ Every Business Portal page renders this context inline (the **"For:"** chips and
   plus `FABRIC_AUDIT_WORKSPACE_ID`/`FABRIC_AUDIT_LAKEHOUSE_ID` are set,
   mirrored to the OneLake Delta table `dbo.login_audit_log` via the API's
   system-assigned managed identity.
+
+### Curated Demo Prompts (per AI assistant)
+All three AI assistants (Fabric Data Agent, Recommendation Copilot, Foundry
+Orchestration Agent) and the Agent Prompt Lab ship with **demo-tested**
+prompts. Each prompt explicitly asks the assistant to return a markdown
+table with named columns -- this both guarantees readable output and lets
+the chart auto-derivation in [src/app/components/chat-charts.ts](src/app/components/chat-charts.ts)
+produce a doughnut (small tables, <= 8 rows) or a bar chart (larger tables)
+without the assistant needing to know about chart syntax.
+
+**Fabric Data Agent** (chats on raw OneLake tables):
+- Return a markdown table with columns Plant | Open Shortages summarising current open shortages across plants USFR, USOR, MYJB and DEMU.
+- Return a markdown table with columns Severity | Count for the current open-shortage mix across BRICKRED, BLACK, RED, YELLOW and GREEN.
+- Return a markdown table with columns Supplier Code | Open Shortages for the top 10 suppliers by current open shortage count.
+- For supplier VOR-100 (Vortex Components Inc), return a markdown table with columns Material | Plant | Severity | Gap Quantity for every open shortage.
+- For material CHM-1000 (Vacuum Chamber Assembly), return a markdown table with columns Plant | Supplier Code | Severity | Gap Quantity for every open shortage.
+
+**Recommendation Copilot** (chats on `pred_*` model output tables):
+- Return a markdown table with columns Risk Band | Shortage Count summarising the predicted risk band distribution across all 100 shortages.
+- Return a markdown table with columns Recommended Path | Shortage Count summarising the clearing path mix (Path A / B / C / D).
+- List the top 10 shortages by expected USD impact as a markdown table with columns Shortage Id | Part | Plant | Recommended Path | Expected USD Impact.
+- For shortage SHRT-2026-0001, return the recommended clearing path with severity, expected USD impact and rationale.
+
+**Foundry Orchestration Agent** (multi-step end-to-end execution):
+- Triage the top 5 Critical-band shortages end-to-end: return a markdown table with columns Shortage Id | Part | Plant | Supplier | Recommended Path | Expected USD Impact, then a one-paragraph daily ops briefing.
+- For shortage SHRT-2026-0001 on part MTL-1008 at plant DEMU, draft a Supplier Business Manager approval package: severity, gap, recommended path, expected USD impact and next action.
+
+Source of truth for these prompts:
+[src/assets/data/agent-chat-suggestions.json](src/assets/data/agent-chat-suggestions.json)
+(per-assistant suggestion dropdown + packaging samples) and
+[src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json)
+(Agent Prompt Lab catalogue, grouped by category). Every chat response that
+returns a GFM table with a numeric column auto-renders a chart underneath
+the table -- see [src/app/components/chat-charts.ts](src/app/components/chat-charts.ts)
+for the derivation rules (>= 2 finite numeric cells, <= 30 rows, doughnut for
+<= 8 rows, bar otherwise).
 
 ### No-data diagnostics (UI reports/charts)
 Primary causes for empty visualization/report pages:

@@ -1,5 +1,5 @@
 FABRIC IQ REGENERATION PROMPT PACK
-Version: 2026-05-18
+Version: 2026-11-19
 
 PURPOSE
 - This file is the canonical prompt catalog for coding assistants to regenerate the full Fabric IQ application.
@@ -1100,3 +1100,86 @@ src/config/app-config.json at branding.technicalOwner.supportEmail.
 
 The mailto pattern requires zero backend, zero new infra, and the
 button silently hides if no supportEmail is configured.
+
+
+================================================================================
+PROMPT DEX1 - DATA EXPLORER PER-COLUMN FUNNEL FILTERS + EXACT-MATCH SEARCH
+================================================================================
+
+Add Excel-style master/detail filtering to the OneLake Data Explorer page
+at Admin Operations -> Data Explorer.
+
+- src/app/pages/data-explorer/data-explorer.page.ts: add a per-column
+  funnel filter map state (columnFilters: { [col: string]: string }),
+  popover handlers (openColumnFilterPopover, applyColumnFilter,
+  clearColumnFilter, clearAllColumnFilters), and forward the active
+  filter map to integration-data.service via the cf query param on
+  every paginated row request. Keyword search must be EXACT-MATCH
+  (case-insensitive equality across every column) -- no substring or
+  partial matches. Active filters render as amber chips above the
+  table with a per-chip remove (x) and a single 'Clear all' button.
+- src/app/pages/data-explorer/data-explorer.page.html: add a funnel
+  ion-icon (funnel-outline / funnel) next to every column header that
+  opens an ion-popover with an ion-input for the exact value plus
+  Apply / Clear buttons. Render the active-filter chip rail above the
+  table.
+- src/app/services/integration-data.service.ts: extend the row fetch
+  signature with columnFilters?: Record<string,string>; serialise each
+  entry as a repeated cf=<column>=<value> query param.
+- api/main.py: accept cf: list[str] = Query(default_factory=list) on
+  GET /onelake/tables/{table_name}/rows and pass through to
+  onelake_queries.read_table_rows as column_filters dict.
+- api/onelake_queries.py: in read_table_rows, parse column_filters and
+  build a SQL WHERE clause with parameterised exact-match comparisons
+  (CAST to nvarchar for non-string columns). Apply to the SAME query
+  that produces the paginated rows AND to the totalRows count so the
+  pager reflects the filtered set.
+- DEPLOYMENT GOTCHA: scripts/_zip_api_fast.ps1 zips from api-stage/,
+  not api/. The fast-zip script auto-syncs api/*.py + api/<subdirs>/
+  into api-stage/ at the top of the script (preserving the vendored
+  .python_packages/ and data/ subfolders). Without this sync, hot
+  deploys ship stale code and the new cf parameter silently has no
+  effect (response totalRows = 100, columnFilters absent from the
+  response model).
+
+-----
+
+
+================================================================================
+PROMPT DEX2 - CHAT TABLE BORDERS + AUTO-CHARTS + DEMO PROMPT CURATION
+================================================================================
+
+Improve the AI Assistant chat surfaces (agent-chat-console and
+floating-chat) so EVERY response with tabular data renders both a
+readable table AND a chart, and so demo prompts always return rows.
+
+- src/app/components/agent-chat-console/agent-chat-console.component.scss
+  and src/app/components/floating-chat/floating-chat.component.scss:
+  strengthen the markdown GFM table borders (light theme:
+  1.5px #94a3b8 outer, 1px #cbd5e1 cell, 2px #94a3b8 under thead;
+  dark theme: rgba(255,255,255,0.35) outer, 0.25 cell, 0.45 under
+  thead). Cell padding 8px 12px so dense rows stay readable.
+- src/app/components/agent-chat-console/agent-chat-console.component.ts:
+  default newly created turns to traceDetailsOpen: true so the
+  'Hide query trace' panel ships expanded -- operators expect to see
+  the SQL/Fabric tool calls without an extra click.
+- src/app/components/agent-chat-console/agent-chat-console.component.html:
+  rename the trace toggle to 'Hide query trace' / 'Show query trace'
+  based on traceDetailsOpen, and update the tooltip accordingly.
+- src/app/components/chat-charts.ts: loosen auto-derivation so more
+  responses produce charts. MAX_DERIVED_ROWS = 30 (was 25), numeric
+  threshold drops to 50% finite cells (was 60%). Tables with
+  <= 8 rows render as doughnut (part-to-whole), larger tables as bar
+  (ranking). Doughnut datasets get the full CHART_PALETTE.slice()
+  and a 2px white border per slice.
+- src/assets/data/agent-chat-suggestions.json and
+  src/assets/data/fabric-agent-prompts.json: rewrite every prompt to
+  EXPLICITLY request a markdown table with named columns
+  (e.g. 'Return a markdown table with columns Plant | Open Shortages
+  summarising current open shortages across plants USFR, USOR, MYJB
+  and DEMU.'). This both ensures the agent's response is parseable
+  and triggers the chart auto-derivation above.
+- README.md: add a 'Curated Demo Prompts (per AI assistant)' section
+  under Admin Operations Portal listing 5 prompts per assistant and
+  pointing at the suggestion + prompt-lab JSON files as source of
+  truth.

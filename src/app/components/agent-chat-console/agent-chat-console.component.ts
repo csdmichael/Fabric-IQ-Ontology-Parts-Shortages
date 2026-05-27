@@ -326,7 +326,9 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         feedbackOpen: false,
         feedbackSubmitted: false,
         traceOpen: false,
-        traceDetailsOpen: false
+        // Default trace panel OPEN so demos always show the SQL/OneLake calls
+        // the agent ran — operators expect the "HIDE QUERY TRACE" pattern.
+        traceDetailsOpen: true
       };
       this.turns.set([turn, ...this.turns()].slice(0, 25));
       if (result.sessionId) {
