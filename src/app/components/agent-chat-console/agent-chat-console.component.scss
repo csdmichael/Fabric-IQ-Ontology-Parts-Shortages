@@ -750,6 +750,63 @@
   white-space: pre;
 }
 
+// Per-citation action row inside the trace panel: holds the "Show query"
+// toggle and the "Open in Fabric" deep-link. Buttons are visually muted so
+// they don't compete with the agent's prose answer above.
+.acc-trace-call-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+.acc-trace-sql-toggle {
+  appearance: none;
+  background: rgba(14, 120, 121, 0.08);
+  color: #0e7879;
+  border: 1px solid rgba(14, 120, 121, 0.25);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: rgba(14, 120, 121, 0.16);
+  }
+}
+
+.acc-trace-fabric-link,
+.acc-citation-trace-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0e7879;
+  text-decoration: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(14, 120, 121, 0.25);
+  background: rgba(14, 120, 121, 0.04);
+
+  ion-icon {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: rgba(14, 120, 121, 0.14);
+    text-decoration: underline;
+  }
+}
+
 .acc-suggestion-select {
   --background: rgba(14, 120, 121, 0.06);
   --border-radius: 8px;

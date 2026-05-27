@@ -19,6 +19,12 @@ export interface AgentChatCitation {
   readonly columns?: ReadonlyArray<string>;
   readonly sampleRow?: Readonly<Record<string, unknown>> | null;
   readonly preview?: string;
+  /** Fabric AI skill / data agent deep link the Foundry Fabric Data Agent
+   *  tool returned in documents[0].url. Use to open the executed thread
+   *  (including the underlying T-SQL) in app.fabric.microsoft.com. */
+  readonly traceUrl?: string;
+  /** Short human label for the trace (documents[0].title). */
+  readonly traceTitle?: string;
 }
 
 export interface AgentChatResponse {
@@ -39,6 +45,12 @@ export interface AgentChatResponse {
   readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
   /** Per-tool-call citations harvested from the Fabric Data Agent: table, sql, rowCount, columns, sample row. */
   readonly citations?: ReadonlyArray<AgentChatCitation>;
+  /** Number of times the API invoked the Foundry agent for this prompt.
+   *  >1 means the first attempt looked like a no-data refusal and the
+   *  service retried because Fabric Data Agent query planning is stochastic. */
+  readonly attempts?: number;
+  /** True when the API retried the agent at least once. */
+  readonly retried?: boolean;
 }
 
 export type AgentFeedbackRating = 'up' | 'down';
@@ -67,6 +79,8 @@ interface BackendChatResponse {
   readonly accuracyRationale?: string;
   readonly accuracyBreakdown?: Record<string, boolean>;
   readonly citations?: AgentChatCitation[] | null;
+  readonly attempts?: number | null;
+  readonly retried?: boolean | null;
 }
 
 /**
@@ -118,7 +132,9 @@ export class AgentChatService {
         accuracyScore: typeof result?.accuracyScore === 'number' ? result.accuracyScore : undefined,
         accuracyRationale: result?.accuracyRationale,
         accuracyBreakdown: result?.accuracyBreakdown,
-        citations: Array.isArray(result?.citations) ? result!.citations! : undefined
+        citations: Array.isArray(result?.citations) ? result!.citations! : undefined,
+        attempts: typeof result?.attempts === 'number' ? result.attempts : undefined,
+        retried: result?.retried === true ? true : undefined
       };
     } catch {
       return {

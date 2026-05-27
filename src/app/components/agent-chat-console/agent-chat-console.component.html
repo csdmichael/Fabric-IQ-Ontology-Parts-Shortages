@@ -64,6 +64,12 @@
               @if (turn.source === 'fallback') {
                 <ion-badge color="warning">fallback</ion-badge>
               }
+              @if (turn.retried) {
+                <ion-badge
+                  color="medium"
+                  title="The first agent run returned a no-data refusal. The API retried once because the Fabric Data Agent query planner is non-deterministic."
+                >retried</ion-badge>
+              }
             </div>
             <div class="acc-markdown" [innerHTML]="turn.proseHtml"></div>
             @if (turn.charts.length > 0) {
@@ -100,6 +106,20 @@
                         }
                         @if (cite.tables && cite.tables.length > 1) {
                           <div class="acc-citation-sub"><strong>also joined:</strong> {{ cite.tables.slice(1).join(', ') }}</div>
+                        }
+                        @if (cite.traceUrl) {
+                          <div class="acc-citation-sub">
+                            <a
+                              [href]="cite.traceUrl"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="acc-citation-trace-link"
+                              title="Open this Fabric Data Agent thread to inspect the underlying T-SQL"
+                            >
+                              <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                              Open in Fabric&nbsp;&rarr;
+                            </a>
+                          </div>
                         }
                         @if (cite.sql) {
                           <details class="acc-citation-sql">
@@ -160,11 +180,42 @@
                                   <span class="acc-trace-call-rows">{{ formatCitationRowCount(cite) }}</span>
                                 }
                               </div>
-                              @if (cite.sql) {
+                              @if (cite.sql || cite.traceUrl) {
+                                <div class="acc-trace-call-actions">
+                                  @if (cite.sql) {
+                                    <button
+                                      type="button"
+                                      class="acc-trace-sql-toggle"
+                                      (click)="toggleCitationSql(cite, $event)"
+                                      [attr.aria-expanded]="cite.sqlOpen"
+                                      [title]="cite.sqlOpen ? 'Hide the query the agent sent to Fabric Data Agent' : 'Show the query the agent sent to Fabric Data Agent'"
+                                    >
+                                      <ion-icon
+                                        [name]="cite.sqlOpen ? 'chevron-down-outline' : 'chevron-forward-outline'"
+                                        aria-hidden="true"
+                                      ></ion-icon>
+                                      <span>{{ cite.sqlOpen ? 'Hide query' : 'Show query' }}</span>
+                                    </button>
+                                  }
+                                  @if (cite.traceUrl) {
+                                    <a
+                                      class="acc-trace-fabric-link"
+                                      [href]="cite.traceUrl"
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Open this Fabric Data Agent thread to inspect the underlying T-SQL"
+                                    >
+                                      <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                                      <span>Open in Fabric</span>
+                                    </a>
+                                  }
+                                </div>
+                              }
+                              @if (cite.sql && cite.sqlOpen) {
                                 <pre class="acc-trace-sql"><code>{{ cite.sql }}</code></pre>
-                              } @else {
+                              } @else if (!cite.sql) {
                                 <div class="acc-trace-call-nosql">
-                                  SQL text not captured by this tool. Tables touched:
+                                  Query text not captured by this tool. Tables touched:
                                   <code>{{ (cite.tables && cite.tables.length ? cite.tables.join(', ') : (cite.table || '—')) }}</code>
                                 </div>
                               }

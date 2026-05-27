@@ -559,6 +559,11 @@ def _summarize_tool_output_for_citation(raw_out: Any) -> dict[str, Any]:
         "preview": "",
         "tables": [],
         "sql": "",
+        # Fabric Data Agent surfaces a deep-link to the published AI skill
+        # thread that ran the query. We expose it so the UI can offer an
+        # "Open in Fabric" affordance for ops to inspect the actual T-SQL.
+        "traceUrl": "",
+        "traceTitle": "",
     }
     payload: Any = raw_out
     if isinstance(raw_out, str):
@@ -576,6 +581,44 @@ def _summarize_tool_output_for_citation(raw_out: Any) -> dict[str, Any]:
             summary["sampleRow"] = {k: payload[0].get(k) for k in summary["columns"]}
         return summary
     if isinstance(payload, dict):
+        # Fabric Data Agent preview returns the answer inside a documents
+        # array: documents[0].content is the prose, .url is a deep link to
+        # the published AI skill thread (which exposes the actual SQL when
+        # an operator clicks through), .metadata holds the NL query the
+        # wrapper sent to the tool. Parse this shape first because the
+        # Foundry Responses API never surfaces the executed SQL anywhere
+        # else — the closest visible artefact is metadata.query.
+        documents = payload.get("documents")
+        if isinstance(documents, list) and documents:
+            first_doc = documents[0] if isinstance(documents[0], dict) else None
+            if first_doc:
+                content = first_doc.get("content")
+                if isinstance(content, str) and content.strip() and not summary["preview"]:
+                    summary["preview"] = content.strip()[:280]
+                url = first_doc.get("url")
+                if isinstance(url, str) and url.strip():
+                    summary["traceUrl"] = url.strip()
+                title = first_doc.get("title")
+                if isinstance(title, str) and title.strip():
+                    summary["traceTitle"] = title.strip()[:200]
+                meta_raw = first_doc.get("metadata")
+                meta_obj: dict[str, Any] | None = None
+                if isinstance(meta_raw, str):
+                    try:
+                        parsed_meta = json.loads(meta_raw)
+                        if isinstance(parsed_meta, dict):
+                            meta_obj = parsed_meta
+                    except (ValueError, TypeError):
+                        meta_obj = None
+                elif isinstance(meta_raw, dict):
+                    meta_obj = meta_raw
+                if meta_obj:
+                    nl_query = meta_obj.get("query")
+                    if isinstance(nl_query, str) and nl_query.strip() and not summary["sql"]:
+                        summary["sql"] = nl_query.strip()
+                    da_url = meta_obj.get("data_agent_url")
+                    if isinstance(da_url, str) and da_url.strip() and not summary["traceUrl"]:
+                        summary["traceUrl"] = da_url.strip()
         rows = payload.get("rows") if isinstance(payload.get("rows"), list) else None
         if rows is None and isinstance(payload.get("data"), list):
             rows = payload["data"]
@@ -668,6 +711,53 @@ def _extract_tables_from_sql(sql_text: str) -> list[str]:
         seen_set.add(raw)
         seen.append(raw)
     return seen
+
+
+# Phrases the Fabric Data Agent emits when its first attempt finds nothing
+# (often because it generated a different SQL plan than a later attempt
+# would). When we see one of these AND no citations came back, we retry the
+# agent once — the Fabric DA is non-deterministic and a second pass usually
+# produces a join that finds the rows.
+_NO_DATA_PHRASES = re.compile(
+    r"\b("
+    r"no\s+(?:open\s+)?(?:matching\s+)?(?:data|rows|records|results|materials|"
+    r"shortages|parts|items|suppliers|customers|orders)"
+    r"|no\s+such\s+|no\s+entries\b|none\s+were\s+found"
+    r"|couldn't\s+find|could\s+not\s+find|cannot\s+find|can't\s+find"
+    r"|did\s+not\s+find|didn't\s+find|i\s+(?:was\s+)?unable\s+to\s+(?:find|retrieve|locate)"
+    r"|not\s+found\b|nothing\s+(?:was\s+)?found|empty\s+result"
+    r"|no\s+(?:relevant\s+|available\s+)?information"
+    r"|i\s+don't\s+have\s+(?:any\s+)?(?:data|information|records)"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_no_data_refusal(text: str, citations: list[dict[str, Any]] | None) -> bool:
+    """Heuristic: True when the agent response is a 'nothing found' answer.
+
+    Used to decide whether to retry the Fabric Data Agent once (its query
+    planner is stochastic — same prompt can yield different SQL on different
+    runs, and only some of those plans hit the right rows). Conservative on
+    purpose: requires both an empty citations list AND a short text body
+    containing a refusal phrase, so we never retry a real, grounded answer.
+    """
+    if citations and len(citations) > 0:
+        # Any tool call with rows came back — trust the response.
+        for c in citations:
+            try:
+                rc = c.get("rowCount") if isinstance(c, dict) else None
+                if isinstance(rc, (int, float)) and rc > 0:
+                    return False
+            except Exception:  # noqa: BLE001
+                continue
+    body = (text or "").strip()
+    if not body:
+        return True
+    if len(body) > 1200:
+        # Long answers are almost never refusals; avoid retrying valid prose.
+        return False
+    return bool(_NO_DATA_PHRASES.search(body))
 
 
 def _invoke_foundry_agent_run(
@@ -850,11 +940,17 @@ def _invoke_foundry_agent_run(
                     "columns": summary.get("columns") or [],
                     "sampleRow": summary.get("sampleRow"),
                     "preview": summary.get("preview", ""),
+                    "traceUrl": summary.get("traceUrl", ""),
+                    "traceTitle": summary.get("traceTitle", ""),
                 }
             )
         elif item_type.endswith("_call"):
             # Foundry emits the *_call item BEFORE its matching *_call_output.
-            call_id = str(item.get("id") or item.get("call_id") or "")
+            # Pair them on call_id (NOT item.id) because the _call has its own
+            # opaque id (fc_…) but its matching _call_output references it via
+            # call_id (call_…). Earlier code used item.id first which silently
+            # dropped every SQL/NL-query capture for Fabric Data Agent runs.
+            call_id = str(item.get("call_id") or item.get("id") or "")
             tool_label = item_type[: -len("_call")] or item.get("name") or "tool"
             args = item.get("arguments") if "arguments" in item else item.get("input")
             sql_text = _arg_value(args, "query", "sql", "queryText", "input")
@@ -1306,9 +1402,15 @@ class PromptResponse(BaseModel):
     accuracyBreakdown: dict[str, Any] | None = None
     # Structured per-tool-call citations harvested from the Foundry agent's
     # output[]. Each item: {tool, table, tables, sql, rowCount, columns,
-    # sampleRow, preview}. Empty when the response came from the plain
-    # chat-completion fallback path.
+    # sampleRow, preview, traceUrl, traceTitle}. Empty when the response came
+    # from the plain chat-completion fallback path.
     citations: list[dict[str, Any]] | None = None
+    # Number of times we invoked the Foundry agent for this prompt. >1 means
+    # the first attempt looked like a no-data refusal and we retried.
+    attempts: int | None = None
+    # True when we retried at least once. Lets the UI surface a small badge
+    # so operators see that the answer changed between runs.
+    retried: bool | None = None
 
 
 class AgentConnectivityStatus(BaseModel):
@@ -2401,6 +2503,8 @@ def execute_prompt(
 
     response_source = "api"
     citations: list[dict[str, Any]] = []
+    attempts = 0
+    retried = False
     if not project_endpoint.strip() or not model_deployment.strip():
         response_text = (
             "Foundry runtime is not fully configured. Set projectEndpoint/modelDeployment in request "
@@ -2423,7 +2527,47 @@ def execute_prompt(
                     prompt=payload.prompt,
                     auth_mode=auth_mode,
                 )
+                attempts = 1
                 response_source = "agent"
+                # Fabric Data Agent is non-deterministic: same prompt can
+                # produce different SQL plans on different runs and only
+                # some find the rows. If a pass returned a no-data refusal
+                # AND no tool citations, retry up to 3 times before falling
+                # back to the chat-completion path. Stop early on the first
+                # retry that produces citations or a non-refusal answer.
+                MAX_RETRIES = 3
+                for _retry_idx in range(MAX_RETRIES):
+                    if not _looks_like_no_data_refusal(response_text, citations):
+                        break
+                    try:
+                        retry_text, retry_citations = _invoke_foundry_agent_run(
+                            agent_name=agent_name,
+                            project_endpoint=project_endpoint,
+                            prompt=payload.prompt,
+                            auth_mode=auth_mode,
+                        )
+                        attempts += 1
+                        retried = True
+                        # Accept the retry when it produced citations OR a
+                        # longer non-refusal answer. Otherwise keep the
+                        # previous text so we don't show two refusals.
+                        retry_better = (
+                            (retry_citations and len(retry_citations) > 0)
+                            or (
+                                retry_text
+                                and not _looks_like_no_data_refusal(retry_text, retry_citations)
+                                and len(retry_text) > len(response_text or "")
+                            )
+                        )
+                        if retry_better:
+                            response_text = retry_text
+                            citations = retry_citations
+                            break
+                    except Exception:  # noqa: BLE001 -- retry is best-effort
+                        # Keep the previous response — the chat-completion
+                        # fallback below will still trigger if response_text
+                        # is empty. Stop retrying on hard errors.
+                        break
             except Exception as exc:  # noqa: BLE001 -- fall back below
                 agent_error = exc
                 response_text = ""
@@ -2493,6 +2637,8 @@ def execute_prompt(
         accuracyRationale=str(accuracy.get("rationale") or ""),
         accuracyBreakdown=accuracy.get("breakdown") or {},
         citations=citations or None,
+        attempts=attempts or None,
+        retried=retried or None,
     )
 
 

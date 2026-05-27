@@ -36,7 +36,13 @@ interface ConsoleTurn {
   readonly accuracyScore?: number;
   readonly accuracyRationale?: string;
   readonly accuracyBreakdown?: Readonly<Record<string, boolean>>;
-  readonly citations: ReadonlyArray<AgentChatCitation>;
+  readonly citations: ReadonlyArray<DisplayCitation>;
+  /** API retry telemetry: how many times the Foundry agent ran for this
+   *  prompt and whether at least one retry occurred. The API retries once
+   *  when the first attempt looks like a no-data refusal so the UI can
+   *  flag that the answer is the second pass. */
+  readonly attempts?: number;
+  readonly retried?: boolean;
   feedback: 'up' | 'down' | null;
   feedbackComment: string;
   feedbackOpen: boolean;
@@ -46,6 +52,15 @@ interface ConsoleTurn {
    *  trace id chip) is currently expanded. Shows every Fabric Data Agent
    *  tool call + the SQL it ran against OneLake. */
   traceDetailsOpen: boolean;
+}
+
+/** UI-side citation wrapper: same shape as AgentChatCitation plus a per-row
+ *  collapse flag so each Fabric Data Agent query block can be expanded
+ *  individually inside the trace panel without affecting siblings. */
+interface DisplayCitation extends AgentChatCitation {
+  /** True when the user clicked "Show query" on this citation. Defaults to
+   *  false so the trace panel is compact by default. */
+  sqlOpen: boolean;
 }
 
 /**
@@ -150,6 +165,14 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
     this.replaceTurn(turn.id, { ...turn, traceDetailsOpen: !turn.traceDetailsOpen });
   }
 
+  /** Toggle the inline query block for a single citation inside the trace
+   *  panel. Keeps every row collapsed by default so a turn with several
+   *  Fabric Data Agent calls doesn't dump a wall of text on the operator. */
+  protected toggleCitationSql(cite: DisplayCitation, event?: Event): void {
+    event?.stopPropagation();
+    cite.sqlOpen = !cite.sqlOpen;
+  }
+
   /** True when the agent run produced at least one Fabric Data Agent tool
    *  call or fenced SQL block worth showing inside the trace panel. */
   protected hasTraceDetails(turn: ConsoleTurn): boolean {
@@ -190,13 +213,17 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
    *    include actual OneLake table names + row counts + sample columns).
    * 2) Regex over fenced SQL blocks in the response (fallback when the agent
    *    path is unavailable or the LLM emitted SQL directly).
+   *
+   * Each citation is wrapped in a DisplayCitation so the template can track
+   * a per-row sqlOpen flag without mutating the readonly API response.
    */
   private buildCitations(
     backendCitations: ReadonlyArray<AgentChatCitation> | undefined,
     sqlBlocks: ReadonlyArray<string>
-  ): AgentChatCitation[] {
+  ): DisplayCitation[] {
+    const wrap = (c: AgentChatCitation): DisplayCitation => ({ ...c, sqlOpen: false });
     if (backendCitations && backendCitations.length > 0) {
-      return backendCitations.slice(0, 8);
+      return backendCitations.slice(0, 8).map(wrap);
     }
     if (!sqlBlocks?.length) {
       return [];
@@ -215,7 +242,7 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         }
       }
     }
-    return Array.from(found.values()).slice(0, 8);
+    return Array.from(found.values()).slice(0, 8).map(wrap);
   }
 
   protected formatCitationRowCount(c: AgentChatCitation): string {
@@ -321,6 +348,8 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         accuracyRationale: result.accuracyRationale,
         accuracyBreakdown: result.accuracyBreakdown,
         citations: this.buildCitations(result.citations, parsed.sqlBlocks),
+        attempts: result.attempts,
+        retried: result.retried,
         feedback: null,
         feedbackComment: '',
         feedbackOpen: false,
