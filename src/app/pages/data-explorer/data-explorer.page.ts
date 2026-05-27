@@ -15,12 +15,14 @@ import {
   IonCardHeader,
   IonCardSubtitle,
   IonCardTitle,
+  IonChip,
   IonCol,
   IonContent,
   IonGrid,
   IonIcon,
   IonInput,
   IonLabel,
+  IonPopover,
   IonProgressBar,
   IonRow,
   IonSegment,
@@ -264,8 +266,10 @@ interface RelatedPanel {
     IonCardContent,
     IonButton,
     IonBadge,
+    IonChip,
     IonInput,
     IonLabel,
+    IonPopover,
     IonProgressBar,
     IonText,
     IonIcon,
@@ -298,10 +302,29 @@ export class DataExplorerPage implements OnInit {
 
   /** Free-text "find anywhere in this table" filter applied to the
    *  currently-selected master table. The backend casts every column to
-   *  NVARCHAR and runs ``LIKE '%kw%'`` so numeric and date columns match
-   *  too. Empty / shorter-than-2-chars means no filter. */
+   *  NVARCHAR and runs ``LOWER(...) = LOWER(?)`` so the search is an
+   *  exact value match (case-insensitive) across any column. Empty /
+   *  shorter-than-2-chars means no filter. */
   protected searchKeyword = '';
   private searchDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+
+  /** Active per-column filters keyed by column name. Each entry is an
+   *  exact-equals (case-insensitive) match the backend AND-s with the
+   *  global keyword search. Edited via the funnel icon in each column
+   *  header; cleared per-column via the chip row or globally via
+   *  ``clearAllColumnFilters()``. */
+  protected columnFilters: Record<string, string> = {};
+
+  /** Column whose filter popover is currently open (``null`` when
+   *  closed). Drives the ``[isOpen]`` binding on the single shared
+   *  ``<ion-popover>``. */
+  protected editingFilterColumn: string | null = null;
+  /** Working copy of the filter value being edited in the popover. */
+  protected editingFilterValue = '';
+  /** Click event used to anchor the popover under the funnel icon that
+   *  triggered it. Ionic's popover needs the original DOM event to
+   *  position itself next to the clicked element. */
+  protected filterAnchorEvent: Event | undefined;
 
   /** One panel per relation declared for the active master table. */
   protected relatedPanels: ReadonlyArray<RelatedPanel> = [];
@@ -352,6 +375,8 @@ export class DataExplorerPage implements OnInit {
     this.relatedPanels = [];
     this.masterRows = null;
     this.searchKeyword = '';
+    this.columnFilters = {};
+    this.closeColumnFilterPopover();
     // Auto-select the first master table of the new tab.
     const firstMaster = this.activeTab.tables.find((t) => t.isMaster);
     if (firstMaster) {
@@ -368,11 +393,12 @@ export class DataExplorerPage implements OnInit {
     this.selectedRowIndex = null;
     this.relatedPanels = [];
     this.loadError = null;
-    // Reset the keyword filter when switching tables — a search that's
-    // meaningful on `ecc.zspm_shortages` rarely makes sense on a totally
-    // different table, and silently inheriting the previous keyword would
-    // make the new table look empty.
+    // Reset the keyword + per-column filters when switching tables —
+    // filters meaningful on one table rarely make sense on another, and
+    // silently inheriting them would make the new table look empty.
     this.searchKeyword = '';
+    this.columnFilters = {};
+    this.closeColumnFilterPopover();
     await this.loadMasterRows(1);
   }
 
@@ -427,6 +453,158 @@ export class DataExplorerPage implements OnInit {
     await this.loadMasterRows(1);
   }
 
+  // ---------------------------------------------------------------------
+  // Per-column filter helpers
+  // ---------------------------------------------------------------------
+
+  /** ``true`` when the named column has an active server-applied filter. */
+  protected hasColumnFilter(column: string): boolean {
+    if (!column) {
+      return false;
+    }
+    const echoed = this.masterRows?.columnFilters?.[column];
+    if (echoed && echoed.length > 0) {
+      return true;
+    }
+    const local = this.columnFilters[column];
+    return !!local && local.trim().length > 0;
+  }
+
+  /** Current filter value for the named column, or an empty string. */
+  protected getColumnFilter(column: string): string {
+    return (
+      this.masterRows?.columnFilters?.[column]
+      ?? this.columnFilters[column]
+      ?? ''
+    );
+  }
+
+  /** ``true`` when any per-column filter is currently active. */
+  protected get hasAnyColumnFilter(): boolean {
+    if (this.masterRows?.columnFilters) {
+      for (const v of Object.values(this.masterRows.columnFilters)) {
+        if (v && v.length > 0) {
+          return true;
+        }
+      }
+    }
+    for (const v of Object.values(this.columnFilters)) {
+      if (v && v.trim().length > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** List of ``[column, value]`` pairs for the active-filter chips row.
+   *  Prefers the server's echoed filters (canonical column casing) and
+   *  falls back to the local working copy. */
+  protected get activeColumnFilterEntries(): ReadonlyArray<[string, string]> {
+    const merged: Record<string, string> = {};
+    if (this.masterRows?.columnFilters) {
+      for (const [col, val] of Object.entries(this.masterRows.columnFilters)) {
+        if (val && val.length > 0) {
+          merged[col] = val;
+        }
+      }
+    }
+    for (const [col, val] of Object.entries(this.columnFilters)) {
+      const trimmed = (val || '').trim();
+      if (trimmed.length > 0 && !(col in merged)) {
+        merged[col] = trimmed;
+      }
+    }
+    return Object.entries(merged);
+  }
+
+  /** Opens the shared filter popover anchored under the funnel icon
+   *  for the named column. The popover seeds itself with the current
+   *  filter value so editing feels in-place rather than additive. */
+  protected openColumnFilter(column: string, event: Event): void {
+    if (!column) {
+      return;
+    }
+    event.stopPropagation();
+    this.filterAnchorEvent = event;
+    this.editingFilterColumn = column;
+    this.editingFilterValue = this.getColumnFilter(column);
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /** Mirrors textbox input into ``editingFilterValue`` (OnPush). */
+  protected onColumnFilterInput(value: string | null | undefined): void {
+    this.editingFilterValue = (value ?? '').toString();
+  }
+
+  /** Applies the currently-edited per-column filter and reloads page 1.
+   *  Empty values are treated as "clear this column's filter". */
+  protected async applyColumnFilter(): Promise<void> {
+    const column = this.editingFilterColumn;
+    if (!column) {
+      return;
+    }
+    const value = (this.editingFilterValue || '').trim();
+    if (value.length === 0) {
+      await this.clearColumnFilter(column);
+      return;
+    }
+    this.columnFilters = { ...this.columnFilters, [column]: value };
+    this.closeColumnFilterPopover();
+    // The previously-selected row may not be in the filtered set.
+    this.selectedRow = null;
+    this.selectedRowIndex = null;
+    this.relatedPanels = [];
+    await this.loadMasterRows(1);
+  }
+
+  /** Removes the filter for a single column (called from the popover's
+   *  Clear button and from the chip's X) and reloads page 1 if the
+   *  removed filter was actually active. */
+  protected async clearColumnFilter(column: string): Promise<void> {
+    if (!column) {
+      return;
+    }
+    const wasActive = this.hasColumnFilter(column);
+    const next: Record<string, string> = { ...this.columnFilters };
+    delete next[column];
+    this.columnFilters = next;
+    if (this.editingFilterColumn === column) {
+      this.closeColumnFilterPopover();
+    }
+    if (!wasActive) {
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
+    this.selectedRow = null;
+    this.selectedRowIndex = null;
+    this.relatedPanels = [];
+    await this.loadMasterRows(1);
+  }
+
+  /** Clears every per-column filter at once (the "Clear all filters"
+   *  button on the active-filter chip row). The keyword search is left
+   *  alone — users tend to want one but not both reset at a time. */
+  protected async clearAllColumnFilters(): Promise<void> {
+    if (!this.hasAnyColumnFilter) {
+      return;
+    }
+    this.columnFilters = {};
+    this.closeColumnFilterPopover();
+    this.selectedRow = null;
+    this.selectedRowIndex = null;
+    this.relatedPanels = [];
+    await this.loadMasterRows(1);
+  }
+
+  /** Dismisses the popover without applying any pending edit. Bound to
+   *  the popover's ``(didDismiss)`` and the popover's Cancel button. */
+  protected closeColumnFilterPopover(): void {
+    this.editingFilterColumn = null;
+    this.editingFilterValue = '';
+    this.filterAnchorEvent = undefined;
+    this.changeDetectorRef.markForCheck();
+  }
+
   private async loadMasterRows(page: number): Promise<void> {
     if (!this.selectedTableName) {
       return;
@@ -438,7 +616,8 @@ export class DataExplorerPage implements OnInit {
         this.selectedTableName,
         page,
         this.pageSize,
-        this.searchKeyword
+        this.searchKeyword,
+        this.columnFilters
       );
       if (value && Array.isArray(value.rows)) {
         this.masterRows = value;

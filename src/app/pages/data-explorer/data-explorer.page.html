@@ -180,13 +180,47 @@
                 <ion-badge color="success">Click a row to drill into related tables</ion-badge>
               </div>
 
+              <!-- Active per-column filter chips. One per entry in the
+                   server-echoed columnFilters map (with local fallback);
+                   X clears that column, the last chip is a "Clear all"
+                   shortcut. Hidden entirely when no column filter is
+                   active so the empty space doesn't add visual noise. -->
+              @if (hasAnyColumnFilter) {
+                <div class="active-filters" role="region" aria-label="Active column filters">
+                  <span class="active-filters-label">Column filters:</span>
+                  @for (entry of activeColumnFilterEntries; track entry[0]) {
+                    <ion-chip
+                      class="active-filter-chip"
+                      color="warning"
+                      [disabled]="isBusy"
+                      (click)="clearColumnFilter(entry[0])"
+                      [title]="'Clear filter on ' + entry[0]"
+                      [attr.aria-label]="'Clear filter on column ' + entry[0] + ' (currently ' + entry[1] + ')'"
+                    >
+                      <ion-label><strong>{{ entry[0] }}</strong> = {{ entry[1] }}</ion-label>
+                      <ion-icon name="close-circle-outline"></ion-icon>
+                    </ion-chip>
+                  }
+                  <ion-button
+                    class="active-filters-clear"
+                    size="small"
+                    fill="outline"
+                    color="medium"
+                    [disabled]="isBusy"
+                    (click)="clearAllColumnFilters()"
+                  >
+                    Clear all
+                  </ion-button>
+                </div>
+              }
+
               <div class="table-scroll">
                 <table class="data-table">
                   <thead>
                     <tr>
                       <th class="row-handle" aria-label="Selection"></th>
                       @for (column of masterRows.columns; track trackByColumn($index, column)) {
-                        <th>
+                        <th [class.col-filtered]="hasColumnFilter(column)">
                           <span class="col-header">
                             <span class="col-name">{{ column }}</span>
                             <ion-icon
@@ -196,6 +230,25 @@
                               [attr.aria-label]="columnTooltip(selectedTableName, column)"
                               tabindex="0"
                             ></ion-icon>
+                            <!-- Funnel button opens the shared per-column
+                                 filter popover (anchored under this
+                                 button) so the user can exact-match the
+                                 column value (case-insensitive). When a
+                                 filter is active the icon flips to the
+                                 filled variant + accent color. -->
+                            <button
+                              type="button"
+                              class="col-filter-btn"
+                              [class.is-active]="hasColumnFilter(column)"
+                              [attr.aria-label]="hasColumnFilter(column) ? ('Filter column ' + column + ' (active: ' + getColumnFilter(column) + ')') : ('Filter column ' + column)"
+                              [title]="hasColumnFilter(column) ? ('Filter: ' + getColumnFilter(column)) : ('Filter ' + column)"
+                              (click)="openColumnFilter(column, $event)"
+                            >
+                              <ion-icon
+                                [name]="hasColumnFilter(column) ? 'funnel' : 'funnel-outline'"
+                                aria-hidden="true"
+                              ></ion-icon>
+                            </button>
                           </span>
                         </th>
                       }
@@ -281,12 +334,85 @@
                   &ldquo;{{ searchKeyword }}&rdquo;.
                   <ion-button size="small" fill="clear" (click)="clearSearchKeyword()">Clear search</ion-button>
                 </ion-text>
+              } @else if (selectedTableName && hasAnyColumnFilter) {
+                <ion-text color="medium">
+                  No rows in <code>{{ selectedTableName }}</code> match the active
+                  column filters.
+                  <ion-button size="small" fill="clear" (click)="clearAllColumnFilters()">Clear filters</ion-button>
+                </ion-text>
               } @else if (selectedTableName) {
                 <ion-text color="medium">This table is empty in the current OneLake snapshot.</ion-text>
               } @else {
                 <ion-text color="medium">Select a table on the left to load its rows.</ion-text>
               }
             }
+
+            <!-- Shared per-column filter popover. A single instance is
+                 driven by ``editingFilterColumn`` (the column whose
+                 funnel icon was clicked) and anchored to the click
+                 event so it pops up directly under the icon. Apply uses
+                 exact match (case-insensitive); empty value = clear. -->
+            <ion-popover
+              [isOpen]="!!editingFilterColumn"
+              [event]="filterAnchorEvent"
+              [showBackdrop]="false"
+              [dismissOnSelect]="false"
+              (didDismiss)="closeColumnFilterPopover()"
+              class="column-filter-popover"
+            >
+              <ng-template>
+                <div class="col-filter-pane">
+                  <div class="col-filter-pane-title">
+                    Filter <strong>{{ editingFilterColumn }}</strong>
+                  </div>
+                  <ion-input
+                    class="col-filter-pane-input"
+                    type="text"
+                    fill="outline"
+                    placeholder="Exact value (case-insensitive)"
+                    aria-label="Column filter value"
+                    [value]="editingFilterValue"
+                    [debounce]="0"
+                    (ionInput)="onColumnFilterInput($any($event.detail.value))"
+                    (keyup.enter)="applyColumnFilter()"
+                    (keyup.escape)="closeColumnFilterPopover()"
+                    autofocus="true"
+                  ></ion-input>
+                  <div class="col-filter-pane-actions">
+                    <ion-button
+                      size="small"
+                      fill="solid"
+                      color="primary"
+                      [disabled]="isBusy"
+                      (click)="applyColumnFilter()"
+                    >
+                      Apply
+                    </ion-button>
+                    <ion-button
+                      size="small"
+                      fill="outline"
+                      color="medium"
+                      [disabled]="isBusy || !hasColumnFilter(editingFilterColumn || '')"
+                      (click)="clearColumnFilter(editingFilterColumn || '')"
+                    >
+                      Clear
+                    </ion-button>
+                    <ion-button
+                      size="small"
+                      fill="clear"
+                      color="medium"
+                      (click)="closeColumnFilterPopover()"
+                    >
+                      Cancel
+                    </ion-button>
+                  </div>
+                  <div class="col-filter-pane-hint">
+                    Matches rows where this column equals the value
+                    exactly, ignoring case.
+                  </div>
+                </div>
+              </ng-template>
+            </ion-popover>
           </ion-card-content>
         </ion-card>
 

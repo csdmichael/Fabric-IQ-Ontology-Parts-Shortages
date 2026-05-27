@@ -14,7 +14,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -1371,6 +1371,10 @@ class OneLakeTableRowsResponse(BaseModel):
     # minimum). The Data Explorer page uses this to render the active
     # filter chip on top of the master table.
     searchKeyword: str = ""
+    # Echoes the per-column filters the backend actually applied. Keyed
+    # by the canonical (case-corrected) column name so the UI can render
+    # active-filter chips even if the caller sent a lowercase key.
+    columnFilters: dict[str, str] = {}
 
 
 class OneLakeTableRelatedRowsResponse(BaseModel):
@@ -1903,22 +1907,49 @@ def get_onelake_table_rows(
     page: int = 1,
     pageSize: int = 25,
     searchKeyword: str = "",
+    cf: list[str] = Query(
+        default_factory=list,
+        description=(
+            "Per-column filters as repeated ``cf=<column>=<value>`` query "
+            "parameters. Value matches are exact and case-insensitive. "
+            "Multiple ``cf`` entries are AND-ed together and combined with "
+            "``searchKeyword`` (also AND)."
+        ),
+    ),
     _user: AuthUser = Depends(get_current_user),
 ) -> OneLakeTableRowsResponse:
-    """Paginated rows for a OneLake table, optionally filtered by keyword.
+    """Paginated rows for a OneLake table, optionally filtered.
 
-    When ``searchKeyword`` is supplied (>=2 chars after stripping), the
-    server applies a case-insensitive LIKE across every column of the
-    table so the Data Explorer's "Search this table" textbox behaves like
-    a global find-in-table. The keyword is bound as a parameter — column
-    names come from INFORMATION_SCHEMA so they are safe to inline.
+    ``searchKeyword`` (>=2 chars) is matched exactly (case-insensitive)
+    against every column with OR semantics — so a search for ``GREEN``
+    returns rows where any column equals ``green``/``GREEN``/etc., not
+    rows that merely contain the substring. The optional repeated ``cf``
+    parameters narrow further by specific columns; each ``cf`` is parsed
+    as ``<column>=<value>`` and applied with AND.
     """
+    # Parse repeated ``cf=col=value`` query params into a dict. We split
+    # on the FIRST ``=`` so values that happen to contain ``=`` (e.g. a
+    # base64 fragment) survive intact. Unknown columns are silently
+    # dropped by ``read_table_rows`` so a stale UI filter can't 400.
+    column_filters: dict[str, str] = {}
+    for entry in cf or []:
+        if not entry:
+            continue
+        sep = entry.find("=")
+        if sep <= 0:
+            continue
+        col = entry[:sep].strip()
+        val = entry[sep + 1 :].strip()
+        if col and val:
+            column_filters[col] = val
+
     try:
         result = onelake_queries.read_table_rows(
             table_name,
             page=page,
             page_size=pageSize,
             search_keyword=searchKeyword,
+            column_filters=column_filters or None,
         )
     except OneLakeUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
@@ -1934,6 +1965,7 @@ def get_onelake_table_rows(
         columns=list(result.get("columns", [])),
         rows=list(result.get("rows", [])),
         searchKeyword=str(result.get("searchKeyword", "") or ""),
+        columnFilters=dict(result.get("columnFilters", {}) or {}),
     )
 
 

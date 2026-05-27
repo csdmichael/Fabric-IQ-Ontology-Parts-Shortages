@@ -346,16 +346,28 @@ def read_table_rows(
     page: int,
     page_size: int,
     search_keyword: str | None = None,
+    column_filters: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Paginated rows for a table.
 
-    When ``search_keyword`` is supplied (>=2 chars after stripping), the
-    result is restricted to rows where ``CAST([col] AS NVARCHAR(MAX)) LIKE
-    '%kw%'`` for ANY column. This casts every column type so the search
-    works against numeric keys (lifnr / matnr) and dates as well as text
-    columns — same UX the user gets from a "find anywhere in this table"
-    box. Column names come from INFORMATION_SCHEMA so they are safe to
-    inline inside brackets; the keyword itself is bound as a parameter.
+    The result can be narrowed in two complementary ways:
+
+    * ``search_keyword`` — when supplied (>=2 chars after stripping), the
+      result is restricted to rows where ANY column equals the keyword
+      (case-insensitive, exact value match): ``LOWER(CAST([col] AS
+      NVARCHAR(MAX))) = LOWER(?)``. This is the "find this value anywhere
+      in this table" textbox; it deliberately uses equality rather than
+      LIKE so a search for ``GREEN`` returns only rows with ``GREEN`` in
+      some column, not rows that happen to contain the substring (e.g.
+      ``EVERGREEN``).
+    * ``column_filters`` — a ``{column: value}`` mapping that adds an
+      AND-ed ``LOWER(CAST([col] AS NVARCHAR(MAX))) = LOWER(?)`` clause
+      per entry. Unknown column names are silently dropped so a stale
+      filter from the UI can't break the query. Powers the per-column
+      filter dropdowns in the master grid.
+
+    Column names come from INFORMATION_SCHEMA so they are safe to inline
+    inside brackets; all filter values are bound as parameters.
     """
     physical_name = physical_table(logical_or_physical)
     qualified = _qualified(physical_name)
@@ -373,21 +385,45 @@ def read_table_rows(
         ttl=300,
     )
     column_names = [str(c.get("COLUMN_NAME", "")).strip() for c in columns]
+    # Case-insensitive lookup so the UI can send any casing for filter
+    # keys without us needing to know the lakehouse column's exact case.
+    column_lookup = {c.casefold(): c for c in column_names if c}
 
-    # Optional keyword filter — applied to every column so the textbox
-    # behaves like "find this anywhere in the table". Stripped to drop
-    # accidental whitespace; tiny needles are ignored to avoid returning
-    # every row in the table.
-    needle = (search_keyword or "").strip()
-    where_sql = ""
+    where_clauses: list[str] = []
     where_params: list[Any] = []
+
+    # Global keyword filter — exact value match (case-insensitive) on
+    # ANY column. Stripped to drop accidental whitespace; tiny needles
+    # are ignored to avoid scanning the whole table for a single char.
+    needle = (search_keyword or "").strip()
     if len(needle) >= 2 and column_names:
-        pattern = f"%{needle}%"
-        clauses: list[str] = []
+        or_clauses: list[str] = []
         for col in column_names:
-            clauses.append(f"CAST([{col}] AS NVARCHAR(MAX)) LIKE ?")
-            where_params.append(pattern)
-        where_sql = " WHERE " + " OR ".join(clauses)
+            or_clauses.append(
+                f"LOWER(CAST([{col}] AS NVARCHAR(MAX))) = LOWER(?)"
+            )
+            where_params.append(needle)
+        where_clauses.append("(" + " OR ".join(or_clauses) + ")")
+
+    # Per-column filters — each adds an AND-ed exact (case-insensitive)
+    # match on the named column. Unknown columns are skipped silently.
+    accepted_filters: dict[str, str] = {}
+    if column_filters:
+        for raw_col, raw_val in column_filters.items():
+            col_key = (raw_col or "").strip().casefold()
+            value = (raw_val or "").strip()
+            if not col_key or not value:
+                continue
+            actual_col = column_lookup.get(col_key)
+            if not actual_col:
+                continue
+            where_clauses.append(
+                f"LOWER(CAST([{actual_col}] AS NVARCHAR(MAX))) = LOWER(?)"
+            )
+            where_params.append(value)
+            accepted_filters[actual_col] = value
+
+    where_sql = (" WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
     total_rows = _to_int(
         client.query_scalar(
@@ -430,6 +466,7 @@ def read_table_rows(
         "columns": column_names,
         "rows": str_rows,
         "searchKeyword": needle,
+        "columnFilters": accepted_filters,
     }
 
 

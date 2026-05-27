@@ -395,6 +395,54 @@
             outline: none;
           }
         }
+
+        .col-filter-btn {
+          appearance: none;
+          border: none;
+          background: transparent;
+          padding: 0;
+          margin: 0;
+          width: 1.4rem;
+          height: 1.4rem;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 4px;
+          color: #94a3b8;             /* slate-400 — same baseline as info */
+          cursor: pointer;
+          transition: color 120ms ease, background 120ms ease, transform 120ms ease;
+          flex: 0 0 auto;
+
+          ion-icon {
+            font-size: 0.95rem;
+          }
+
+          &:hover,
+          &:focus-visible {
+            color: var(--explorer-accent);
+            background: #e0f2fe;     /* sky-100 */
+            transform: scale(1.05);
+            outline: none;
+          }
+
+          &.is-active {
+            color: #b45309;          /* amber-700 */
+            background: #fef3c7;     /* amber-100 */
+
+            &:hover,
+            &:focus-visible {
+              color: #92400e;        /* amber-800 */
+              background: #fde68a;   /* amber-200 */
+            }
+          }
+        }
+      }
+
+      /* Subtle background on column headers that have an active filter,
+         so users can spot which column(s) are narrowing the result set
+         at a glance even when the chip row is scrolled out of view. */
+      &.col-filtered {
+        background: #fffbeb;          /* amber-50 */
       }
     }
 
@@ -565,4 +613,121 @@
   color: #6d28d9;                    /* violet-700 */
   border-color: #c4b5fd;             /* violet-300 */
   background: #f5f3ff;               /* violet-50  */
+}
+
+/* Active per-column filter chips row. Sits directly under the total-row
+   badges so the user can see at a glance which columns are narrowing
+   the result set, and click any chip to remove that column's filter. */
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  margin: 0.35rem 0 0.55rem;
+  border: 1px dashed #fcd34d;        /* amber-300 */
+  background: #fffbeb;               /* amber-50  */
+  border-radius: 10px;
+
+  .active-filters-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #92400e;                  /* amber-800 */
+    margin-right: 0.25rem;
+  }
+
+  .active-filter-chip {
+    cursor: pointer;
+    --background: #fef3c7;           /* amber-100 */
+    --color: #92400e;                /* amber-800 */
+    font-size: 0.78rem;
+    border: 1px solid #fcd34d;       /* amber-300 */
+
+    ion-label {
+      strong { font-weight: 700; }
+    }
+
+    ion-icon {
+      font-size: 1rem;
+      margin-left: 0.3rem;
+    }
+
+    &:hover {
+      --background: #fde68a;         /* amber-200 */
+    }
+  }
+
+  .active-filters-clear {
+    --color: #92400e;
+    --border-color: #fcd34d;
+    height: 1.85rem;
+    font-size: 0.78rem;
+    margin: 0 0 0 auto;
+  }
+}
+
+/* Popover pane that hosts the per-column filter editor. Sized small so
+   it feels like a dropdown rather than a dialog; uses the same accent
+   palette as the rest of the explorer. */
+.col-filter-pane {
+  padding: 0.85rem 0.95rem 0.9rem;
+  min-width: 18rem;
+  max-width: 22rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: #ffffff;
+  color: var(--explorer-text-strong);
+
+  .col-filter-pane-title {
+    font-size: 0.82rem;
+    color: var(--explorer-text-muted);
+
+    strong {
+      color: var(--explorer-text-strong);
+      font-weight: 700;
+    }
+  }
+
+  .col-filter-pane-input {
+    --background: #ffffff;
+    --color: var(--explorer-text-strong);
+    --placeholder-color: var(--explorer-text-subtle);
+    --placeholder-opacity: 1;
+    --border-radius: 8px;
+    --border-color: #cbd5e1;        /* slate-300 */
+    --highlight-color-focused: var(--explorer-accent);
+    --padding-start: 0.65rem;
+    --padding-end: 0.65rem;
+    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  .col-filter-pane-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    ion-button {
+      margin: 0;
+      height: 2rem;
+    }
+  }
+
+  .col-filter-pane-hint {
+    font-size: 0.72rem;
+    color: var(--explorer-text-subtle);
+    line-height: 1.35;
+  }
+}
+
+/* Ionic ships its own popover host with a 4px corner radius; bump it up
+   so the floating filter pane matches the rest of the card-rich UI. */
+ion-popover.column-filter-popover {
+  --width: auto;
+  --max-width: 22rem;
+  --background: #ffffff;
+  --box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  --backdrop-opacity: 0;
+  --border-radius: 12px;
 }

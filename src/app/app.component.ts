@@ -51,7 +51,9 @@ import {
   searchOutline,
   serverOutline,
   shieldCheckmarkOutline,
-  sparklesOutline
+  sparklesOutline,
+  funnel,
+  funnelOutline
 } from 'ionicons/icons';
 
 import { AuthService } from './services/auth.service';
@@ -365,7 +367,9 @@ export class AppComponent {
       searchOutline,
       serverOutline,
       shieldCheckmarkOutline,
-      sparklesOutline
+      sparklesOutline,
+      funnel,
+      funnelOutline
     });
 
     // Refresh the user's role + accessible sections whenever the auth state changes.

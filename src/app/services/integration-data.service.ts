@@ -357,6 +357,10 @@ export interface OneLakeTableRowsResponse {
   /** Echo of the keyword the backend used to filter rows (empty when no
    *  filter was applied). Powers the active-filter chip in Data Explorer. */
   readonly searchKeyword?: string;
+  /** Echo of the per-column filters the backend applied, keyed by the
+   *  canonical (case-corrected) column name. Powers the per-column
+   *  active-filter chips in Data Explorer. */
+  readonly columnFilters?: Readonly<Record<string, string>>;
 }
 
 /** Paginated rows of a table filtered by a single column = value clause.
@@ -837,7 +841,8 @@ export class IntegrationDataService {
     tableName: string,
     page: number,
     pageSize: number,
-    searchKeyword: string = ''
+    searchKeyword: string = '',
+    columnFilters: Readonly<Record<string, string>> = {}
   ): Promise<OneLakeTableRowsResponse | null> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
@@ -854,6 +859,18 @@ export class IntegrationDataService {
       // backend can short-circuit empty / single-char searches without an
       // expensive cross-column LIKE scan.
       params.set('searchKeyword', needle);
+    }
+    // Per-column filters travel as repeated ``cf=<col>=<value>`` query
+    // parameters. Empty values are dropped so toggling a filter off and
+    // back on with no value doesn't accidentally match empty cells.
+    if (columnFilters) {
+      for (const [col, value] of Object.entries(columnFilters)) {
+        const trimmed = (value ?? '').toString().trim();
+        if (!col || !trimmed) {
+          continue;
+        }
+        params.append('cf', `${col}=${trimmed}`);
+      }
     }
 
     for (const endpoint of this.getApiEndpointCandidates(
