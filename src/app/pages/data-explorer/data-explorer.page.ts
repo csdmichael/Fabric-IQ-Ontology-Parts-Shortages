@@ -374,36 +374,51 @@ export class DataExplorerPage implements OnInit {
     await this.loadMasterRows(1);
   }
 
-  /** Bound to the search textbox's ``ionInput``. Debounces by ~250ms so
-   *  we don't fire a query on every keystroke; sub-2-char inputs are
-   *  treated as "no filter" (matching the backend's minimum). */
+  /** Bound to the search textbox's ``ionInput``. Just captures the
+   *  current keyword into component state — the actual query is fired
+   *  explicitly by [runSearchNow]{@link DataExplorerPage.runSearchNow}
+   *  (Search button / Enter key) so the user is always in control of
+   *  when an expensive cross-column LIKE scan executes. */
   protected onSearchKeywordChange(value: string | null | undefined): void {
     this.searchKeyword = (value ?? '').toString();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /** Fired by the Search button and by pressing Enter in the textbox.
+   *  Cancels any pending debounce, resets selection state (the previously
+   *  selected row may not be in the filtered result set anymore) and
+   *  reloads the master table from page 1. */
+  protected async runSearchNow(): Promise<void> {
     if (this.searchDebounceHandle) {
       clearTimeout(this.searchDebounceHandle);
-    }
-    this.searchDebounceHandle = setTimeout(() => {
       this.searchDebounceHandle = null;
-      // Reset the master table selection — the previously-selected row may
-      // not even be in the filtered result set anymore, so the related
-      // panels below would be misleading.
-      this.selectedRow = null;
-      this.selectedRowIndex = null;
-      this.relatedPanels = [];
-      void this.loadMasterRows(1);
-    }, 250);
+    }
+    const needle = (this.searchKeyword || '').trim();
+    if (needle.length === 1) {
+      // Backend treats 1-char as "no filter", so don't bother firing a
+      // round-trip — surface a hint instead (template handles the copy).
+      return;
+    }
+    this.selectedRow = null;
+    this.selectedRowIndex = null;
+    this.relatedPanels = [];
+    await this.loadMasterRows(1);
   }
 
   /** Clears the search box and reloads the table from page 1. */
   protected async clearSearchKeyword(): Promise<void> {
-    if (!this.searchKeyword) {
-      return;
-    }
     if (this.searchDebounceHandle) {
       clearTimeout(this.searchDebounceHandle);
       this.searchDebounceHandle = null;
     }
+    const hadFilter = (this.searchKeyword || '').trim().length >= 2
+      || (this.masterRows?.searchKeyword ?? '').length > 0;
     this.searchKeyword = '';
+    if (!hadFilter) {
+      // Nothing to reload — the textbox was already empty.
+      this.changeDetectorRef.markForCheck();
+      return;
+    }
     this.selectedRow = null;
     this.selectedRowIndex = null;
     this.relatedPanels = [];

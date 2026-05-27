@@ -88,7 +88,9 @@
                  case-insensitive LIKE across every column so admins can
                  quickly find a row by part number, supplier code,
                  description fragment, etc. without knowing which column
-                 holds the value. Debounced ~250ms; rows reload on page 1. -->
+                 holds the value. Triggered explicitly by the Search
+                 button or pressing Enter — never auto-runs on keystroke
+                 so the user is always in control of the round-trip. -->
             @if (selectedTableName) {
               <div class="table-search">
                 <span class="table-search-icon" aria-hidden="true">
@@ -98,30 +100,46 @@
                   class="table-search-input"
                   type="search"
                   inputmode="search"
-                  [placeholder]="'Search ' + activeTableLabel + ' for any keyword…'"
+                  [placeholder]="'Search ' + activeTableLabel + ' for any keyword and press Enter…'"
                   aria-label="Search this table for a keyword"
                   [value]="searchKeyword"
                   [debounce]="0"
                   (ionInput)="onSearchKeywordChange($any($event.detail.value))"
+                  (keyup.enter)="runSearchNow()"
                   (keyup.escape)="clearSearchKeyword()"
                   fill="outline"
                 ></ion-input>
-                @if (searchKeyword) {
+                <ion-button
+                  class="table-search-go"
+                  size="small"
+                  fill="solid"
+                  color="primary"
+                  [disabled]="isBusy || !searchKeyword || searchKeyword.trim().length < 2"
+                  (click)="runSearchNow()"
+                  aria-label="Run search"
+                  title="Run search"
+                >
+                  <ion-icon name="search-outline" slot="start"></ion-icon>
+                  Search
+                </ion-button>
+                @if (searchKeyword || masterRows?.searchKeyword) {
                   <ion-button
                     class="table-search-clear"
                     size="small"
-                    fill="clear"
+                    fill="outline"
                     color="medium"
+                    [disabled]="isBusy"
                     (click)="clearSearchKeyword()"
                     aria-label="Clear search"
                     title="Clear search"
                   >
-                    <ion-icon name="close-circle-outline" slot="icon-only"></ion-icon>
+                    <ion-icon name="close-circle-outline" slot="start"></ion-icon>
+                    Clear
                   </ion-button>
                 }
-                @if (searchKeyword && searchKeyword.length === 1) {
+                @if (searchKeyword && searchKeyword.trim().length === 1) {
                   <ion-text color="medium" class="table-search-hint">
-                    Type at least 2 characters to search.
+                    Type at least 2 characters, then click <strong>Search</strong>.
                   </ion-text>
                 }
                 @if (masterRows?.searchKeyword) {
