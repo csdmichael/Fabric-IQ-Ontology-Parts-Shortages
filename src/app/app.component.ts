@@ -27,6 +27,7 @@ import {
   chatbubblesOutline,
   chevronDownOutline,
   chevronForwardOutline,
+  closeCircleOutline,
   cloudOutline,
   constructOutline,
   cubeOutline,
@@ -47,6 +48,7 @@ import {
   peopleOutline,
   personCircleOutline,
   pulseOutline,
+  searchOutline,
   serverOutline,
   shieldCheckmarkOutline,
   sparklesOutline
@@ -343,6 +345,7 @@ export class AppComponent {
       chatbubblesOutline,
       chevronDownOutline,
       chevronForwardOutline,
+      closeCircleOutline,
       cloudOutline,
       constructOutline,
       cubeOutline,
@@ -359,6 +362,7 @@ export class AppComponent {
       peopleOutline,
       pulseOutline,
       pieChartOutline,
+      searchOutline,
       serverOutline,
       shieldCheckmarkOutline,
       sparklesOutline

@@ -294,6 +294,13 @@ export class DataExplorerPage implements OnInit {
   protected selectedRow: Readonly<Record<string, string>> | null = null;
   protected selectedRowIndex: number | null = null;
 
+  /** Free-text "find anywhere in this table" filter applied to the
+   *  currently-selected master table. The backend casts every column to
+   *  NVARCHAR and runs ``LIKE '%kw%'`` so numeric and date columns match
+   *  too. Empty / shorter-than-2-chars means no filter. */
+  protected searchKeyword = '';
+  private searchDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+
   /** One panel per relation declared for the active master table. */
   protected relatedPanels: ReadonlyArray<RelatedPanel> = [];
 
@@ -342,6 +349,7 @@ export class DataExplorerPage implements OnInit {
     this.selectedRowIndex = null;
     this.relatedPanels = [];
     this.masterRows = null;
+    this.searchKeyword = '';
     // Auto-select the first master table of the new tab.
     const firstMaster = this.activeTab.tables.find((t) => t.isMaster);
     if (firstMaster) {
@@ -358,6 +366,47 @@ export class DataExplorerPage implements OnInit {
     this.selectedRowIndex = null;
     this.relatedPanels = [];
     this.loadError = null;
+    // Reset the keyword filter when switching tables — a search that's
+    // meaningful on `ecc.zspm_shortages` rarely makes sense on a totally
+    // different table, and silently inheriting the previous keyword would
+    // make the new table look empty.
+    this.searchKeyword = '';
+    await this.loadMasterRows(1);
+  }
+
+  /** Bound to the search textbox's ``ionInput``. Debounces by ~250ms so
+   *  we don't fire a query on every keystroke; sub-2-char inputs are
+   *  treated as "no filter" (matching the backend's minimum). */
+  protected onSearchKeywordChange(value: string | null | undefined): void {
+    this.searchKeyword = (value ?? '').toString();
+    if (this.searchDebounceHandle) {
+      clearTimeout(this.searchDebounceHandle);
+    }
+    this.searchDebounceHandle = setTimeout(() => {
+      this.searchDebounceHandle = null;
+      // Reset the master table selection — the previously-selected row may
+      // not even be in the filtered result set anymore, so the related
+      // panels below would be misleading.
+      this.selectedRow = null;
+      this.selectedRowIndex = null;
+      this.relatedPanels = [];
+      void this.loadMasterRows(1);
+    }, 250);
+  }
+
+  /** Clears the search box and reloads the table from page 1. */
+  protected async clearSearchKeyword(): Promise<void> {
+    if (!this.searchKeyword) {
+      return;
+    }
+    if (this.searchDebounceHandle) {
+      clearTimeout(this.searchDebounceHandle);
+      this.searchDebounceHandle = null;
+    }
+    this.searchKeyword = '';
+    this.selectedRow = null;
+    this.selectedRowIndex = null;
+    this.relatedPanels = [];
     await this.loadMasterRows(1);
   }
 
@@ -371,7 +420,8 @@ export class DataExplorerPage implements OnInit {
       const value = await this.integrationService.getOneLakeTableRows(
         this.selectedTableName,
         page,
-        this.pageSize
+        this.pageSize,
+        this.searchKeyword
       );
       if (value && Array.isArray(value.rows)) {
         this.masterRows = value;

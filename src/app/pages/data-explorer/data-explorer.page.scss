@@ -214,6 +214,67 @@
   }
 }
 
+/* "Search this table" textbox above the master grid. Sits on top of the
+   pager so admins can find a row by part number, supplier code, or
+   description fragment without scrolling pages of data. */
+.table-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;               /* slate-50 */
+
+  .table-search-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    color: var(--explorer-text-subtle);
+    font-size: 1.05rem;
+  }
+
+  .table-search-input {
+    flex: 1 1 280px;
+    min-width: 240px;
+    --background: #ffffff;
+    --color: var(--explorer-text-strong);
+    --placeholder-color: var(--explorer-text-subtle);
+    --placeholder-opacity: 1;
+    --border-radius: 8px;
+    --border-color: #cbd5e1;          /* slate-300 */
+    --highlight-color-focused: var(--explorer-accent);
+    --padding-start: 0.65rem;
+    --padding-end: 0.65rem;
+    font-size: 0.92rem;
+    margin: 0;
+  }
+
+  .table-search-clear {
+    --color: var(--explorer-text-muted);
+    --padding-start: 0.3rem;
+    --padding-end: 0.3rem;
+    height: 1.9rem;
+    margin: 0;
+  }
+
+  .table-search-hint {
+    font-size: 0.8rem;
+    color: var(--explorer-text-subtle);
+  }
+
+  .table-search-active {
+    margin-left: 0.25rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    background: #fef3c7;             /* amber-100 */
+    color: #92400e;                  /* amber-800 */
+  }
+}
+
 .error-banner {
   display: block;
   padding: 0.75rem 1rem;

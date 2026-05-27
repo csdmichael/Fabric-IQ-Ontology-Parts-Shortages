@@ -340,7 +340,23 @@ def _column_map(physical_names: list[str]) -> dict[str, list[str]]:
     return mapping
 
 
-def read_table_rows(logical_or_physical: str, *, page: int, page_size: int) -> dict[str, Any]:
+def read_table_rows(
+    logical_or_physical: str,
+    *,
+    page: int,
+    page_size: int,
+    search_keyword: str | None = None,
+) -> dict[str, Any]:
+    """Paginated rows for a table.
+
+    When ``search_keyword`` is supplied (>=2 chars after stripping), the
+    result is restricted to rows where ``CAST([col] AS NVARCHAR(MAX)) LIKE
+    '%kw%'`` for ANY column. This casts every column type so the search
+    works against numeric keys (lifnr / matnr) and dates as well as text
+    columns — same UX the user gets from a "find anywhere in this table"
+    box. Column names come from INFORMATION_SCHEMA so they are safe to
+    inline inside brackets; the keyword itself is bound as a parameter.
+    """
     physical_name = physical_table(logical_or_physical)
     qualified = _qualified(physical_name)
     safe_page = max(1, page)
@@ -357,10 +373,27 @@ def read_table_rows(logical_or_physical: str, *, page: int, page_size: int) -> d
         ttl=300,
     )
     column_names = [str(c.get("COLUMN_NAME", "")).strip() for c in columns]
+
+    # Optional keyword filter — applied to every column so the textbox
+    # behaves like "find this anywhere in the table". Stripped to drop
+    # accidental whitespace; tiny needles are ignored to avoid returning
+    # every row in the table.
+    needle = (search_keyword or "").strip()
+    where_sql = ""
+    where_params: list[Any] = []
+    if len(needle) >= 2 and column_names:
+        pattern = f"%{needle}%"
+        clauses: list[str] = []
+        for col in column_names:
+            clauses.append(f"CAST([{col}] AS NVARCHAR(MAX)) LIKE ?")
+            where_params.append(pattern)
+        where_sql = " WHERE " + " OR ".join(clauses)
+
     total_rows = _to_int(
         client.query_scalar(
-            f"SELECT COUNT_BIG(*) AS row_count FROM {qualified}",
-            ttl=60,
+            f"SELECT COUNT_BIG(*) AS row_count FROM {qualified}{where_sql}",
+            params=where_params if where_params else None,
+            ttl=30,
             default=0,
         )
     )
@@ -371,14 +404,15 @@ def read_table_rows(logical_or_physical: str, *, page: int, page_size: int) -> d
 
     # Stable ordering on first column so OFFSET/FETCH is deterministic.
     order_clause = f"[{column_names[0]}]" if column_names else "(SELECT NULL)"
+    page_params = list(where_params) + [offset, safe_page_size]
     rows = client.query(
         f"""
         SELECT *
-        FROM {qualified}
+        FROM {qualified}{where_sql}
         ORDER BY {order_clause}
         OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
         """,
-        params=[offset, safe_page_size],
+        params=page_params,
         ttl=30,
     )
     # Coerce every cell to string for the existing UI surface.
@@ -395,6 +429,7 @@ def read_table_rows(logical_or_physical: str, *, page: int, page_size: int) -> d
         "totalPages": total_pages,
         "columns": column_names,
         "rows": str_rows,
+        "searchKeyword": needle,
     }
 
 

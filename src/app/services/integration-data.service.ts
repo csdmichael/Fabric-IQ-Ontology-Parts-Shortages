@@ -354,6 +354,9 @@ export interface OneLakeTableRowsResponse {
   readonly totalPages: number;
   readonly columns: ReadonlyArray<string>;
   readonly rows: ReadonlyArray<Record<string, string>>;
+  /** Echo of the keyword the backend used to filter rows (empty when no
+   *  filter was applied). Powers the active-filter chip in Data Explorer. */
+  readonly searchKeyword?: string;
 }
 
 /** Paginated rows of a table filtered by a single column = value clause.
@@ -830,7 +833,12 @@ export class IntegrationDataService {
     return this.getFallbackOneLakeTables(catalog);
   }
 
-  async getOneLakeTableRows(tableName: string, page: number, pageSize: number): Promise<OneLakeTableRowsResponse | null> {
+  async getOneLakeTableRows(
+    tableName: string,
+    page: number,
+    pageSize: number,
+    searchKeyword: string = ''
+  ): Promise<OneLakeTableRowsResponse | null> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
       return this.getFallbackOneLakeTableRows(tableName, page, pageSize);
@@ -840,6 +848,13 @@ export class IntegrationDataService {
       page: String(page),
       pageSize: String(pageSize)
     });
+    const needle = (searchKeyword || '').trim();
+    if (needle.length >= 2) {
+      // Only forward the keyword when it's long enough to be useful so the
+      // backend can short-circuit empty / single-char searches without an
+      // expensive cross-column LIKE scan.
+      params.set('searchKeyword', needle);
+    }
 
     for (const endpoint of this.getApiEndpointCandidates(
       `${config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/rows`)}?${params.toString()}`

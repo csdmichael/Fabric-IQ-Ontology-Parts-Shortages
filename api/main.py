@@ -1366,6 +1366,11 @@ class OneLakeTableRowsResponse(BaseModel):
     totalPages: int
     columns: list[str]
     rows: list[dict[str, str]]
+    # Echoes the keyword the backend used to filter rows; empty when the
+    # caller didn't pass ``searchKeyword`` (or it was below the 2-char
+    # minimum). The Data Explorer page uses this to render the active
+    # filter chip on top of the master table.
+    searchKeyword: str = ""
 
 
 class OneLakeTableRelatedRowsResponse(BaseModel):
@@ -1897,10 +1902,24 @@ def get_onelake_table_rows(
     table_name: str,
     page: int = 1,
     pageSize: int = 25,
+    searchKeyword: str = "",
     _user: AuthUser = Depends(get_current_user),
 ) -> OneLakeTableRowsResponse:
+    """Paginated rows for a OneLake table, optionally filtered by keyword.
+
+    When ``searchKeyword`` is supplied (>=2 chars after stripping), the
+    server applies a case-insensitive LIKE across every column of the
+    table so the Data Explorer's "Search this table" textbox behaves like
+    a global find-in-table. The keyword is bound as a parameter — column
+    names come from INFORMATION_SCHEMA so they are safe to inline.
+    """
     try:
-        result = onelake_queries.read_table_rows(table_name, page=page, page_size=pageSize)
+        result = onelake_queries.read_table_rows(
+            table_name,
+            page=page,
+            page_size=pageSize,
+            search_keyword=searchKeyword,
+        )
     except OneLakeUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
     except ValueError as exc:
@@ -1914,6 +1933,7 @@ def get_onelake_table_rows(
         totalPages=int(result.get("totalPages", 1)),
         columns=list(result.get("columns", [])),
         rows=list(result.get("rows", [])),
+        searchKeyword=str(result.get("searchKeyword", "") or ""),
     )
 
 

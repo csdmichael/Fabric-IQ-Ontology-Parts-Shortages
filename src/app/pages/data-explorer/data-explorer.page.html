@@ -84,6 +84,54 @@
             }
           </ion-card-header>
           <ion-card-content>
+            <!-- Search-this-table textbox. Filters the master table by a
+                 case-insensitive LIKE across every column so admins can
+                 quickly find a row by part number, supplier code,
+                 description fragment, etc. without knowing which column
+                 holds the value. Debounced ~250ms; rows reload on page 1. -->
+            @if (selectedTableName) {
+              <div class="table-search">
+                <span class="table-search-icon" aria-hidden="true">
+                  <ion-icon name="search-outline"></ion-icon>
+                </span>
+                <ion-input
+                  class="table-search-input"
+                  type="search"
+                  inputmode="search"
+                  [placeholder]="'Search ' + activeTableLabel + ' for any keyword…'"
+                  aria-label="Search this table for a keyword"
+                  [value]="searchKeyword"
+                  [debounce]="0"
+                  (ionInput)="onSearchKeywordChange($any($event.detail.value))"
+                  (keyup.escape)="clearSearchKeyword()"
+                  fill="outline"
+                ></ion-input>
+                @if (searchKeyword) {
+                  <ion-button
+                    class="table-search-clear"
+                    size="small"
+                    fill="clear"
+                    color="medium"
+                    (click)="clearSearchKeyword()"
+                    aria-label="Clear search"
+                    title="Clear search"
+                  >
+                    <ion-icon name="close-circle-outline" slot="icon-only"></ion-icon>
+                  </ion-button>
+                }
+                @if (searchKeyword && searchKeyword.length === 1) {
+                  <ion-text color="medium" class="table-search-hint">
+                    Type at least 2 characters to search.
+                  </ion-text>
+                }
+                @if (masterRows?.searchKeyword) {
+                  <ion-badge color="warning" class="table-search-active">
+                    Filtered by &ldquo;{{ masterRows?.searchKeyword }}&rdquo;
+                  </ion-badge>
+                }
+              </div>
+            }
+
             @if (isBusy && !masterRows) {
               <app-loading-panel label="Loading master rows from OneLake…"></app-loading-panel>
             } @else if (loadError) {
@@ -190,7 +238,17 @@
                 </span>
               </div>
             } @else {
-              <ion-text color="medium">Select a table on the left to load its rows.</ion-text>
+              @if (selectedTableName && searchKeyword && searchKeyword.length >= 2) {
+                <ion-text color="medium">
+                  No rows in <code>{{ selectedTableName }}</code> match
+                  &ldquo;{{ searchKeyword }}&rdquo;.
+                  <ion-button size="small" fill="clear" (click)="clearSearchKeyword()">Clear search</ion-button>
+                </ion-text>
+              } @else if (selectedTableName) {
+                <ion-text color="medium">This table is empty in the current OneLake snapshot.</ion-text>
+              } @else {
+                <ion-text color="medium">Select a table on the left to load its rows.</ion-text>
+              }
             }
           </ion-card-content>
         </ion-card>
