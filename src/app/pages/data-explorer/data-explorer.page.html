@@ -101,7 +101,18 @@
                     <tr>
                       <th class="row-handle" aria-label="Selection"></th>
                       @for (column of masterRows.columns; track trackByColumn($index, column)) {
-                        <th>{{ column }}</th>
+                        <th>
+                          <span class="col-header">
+                            <span class="col-name">{{ column }}</span>
+                            <ion-icon
+                              class="col-info"
+                              name="information-circle-outline"
+                              [title]="columnTooltip(selectedTableName, column)"
+                              [attr.aria-label]="columnTooltip(selectedTableName, column)"
+                              tabindex="0"
+                            ></ion-icon>
+                          </span>
+                        </th>
                       }
                     </tr>
                   </thead>
@@ -225,7 +236,18 @@
                           <thead>
                             <tr>
                               @for (column of panel.rows.columns; track trackByColumn($index, column)) {
-                                <th>{{ column }}</th>
+                                <th>
+                                  <span class="col-header">
+                                    <span class="col-name">{{ column }}</span>
+                                    <ion-icon
+                                      class="col-info"
+                                      name="information-circle-outline"
+                                      [title]="columnTooltip(panel.descriptor.tableName, column)"
+                                      [attr.aria-label]="columnTooltip(panel.descriptor.tableName, column)"
+                                      tabindex="0"
+                                    ></ion-icon>
+                                  </span>
+                                </th>
                               }
                             </tr>
                           </thead>

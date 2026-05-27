@@ -33,6 +33,7 @@ import {
   OneLakeTableRowsResponse
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { getColumnDescription } from './column-descriptions';
 
 /**
  * Logical descriptor for a related table that joins back to the active
@@ -324,6 +325,12 @@ export class DataExplorerPage implements OnInit {
       return [];
     }
     return this.activeTab.relationsByMaster[this.selectedTableName] ?? [];
+  }
+
+  /** Tooltip text for a column header — surfaced as a `title` attribute
+   *  on the info icon next to every `<th>`. */
+  protected columnTooltip(tableName: string | null | undefined, column: string): string {
+    return getColumnDescription(tableName ?? '', column);
   }
 
   protected async onTabChange(tabId: string | undefined): Promise<void> {

@@ -1,45 +1,63 @@
 :host {
   display: block;
-  --row-selected-bg: rgba(56, 189, 248, 0.16);
-  --row-hover-bg: rgba(255, 255, 255, 0.04);
-  --pane-border: 1px solid rgba(255, 255, 255, 0.08);
+  /* Light-theme palette. Slate-900 / 700 / 500 / 200 read cleanly on the
+     white app shell and also work fine over the cards' near-white surface. */
+  --row-selected-bg: rgba(14, 165, 233, 0.14);
+  --row-hover-bg: rgba(15, 23, 42, 0.05);
+  --pane-border: 1px solid #e2e8f0;
+  --explorer-text-strong: #0f172a;   /* slate-900 */
+  --explorer-text-body:   #1e293b;   /* slate-800 */
+  --explorer-text-muted:  #475569;   /* slate-600 */
+  --explorer-text-subtle: #64748b;   /* slate-500 */
+  --explorer-accent:      #0284c7;   /* sky-600 */
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue',
+    Arial, sans-serif;
 }
 
 .data-explorer-page {
   --background: transparent;
+  color: var(--explorer-text-body);
+  font-size: 0.95rem;
+  line-height: 1.5;
 
   .page-header {
     padding-bottom: 0.25rem;
 
     h1 {
       margin: 0 0 0.4rem;
-      font-size: 1.65rem;
+      font-size: 1.7rem;
       font-weight: 700;
       letter-spacing: -0.01em;
+      color: var(--explorer-text-strong);
     }
 
     .page-sub {
       margin: 0;
-      color: var(--ion-color-step-650, #b6bdc7);
+      color: var(--explorer-text-muted);
+      font-size: 0.95rem;
       max-width: 90ch;
       line-height: 1.55;
+      font-style: normal;
     }
   }
 
   .explorer-tabs {
     margin: 0.5rem 0 0.25rem;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.04);
+    background: #f1f5f9;             /* slate-100 */
+    border: 1px solid #e2e8f0;
     padding: 0.25rem;
 
     ion-segment-button {
-      --color: var(--ion-color-step-700, #cfd6e0);
-      --color-checked: var(--ion-color-primary-contrast, #fff);
-      --background-checked: var(--ion-color-primary, #38bdf8);
+      --color: var(--explorer-text-body);
+      --color-checked: #ffffff;
+      --background-checked: var(--explorer-accent);
       --indicator-color: transparent;
       min-width: 11rem;
       text-transform: none;
-      font-weight: 500;
+      font-weight: 600;
+      font-size: 0.9rem;
+      opacity: 1;                     /* override Ionic's faded inactive state */
 
       ion-icon {
         margin-right: 0.4rem;
@@ -49,8 +67,9 @@
 
   .tab-description {
     margin: 0.4rem 0 1rem;
-    color: var(--ion-color-step-650, #b6bdc7);
-    font-style: italic;
+    color: var(--explorer-text-muted);
+    font-style: normal;
+    font-size: 0.95rem;
   }
 }
 
@@ -63,6 +82,16 @@
   position: sticky;
   top: 0;
   border: var(--pane-border);
+  background: #ffffff;
+
+  ion-card-title {
+    color: var(--explorer-text-strong);
+    font-weight: 700;
+  }
+
+  ion-card-subtitle {
+    color: var(--explorer-text-muted);
+  }
 
   .tables-list {
     display: flex;
@@ -79,7 +108,7 @@
     border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
-    color: var(--ion-color-step-800, #e2e8f0);
+    color: var(--explorer-text-body);
     text-align: left;
     cursor: pointer;
     transition: background 120ms ease, border-color 120ms ease;
@@ -90,7 +119,7 @@
 
     &.active {
       background: var(--row-selected-bg);
-      border-color: rgba(56, 189, 248, 0.45);
+      border-color: rgba(14, 165, 233, 0.55);
     }
 
     &.depth-1 {
@@ -102,7 +131,7 @@
     }
 
     &.detail .table-icon ion-icon {
-      color: var(--ion-color-warning, #f59e0b);
+      color: #d97706;                /* amber-600 */
     }
 
     .table-icon {
@@ -115,7 +144,7 @@
 
       ion-icon {
         font-size: 1.1rem;
-        color: var(--ion-color-primary, #38bdf8);
+        color: var(--explorer-accent);
       }
     }
 
@@ -127,26 +156,28 @@
 
       .table-label {
         font-weight: 600;
-        font-size: 0.92rem;
+        font-size: 0.93rem;
+        color: var(--explorer-text-strong);
         word-break: break-word;
       }
 
       .table-desc {
-        color: var(--ion-color-step-600, #a9b1bd);
-        font-size: 0.78rem;
-        line-height: 1.35;
+        color: var(--explorer-text-muted);
+        font-size: 0.82rem;
+        line-height: 1.4;
       }
 
       .related-tag {
         margin-top: 0.15rem;
-        font-size: 0.72rem;
-        color: var(--ion-color-step-550, #98a2b3);
+        font-size: 0.75rem;
+        color: var(--explorer-text-subtle);
 
         code {
           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 0.72rem;
-          background: rgba(255, 255, 255, 0.06);
-          padding: 0 0.25rem;
+          font-size: 0.75rem;
+          background: #f1f5f9;
+          color: var(--explorer-text-strong);
+          padding: 0 0.3rem;
           border-radius: 4px;
         }
       }
@@ -158,7 +189,17 @@
 .master-pane,
 .relations-pane {
   border: var(--pane-border);
+  background: #ffffff;
   margin-bottom: 1rem;
+
+  ion-card-title {
+    color: var(--explorer-text-strong);
+    font-weight: 700;
+  }
+
+  ion-card-subtitle {
+    color: var(--explorer-text-muted);
+  }
 }
 
 .meta-row {
@@ -168,7 +209,8 @@
   margin: 0.25rem 0 0.75rem;
 
   ion-badge {
-    font-weight: 500;
+    font-weight: 600;
+    font-size: 0.78rem;
   }
 }
 
@@ -176,17 +218,18 @@
   display: block;
   padding: 0.75rem 1rem;
   border-radius: 10px;
-  background: rgba(248, 113, 113, 0.1);
-  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: #fef2f2;               /* red-50 */
+  border: 1px solid #fca5a5;         /* red-300 */
+  color: #991b1b;                    /* red-800 */
   font-weight: 500;
 }
 
 .table-scroll {
   max-height: 460px;
   overflow: auto;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.18);
+  background: #ffffff;
 
   &.small {
     max-height: 320px;
@@ -195,27 +238,52 @@
   .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.82rem;
+    font-size: 0.85rem;
 
     thead {
       position: sticky;
       top: 0;
-      background: rgba(15, 23, 42, 0.95);
+      background: #0f172a;            /* slate-900 */
       z-index: 1;
 
       th {
-        padding: 0.55rem 0.75rem;
+        padding: 0.6rem 0.8rem;
         text-align: left;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        font-weight: 600;
+        border-bottom: 1px solid #1e293b;
+        font-weight: 700;
         font-size: 0.78rem;
         text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: var(--ion-color-step-650, #b6bdc7);
+        letter-spacing: 0.04em;
+        color: #f1f5f9;               /* slate-100 - high contrast on dark thead */
         white-space: nowrap;
 
         &.row-handle {
           width: 1.6rem;
+        }
+
+        .col-header {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+        }
+
+        .col-name {
+          letter-spacing: inherit;
+        }
+
+        .col-info {
+          font-size: 0.95rem;
+          color: #94a3b8;             /* slate-400 — visible but unobtrusive */
+          cursor: help;
+          transition: color 120ms ease, transform 120ms ease;
+          flex: 0 0 auto;
+
+          &:hover,
+          &:focus {
+            color: #38bdf8;           /* sky-400 — pop on hover */
+            transform: scale(1.1);
+            outline: none;
+          }
         }
       }
     }
@@ -237,10 +305,11 @@
         }
 
         td {
-          padding: 0.45rem 0.75rem;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+          padding: 0.5rem 0.8rem;
+          border-bottom: 1px solid #f1f5f9;
           vertical-align: top;
-          color: var(--ion-color-step-800, #e2e8f0);
+          color: var(--explorer-text-strong);
+          font-weight: 500;
           white-space: nowrap;
           max-width: 22rem;
           overflow: hidden;
@@ -249,13 +318,21 @@
           &.row-handle {
             width: 1.6rem;
             text-align: center;
-            color: var(--ion-color-primary, #38bdf8);
+            color: var(--explorer-accent);
 
             ion-icon {
               font-size: 1rem;
               vertical-align: middle;
             }
           }
+        }
+
+        &:nth-child(even) td {
+          background: #fafbfd;        /* subtle zebra striping */
+        }
+
+        &.data-row.selected td {
+          background: var(--row-selected-bg);
         }
 
         &:last-child td {
@@ -273,6 +350,8 @@
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.85rem;
+  color: var(--explorer-text-body);
+  font-size: 0.85rem;
 
   &.small {
     margin-top: 0.5rem;
@@ -280,7 +359,7 @@
 
   .pager-ellipsis {
     padding: 0 0.25rem;
-    color: var(--ion-color-step-600, #a9b1bd);
+    color: var(--explorer-text-subtle);
   }
 
   .pager-jump {
@@ -288,6 +367,7 @@
     align-items: center;
     gap: 0.35rem;
     margin-left: 0.4rem;
+    color: var(--explorer-text-muted);
   }
 
   .pager-jump-input {
@@ -310,7 +390,7 @@
 
   .related-card {
     border: var(--pane-border);
-    background: rgba(255, 255, 255, 0.03);
+    background: #fafbfd;
 
     .related-title-row {
       display: flex;
@@ -321,24 +401,27 @@
       ion-card-title {
         margin: 0;
         font-size: 1rem;
+        color: var(--explorer-text-strong);
+        font-weight: 700;
       }
     }
 
     ion-card-subtitle {
       margin-top: 0.25rem;
-      font-size: 0.8rem;
-      color: var(--ion-color-step-600, #a9b1bd);
+      font-size: 0.85rem;
+      color: var(--explorer-text-muted);
 
       code {
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        background: rgba(255, 255, 255, 0.06);
+        background: #f1f5f9;
+        color: var(--explorer-text-strong);
         padding: 0 0.3rem;
         border-radius: 4px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
       }
 
       strong {
-        color: var(--ion-color-step-800, #e2e8f0);
+        color: var(--explorer-text-strong);
       }
     }
   }
@@ -347,29 +430,29 @@
 .rel-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.5rem;
+  padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: lowercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   border: 1px solid transparent;
 }
 
 .rel-one-many {
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.4);
-  background: rgba(52, 211, 153, 0.1);
+  color: #047857;                    /* emerald-700 */
+  border-color: #6ee7b7;             /* emerald-300 */
+  background: #ecfdf5;               /* emerald-50  */
 }
 
 .rel-many-one {
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.4);
-  background: rgba(96, 165, 250, 0.1);
+  color: #1d4ed8;                    /* blue-700  */
+  border-color: #93c5fd;             /* blue-300  */
+  background: #eff6ff;               /* blue-50   */
 }
 
 .rel-many-many {
-  color: #c084fc;
-  border-color: rgba(192, 132, 252, 0.4);
-  background: rgba(192, 132, 252, 0.1);
+  color: #6d28d9;                    /* violet-700 */
+  border-color: #c4b5fd;             /* violet-300 */
+  background: #f5f3ff;               /* violet-50  */
 }
