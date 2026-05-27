@@ -1346,6 +1346,26 @@ class OneLakeTableRowsResponse(BaseModel):
     rows: list[dict[str, str]]
 
 
+class OneLakeTableRelatedRowsResponse(BaseModel):
+    """Paginated rows from a table filtered by a single column = value clause.
+
+    Backs the Admin > Data Explorer master/detail drill-down so the UI can
+    show every PO line that belongs to a given supplier code, every NCI for
+    a given material, etc., without us having to enumerate every join up
+    front.
+    """
+
+    tableName: str
+    filterColumn: str
+    filterValue: str
+    page: int
+    pageSize: int
+    totalRows: int
+    totalPages: int
+    columns: list[str]
+    rows: list[dict[str, str]]
+
+
 class OneLakeTableSearchHit(BaseModel):
     tableName: str
     physicalName: str
@@ -1866,6 +1886,52 @@ def get_onelake_table_rows(
 
     return OneLakeTableRowsResponse(
         tableName=str(result.get("tableName") or table_name).lower(),
+        page=int(result.get("page", page)),
+        pageSize=int(result.get("pageSize", pageSize)),
+        totalRows=int(result.get("totalRows", 0)),
+        totalPages=int(result.get("totalPages", 1)),
+        columns=list(result.get("columns", [])),
+        rows=list(result.get("rows", [])),
+    )
+
+
+@app.get(
+    "/onelake/tables/{table_name}/related",
+    response_model=OneLakeTableRelatedRowsResponse,
+)
+def get_onelake_table_related_rows(
+    table_name: str,
+    filterColumn: str,
+    filterValue: str = "",
+    page: int = 1,
+    pageSize: int = 25,
+    _user: AuthUser = Depends(get_current_user),
+) -> OneLakeTableRelatedRowsResponse:
+    """Paginated rows of ``table_name`` filtered by ``filterColumn = filterValue``.
+
+    Powers the Admin > Data Explorer master/detail drill-down. The column
+    is validated against the table's INFORMATION_SCHEMA in
+    ``read_related_rows`` so callers cannot inject identifiers; the value
+    is bound through a parameter placeholder so it is safe regardless of
+    content.
+    """
+    try:
+        result = onelake_queries.read_related_rows(
+            table_name,
+            filter_column=filterColumn,
+            filter_value=filterValue,
+            page=page,
+            page_size=pageSize,
+        )
+    except OneLakeUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return OneLakeTableRelatedRowsResponse(
+        tableName=str(result.get("tableName") or table_name).lower(),
+        filterColumn=str(result.get("filterColumn", filterColumn)),
+        filterValue=str(result.get("filterValue", filterValue)),
         page=int(result.get("page", page)),
         pageSize=int(result.get("pageSize", pageSize)),
         totalRows=int(result.get("totalRows", 0)),

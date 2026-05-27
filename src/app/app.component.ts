@@ -25,11 +25,14 @@ import {
   barChartOutline,
   bulbOutline,
   chatbubblesOutline,
+  chevronDownOutline,
+  chevronForwardOutline,
   cloudOutline,
   constructOutline,
   cubeOutline,
   documentOutline,
   documentTextOutline,
+  gitBranchOutline,
   gitNetworkOutline,
   gridOutline,
   homeOutline,
@@ -232,6 +235,7 @@ export class AppComponent {
         { label: 'Users', path: '/admin/users', icon: 'people-outline' },
         { label: 'Login Audit & Site Visits', path: '/admin/login-audit', icon: 'shield-checkmark-outline' },
         { label: 'OneLake Tables', path: '/admin/onelake-tables', icon: 'layers-outline' },
+        { label: 'Data Explorer', path: '/admin/data-explorer', icon: 'git-network-outline' },
         { label: 'Cosmos DB Tables', path: '/admin/cosmos-tables', icon: 'cube-outline' }
       ]
     },
@@ -287,6 +291,7 @@ export class AppComponent {
     '/admin/users': 'users_admin',
     '/admin/login-audit': 'users_admin',
     '/admin/onelake-tables': 'admin',
+    '/admin/data-explorer': 'admin',
     '/admin/cosmos-tables': 'cosmos_admin'
   };
 
@@ -335,12 +340,15 @@ export class AppComponent {
       barChartOutline,
       bulbOutline,
       chatbubblesOutline,
+      chevronDownOutline,
+      chevronForwardOutline,
       cloudOutline,
       constructOutline,
       cubeOutline,
       documentOutline,
       documentTextOutline,
       flaskOutline,
+      gitBranchOutline,
       gitNetworkOutline,
       gridOutline,
       homeOutline,

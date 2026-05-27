@@ -356,6 +356,17 @@ export interface OneLakeTableRowsResponse {
   readonly rows: ReadonlyArray<Record<string, string>>;
 }
 
+/** Paginated rows of a table filtered by a single column = value clause.
+ *  Powers the Admin > Data Explorer master/detail drill-down so we can
+ *  show every related row (PO lines for a supplier, NCIs for a material,
+ *  forecast rows for a plant, etc.) without enumerating every join up
+ *  front. The backend validates ``filterColumn`` against the table schema
+ *  and binds ``filterValue`` as a parameter so this is injection-safe. */
+export interface OneLakeTableRelatedRowsResponse extends OneLakeTableRowsResponse {
+  readonly filterColumn: string;
+  readonly filterValue: string;
+}
+
 export interface OneLakeTableImportResponse {
   readonly status: string;
   readonly tableName: string;
@@ -852,6 +863,47 @@ export class IntegrationDataService {
   getOneLakeTableDownloadUrl(tableName: string): string {
     const config = this.configService.runtimeConfig;
     return config.integrations.endpoints.lakehouseQuery.replace('/lakehouse/query', `/onelake/tables/${encodeURIComponent(tableName)}/download`);
+  }
+
+  /**
+   * Fetch a paginated slice of ``tableName`` filtered by
+   * ``filterColumn = filterValue``. Returns ``null`` when the backend
+   * cannot be reached so the caller can render an empty state instead of
+   * a stale offline preview (this lookup is meaningless without live data).
+   */
+  async getOneLakeTableRelatedRows(
+    tableName: string,
+    filterColumn: string,
+    filterValue: string,
+    page: number,
+    pageSize: number
+  ): Promise<OneLakeTableRelatedRowsResponse | null> {
+    const config = this.configService.runtimeConfig;
+    if (!config.integrations.useApi) {
+      return null;
+    }
+    const params: URLSearchParams = new URLSearchParams({
+      filterColumn,
+      filterValue: filterValue ?? '',
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+    for (const endpoint of this.getApiEndpointCandidates(
+      `${config.integrations.endpoints.lakehouseQuery.replace(
+        '/lakehouse/query',
+        `/onelake/tables/${encodeURIComponent(tableName)}/related`
+      )}?${params.toString()}`
+    )) {
+      try {
+        const value = await firstValueFrom(this.http.get<OneLakeTableRelatedRowsResponse>(endpoint));
+        if (value && Array.isArray(value.rows)) {
+          return value;
+        }
+      } catch {
+        // Try next endpoint candidate.
+      }
+    }
+    return null;
   }
 
   async searchOneLakeTables(keyword: string, limitPerTable: number = 25): Promise<OneLakeTableSearchResponse | null> {

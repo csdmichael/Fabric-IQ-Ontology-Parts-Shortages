@@ -398,6 +398,94 @@ def read_table_rows(logical_or_physical: str, *, page: int, page_size: int) -> d
     }
 
 
+def read_related_rows(
+    logical_or_physical: str,
+    *,
+    filter_column: str,
+    filter_value: str,
+    page: int,
+    page_size: int,
+) -> dict[str, Any]:
+    """Paginated rows of ``logical_or_physical`` where ``filter_column = filter_value``.
+
+    Used by the Admin > Data Explorer master/detail drill-down. The column
+    name is validated against the table's INFORMATION_SCHEMA so callers
+    cannot inject identifiers; the filter value is bound through a parameter
+    placeholder so it is safe regardless of content.
+    """
+    physical_name = physical_table(logical_or_physical)
+    qualified = _qualified(physical_name)
+    safe_page = max(1, page)
+    safe_page_size = max(5, min(200, page_size))
+    client = get_client()
+
+    columns_meta = client.query(
+        """
+        SELECT COLUMN_NAME
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+        ORDER BY ORDINAL_POSITION
+        """,
+        params=[physical_name],
+        ttl=300,
+    )
+    column_names = [str(c.get("COLUMN_NAME", "")).strip() for c in columns_meta]
+    column_lookup = {c.lower(): c for c in column_names}
+    resolved_column = column_lookup.get((filter_column or "").strip().lower())
+    if not resolved_column:
+        raise ValueError(
+            f"Column {filter_column!r} not found on table {physical_name!r}"
+        )
+
+    # Cast both sides to NVARCHAR so we can match on lifnr/matnr/etc that are
+    # stored as numeric strings in some tables and as integers in others
+    # without needing per-column type plumbing.
+    where_clause = f"CAST([{resolved_column}] AS NVARCHAR(256)) = ?"
+    bound_value = "" if filter_value is None else str(filter_value)
+
+    total_rows = _to_int(
+        client.query_scalar(
+            f"SELECT COUNT_BIG(*) AS row_count FROM {qualified} WHERE {where_clause}",
+            params=[bound_value],
+            ttl=30,
+            default=0,
+        )
+    )
+    total_pages = max(1, (total_rows + safe_page_size - 1) // safe_page_size)
+    if safe_page > total_pages:
+        safe_page = total_pages
+    offset = (safe_page - 1) * safe_page_size
+
+    order_clause = f"[{column_names[0]}]" if column_names else "(SELECT NULL)"
+    rows = client.query(
+        f"""
+        SELECT *
+        FROM {qualified}
+        WHERE {where_clause}
+        ORDER BY {order_clause}
+        OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+        """,
+        params=[bound_value, offset, safe_page_size],
+        ttl=30,
+    )
+    str_rows: list[dict[str, str]] = []
+    for row in rows:
+        str_rows.append({k: ("" if v is None else str(v)) for k, v in row.items()})
+
+    return {
+        "tableName": logical_table(physical_name),
+        "physicalName": physical_name,
+        "filterColumn": resolved_column,
+        "filterValue": bound_value,
+        "page": safe_page,
+        "pageSize": safe_page_size,
+        "totalRows": total_rows,
+        "totalPages": total_pages,
+        "columns": column_names,
+        "rows": str_rows,
+    }
+
+
 def stream_table_rows(logical_or_physical: str) -> tuple[str, list[str], list[dict[str, Any]]]:
     """Fetch a whole table for CSV download."""
     physical_name = physical_table(logical_or_physical)
