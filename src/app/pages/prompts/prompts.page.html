@@ -46,8 +46,38 @@
                     <p>{{ prompt }}</p>
                     <div class="actions">
                       <ion-button size="small" fill="outline" color="medium" (click)="copyPrompt(prompt)">Copy</ion-button>
+                      <ion-button size="small" fill="outline" color="tertiary" (click)="runPrompt(prompt)" [disabled]="executing">
+                        {{ executing ? 'Running…' : 'Run &amp; show trace' }}
+                      </ion-button>
                       <ion-button size="small" color="primary" (click)="runInChat(prompt)">Try in Chat</ion-button>
                     </div>
+                    @if (latestExecutionFor(prompt); as exec) {
+                      <div class="prompt-inline-result">
+                        <p class="inline-result-text"><strong>Latest response:</strong> {{ exec.response }}</p>
+                        @if (hasTrace(exec)) {
+                          <button type="button" class="trace-toggle" (click)="toggleTrace(exec)">
+                            {{ isTraceOpen(exec) ? 'Hide trace' : 'Show trace (' + (exec.citations?.length || 0) + ')' }}
+                          </button>
+                          @if (isTraceOpen(exec)) {
+                            <div class="trace-panel">
+                              @for (cite of exec.citations || []; track trackCitation($index, cite)) {
+                                <div class="trace-entry">
+                                  <p class="trace-entry-label">{{ formatCitationLabel(cite) }}</p>
+                                  @if (cite.sql) {
+                                    <pre class="trace-sql">{{ cite.sql }}</pre>
+                                  }
+                                  @if (cite.preview) {
+                                    <p class="trace-preview"><strong>Sample row:</strong> {{ cite.preview }}</p>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        } @else {
+                          <span class="trace-empty">No SQL trace returned for this run.</span>
+                        }
+                      </div>
+                    }
                   </article>
                 }
               </div>
@@ -67,12 +97,32 @@
           <ion-card-content>
             <ion-list>
               @for (item of executionHistory; track item.timestamp + item.prompt) {
-                <ion-item>
-                  <ion-label>
+                <ion-item lines="full">
+                  <ion-label class="ion-text-wrap">
                     <h3>{{ item.timestamp | date: 'medium' }} - {{ item.source.toUpperCase() }}</h3>
                     <p><strong>Prompt:</strong> {{ item.prompt }}</p>
                     <p><strong>Response:</strong> {{ item.response }}</p>
-                    <p><strong>Trace:</strong> {{ item.traceId || 'n/a' }}</p>
+                    <p><strong>Trace ID:</strong> {{ item.traceId || 'n/a' }}</p>
+                    @if (hasTrace(item)) {
+                      <button type="button" class="trace-toggle" (click)="toggleTrace(item)">
+                        {{ isTraceOpen(item) ? 'Hide OneLake queries' : 'Show OneLake queries (' + (item.citations?.length || 0) + ')' }}
+                      </button>
+                      @if (isTraceOpen(item)) {
+                        <div class="trace-panel">
+                          @for (cite of item.citations || []; track trackCitation($index, cite)) {
+                            <div class="trace-entry">
+                              <p class="trace-entry-label">{{ formatCitationLabel(cite) }}</p>
+                              @if (cite.sql) {
+                                <pre class="trace-sql">{{ cite.sql }}</pre>
+                              }
+                              @if (cite.preview) {
+                                <p class="trace-preview"><strong>Sample row:</strong> {{ cite.preview }}</p>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
                   </ion-label>
                   <ion-chip slot="end" color="primary">{{ item.sessionId || 'new-session' }}</ion-chip>
                 </ion-item>

@@ -126,6 +126,7 @@
                 <thead>
                   <tr>
                     <th>Supplier</th>
+                    <th>Code</th>
                     <th>OTD</th>
                     <th>Quality</th>
                     <th>Lead time</th>
@@ -137,6 +138,7 @@
                   @for (row of suppliers; track trackBySupplier($index, row)) {
                     <tr>
                       <td><strong>{{ row.supplier }}</strong></td>
+                      <td class="num">{{ row.supplierCode || '—' }}</td>
                       <td class="num">{{ (row.otd * 100).toFixed(1) }}%</td>
                       <td class="num">{{ (row.qualityScore * 100).toFixed(0) }}%</td>
                       <td class="num">{{ row.leadTimeDays }}d</td>
@@ -147,7 +149,7 @@
                     </tr>
                   }
                   @if (suppliers.length === 0 && !loadError) {
-                    <tr><td colspan="6">No supplier data loaded yet.</td></tr>
+                    <tr><td colspan="7">No supplier data loaded yet.</td></tr>
                   }
                 </tbody>
               </table>

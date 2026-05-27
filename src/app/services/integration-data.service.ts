@@ -218,6 +218,9 @@ export type SupplierRiskBand = 'healthy' | 'watch' | 'critical' | string;
 
 export interface SupplierHealthRow {
   readonly supplier: string;
+  /** SAP supplier number (`lifnr`) from `dbo.zspm_shortages`. Optional for
+   * backwards compatibility with older API builds that didn't surface it. */
+  readonly supplierCode?: string;
   readonly otd: number;
   readonly qualityScore: number;
   readonly openShortages: number;
@@ -294,6 +297,18 @@ export interface ChatAssistantResponse {
   readonly sessionId?: string;
   readonly traceId?: string;
   readonly timestamp?: string;
+  readonly citations?: ReadonlyArray<ChatAssistantCitation> | null;
+}
+
+export interface ChatAssistantCitation {
+  readonly tool: string;
+  readonly table: string;
+  readonly tables?: ReadonlyArray<string>;
+  readonly sql?: string;
+  readonly rowCount?: number | null;
+  readonly columns?: ReadonlyArray<string>;
+  readonly sampleRow?: Readonly<Record<string, unknown>> | null;
+  readonly preview?: string;
 }
 
 export interface ChatAssistantExecution {
@@ -303,6 +318,10 @@ export interface ChatAssistantExecution {
   readonly traceId?: string;
   readonly timestamp: string;
   readonly source: 'api' | 'fallback';
+  /** Per-tool-call trace captured by the Foundry agent. Each entry includes
+   * the OneLake SQL the Fabric Data Agent executed, the row count, and a
+   * preview of the sample row that grounded the answer. */
+  readonly citations?: ReadonlyArray<ChatAssistantCitation>;
 }
 
 export type OneLakeTableCategory = 'input' | 'output' | 'config' | 'system';
@@ -655,7 +674,8 @@ export class IntegrationDataService {
         sessionId: apiResult?.sessionId ?? sessionId,
         traceId: apiResult?.traceId,
         timestamp: apiResult?.timestamp ?? timestamp,
-        source: 'api'
+        source: 'api',
+        citations: Array.isArray(apiResult?.citations) ? apiResult!.citations! : undefined
       };
     } catch {
       return {

@@ -14,15 +14,14 @@ import {
   IonGrid,
   IonRow,
   IonCol,
-  IonInput,
   IonItem,
   IonLabel,
-  IonList,
-  IonTextarea
+  IonList
 } from '@ionic/angular/standalone';
 import { AppConfigService } from '../../services/app-config.service';
 import { ChatBusService } from '../../services/chat-bus.service';
 import {
+  ChatAssistantCitation,
   ChatAssistantExecution,
   IntegrationDataService,
   PromptCategory
@@ -46,12 +45,10 @@ import { LoadingPanelComponent } from '../_shared/loading-panel.component';
     IonCardContent,
     IonButton,
     IonBadge,
-    IonTextarea,
     IonList,
     IonItem,
     IonLabel,
     IonChip,
-    IonInput,
     LoadingPanelComponent
   ],
   templateUrl: './prompts.page.html',
@@ -73,6 +70,8 @@ export class PromptsPage implements OnInit {
   protected executionHistory: ReadonlyArray<ChatAssistantExecution> = [];
   protected readonly providerLabel: string = this.configService.runtimeConfig.integrations.provider.toUpperCase();
   protected readonly foundryProjectEndpoint: string = this.configService.runtimeConfig.aiAgent.foundryProjectEndpoint;
+  /** Per-execution-history-row toggle for the expandable "Show trace" panel. */
+  private readonly openTraceRows = new Set<string>();
 
   async ngOnInit(): Promise<void> {
     try {
@@ -141,5 +140,74 @@ export class PromptsPage implements OnInit {
       this.executing = false;
       this.cdr.markForCheck();
     }
+  }
+
+  /** Run an arbitrary prompt from a category card and auto-expand its trace. */
+  protected async runPrompt(prompt: string): Promise<void> {
+    const trimmed = (prompt ?? '').trim();
+    if (!trimmed) {
+      return;
+    }
+    this.selectedPrompt = trimmed;
+    this.executing = true;
+    this.cdr.markForCheck();
+    try {
+      const result = await this.integrationService.executeChatAssistantPrompt(trimmed, this.sessionId || undefined);
+      this.executionHistory = [result, ...this.executionHistory].slice(0, 20);
+      this.lastResponse = result.response;
+      this.sessionId = result.sessionId ?? this.sessionId;
+      this.openTraceRows.add(this.executionKey(result));
+    } finally {
+      this.executing = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  /** Last recorded execution for a given prompt text (used to surface inline trace). */
+  protected latestExecutionFor(prompt: string): ChatAssistantExecution | null {
+    const target = (prompt ?? '').trim();
+    if (!target) {
+      return null;
+    }
+    return this.executionHistory.find((entry) => entry.prompt.trim() === target) ?? null;
+  }
+
+  /** Stable per-execution-row key used as the toggle id. */
+  protected executionKey(execution: ChatAssistantExecution): string {
+    return `${execution.timestamp}|${execution.prompt}`;
+  }
+
+  protected hasTrace(execution: ChatAssistantExecution): boolean {
+    return Array.isArray(execution.citations) && execution.citations.length > 0;
+  }
+
+  protected isTraceOpen(execution: ChatAssistantExecution): boolean {
+    return this.openTraceRows.has(this.executionKey(execution));
+  }
+
+  protected toggleTrace(execution: ChatAssistantExecution): void {
+    const key = this.executionKey(execution);
+    if (this.openTraceRows.has(key)) {
+      this.openTraceRows.delete(key);
+    } else {
+      this.openTraceRows.add(key);
+    }
+    this.cdr.markForCheck();
+  }
+
+  protected formatCitationLabel(citation: ChatAssistantCitation): string {
+    const tableParts: string[] = [];
+    if (citation.tables?.length) {
+      tableParts.push(citation.tables.join(', '));
+    } else if (citation.table) {
+      tableParts.push(citation.table);
+    }
+    const rows = typeof citation.rowCount === 'number' ? `${citation.rowCount} rows` : null;
+    const segments = [citation.tool, tableParts.join(' '), rows].filter((s): s is string => Boolean(s && s.trim()));
+    return segments.length > 0 ? segments.join(' · ') : 'Tool call';
+  }
+
+  protected trackCitation(index: number, _citation: ChatAssistantCitation): number {
+    return index;
   }
 }

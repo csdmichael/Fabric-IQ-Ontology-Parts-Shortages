@@ -80,3 +80,80 @@ ion-item {
   border-radius: 10px;
   margin-bottom: 0.5rem;
 }
+
+.prompt-inline-result {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed rgba(4, 80, 82, 0.2);
+}
+
+.inline-result-text {
+  font-size: 0.85rem;
+  color: rgba(4, 80, 82, 0.85);
+  margin: 0 0 0.4rem;
+  line-height: 1.4;
+}
+
+.trace-toggle {
+  appearance: none;
+  background: rgba(4, 80, 82, 0.08);
+  border: 1px solid rgba(4, 80, 82, 0.25);
+  color: rgb(4, 80, 82);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.trace-toggle:hover {
+  background: rgba(4, 80, 82, 0.18);
+}
+
+.trace-empty {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-style: italic;
+  color: rgba(33, 37, 41, 0.6);
+}
+
+.trace-panel {
+  margin-top: 0.55rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.trace-entry {
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  padding: 0.55rem 0.65rem;
+}
+
+.trace-entry-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgb(15, 23, 42);
+}
+
+.trace-sql {
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  font-family: 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+}
+
+.trace-preview {
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(15, 23, 42, 0.75);
+  word-break: break-word;
+}

@@ -1207,6 +1207,24 @@ def get_top_at_risk_parts(limit: int = 10) -> list[dict[str, Any]]:
 
 
 def get_supplier_health() -> list[dict[str, Any]]:
+    """Compute per-supplier health scores entirely from OneLake customer tables.
+
+    Three independent OneLake queries are stitched together so every metric
+    varies *per supplier* (no global constants applied to every row):
+
+    * ``dbo.zspm_shortages`` -> shortage volumes, severity mix, lead time,
+      dominant buyer group.
+    * ``dbo.zspm_shortages`` JOIN ``dbo.rpt_purchase_orders`` on
+      (``ebeln``=``po_number``, ``ebelp``=``po_line``) -> per-supplier
+      on-time PO confirmation rate. The shortage row carries the supplier
+      code (``lifnr``), so the join propagates supplier identity onto PO
+      rows that themselves have no supplier column. Falls back to the
+      buyer-group average when a supplier has no matched POs.
+    * ``dbo.rpt_nci_legacy`` JOIN ``dbo.zspm_shortages`` on ``part_number``
+      -> per-supplier quality risk derived from open / total NCIs for parts
+      sourced from that supplier. Falls back to the critical-shortage mix
+      when no quality records can be joined.
+    """
     client = get_client()
     rows = client.query(
         """
@@ -1216,7 +1234,8 @@ def get_supplier_health() -> list[dict[str, Any]]:
             COUNT_BIG(*) AS total_count,
             SUM(CASE WHEN ISNULL(s.zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_count,
             SUM(CASE WHEN UPPER(ISNULL(s.ztype, '')) IN ('RED','BRICKRED') THEN 1 ELSE 0 END) AS critical_count,
-            AVG(CAST(NULLIF(s.plifz, 0) AS FLOAT)) AS avg_lead_time
+            AVG(CAST(NULLIF(s.plifz, 0) AS FLOAT)) AS avg_lead_time,
+            MAX(ISNULL(s.ekgrp, '')) AS dominant_buyer_group
         FROM dbo.zspm_shortages AS s
         WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''
         GROUP BY s.name1, s.lifnr
@@ -1225,34 +1244,142 @@ def get_supplier_health() -> list[dict[str, Any]]:
         ttl=120,
     )
 
-    # Per-supplier on-time PO confirmation rate from PO buyer group join.
-    po_rows = client.query(
+    # Per-supplier on-time PO confirmation rate. The PO table itself has no
+    # supplier column, so we use the shortage table as the bridge: every
+    # shortage carries (ebeln, ebelp, lifnr). Joining on ebeln+ebelp lifts
+    # the supplier identity onto each matched PO line.
+    supplier_po_rows = client.query(
+        """
+        SELECT
+            ISNULL(s.lifnr, '') AS supplier_code,
+            ISNULL(s.name1, '') AS supplier,
+            COUNT_BIG(*) AS po_lines_total,
+            SUM(CASE WHEN TRY_CONVERT(date, CAST(po.po_final_create_date AS varchar(8)), 112)
+                         <= TRY_CONVERT(date, CAST(po.po_line_creation_date AS varchar(8)), 112)
+                     THEN 1 ELSE 0 END) AS po_lines_on_time
+        FROM dbo.zspm_shortages AS s
+        INNER JOIN dbo.rpt_purchase_orders AS po
+            ON LTRIM(RTRIM(ISNULL(s.ebeln, ''))) = LTRIM(RTRIM(ISNULL(po.po_number, '')))
+           AND LTRIM(RTRIM(ISNULL(s.ebelp, ''))) = LTRIM(RTRIM(ISNULL(po.po_line, '')))
+        WHERE LTRIM(RTRIM(ISNULL(s.lifnr, ''))) <> ''
+          AND po.po_final_create_date IS NOT NULL
+          AND po.po_line_creation_date IS NOT NULL
+        GROUP BY s.lifnr, s.name1
+        """,
+        ttl=300,
+    )
+    otd_by_supplier_code: dict[str, float] = {}
+    otd_by_supplier_name: dict[str, float] = {}
+    for p in supplier_po_rows:
+        total = max(1, _to_int(p.get("po_lines_total", 0)))
+        ratio = _to_float(p.get("po_lines_on_time", 0)) / float(total)
+        code = str(p.get("supplier_code", "")).strip()
+        name = str(p.get("supplier", "")).strip()
+        if code:
+            otd_by_supplier_code[code] = ratio
+        if name:
+            otd_by_supplier_name[name] = ratio
+
+    # Buyer-group OTD fallback for suppliers with no matched POs.
+    buyer_group_rows = client.query(
         """
         SELECT
             ISNULL(buyer_group, '') AS buyer_group,
             COUNT_BIG(*) AS total_po,
-            SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112) <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
+            SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112)
+                         <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
                      THEN 1 ELSE 0 END) AS on_time_po
         FROM dbo.rpt_purchase_orders
+        WHERE po_final_create_date IS NOT NULL
+          AND po_line_creation_date IS NOT NULL
         GROUP BY buyer_group
         """,
         ttl=300,
     )
-    by_group: dict[str, float] = {}
-    for p in po_rows:
-        group = str(p.get("buyer_group", "")).strip()
-        total = max(1, _to_int(p.get("total_po", 0)))
-        by_group[group] = _to_float(p.get("on_time_po", 0)) / float(total)
+    otd_by_buyer_group: dict[str, float] = {}
+    for g in buyer_group_rows:
+        group = str(g.get("buyer_group", "")).strip()
+        total = max(1, _to_int(g.get("total_po", 0)))
+        otd_by_buyer_group[group] = _to_float(g.get("on_time_po", 0)) / float(total)
+    global_otd = (
+        round(sum(otd_by_buyer_group.values()) / len(otd_by_buyer_group), 3)
+        if otd_by_buyer_group
+        else 0.0
+    )
+
+    # Per-supplier quality risk via rpt_nci_legacy -> zspm_shortages bridge on
+    # part_number / matnr. NCI rows carry part_number but no supplier; the
+    # shortage table tells us which supplier ships that part.
+    quality_rows = client.query(
+        """
+        SELECT
+            ISNULL(s.lifnr, '') AS supplier_code,
+            ISNULL(s.name1, '') AS supplier,
+            COUNT_BIG(*) AS nci_total,
+            SUM(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(n.is_closed, '')))) = 'N' THEN 1 ELSE 0 END) AS nci_open
+        FROM dbo.rpt_nci_legacy AS n
+        INNER JOIN (
+            SELECT DISTINCT matnr, lifnr, name1
+            FROM dbo.zspm_shortages
+            WHERE LTRIM(RTRIM(ISNULL(matnr, ''))) <> ''
+        ) AS s
+            ON LTRIM(RTRIM(ISNULL(s.matnr, ''))) = LTRIM(RTRIM(ISNULL(n.part_number, '')))
+        WHERE LTRIM(RTRIM(ISNULL(s.lifnr, ''))) <> ''
+        GROUP BY s.lifnr, s.name1
+        """,
+        ttl=300,
+    )
+    quality_by_supplier_code: dict[str, float] = {}
+    quality_by_supplier_name: dict[str, float] = {}
+    for q in quality_rows:
+        total = max(1, _to_int(q.get("nci_total", 0)))
+        open_n = _to_int(q.get("nci_open", 0))
+        # Quality score = 1 - (open NCI rate). Clamp to [0, 1].
+        score = max(0.0, min(1.0, 1.0 - (open_n / float(total))))
+        code = str(q.get("supplier_code", "")).strip()
+        name = str(q.get("supplier", "")).strip()
+        if code:
+            quality_by_supplier_code[code] = score
+        if name:
+            quality_by_supplier_name[name] = score
 
     out: list[dict[str, Any]] = []
     for r in rows:
         supplier = str(r.get("supplier") or "(unknown supplier)").strip()
+        supplier_code = str(r.get("supplier_code") or "").strip()
+        buyer_group = str(r.get("dominant_buyer_group") or "").strip()
         open_count = _to_int(r.get("open_count", 0))
         critical = _to_int(r.get("critical_count", 0))
         total = max(1, _to_int(r.get("total_count", 0)))
         lead_time = _to_int(r.get("avg_lead_time", 0))
-        otd = round(sum(by_group.values()) / max(1, len(by_group)), 3) if by_group else 0.9
-        quality_score = round(1.0 - (critical / total), 3)
+
+        # OTD: prefer per-supplier (via lifnr), then per-supplier-name, then
+        # the supplier's buyer-group average, finally the global average.
+        otd_value = (
+            otd_by_supplier_code.get(supplier_code)
+            if supplier_code
+            else None
+        )
+        if otd_value is None and supplier:
+            otd_value = otd_by_supplier_name.get(supplier)
+        if otd_value is None and buyer_group:
+            otd_value = otd_by_buyer_group.get(buyer_group)
+        if otd_value is None:
+            otd_value = global_otd
+        otd = round(otd_value, 3)
+
+        # Quality: prefer per-supplier NCI rate, fall back to severity mix.
+        quality_value = (
+            quality_by_supplier_code.get(supplier_code)
+            if supplier_code
+            else None
+        )
+        if quality_value is None and supplier:
+            quality_value = quality_by_supplier_name.get(supplier)
+        if quality_value is None:
+            quality_value = 1.0 - (critical / total)
+        quality_score = round(max(0.0, min(1.0, quality_value)), 3)
+
         if open_count >= 20 or critical >= 5:
             band = "critical"
         elif open_count >= 8 or critical >= 2:
@@ -1262,6 +1389,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
         out.append(
             {
                 "supplier": supplier,
+                "supplierCode": supplier_code,
                 "otd": otd,
                 "qualityScore": quality_score,
                 "openShortages": open_count,
