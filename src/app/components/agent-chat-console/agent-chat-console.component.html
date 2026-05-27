@@ -115,10 +115,85 @@
                     <span>{{ displayToolLabel }}{{ turn.source === 'fallback' ? ' (fallback response, not from live data)' : '' }}</span>
                   </li>
                   @if (turn.traceId) {
-                    <li class="acc-citation-meta">
+                    <li class="acc-citation-meta acc-trace-meta">
                       <ion-icon name="finger-print-outline" aria-hidden="true"></ion-icon>
-                      <span>Trace {{ turn.traceId }}</span>
+                      <button
+                        type="button"
+                        class="acc-trace-toggle"
+                        (click)="toggleTraceDetails(turn)"
+                        [attr.aria-expanded]="turn.traceDetailsOpen"
+                        [title]="hasTraceDetails(turn) ? 'Click to expand trace · show the SQL run against OneLake' : 'Click to expand trace details'"
+                      >
+                        <span class="acc-trace-label">Trace</span>
+                        <span class="acc-trace-id">{{ turn.traceId }}</span>
+                        <ion-icon
+                          [name]="turn.traceDetailsOpen ? 'chevron-down-outline' : 'chevron-forward-outline'"
+                          class="acc-trace-chevron"
+                          aria-hidden="true"
+                        ></ion-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="acc-trace-copy"
+                        (click)="copyTraceId(turn, $event)"
+                        title="Copy trace id"
+                        aria-label="Copy trace id"
+                      >
+                        <ion-icon name="copy-outline" aria-hidden="true"></ion-icon>
+                      </button>
                     </li>
+                    @if (turn.traceDetailsOpen) {
+                      <li class="acc-trace-details">
+                        @if (hasTraceDetails(turn)) {
+                          <div class="acc-trace-details-title">
+                            Fabric OneLake queries executed for this answer
+                          </div>
+                          @for (cite of turn.citations; track $index) {
+                            <div class="acc-trace-call">
+                              <div class="acc-trace-call-head">
+                                <ion-icon name="code-slash-outline" aria-hidden="true"></ion-icon>
+                                <span class="acc-trace-call-tool">{{ cite.tool || 'tool' }}</span>
+                                @if (cite.table || (cite.tables && cite.tables.length)) {
+                                  <span class="acc-trace-call-table">{{ cite.table || cite.tables?.[0] }}</span>
+                                }
+                                @if (formatCitationRowCount(cite)) {
+                                  <span class="acc-trace-call-rows">{{ formatCitationRowCount(cite) }}</span>
+                                }
+                              </div>
+                              @if (cite.sql) {
+                                <pre class="acc-trace-sql"><code>{{ cite.sql }}</code></pre>
+                              } @else {
+                                <div class="acc-trace-call-nosql">
+                                  SQL text not captured by this tool. Tables touched:
+                                  <code>{{ (cite.tables && cite.tables.length ? cite.tables.join(', ') : (cite.table || '—')) }}</code>
+                                </div>
+                              }
+                              @if (formatCitationColumns(cite)) {
+                                <div class="acc-trace-call-sub"><strong>columns:</strong> {{ formatCitationColumns(cite) }}</div>
+                              }
+                              @if (formatCitationSample(cite)) {
+                                <div class="acc-trace-call-sub"><strong>sample row:</strong> {{ formatCitationSample(cite) }}</div>
+                              }
+                            </div>
+                          }
+                          @for (sql of turn.sqlBlocks; track $index) {
+                            <div class="acc-trace-call">
+                              <div class="acc-trace-call-head">
+                                <ion-icon name="code-slash-outline" aria-hidden="true"></ion-icon>
+                                <span class="acc-trace-call-tool">inline SQL block</span>
+                              </div>
+                              <pre class="acc-trace-sql"><code>{{ sql }}</code></pre>
+                            </div>
+                          }
+                        } @else {
+                          <div class="acc-trace-empty">
+                            No tool calls or SQL were captured for this turn. The agent answered from
+                            cached context or chat history. Use the trace id above to look up the
+                            full run in Foundry / Application Insights.
+                          </div>
+                        }
+                      </li>
+                    }
                   }
                 </ul>
               </aside>

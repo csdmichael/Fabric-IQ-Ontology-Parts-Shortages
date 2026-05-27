@@ -42,6 +42,10 @@ interface ConsoleTurn {
   feedbackOpen: boolean;
   feedbackSubmitted: boolean;
   traceOpen: boolean;
+  /** Whether the per-turn trace details panel (revealed by clicking the
+   *  trace id chip) is currently expanded. Shows every Fabric Data Agent
+   *  tool call + the SQL it ran against OneLake. */
+  traceDetailsOpen: boolean;
 }
 
 /**
@@ -137,6 +141,34 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
 
   protected toggleTrace(turn: ConsoleTurn): void {
     this.replaceTurn(turn.id, { ...turn, traceOpen: !turn.traceOpen });
+  }
+
+  /** Toggle the per-turn trace details panel (the expander anchored on the
+   *  trace id). Always available when the turn carries a traceId so even
+   *  responses without captured SQL show *what* was queried. */
+  protected toggleTraceDetails(turn: ConsoleTurn): void {
+    this.replaceTurn(turn.id, { ...turn, traceDetailsOpen: !turn.traceDetailsOpen });
+  }
+
+  /** True when the agent run produced at least one Fabric Data Agent tool
+   *  call or fenced SQL block worth showing inside the trace panel. */
+  protected hasTraceDetails(turn: ConsoleTurn): boolean {
+    return (turn.citations?.length ?? 0) > 0 || turn.sqlBlocks.length > 0;
+  }
+
+  /** Copy just the trace id to the clipboard so operators can paste it into
+   *  Foundry / Application Insights to look up the full run trace. */
+  protected async copyTraceId(turn: ConsoleTurn, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const id = turn.traceId?.trim();
+    if (!id) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(id);
+    } catch {
+      // ignore clipboard errors
+    }
   }
 
   private parseResponse(text: string): { prose: string; sqlBlocks: string[] } {
@@ -293,7 +325,8 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         feedbackComment: '',
         feedbackOpen: false,
         feedbackSubmitted: false,
-        traceOpen: false
+        traceOpen: false,
+        traceDetailsOpen: false
       };
       this.turns.set([turn, ...this.turns()].slice(0, 25));
       if (result.sessionId) {

@@ -541,6 +541,7 @@ def _summarize_tool_output_for_citation(raw_out: Any) -> dict[str, Any]:
         "sampleRow": None,
         "preview": "",
         "tables": [],
+        "sql": "",
     }
     payload: Any = raw_out
     if isinstance(raw_out, str):
@@ -596,6 +597,24 @@ def _summarize_tool_output_for_citation(raw_out: Any) -> dict[str, Any]:
                         n = entry.get("name") or entry.get("table") or entry.get("id")
                         if isinstance(n, str) and n.strip():
                             summary["tables"].append(n.strip())
+        # The Fabric Data Agent preview tool embeds the SQL it actually
+        # executed against OneLake in the output payload. Harvest it so the
+        # chat console can expand the trace and show the operator the exact
+        # query. Multiple key names are used by different agent versions.
+        for sql_key in (
+            "sql",
+            "query",
+            "sqlQuery",
+            "generated_sql",
+            "generatedSql",
+            "queryText",
+            "sqlText",
+            "executedQuery",
+        ):
+            sql_val = payload.get(sql_key)
+            if isinstance(sql_val, str) and sql_val.strip():
+                summary["sql"] = sql_val.strip()
+                break
         # Provide a compact preview as fallback.
         if not summary["preview"]:
             try:
@@ -797,7 +816,10 @@ def _invoke_foundry_agent_run(
                 or item_type[: -len("_call_output")]
                 or "tool"
             )
-            sql_text = (call_meta or {}).get("sql", "")
+            # Prefer SQL captured from the *_call arguments; fall back to the
+            # SQL embedded inside the *_call_output payload (Fabric Data Agent
+            # only surfaces the generated SQL in the output, not the args).
+            sql_text = (call_meta or {}).get("sql", "") or str(summary.get("sql") or "")
             sql_tables = _extract_tables_from_sql(sql_text)
             tables = list(dict.fromkeys((summary.get("tables") or []) + sql_tables))
             primary_table = tables[0] if tables else ""

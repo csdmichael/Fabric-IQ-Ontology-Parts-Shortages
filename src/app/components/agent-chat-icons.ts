@@ -19,7 +19,10 @@ export function registerAgentChatIcons(): void {
   registered = true;
   addIcons({
     'chatbubbles-outline': ionIcons.chatbubblesOutline,
+    'chevron-down-outline': ionIcons.chevronDownOutline,
+    'chevron-forward-outline': ionIcons.chevronForwardOutline,
     'close-outline': ionIcons.closeOutline,
+    'code-slash-outline': ionIcons.codeSlashOutline,
     'copy-outline': ionIcons.copyOutline,
     'finger-print-outline': ionIcons.fingerPrintOutline,
     'send-outline': ionIcons.sendOutline,
