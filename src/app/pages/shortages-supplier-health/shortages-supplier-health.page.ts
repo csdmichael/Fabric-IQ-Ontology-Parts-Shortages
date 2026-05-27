@@ -176,13 +176,17 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
             callbacks: {
               label: (ctx) => {
                 const row = sorted[ctx.dataIndex];
-                return ` OTD ${(row.otd * 100).toFixed(1)}% · Quality ${(row.qualityScore * 100).toFixed(0)}% · ${row.openShortages} open · ${row.leadTimeDays}d lead`;
+                const sample = row.otdSampleSize ? ` (over ${row.otdSampleSize} PO lines)` : '';
+                const codes = row.supplierCodesCount && row.supplierCodesCount > 1
+                  ? ` · ${row.supplierCodesCount} supplier codes`
+                  : '';
+                return ` OTD ${(row.otd * 100).toFixed(1)}%${sample} · Quality ${(row.qualityScore * 100).toFixed(0)}% · ${row.openShortages} open · ${row.leadTimeDays}d lead${codes}`;
               }
             }
           }
         },
         scales: {
-          x: { min: 80, max: 100, title: { display: true, text: 'OTD %' } }
+          x: { min: 0, max: 100, title: { display: true, text: 'OTD %' } }
         }
       }
     });

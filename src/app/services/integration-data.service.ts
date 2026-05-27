@@ -218,9 +218,17 @@ export type SupplierRiskBand = 'healthy' | 'watch' | 'critical' | string;
 
 export interface SupplierHealthRow {
   readonly supplier: string;
-  /** SAP supplier number (`lifnr`) from `dbo.zspm_shortages`. Optional for
-   * backwards compatibility with older API builds that didn't surface it. */
+  /** Sample SAP supplier number (`lifnr`) from `dbo.zspm_shortages`. One
+   * trade name often rolls up multiple plant-level codes — use
+   * `supplierCodesCount` for the total. Optional for backwards
+   * compatibility with older API builds. */
   readonly supplierCode?: string;
+  /** Number of distinct `lifnr` codes mapped to this supplier name. */
+  readonly supplierCodesCount?: number;
+  /** Number of matched PO lines underlying the OTD percentage. Useful for
+   * judging confidence — a 100% OTD over 2 lines is weaker evidence than
+   * the same number over 20 lines. */
+  readonly otdSampleSize?: number;
   readonly otd: number;
   readonly qualityScore: number;
   readonly openShortages: number;
