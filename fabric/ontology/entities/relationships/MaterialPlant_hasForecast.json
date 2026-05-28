@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "zmmforecast",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "matnr",

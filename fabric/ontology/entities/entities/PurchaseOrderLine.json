@@ -8,6 +8,7 @@
   ],
   "dataBinding": {
     "sourceTableName": "rpt_purchase_orders",
+    "sourceSchema": "scm",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [

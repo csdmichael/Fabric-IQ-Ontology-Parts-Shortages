@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "zspm_shortages",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "zshortno",

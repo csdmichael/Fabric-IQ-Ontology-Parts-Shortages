@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "rpt_nci_legacy",
+    "sourceSchema": "quality",
     "sourceKeyBindings": [
       {
         "sourceColumn": "iqms_id",

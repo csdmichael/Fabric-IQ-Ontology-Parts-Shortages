@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "resb",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "rsnum",

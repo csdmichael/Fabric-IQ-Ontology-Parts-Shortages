@@ -7,6 +7,7 @@
   ],
   "dataBinding": {
     "sourceTableName": "rpt_nci_legacy",
+    "sourceSchema": "quality",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [

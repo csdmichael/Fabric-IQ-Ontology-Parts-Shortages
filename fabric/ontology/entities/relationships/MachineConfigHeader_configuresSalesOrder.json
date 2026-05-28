@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "zpp_lpr_mch_head",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "knum",

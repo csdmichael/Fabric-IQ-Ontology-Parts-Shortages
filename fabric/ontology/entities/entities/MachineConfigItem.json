@@ -9,6 +9,7 @@
   ],
   "dataBinding": {
     "sourceTableName": "zpp_lpr_mch_item",
+    "sourceSchema": "ecc",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [
