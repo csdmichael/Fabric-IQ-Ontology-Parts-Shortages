@@ -4,6 +4,8 @@ Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
 > **Deploying into a customer tenant?** Follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) -- short, table-driven runbook. Manual steps = create RG + Fabric capacity + Foundry; everything else is automated by five idempotent scripts in [scripts/deploy/](scripts/deploy/). Total wall time ~= one half-day.
 
+> **Executive briefing deck (PDF):** [docs/Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf](docs/Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf) -- solution overview, architecture, and AI intelligence narrative for stakeholder review.
+
 ![Fabric IQ Re-Architected Architecture](docs/Architecture.png)
 
 ![Fabric IQ Enterprise Numbered Dataflow](docs/enterprise-dataflow-numbered.png)

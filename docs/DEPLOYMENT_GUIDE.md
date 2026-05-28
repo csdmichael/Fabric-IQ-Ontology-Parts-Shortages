@@ -88,7 +88,7 @@ The Azure team then stores the GUIDs as repo secrets (this happens automatically
 | Spec | Value | Why |
 |---|---|---|
 | SKU | `Standard_D2s_v5` (2 vCPU / 8 GB) | Enough for `npm ci`, `pip install`, and `pwsh` script execution |
-| OS | Ubuntu 22.04 LTS *or* Windows Server 2022 | Both shells supported; Ubuntu uses ~2 GB less RAM |
+| OS | Windows Server 2022 | Both shells supported |
 | Network | **Inside the same VNet** as the API web app, in the App Service integration subnet's peer | After lockdown PASS 2, the API is only reachable from the VNet — the workstation needs to live there to keep deploying |
 | RBAC | Subscription Owner (per §1.1) on the same subscription | Identical to local-workstation requirements |
 | Tools | See [§1.3](#13-required-tools) | Install once |
