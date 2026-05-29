@@ -151,6 +151,12 @@ INPUT_TABLE_SCHEMAS: dict[str, str] = {
     "rpt_nci_legacy":        "quality",
     # Supply chain reporting
     "rpt_purchase_orders":   "scm",
+    # ML prediction outputs (written by this pipeline; mirrored into the
+    # fabric/ontology Predicted* entities with sourceSchema="ml").
+    "pred_shortage_risk":         "ml",
+    "pred_action_recommendation": "ml",
+    "pred_demand_forecast":       "ml",
+    "pred_shortage_insights":     "ml",
 }
 
 

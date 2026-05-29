@@ -1,0 +1,75 @@
+{
+  "name": "PredictedShortageRisk",
+  "description": "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run.",
+  "displayNameProperty": "shortage_id",
+  "idProperties": [
+    "shortage_id"
+  ],
+  "dataBinding": {
+    "sourceTableName": "pred_shortage_risk",
+    "sourceSchema": "ml",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "shortage_id",
+      "valueType": "String",
+      "sourceColumn": "shortage_id",
+      "description": "Shortage identifier (matches ShortageEvent.zshortno)."
+    },
+    {
+      "name": "part_number",
+      "valueType": "String",
+      "sourceColumn": "part_number",
+      "description": "Material number (matches MaterialPlant.matnr)."
+    },
+    {
+      "name": "plant",
+      "valueType": "String",
+      "sourceColumn": "plant",
+      "description": "Plant code (SAP werks)."
+    },
+    {
+      "name": "supplier_id",
+      "valueType": "String",
+      "sourceColumn": "supplier_id",
+      "description": "Supplier code (matches Supplier.supplier_code / SAP LIFNR)."
+    },
+    {
+      "name": "risk_score",
+      "valueType": "Double",
+      "sourceColumn": "risk_score",
+      "description": "Predicted probability of high-impact shortage (0.0\u20131.0)."
+    },
+    {
+      "name": "risk_band",
+      "valueType": "String",
+      "sourceColumn": "risk_band",
+      "description": "Bucketed risk label: low / medium / high."
+    },
+    {
+      "name": "days_until_need",
+      "valueType": "BigInt",
+      "sourceColumn": "days_until_need",
+      "description": "Days remaining until the part is required on the line."
+    },
+    {
+      "name": "gap_qty",
+      "valueType": "Double",
+      "sourceColumn": "gap_qty",
+      "description": "Quantity gap (required minus available) at scoring time."
+    },
+    {
+      "name": "scored_at",
+      "valueType": "DateTime",
+      "sourceColumn": "scored_at",
+      "description": "UTC timestamp when the score was produced."
+    },
+    {
+      "name": "model_version_id",
+      "valueType": "String",
+      "sourceColumn": "model_version_id",
+      "description": "Model version id that produced this row."
+    }
+  ]
+}

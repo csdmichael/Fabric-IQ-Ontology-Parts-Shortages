@@ -1,0 +1,26 @@
+{
+  "name": "riskFromSupplier",
+  "description": "A predicted-shortage-risk row is attributed to the supplier on the open shortage.",
+  "source": {
+    "entity": "PredictedShortageRisk"
+  },
+  "target": {
+    "entity": "Supplier"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_shortage_risk",
+    "sourceSchema": "ml",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "supplier_id",
+        "targetProperty": "supplier_code"
+      }
+    ]
+  }
+}

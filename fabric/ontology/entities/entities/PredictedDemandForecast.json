@@ -1,0 +1,70 @@
+{
+  "name": "PredictedDemandForecast",
+  "description": "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon.",
+  "displayNameProperty": "part_number",
+  "idProperties": [
+    "part_number",
+    "forecast_week_starting"
+  ],
+  "dataBinding": {
+    "sourceTableName": "pred_demand_forecast",
+    "sourceSchema": "ml",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "part_number",
+      "valueType": "String",
+      "sourceColumn": "part_number",
+      "description": "Material number (matches MaterialPlant.matnr)."
+    },
+    {
+      "name": "plant",
+      "valueType": "String",
+      "sourceColumn": "plant",
+      "description": "Plant code (SAP werks)."
+    },
+    {
+      "name": "forecast_week_starting",
+      "valueType": "String",
+      "sourceColumn": "forecast_week_starting",
+      "description": "ISO date of the Monday starting the forecast week."
+    },
+    {
+      "name": "forecast_horizon_weeks",
+      "valueType": "BigInt",
+      "sourceColumn": "forecast_horizon_weeks",
+      "description": "Number of weeks ahead (1 = next week)."
+    },
+    {
+      "name": "forecast_qty",
+      "valueType": "Double",
+      "sourceColumn": "forecast_qty",
+      "description": "Point-estimate demand quantity for the week."
+    },
+    {
+      "name": "forecast_low",
+      "valueType": "Double",
+      "sourceColumn": "forecast_low",
+      "description": "Lower bound of the demand interval."
+    },
+    {
+      "name": "forecast_high",
+      "valueType": "Double",
+      "sourceColumn": "forecast_high",
+      "description": "Upper bound of the demand interval."
+    },
+    {
+      "name": "scored_at",
+      "valueType": "DateTime",
+      "sourceColumn": "scored_at",
+      "description": "UTC timestamp when the forecast was produced."
+    },
+    {
+      "name": "model_version_id",
+      "valueType": "String",
+      "sourceColumn": "model_version_id",
+      "description": "Model version id that produced this row."
+    }
+  ]
+}

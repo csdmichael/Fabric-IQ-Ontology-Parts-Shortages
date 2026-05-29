@@ -110,6 +110,26 @@ fiq:PartProblemReportLink a owl:Class ;
   rdfs:label "Part ↔ Problem Report" ;
   rdfs:comment "Link table between a part and an engineering problem report (eng.zt_iplm_part_pr)." .
 
+fiq:PredictedShortageRisk a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Predicted Shortage Risk" ;
+  rdfs:comment "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run." .
+
+fiq:PredictedActionRecommendation a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Predicted Action" ;
+  rdfs:comment "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py." .
+
+fiq:PredictedDemandForecast a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Predicted Demand Forecast" ;
+  rdfs:comment "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon." .
+
+fiq:PredictedShortageInsight a owl:Class ;
+  rdfs:subClassOf fiq:Entity ;
+  rdfs:label "Predicted Shortage Insight" ;
+  rdfs:comment "Composite ML insight per open shortage (ml.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action." .
+
 fiq:PurchaseOrderHeader_ebeln a owl:DatatypeProperty ;
   rdfs:domain fiq:PurchaseOrderHeader ;
   rdfs:range xsd:string ;
@@ -962,6 +982,234 @@ fiq:PartProblemReportLink_pr_name a owl:DatatypeProperty ;
   rdfs:label "zt_iplm_part_pr.pr_name" ;
   rdfs:comment "Problem report identifier (matches ProblemReport.name)." .
 
+fiq:PredictedShortageRisk_shortage_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.shortage_id" ;
+  rdfs:comment "Shortage identifier (matches ShortageEvent.zshortno)." .
+
+fiq:PredictedShortageRisk_part_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.part_number" ;
+  rdfs:comment "Material number (matches MaterialPlant.matnr)." .
+
+fiq:PredictedShortageRisk_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.plant" ;
+  rdfs:comment "Plant code (SAP werks)." .
+
+fiq:PredictedShortageRisk_supplier_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.supplier_id" ;
+  rdfs:comment "Supplier code (matches Supplier.supplier_code / SAP LIFNR)." .
+
+fiq:PredictedShortageRisk_risk_score a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_risk.risk_score" ;
+  rdfs:comment "Predicted probability of high-impact shortage (0.0–1.0)." .
+
+fiq:PredictedShortageRisk_risk_band a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.risk_band" ;
+  rdfs:comment "Bucketed risk label: low / medium / high." .
+
+fiq:PredictedShortageRisk_days_until_need a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:integer ;
+  rdfs:label "pred_shortage_risk.days_until_need" ;
+  rdfs:comment "Days remaining until the part is required on the line." .
+
+fiq:PredictedShortageRisk_gap_qty a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_risk.gap_qty" ;
+  rdfs:comment "Quantity gap (required minus available) at scoring time." .
+
+fiq:PredictedShortageRisk_scored_at a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "pred_shortage_risk.scored_at" ;
+  rdfs:comment "UTC timestamp when the score was produced." .
+
+fiq:PredictedShortageRisk_model_version_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_risk.model_version_id" ;
+  rdfs:comment "Model version id that produced this row." .
+
+fiq:PredictedActionRecommendation_shortage_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.shortage_id" ;
+  rdfs:comment "Shortage identifier (matches ShortageEvent.zshortno)." .
+
+fiq:PredictedActionRecommendation_part_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.part_number" ;
+  rdfs:comment "Material number (matches MaterialPlant.matnr)." .
+
+fiq:PredictedActionRecommendation_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.plant" ;
+  rdfs:comment "Plant code (SAP werks)." .
+
+fiq:PredictedActionRecommendation_recommended_path a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.recommended_path" ;
+  rdfs:comment "Recommended remediation path (expedite, substitute, redesign, …)." .
+
+fiq:PredictedActionRecommendation_expected_impact_usd a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_action_recommendation.expected_impact_usd" ;
+  rdfs:comment "Expected financial impact of acting on the recommendation." .
+
+fiq:PredictedActionRecommendation_rationale a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.rationale" ;
+  rdfs:comment "Human-readable rationale for the recommendation." .
+
+fiq:PredictedActionRecommendation_scored_at a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "pred_action_recommendation.scored_at" ;
+  rdfs:comment "UTC timestamp when the recommendation was produced." .
+
+fiq:PredictedActionRecommendation_model_version_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_action_recommendation.model_version_id" ;
+  rdfs:comment "Model version id that produced this row." .
+
+fiq:PredictedDemandForecast_part_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_demand_forecast.part_number" ;
+  rdfs:comment "Material number (matches MaterialPlant.matnr)." .
+
+fiq:PredictedDemandForecast_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_demand_forecast.plant" ;
+  rdfs:comment "Plant code (SAP werks)." .
+
+fiq:PredictedDemandForecast_forecast_week_starting a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_demand_forecast.forecast_week_starting" ;
+  rdfs:comment "ISO date of the Monday starting the forecast week." .
+
+fiq:PredictedDemandForecast_forecast_horizon_weeks a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:integer ;
+  rdfs:label "pred_demand_forecast.forecast_horizon_weeks" ;
+  rdfs:comment "Number of weeks ahead (1 = next week)." .
+
+fiq:PredictedDemandForecast_forecast_qty a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_demand_forecast.forecast_qty" ;
+  rdfs:comment "Point-estimate demand quantity for the week." .
+
+fiq:PredictedDemandForecast_forecast_low a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_demand_forecast.forecast_low" ;
+  rdfs:comment "Lower bound of the demand interval." .
+
+fiq:PredictedDemandForecast_forecast_high a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_demand_forecast.forecast_high" ;
+  rdfs:comment "Upper bound of the demand interval." .
+
+fiq:PredictedDemandForecast_scored_at a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "pred_demand_forecast.scored_at" ;
+  rdfs:comment "UTC timestamp when the forecast was produced." .
+
+fiq:PredictedDemandForecast_model_version_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_demand_forecast.model_version_id" ;
+  rdfs:comment "Model version id that produced this row." .
+
+fiq:PredictedShortageInsight_shortage_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_insights.shortage_id" ;
+  rdfs:comment "Shortage identifier (matches ShortageEvent.zshortno)." .
+
+fiq:PredictedShortageInsight_part_number a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_insights.part_number" ;
+  rdfs:comment "Material number (matches MaterialPlant.matnr)." .
+
+fiq:PredictedShortageInsight_plant a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_insights.plant" ;
+  rdfs:comment "Plant code (SAP werks)." .
+
+fiq:PredictedShortageInsight_risk_score a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_insights.risk_score" ;
+  rdfs:comment "Predicted probability of high-impact shortage (0.0–1.0)." .
+
+fiq:PredictedShortageInsight_supplier_health_score a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_insights.supplier_health_score" ;
+  rdfs:comment "Supplier health composite score (0.0–1.0)." .
+
+fiq:PredictedShortageInsight_quality_risk_score a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_insights.quality_risk_score" ;
+  rdfs:comment "Quality risk composite score (0.0–1.0)." .
+
+fiq:PredictedShortageInsight_logistics_risk_score a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_insights.logistics_risk_score" ;
+  rdfs:comment "Logistics / lead-time risk composite score (0.0–1.0)." .
+
+fiq:PredictedShortageInsight_recommended_path a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_insights.recommended_path" ;
+  rdfs:comment "Recommended remediation path inherited from the action model." .
+
+fiq:PredictedShortageInsight_expected_impact_usd a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "pred_shortage_insights.expected_impact_usd" ;
+  rdfs:comment "Expected financial impact of acting on the recommendation." .
+
+fiq:PredictedShortageInsight_scored_at a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "pred_shortage_insights.scored_at" ;
+  rdfs:comment "UTC timestamp when the insight was produced." .
+
+fiq:PredictedShortageInsight_model_version_id a owl:DatatypeProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range xsd:string ;
+  rdfs:label "pred_shortage_insights.model_version_id" ;
+  rdfs:comment "Model version id that produced this row." .
+
 fiq:ShortageEvent_forMaterial a owl:ObjectProperty ;
   rdfs:domain fiq:ShortageEvent ;
   rdfs:range fiq:MaterialPlant ;
@@ -1087,3 +1335,51 @@ fiq:PurchaseOrderLine_purchaseLineOfHeader a owl:ObjectProperty ;
   rdfs:range fiq:PurchaseOrderHeader ;
   rdfs:label "PurchaseOrderLine.purchaseLineOfHeader -> PurchaseOrderHeader" ;
   rdfs:comment "A reporting purchase-order line aggregates against its PO header." .
+
+fiq:PredictedShortageRisk_predictsShortage a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range fiq:ShortageEvent ;
+  rdfs:label "PredictedShortageRisk.predictsShortage -> ShortageEvent" ;
+  rdfs:comment "A predicted-shortage-risk row scores a specific open shortage event." .
+
+fiq:PredictedShortageRisk_risksMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "PredictedShortageRisk.risksMaterial -> MaterialPlant" ;
+  rdfs:comment "A predicted-shortage-risk row is attributed to a material at a plant." .
+
+fiq:PredictedShortageRisk_riskFromSupplier a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedShortageRisk ;
+  rdfs:range fiq:Supplier ;
+  rdfs:label "PredictedShortageRisk.riskFromSupplier -> Supplier" ;
+  rdfs:comment "A predicted-shortage-risk row is attributed to the supplier on the open shortage." .
+
+fiq:PredictedActionRecommendation_recommendsForShortage a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range fiq:ShortageEvent ;
+  rdfs:label "PredictedActionRecommendation.recommendsForShortage -> ShortageEvent" ;
+  rdfs:comment "A predicted-action-recommendation row recommends a remediation path for a shortage event." .
+
+fiq:PredictedActionRecommendation_recommendsForMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedActionRecommendation ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "PredictedActionRecommendation.recommendsForMaterial -> MaterialPlant" ;
+  rdfs:comment "A predicted-action-recommendation row recommends a remediation path for a material at a plant." .
+
+fiq:PredictedDemandForecast_forecastsMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedDemandForecast ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "PredictedDemandForecast.forecastsMaterial -> MaterialPlant" ;
+  rdfs:comment "A predicted-demand-forecast row forecasts weekly demand for a material at a plant." .
+
+fiq:PredictedShortageInsight_insightsForShortage a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range fiq:ShortageEvent ;
+  rdfs:label "PredictedShortageInsight.insightsForShortage -> ShortageEvent" ;
+  rdfs:comment "A predicted-shortage-insight row provides composite scores and a recommended path for a shortage event." .
+
+fiq:PredictedShortageInsight_insightsForMaterial a owl:ObjectProperty ;
+  rdfs:domain fiq:PredictedShortageInsight ;
+  rdfs:range fiq:MaterialPlant ;
+  rdfs:label "PredictedShortageInsight.insightsForMaterial -> MaterialPlant" ;
+  rdfs:comment "A predicted-shortage-insight row provides composite scores for a material at a plant." .

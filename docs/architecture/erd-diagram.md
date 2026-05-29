@@ -148,6 +148,52 @@ erDiagram
     String part_name PK
     String pr_name PK
   }
+  PredictedShortageRisk {
+    String shortage_id PK
+    String part_number
+    String plant
+    String supplier_id
+    Double risk_score
+    String risk_band
+    BigInt days_until_need
+    Double gap_qty
+    DateTime scored_at
+    String model_version_id
+  }
+  PredictedActionRecommendation {
+    String shortage_id PK
+    String part_number
+    String plant
+    String recommended_path
+    Double expected_impact_usd
+    String rationale
+    DateTime scored_at
+    String model_version_id
+  }
+  PredictedDemandForecast {
+    String part_number PK
+    String plant
+    String forecast_week_starting PK
+    BigInt forecast_horizon_weeks
+    Double forecast_qty
+    Double forecast_low
+    Double forecast_high
+    DateTime scored_at
+    String model_version_id
+  }
+  PredictedShortageInsight {
+    String shortage_id PK
+    String part_number
+    String plant
+    Double risk_score
+    Double supplier_health_score
+    Double quality_risk_score
+    Double logistics_risk_score
+    String recommended_path
+    Double expected_impact_usd
+    DateTime scored_at
+    String model_version_id
+  }
   ShortageEvent }o--|| MaterialPlant : "forMaterial"
   ShortageEvent }o--|| Supplier : "fromSupplier"
   ShortageEvent }o--|| PurchaseOrderHeader : "againstPurchaseOrder"
@@ -169,6 +215,14 @@ erDiagram
   PartProblemReportLink }o--|| ProblemReport : "reportsProblem"
   NonConformanceRecord }o--|| MaterialPlant : "nonConformanceOnMaterial"
   PurchaseOrderLine }o--|| PurchaseOrderHeader : "purchaseLineOfHeader"
+  PredictedShortageRisk }o--|| ShortageEvent : "predictsShortage"
+  PredictedShortageRisk }o--|| MaterialPlant : "risksMaterial"
+  PredictedShortageRisk }o--|| Supplier : "riskFromSupplier"
+  PredictedActionRecommendation }o--|| ShortageEvent : "recommendsForShortage"
+  PredictedActionRecommendation }o--|| MaterialPlant : "recommendsForMaterial"
+  PredictedDemandForecast }o--|| MaterialPlant : "forecastsMaterial"
+  PredictedShortageInsight }o--|| ShortageEvent : "insightsForShortage"
+  PredictedShortageInsight }o--|| MaterialPlant : "insightsForMaterial"
 ```
 
 Rebuild: `python scripts/build_ontology_artifacts.py`.

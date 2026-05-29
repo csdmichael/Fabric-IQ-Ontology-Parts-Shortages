@@ -284,6 +284,72 @@
         "part_name",
         "pr_name"
       ]
+    },
+    {
+      "name": "pred_shortage_risk",
+      "source": "pred_shortage_risk",
+      "grain": "shortage_id",
+      "columns": [
+        "shortage_id",
+        "part_number",
+        "plant",
+        "supplier_id",
+        "risk_score",
+        "risk_band",
+        "days_until_need",
+        "gap_qty",
+        "scored_at",
+        "model_version_id"
+      ]
+    },
+    {
+      "name": "pred_action_recommendation",
+      "source": "pred_action_recommendation",
+      "grain": "shortage_id",
+      "columns": [
+        "shortage_id",
+        "part_number",
+        "plant",
+        "recommended_path",
+        "expected_impact_usd",
+        "rationale",
+        "scored_at",
+        "model_version_id"
+      ]
+    },
+    {
+      "name": "pred_demand_forecast",
+      "source": "pred_demand_forecast",
+      "grain": "part_number,forecast_week_starting",
+      "columns": [
+        "part_number",
+        "plant",
+        "forecast_week_starting",
+        "forecast_horizon_weeks",
+        "forecast_qty",
+        "forecast_low",
+        "forecast_high",
+        "scored_at",
+        "model_version_id"
+      ]
+    },
+    {
+      "name": "pred_shortage_insights",
+      "source": "pred_shortage_insights",
+      "grain": "shortage_id",
+      "columns": [
+        "shortage_id",
+        "part_number",
+        "plant",
+        "risk_score",
+        "supplier_health_score",
+        "quality_risk_score",
+        "logistics_risk_score",
+        "recommended_path",
+        "expected_impact_usd",
+        "scored_at",
+        "model_version_id"
+      ]
     }
   ],
   "relationships": [
@@ -412,6 +478,54 @@
       "to": "ekko.ebeln",
       "cardinality": "many-to-one",
       "name": "purchaseLineOfHeader"
+    },
+    {
+      "from": "pred_shortage_risk.shortage_id",
+      "to": "zspm_shortages.zshortno",
+      "cardinality": "many-to-one",
+      "name": "predictsShortage"
+    },
+    {
+      "from": "pred_shortage_risk.part_number",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "risksMaterial"
+    },
+    {
+      "from": "pred_shortage_risk.supplier_id",
+      "to": "supplier.supplier_code",
+      "cardinality": "many-to-one",
+      "name": "riskFromSupplier"
+    },
+    {
+      "from": "pred_action_recommendation.shortage_id",
+      "to": "zspm_shortages.zshortno",
+      "cardinality": "many-to-one",
+      "name": "recommendsForShortage"
+    },
+    {
+      "from": "pred_action_recommendation.part_number",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "recommendsForMaterial"
+    },
+    {
+      "from": "pred_demand_forecast.part_number",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "forecastsMaterial"
+    },
+    {
+      "from": "pred_shortage_insights.shortage_id",
+      "to": "zspm_shortages.zshortno",
+      "cardinality": "many-to-one",
+      "name": "insightsForShortage"
+    },
+    {
+      "from": "pred_shortage_insights.part_number",
+      "to": "marc.matnr",
+      "cardinality": "many-to-one",
+      "name": "insightsForMaterial"
     }
   ],
   "measures": [

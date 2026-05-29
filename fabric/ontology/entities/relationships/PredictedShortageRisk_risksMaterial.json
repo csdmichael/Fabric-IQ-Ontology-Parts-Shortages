@@ -1,0 +1,26 @@
+{
+  "name": "risksMaterial",
+  "description": "A predicted-shortage-risk row is attributed to a material at a plant.",
+  "source": {
+    "entity": "PredictedShortageRisk"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_shortage_risk",
+    "sourceSchema": "ml",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "name": "PredictedActionRecommendation",
+  "description": "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py.",
+  "displayNameProperty": "shortage_id",
+  "idProperties": [
+    "shortage_id"
+  ],
+  "dataBinding": {
+    "sourceTableName": "pred_action_recommendation",
+    "sourceSchema": "ml",
+    "dataBindingType": "NonTimeSeries"
+  },
+  "properties": [
+    {
+      "name": "shortage_id",
+      "valueType": "String",
+      "sourceColumn": "shortage_id",
+      "description": "Shortage identifier (matches ShortageEvent.zshortno)."
+    },
+    {
+      "name": "part_number",
+      "valueType": "String",
+      "sourceColumn": "part_number",
+      "description": "Material number (matches MaterialPlant.matnr)."
+    },
+    {
+      "name": "plant",
+      "valueType": "String",
+      "sourceColumn": "plant",
+      "description": "Plant code (SAP werks)."
+    },
+    {
+      "name": "recommended_path",
+      "valueType": "String",
+      "sourceColumn": "recommended_path",
+      "description": "Recommended remediation path (expedite, substitute, redesign, \u2026)."
+    },
+    {
+      "name": "expected_impact_usd",
+      "valueType": "Double",
+      "sourceColumn": "expected_impact_usd",
+      "description": "Expected financial impact of acting on the recommendation."
+    },
+    {
+      "name": "rationale",
+      "valueType": "String",
+      "sourceColumn": "rationale",
+      "description": "Human-readable rationale for the recommendation."
+    },
+    {
+      "name": "scored_at",
+      "valueType": "DateTime",
+      "sourceColumn": "scored_at",
+      "description": "UTC timestamp when the recommendation was produced."
+    },
+    {
+      "name": "model_version_id",
+      "valueType": "String",
+      "sourceColumn": "model_version_id",
+      "description": "Model version id that produced this row."
+    }
+  ]
+}
