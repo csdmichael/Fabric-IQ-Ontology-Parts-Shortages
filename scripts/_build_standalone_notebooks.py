@@ -92,7 +92,7 @@ SETUP_CELL = '''\
 # Set to True to read every customer-input table from the flat ``dbo``
 # schema (pre-ontology layout). Set to False to honour the per-table
 # ontology schema map (ecc.* / mdm.* / eng.* / quality.* / scm.*).
-USE_DBO_SCHEMA = True
+USE_DBO_SCHEMA = False
 
 # ---- 2. Temp dir for helper modules ----------------------------------------
 import os
