@@ -1,0 +1,166 @@
+Subject: Fabric-IQ ML Notebooks for LAM -- updated bits + Cosmos DB / OneLake prerequisites
+
+Hi Kenny,
+
+The three standalone ML training notebooks for the Parts Shortages solution
+are ready on the LAM-specific branch. They are self-contained: no sibling
+.py files needed -- the helper modules (onelake_sql, cosmos_writes,
+lakehouse_writes, ml_config, ml_pipeline) are pasted as readable Python
+inside dedicated cells in each notebook and materialised to a temp dir on
+the Fabric runtime at execution time.
+
+----------------------------------------------------------------------------
+1. Download the latest 3 notebooks (LAM-Specific branch)
+----------------------------------------------------------------------------
+Repo:   https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages
+Branch: LAM-Specific
+Folder: fabric/notebooks/
+
+Direct download links (right-click "Save Link As" or `curl -O`):
+
+  https://raw.githubusercontent.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages/LAM-Specific/fabric/notebooks/01_forecasting_pipeline.ipynb
+  https://raw.githubusercontent.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages/LAM-Specific/fabric/notebooks/02_risk_classification_pipeline.ipynb
+  https://raw.githubusercontent.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages/LAM-Specific/fabric/notebooks/03_action_recommender_pipeline.ipynb
+
+Or browse the folder:
+  https://github.com/csdmichael/Fabric-IQ-Ontology-Parts-Shortages/tree/LAM-Specific/fabric/notebooks
+
+Notes on this drop:
+- USE_DBO_SCHEMA is now False by default, so each notebook reads from the
+  ontology-aligned schemas: ecc.* (15 tables), eng.* (2), mdm.supplier,
+  scm.rpt_purchase_orders, quality.rpt_nci_legacy. Flip the flag back to
+  True in the setup cell if you want the old flat dbo.* layout.
+- Just upload the .ipynb into a Fabric workspace and Run All. No pip
+  installs required on the Fabric Python pool.
+
+----------------------------------------------------------------------------
+2. Cosmos DB configuration (required for the ML notebooks to publish results)
+----------------------------------------------------------------------------
+The notebooks write ML output rows and read ML config rows from Cosmos DB
+(the API + Admin UI consume from the same containers). LAM's Fabric workspace
+needs a Cosmos DB account it can reach with managed identity / DefaultAzureCredential.
+
+Account layout we expect:
+
+  Account name:    cosmos-fabriciq-lam-01     (LAM picks the name)
+  API:             Core (SQL)
+  Consistency:     Session
+  Database name:   fabriciq
+  Containers:
+       Name        Partition key      Throughput
+       --------    ---------------    -----------
+       mloutput    /table             400 RU/s (autoscale OK)
+       mlconfig    /table             400 RU/s (autoscale OK)
+       users       /id                400 RU/s
+       audit       /tenant            400 RU/s
+       agentchat   /sessionId         400 RU/s
+
+The ML notebooks only require `mloutput` and `mlconfig`. The other three
+are used by the API + Admin UI.
+
+Step-by-step (Azure CLI; substitute LAM's values for <RG>, <ACCT>, <LOC>):
+
+  # 2.1 -- Create the Cosmos account (single-region, public for PoC).
+  az cosmosdb create --resource-group <RG> --name <ACCT> \
+      --kind GlobalDocumentDB --default-consistency-level Session \
+      --locations regionName=<LOC> failoverPriority=0 isZoneRedundant=false
+
+  # 2.2 -- Create the database.
+  az cosmosdb sql database create --account-name <ACCT> --resource-group <RG> \
+      --name fabriciq
+
+  # 2.3 -- Create the two ML containers. Partition key path MUST be "/table".
+  az cosmosdb sql container create --account-name <ACCT> --resource-group <RG> \
+      --database-name fabriciq --name mloutput --partition-key-path /table --throughput 400
+  az cosmosdb sql container create --account-name <ACCT> --resource-group <RG> \
+      --database-name fabriciq --name mlconfig --partition-key-path /table --throughput 400
+
+  # 2.4 -- Grant the identity that runs the notebook the built-in
+  #        "Cosmos DB Built-in Data Contributor" data-plane role. For Fabric
+  #        notebooks running under a workspace MI, use the workspace MI
+  #        principalId; for a developer running locally, use their UPN/objectId.
+  PRINCIPAL_ID=<objectId-of-fabric-workspace-MI-or-user>
+  ACCT_ID=$(az cosmosdb show --name <ACCT> --resource-group <RG> --query id -o tsv)
+  az cosmosdb sql role assignment create \
+      --account-name <ACCT> --resource-group <RG> \
+      --scope $ACCT_ID \
+      --principal-id $PRINCIPAL_ID \
+      --role-definition-id 00000000-0000-0000-0000-000000000002
+
+  # (00000000-...-0002 is the built-in "Cosmos DB Built-in Data Contributor"
+  #  role definition ID -- same on every account; grants read/write to data
+  #  plane without giving control-plane permissions.)
+
+  # 2.5 -- Set the two env vars the notebook reads. In a Fabric notebook
+  #        the easiest path is to set them in the first cell, OR add them
+  #        as workspace-level Spark / Python environment variables.
+
+      AUTH_COSMOS_ENDPOINT  = https://<ACCT>.documents.azure.com:443/
+      AUTH_COSMOS_DATABASE  = fabriciq
+
+  # 2.6 (optional) -- If MI is not yet wired up and LAM wants to test
+  #                   quickly with a key, set this instead of the two above:
+      AUTH_COSMOS_CONNECTION_STRING = <primary connection string from portal>
+
+That's it -- the notebook auto-detects: if the connection string is set it
+uses it, otherwise it falls back to DefaultAzureCredential against
+AUTH_COSMOS_ENDPOINT.
+
+----------------------------------------------------------------------------
+3. OneLake ML output Delta tables (required before the first notebook run)
+----------------------------------------------------------------------------
+The notebooks also write Delta tables back into LAM's Fabric Lakehouse
+(four `pred_*` prediction tables plus seven `ml_*` registry/metric tables).
+Those Delta tables must exist BEFORE the first notebook run, otherwise
+`deltalake.write_deltalake(mode='overwrite')` raises on the first write.
+
+There is a small PowerShell wrapper that creates them idempotently with the
+correct pyarrow schemas:
+
+  scripts/ensure_ml_output_tables.ps1   (PowerShell entry point)
+  scripts/ensure_ml_output_tables.py    (the actual provisioner it calls)
+
+Usage from a workstation that has `az login` already done against LAM's tenant:
+
+  # Default: create the 11 ML output tables under dbo schema, using the
+  # workspace/lakehouse IDs from deployments/config/deployment.target.json
+  pwsh scripts\ensure_ml_output_tables.ps1
+
+  # Override workspace + lakehouse explicitly:
+  pwsh scripts\ensure_ml_output_tables.ps1 `
+      -WorkspaceId <LAM-fabric-workspace-guid> `
+      -LakehouseId <LAM-lakehouse-guid>
+
+  # If the lakehouse is using schema-enabled mode and you want the schema
+  # layout (mlout.* for outputs, mlcfg.* for the 4 config tables):
+  pwsh scripts\ensure_ml_output_tables.ps1 `
+      -Schema mlout -IncludeConfig
+
+  # Dry-run to see what would be created without touching the lakehouse:
+  pwsh scripts\ensure_ml_output_tables.ps1 -DryRun
+
+The script preflights the Python deps (`deltalake>=0.18`, `azure-identity`,
+`pyarrow>=15`), confirms `az account show` returns the right tenant, then
+runs the Python provisioner. Existing tables are SKIPPED (no overwrite),
+so it is safe to re-run.
+
+Customer-input tables (the 20 ecc.* / eng.* / mdm.* / scm.* / quality.*
+tables LAM ships from SAP) are NEVER created by this script -- those must
+already be present in the lakehouse before the notebooks can train.
+
+----------------------------------------------------------------------------
+Order of operations on LAM's environment
+----------------------------------------------------------------------------
+  1. Provision the Cosmos account + database + 2 containers (steps 2.1-2.3).
+  2. Grant the Cosmos data-plane role to the Fabric workspace MI (step 2.4).
+  3. Set AUTH_COSMOS_ENDPOINT + AUTH_COSMOS_DATABASE in the Fabric env (step 2.5).
+  4. Run `scripts\ensure_ml_output_tables.ps1` once to create the 11 ML
+     Delta tables in LAM's lakehouse.
+  5. Upload the 3 .ipynb files into the Fabric workspace and Run All.
+
+Happy to jump on a call to walk through any of the steps. Let me know if
+LAM's tenant uses a different MI binding or if I should ship a Bicep / azd
+template for the Cosmos pieces instead of bare CLI.
+
+Thanks,
+Michael
