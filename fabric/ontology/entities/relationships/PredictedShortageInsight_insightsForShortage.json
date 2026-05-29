@@ -1,0 +1,25 @@
+{
+  "name": "insightsForShortage",
+  "description": "A predicted-shortage-insight row provides composite scores and a recommended path for a shortage event.",
+  "source": {
+    "entity": "PredictedShortageInsight"
+  },
+  "target": {
+    "entity": "ShortageEvent"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_shortage_insights",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "zshortno"
+      }
+    ]
+  }
+}

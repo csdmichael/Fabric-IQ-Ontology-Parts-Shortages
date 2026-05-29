@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8713626478151928319",
+  "name": "insightsForShortage",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "2639846104731041350"
+  },
+  "target": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "description": "A predicted-shortage-insight row provides composite scores and a recommended path for a shortage event."
+}

@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6838072790548502154",
+  "name": "forecastsMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "4656099199403301559"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A predicted-demand-forecast row forecasts weekly demand for a material at a plant."
+}

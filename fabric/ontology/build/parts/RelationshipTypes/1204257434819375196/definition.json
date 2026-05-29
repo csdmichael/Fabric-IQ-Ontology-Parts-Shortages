@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1204257434819375196",
+  "name": "recommendsForMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "6338807525778398674"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A predicted-action-recommendation row recommends a remediation path for a material at a plant."
+}

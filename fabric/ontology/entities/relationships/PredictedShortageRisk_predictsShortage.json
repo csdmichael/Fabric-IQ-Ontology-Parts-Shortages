@@ -1,0 +1,25 @@
+{
+  "name": "predictsShortage",
+  "description": "A predicted-shortage-risk row scores a specific open shortage event.",
+  "source": {
+    "entity": "PredictedShortageRisk"
+  },
+  "target": {
+    "entity": "ShortageEvent"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_shortage_risk",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "zshortno"
+      }
+    ]
+  }
+}

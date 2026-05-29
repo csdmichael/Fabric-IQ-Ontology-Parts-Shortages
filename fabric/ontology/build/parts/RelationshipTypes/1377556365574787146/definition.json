@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1377556365574787146",
+  "name": "risksMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5600217894548476826"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A predicted-shortage-risk row is attributed to a material at a plant."
+}

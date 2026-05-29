@@ -1,0 +1,22 @@
+{
+  "id": "fab75300-d60e-5346-b4a3-96071677598a",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "pred_action_recommendation",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "shortage_id",
+      "targetPropertyId": "2506953403158017280"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "part_number",
+      "targetPropertyId": "4102095974148022027"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "insightsForMaterial",
+  "description": "A predicted-shortage-insight row provides composite scores for a material at a plant.",
+  "source": {
+    "entity": "PredictedShortageInsight"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_shortage_insights",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

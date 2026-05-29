@@ -1,0 +1,47 @@
+{
+  "id": "8be0980c-f6cc-58be-8b39-a92a6b3e9eca",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "2506953403158017280"
+      },
+      {
+        "sourceColumnName": "part_number",
+        "targetPropertyId": "8066130110528605638"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "7649189035082611699"
+      },
+      {
+        "sourceColumnName": "recommended_path",
+        "targetPropertyId": "5105421543565798366"
+      },
+      {
+        "sourceColumnName": "expected_impact_usd",
+        "targetPropertyId": "8152815663361675184"
+      },
+      {
+        "sourceColumnName": "rationale",
+        "targetPropertyId": "6151463538422923506"
+      },
+      {
+        "sourceColumnName": "scored_at",
+        "targetPropertyId": "8159064894448962227"
+      },
+      {
+        "sourceColumnName": "model_version_id",
+        "targetPropertyId": "2364558507103072036"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "pred_action_recommendation",
+      "sourceSchema": "dbo"
+    }
+  }
+}

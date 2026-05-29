@@ -1,0 +1,22 @@
+{
+  "id": "5e7e6294-8286-5809-b66e-14481c4ca064",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "pred_shortage_risk",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "shortage_id",
+      "targetPropertyId": "5781057907968033683"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_id",
+      "targetPropertyId": "7377215557088763263"
+    }
+  ]
+}

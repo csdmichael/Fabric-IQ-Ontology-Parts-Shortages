@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5792806671121777845",
+  "name": "predictsShortage",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5600217894548476826"
+  },
+  "target": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "description": "A predicted-shortage-risk row scores a specific open shortage event."
+}

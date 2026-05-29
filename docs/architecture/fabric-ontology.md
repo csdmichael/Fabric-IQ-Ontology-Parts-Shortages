@@ -47,6 +47,12 @@ flowchart LR
     ProblemReport["Problem Report<br/><small>zt_iplm_problem_report</small>"]
     PartProblemReportLink["Part ↔ Problem Report<br/><small>zt_iplm_part_pr</small>"]
   end
+  subgraph MLPredictions["ML Predictions"]
+    PredictedShortageRisk["Predicted Shortage Risk<br/><small>pred_shortage_risk</small>"]
+    PredictedActionRecommendation["Predicted Action<br/><small>pred_action_recommendation</small>"]
+    PredictedDemandForecast["Predicted Demand Forecast<br/><small>pred_demand_forecast</small>"]
+    PredictedShortageInsight["Predicted Shortage Insight<br/><small>pred_shortage_insights</small>"]
+  end
   ShortageEvent -- forMaterial --> MaterialPlant
   ShortageEvent -- fromSupplier --> Supplier
   ShortageEvent -- againstPurchaseOrder --> PurchaseOrderHeader
@@ -68,6 +74,14 @@ flowchart LR
   PartProblemReportLink -- reportsProblem --> ProblemReport
   NonConformanceRecord -- nonConformanceOnMaterial --> MaterialPlant
   PurchaseOrderLine -- purchaseLineOfHeader --> PurchaseOrderHeader
+  PredictedShortageRisk -- predictsShortage --> ShortageEvent
+  PredictedShortageRisk -- risksMaterial --> MaterialPlant
+  PredictedShortageRisk -- riskFromSupplier --> Supplier
+  PredictedActionRecommendation -- recommendsForShortage --> ShortageEvent
+  PredictedActionRecommendation -- recommendsForMaterial --> MaterialPlant
+  PredictedDemandForecast -- forecastsMaterial --> MaterialPlant
+  PredictedShortageInsight -- insightsForShortage --> ShortageEvent
+  PredictedShortageInsight -- insightsForMaterial --> MaterialPlant
 ```
 
 ## Entities
@@ -94,6 +108,10 @@ flowchart LR
 | `NonConformanceRecord` | `rpt_nci_legacy` | `iqms_id` | Quality | Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy). |
 | `ProblemReport` | `zt_iplm_problem_report` | `name` | Quality | Engineering problem report record (eng.zt_iplm_problem_report). |
 | `PartProblemReportLink` | `zt_iplm_part_pr` | `part_name`, `pr_name` | Quality | Link table between a part and an engineering problem report (eng.zt_iplm_part_pr). |
+| `PredictedShortageRisk` | `pred_shortage_risk` | `shortage_id` | ML Predictions | ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run. |
+| `PredictedActionRecommendation` | `pred_action_recommendation` | `shortage_id` | ML Predictions | ML recommended remediation path per open shortage (dbo.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py. |
+| `PredictedDemandForecast` | `pred_demand_forecast` | `part_number`, `forecast_week_starting` | ML Predictions | Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon. |
+| `PredictedShortageInsight` | `pred_shortage_insights` | `shortage_id` | ML Predictions | Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action. |
 
 ## Relationships
 
@@ -120,4 +138,12 @@ flowchart LR
 | `reportsProblem` | `PartProblemReportLink` | `ProblemReport` | `part_name` → `name` | `zt_iplm_part_pr` |
 | `nonConformanceOnMaterial` | `NonConformanceRecord` | `MaterialPlant` | `iqms_id` → `matnr` | `rpt_nci_legacy` |
 | `purchaseLineOfHeader` | `PurchaseOrderLine` | `PurchaseOrderHeader` | `po_number` → `ebeln` | `rpt_purchase_orders` |
+| `predictsShortage` | `PredictedShortageRisk` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_shortage_risk` |
+| `risksMaterial` | `PredictedShortageRisk` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_shortage_risk` |
+| `riskFromSupplier` | `PredictedShortageRisk` | `Supplier` | `shortage_id` → `supplier_code` | `pred_shortage_risk` |
+| `recommendsForShortage` | `PredictedActionRecommendation` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_action_recommendation` |
+| `recommendsForMaterial` | `PredictedActionRecommendation` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_action_recommendation` |
+| `forecastsMaterial` | `PredictedDemandForecast` | `MaterialPlant` | `part_number` → `matnr` | `pred_demand_forecast` |
+| `insightsForShortage` | `PredictedShortageInsight` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_shortage_insights` |
+| `insightsForMaterial` | `PredictedShortageInsight` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_shortage_insights` |
 

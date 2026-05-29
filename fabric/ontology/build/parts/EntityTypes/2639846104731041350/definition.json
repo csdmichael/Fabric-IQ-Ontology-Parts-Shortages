@@ -1,0 +1,93 @@
+{
+  "id": "2639846104731041350",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PredictedShortageInsight",
+  "entityIdParts": [
+    "9146827629090857256"
+  ],
+  "displayNamePropertyId": "9146827629090857256",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "9146827629090857256",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1877788794372865605",
+      "name": "part_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6976863008625738352",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4177187178989432483",
+      "name": "risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "123904129278236498",
+      "name": "supplier_health_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "461206512396070970",
+      "name": "quality_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6133136890441208139",
+      "name": "logistics_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "5354269746303363650",
+      "name": "recommended_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1068080990983094680",
+      "name": "expected_impact_usd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "2496327119353976753",
+      "name": "scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8485894585073505279",
+      "name": "model_version_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action."
+}

@@ -1,0 +1,55 @@
+{
+  "id": "8760287a-d57a-53d8-96f0-797cb6bdafd0",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "5781057907968033683"
+      },
+      {
+        "sourceColumnName": "part_number",
+        "targetPropertyId": "8026446613424651415"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "1977996139769340995"
+      },
+      {
+        "sourceColumnName": "supplier_id",
+        "targetPropertyId": "7398569009929905064"
+      },
+      {
+        "sourceColumnName": "risk_score",
+        "targetPropertyId": "4060047194216099441"
+      },
+      {
+        "sourceColumnName": "risk_band",
+        "targetPropertyId": "3884422565217683413"
+      },
+      {
+        "sourceColumnName": "days_until_need",
+        "targetPropertyId": "8746866260379896807"
+      },
+      {
+        "sourceColumnName": "gap_qty",
+        "targetPropertyId": "558702223178295738"
+      },
+      {
+        "sourceColumnName": "scored_at",
+        "targetPropertyId": "2025841776666416251"
+      },
+      {
+        "sourceColumnName": "model_version_id",
+        "targetPropertyId": "761206843734200727"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "pred_shortage_risk",
+      "sourceSchema": "dbo"
+    }
+  }
+}

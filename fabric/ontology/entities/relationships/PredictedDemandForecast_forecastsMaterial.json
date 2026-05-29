@@ -1,0 +1,29 @@
+{
+  "name": "forecastsMaterial",
+  "description": "A predicted-demand-forecast row forecasts weekly demand for a material at a plant.",
+  "source": {
+    "entity": "PredictedDemandForecast"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_demand_forecast",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "part_number"
+      },
+      {
+        "sourceColumn": "forecast_week_starting",
+        "targetProperty": "forecast_week_starting"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

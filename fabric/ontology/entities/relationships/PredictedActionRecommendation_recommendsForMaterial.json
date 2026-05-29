@@ -1,0 +1,25 @@
+{
+  "name": "recommendsForMaterial",
+  "description": "A predicted-action-recommendation row recommends a remediation path for a material at a plant.",
+  "source": {
+    "entity": "PredictedActionRecommendation"
+  },
+  "target": {
+    "entity": "MaterialPlant"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_action_recommendation",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "part_number",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

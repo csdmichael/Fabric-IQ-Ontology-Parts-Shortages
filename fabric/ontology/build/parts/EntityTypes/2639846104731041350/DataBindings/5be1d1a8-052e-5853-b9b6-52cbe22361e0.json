@@ -1,0 +1,59 @@
+{
+  "id": "5be1d1a8-052e-5853-b9b6-52cbe22361e0",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "9146827629090857256"
+      },
+      {
+        "sourceColumnName": "part_number",
+        "targetPropertyId": "1877788794372865605"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "6976863008625738352"
+      },
+      {
+        "sourceColumnName": "risk_score",
+        "targetPropertyId": "4177187178989432483"
+      },
+      {
+        "sourceColumnName": "supplier_health_score",
+        "targetPropertyId": "123904129278236498"
+      },
+      {
+        "sourceColumnName": "quality_risk_score",
+        "targetPropertyId": "461206512396070970"
+      },
+      {
+        "sourceColumnName": "logistics_risk_score",
+        "targetPropertyId": "6133136890441208139"
+      },
+      {
+        "sourceColumnName": "recommended_path",
+        "targetPropertyId": "5354269746303363650"
+      },
+      {
+        "sourceColumnName": "expected_impact_usd",
+        "targetPropertyId": "1068080990983094680"
+      },
+      {
+        "sourceColumnName": "scored_at",
+        "targetPropertyId": "2496327119353976753"
+      },
+      {
+        "sourceColumnName": "model_version_id",
+        "targetPropertyId": "8485894585073505279"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "pred_shortage_insights",
+      "sourceSchema": "dbo"
+    }
+  }
+}

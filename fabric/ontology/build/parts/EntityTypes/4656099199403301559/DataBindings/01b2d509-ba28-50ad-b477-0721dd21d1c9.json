@@ -1,0 +1,51 @@
+{
+  "id": "01b2d509-ba28-50ad-b477-0721dd21d1c9",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "part_number",
+        "targetPropertyId": "2498410186377345207"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "6150807299717862943"
+      },
+      {
+        "sourceColumnName": "forecast_week_starting",
+        "targetPropertyId": "6320925087064140987"
+      },
+      {
+        "sourceColumnName": "forecast_horizon_weeks",
+        "targetPropertyId": "2211987789844696777"
+      },
+      {
+        "sourceColumnName": "forecast_qty",
+        "targetPropertyId": "1983613675247503362"
+      },
+      {
+        "sourceColumnName": "forecast_low",
+        "targetPropertyId": "8693025233695909838"
+      },
+      {
+        "sourceColumnName": "forecast_high",
+        "targetPropertyId": "3254098896070745913"
+      },
+      {
+        "sourceColumnName": "scored_at",
+        "targetPropertyId": "8733585546278276070"
+      },
+      {
+        "sourceColumnName": "model_version_id",
+        "targetPropertyId": "453250378152385864"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "sourceTableName": "pred_demand_forecast",
+      "sourceSchema": "dbo"
+    }
+  }
+}

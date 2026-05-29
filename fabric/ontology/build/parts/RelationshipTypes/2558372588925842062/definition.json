@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "2558372588925842062",
+  "name": "recommendsForShortage",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "6338807525778398674"
+  },
+  "target": {
+    "entityTypeId": "8758140801714998656"
+  },
+  "description": "A predicted-action-recommendation row recommends a remediation path for a shortage event."
+}

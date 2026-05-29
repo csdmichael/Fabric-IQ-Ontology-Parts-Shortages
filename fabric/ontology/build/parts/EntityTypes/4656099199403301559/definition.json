@@ -1,0 +1,80 @@
+{
+  "id": "4656099199403301559",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PredictedDemandForecast",
+  "entityIdParts": [
+    "2498410186377345207",
+    "6320925087064140987"
+  ],
+  "displayNamePropertyId": "2498410186377345207",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "2498410186377345207",
+      "name": "part_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6150807299717862943",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6320925087064140987",
+      "name": "forecast_week_starting",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2211987789844696777",
+      "name": "forecast_horizon_weeks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "1983613675247503362",
+      "name": "forecast_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "8693025233695909838",
+      "name": "forecast_low",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "3254098896070745913",
+      "name": "forecast_high",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "8733585546278276070",
+      "name": "scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "453250378152385864",
+      "name": "model_version_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon."
+}

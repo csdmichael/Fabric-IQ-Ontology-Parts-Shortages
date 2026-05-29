@@ -1,0 +1,26 @@
+{
+  "id": "822ca7b3-7414-5de3-8e7d-99854e3c5187",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "sourceTableName": "pred_demand_forecast",
+    "sourceSchema": "dbo"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "part_number",
+      "targetPropertyId": "2498410186377345207"
+    },
+    {
+      "sourceColumnName": "forecast_week_starting",
+      "targetPropertyId": "6320925087064140987"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "part_number",
+      "targetPropertyId": "4102095974148022027"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "6338807525778398674",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PredictedActionRecommendation",
+  "entityIdParts": [
+    "2506953403158017280"
+  ],
+  "displayNamePropertyId": "2506953403158017280",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "2506953403158017280",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8066130110528605638",
+      "name": "part_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7649189035082611699",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5105421543565798366",
+      "name": "recommended_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8152815663361675184",
+      "name": "expected_impact_usd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6151463538422923506",
+      "name": "rationale",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8159064894448962227",
+      "name": "scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "2364558507103072036",
+      "name": "model_version_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "ML recommended remediation path per open shortage (dbo.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py."
+}

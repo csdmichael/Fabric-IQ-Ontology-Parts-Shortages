@@ -471,6 +471,113 @@ ENTITIES: list[Entity] = [
             Prop("pr_name", "String", "Problem report identifier (matches ProblemReport.name)."),
         ],
     ),
+    # ------------------------------------------------------------------
+    # ML Predictions — written by fabric/notebooks/ml_pipeline.py into
+    # the lh_part_shortages lakehouse (schema dbo). Each table is fully
+    # overwritten on every scoring run, so within a single run the
+    # shortage_id / (part_number, forecast_week_starting) keys are
+    # unique and safe to use as the entity identifier.
+    # ------------------------------------------------------------------
+    Entity(
+        name="PredictedShortageRisk",
+        label="Predicted Shortage Risk",
+        description=(
+            "ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the "
+            "risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on "
+            "every scoring run."
+        ),
+        source_table="pred_shortage_risk",
+        id_properties=["shortage_id"],
+        display_property="shortage_id",
+        color="#5c2d91",
+        domain="ML Predictions",
+        properties=[
+            Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
+            Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
+            Prop("plant", "String", "Plant code (SAP werks)."),
+            Prop("supplier_id", "String", "Supplier code (matches Supplier.supplier_code / SAP LIFNR)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
+            Prop("risk_band", "String", "Bucketed risk label: low / medium / high."),
+            Prop("days_until_need", "BigInt", "Days remaining until the part is required on the line."),
+            Prop("gap_qty", "Double", "Quantity gap (required minus available) at scoring time."),
+            Prop("scored_at", "DateTime", "UTC timestamp when the score was produced."),
+            Prop("model_version_id", "String", "Model version id that produced this row."),
+        ],
+    ),
+    Entity(
+        name="PredictedActionRecommendation",
+        label="Predicted Action",
+        description=(
+            "ML recommended remediation path per open shortage (dbo.pred_action_recommendation). "
+            "Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py."
+        ),
+        source_table="pred_action_recommendation",
+        id_properties=["shortage_id"],
+        display_property="shortage_id",
+        color="#5c2d91",
+        domain="ML Predictions",
+        properties=[
+            Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
+            Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
+            Prop("plant", "String", "Plant code (SAP werks)."),
+            Prop("recommended_path", "String", "Recommended remediation path (expedite, substitute, redesign, …)."),
+            Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
+            Prop("rationale", "String", "Human-readable rationale for the recommendation."),
+            Prop("scored_at", "DateTime", "UTC timestamp when the recommendation was produced."),
+            Prop("model_version_id", "String", "Model version id that produced this row."),
+        ],
+    ),
+    Entity(
+        name="PredictedDemandForecast",
+        label="Predicted Demand Forecast",
+        description=(
+            "Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). "
+            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the "
+            "configured forecast horizon."
+        ),
+        source_table="pred_demand_forecast",
+        id_properties=["part_number", "forecast_week_starting"],
+        display_property="part_number",
+        color="#5c2d91",
+        domain="ML Predictions",
+        properties=[
+            Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
+            Prop("plant", "String", "Plant code (SAP werks)."),
+            Prop("forecast_week_starting", "String", "ISO date of the Monday starting the forecast week."),
+            Prop("forecast_horizon_weeks", "BigInt", "Number of weeks ahead (1 = next week)."),
+            Prop("forecast_qty", "Double", "Point-estimate demand quantity for the week."),
+            Prop("forecast_low", "Double", "Lower bound of the demand interval."),
+            Prop("forecast_high", "Double", "Upper bound of the demand interval."),
+            Prop("scored_at", "DateTime", "UTC timestamp when the forecast was produced."),
+            Prop("model_version_id", "String", "Model version id that produced this row."),
+        ],
+    ),
+    Entity(
+        name="PredictedShortageInsight",
+        label="Predicted Shortage Insight",
+        description=(
+            "Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk "
+            "classifier, supplier health, quality risk, logistics risk, and the recommended action."
+        ),
+        source_table="pred_shortage_insights",
+        id_properties=["shortage_id"],
+        display_property="shortage_id",
+        color="#5c2d91",
+        domain="ML Predictions",
+        properties=[
+            Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
+            Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
+            Prop("plant", "String", "Plant code (SAP werks)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
+            Prop("supplier_health_score", "Double", "Supplier health composite score (0.0–1.0)."),
+            Prop("quality_risk_score", "Double", "Quality risk composite score (0.0–1.0)."),
+            Prop("logistics_risk_score", "Double", "Logistics / lead-time risk composite score (0.0–1.0)."),
+            Prop("recommended_path", "String", "Recommended remediation path inherited from the action model."),
+            Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
+            Prop("scored_at", "DateTime", "UTC timestamp when the insight was produced."),
+            Prop("model_version_id", "String", "Model version id that produced this row."),
+        ],
+    ),
 ]
 
 
@@ -663,6 +770,83 @@ RELATIONSHIPS: list[Relationship] = [
         source_table="rpt_purchase_orders",
         source_keys=[("po_number", "po_number"), ("po_line", "po_line")],
         target_keys=[("po_number", "ebeln")],
+    ),
+    # ------------------------------------------------------------------
+    # ML Predictions joined back to the operational ontology so the
+    # business graph and downstream agents can pivot from a shortage,
+    # part, or supplier to the ML scores that explain it.
+    # ------------------------------------------------------------------
+    Relationship(
+        name="predictsShortage",
+        source="PredictedShortageRisk",
+        target="ShortageEvent",
+        description="A predicted-shortage-risk row scores a specific open shortage event.",
+        source_table="pred_shortage_risk",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("shortage_id", "zshortno")],
+    ),
+    Relationship(
+        name="risksMaterial",
+        source="PredictedShortageRisk",
+        target="MaterialPlant",
+        description="A predicted-shortage-risk row is attributed to a material at a plant.",
+        source_table="pred_shortage_risk",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("part_number", "matnr")],
+    ),
+    Relationship(
+        name="riskFromSupplier",
+        source="PredictedShortageRisk",
+        target="Supplier",
+        description="A predicted-shortage-risk row is attributed to the supplier on the open shortage.",
+        source_table="pred_shortage_risk",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("supplier_id", "supplier_code")],
+    ),
+    Relationship(
+        name="recommendsForShortage",
+        source="PredictedActionRecommendation",
+        target="ShortageEvent",
+        description="A predicted-action-recommendation row recommends a remediation path for a shortage event.",
+        source_table="pred_action_recommendation",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("shortage_id", "zshortno")],
+    ),
+    Relationship(
+        name="recommendsForMaterial",
+        source="PredictedActionRecommendation",
+        target="MaterialPlant",
+        description="A predicted-action-recommendation row recommends a remediation path for a material at a plant.",
+        source_table="pred_action_recommendation",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("part_number", "matnr")],
+    ),
+    Relationship(
+        name="forecastsMaterial",
+        source="PredictedDemandForecast",
+        target="MaterialPlant",
+        description="A predicted-demand-forecast row forecasts weekly demand for a material at a plant.",
+        source_table="pred_demand_forecast",
+        source_keys=[("part_number", "part_number"), ("forecast_week_starting", "forecast_week_starting")],
+        target_keys=[("part_number", "matnr")],
+    ),
+    Relationship(
+        name="insightsForShortage",
+        source="PredictedShortageInsight",
+        target="ShortageEvent",
+        description="A predicted-shortage-insight row provides composite scores and a recommended path for a shortage event.",
+        source_table="pred_shortage_insights",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("shortage_id", "zshortno")],
+    ),
+    Relationship(
+        name="insightsForMaterial",
+        source="PredictedShortageInsight",
+        target="MaterialPlant",
+        description="A predicted-shortage-insight row provides composite scores for a material at a plant.",
+        source_table="pred_shortage_insights",
+        source_keys=[("shortage_id", "shortage_id")],
+        target_keys=[("part_number", "matnr")],
     ),
 ]
 

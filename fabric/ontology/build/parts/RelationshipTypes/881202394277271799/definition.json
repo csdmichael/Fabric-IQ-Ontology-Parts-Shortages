@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "881202394277271799",
+  "name": "riskFromSupplier",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5600217894548476826"
+  },
+  "target": {
+    "entityTypeId": "2308909433538486247"
+  },
+  "description": "A predicted-shortage-risk row is attributed to the supplier on the open shortage."
+}

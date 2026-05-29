@@ -1,0 +1,25 @@
+{
+  "name": "recommendsForShortage",
+  "description": "A predicted-action-recommendation row recommends a remediation path for a shortage event.",
+  "source": {
+    "entity": "PredictedActionRecommendation"
+  },
+  "target": {
+    "entity": "ShortageEvent"
+  },
+  "contextualization": {
+    "sourceTableName": "pred_action_recommendation",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "zshortno"
+      }
+    ]
+  }
+}

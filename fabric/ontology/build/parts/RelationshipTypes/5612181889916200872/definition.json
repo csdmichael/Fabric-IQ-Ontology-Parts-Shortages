@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5612181889916200872",
+  "name": "insightsForMaterial",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "2639846104731041350"
+  },
+  "target": {
+    "entityTypeId": "4160117113331299480"
+  },
+  "description": "A predicted-shortage-insight row provides composite scores for a material at a plant."
+}
