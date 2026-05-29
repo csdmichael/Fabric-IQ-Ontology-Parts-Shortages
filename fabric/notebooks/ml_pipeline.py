@@ -119,9 +119,57 @@ class PipelineConfig:
 # Data loading
 # ---------------------------------------------------------------------------
 
+# Customer-input table -> OneLake / Fabric SQL schema. Mirrors
+# fabric/ontology/entities/*.json `sourceSchema` so the same logical names
+# resolve to the same physical objects everywhere. Notebooks can monkey-patch
+# this dict (or just import it and edit in place) to flip every table back
+# to ``dbo`` without touching individual call sites — see the
+# ``USE_DBO_SCHEMA`` flag at the top of the standalone training notebooks.
+INPUT_TABLE_SCHEMAS: dict[str, str] = {
+    # ECC operational tables
+    "ekko":                  "ecc",
+    "marc":                  "ecc",
+    "mbew":                  "ecc",
+    "mdkp":                  "ecc",
+    "mdtb":                  "ecc",
+    "resb":                  "ecc",
+    "vbap":                  "ecc",
+    "zmmforecast":           "ecc",
+    "zpp_lpr_mch_detl":      "ecc",
+    "zpp_lpr_mch_head":      "ecc",
+    "zpp_lpr_mch_item":      "ecc",
+    "zpp_lpr_pom":           "ecc",
+    "zpp_lpr_product":       "ecc",
+    "zspm_shortages":        "ecc",
+    "zsupp_code_mstr":       "ecc",
+    # Engineering
+    "zt_iplm_part_pr":       "eng",
+    "zt_iplm_problem_report":"eng",
+    # Master data management
+    "supplier":              "mdm",
+    # Quality
+    "rpt_nci_legacy":        "quality",
+    # Supply chain reporting
+    "rpt_purchase_orders":   "scm",
+}
 
-def _load_table(client, table: str, columns: str = "*") -> pd.DataFrame:
-    rows = client.query(f"SELECT {columns} FROM dbo.{table}", ttl=0)
+
+def _schema_for(table: str) -> str:
+    """Return the OneLake schema for ``table`` (defaults to ``dbo``)."""
+    return INPUT_TABLE_SCHEMAS.get(table, "dbo")
+
+
+def _load_table(client, table: str, columns: str = "*",
+                schema: str | None = None) -> pd.DataFrame:
+    """SELECT ... FROM <schema>.<table> via the Fabric Lakehouse SQL endpoint.
+
+    ``schema`` defaults to ``INPUT_TABLE_SCHEMAS[table]`` (or ``dbo`` when
+    missing). Pass ``schema='dbo'`` (or set every entry in
+    ``INPUT_TABLE_SCHEMAS`` to ``'dbo'``) to fall back to the pre-ontology
+    flat layout.
+    """
+    sch = schema or _schema_for(table)
+    rows = client.query(f"SELECT {columns} FROM {sch}.{table}", ttl=0)
     return pd.DataFrame(rows)
 
 
