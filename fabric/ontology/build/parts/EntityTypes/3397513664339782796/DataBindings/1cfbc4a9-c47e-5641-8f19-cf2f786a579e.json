@@ -1,4 +1,4 @@
-{
+﻿{
   "id": "1cfbc4a9-c47e-5641-8f19-cf2f786a579e",
   "dataBindingConfiguration": {
     "dataBindingType": "NonTimeSeries",
@@ -15,9 +15,9 @@
     "sourceTableProperties": {
       "sourceType": "LakehouseTable",
       "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
       "sourceTableName": "zsupp_code_mstr",
-      "sourceSchema": "dbo"
+      "sourceSchema": "ecc"
     }
   }
 }

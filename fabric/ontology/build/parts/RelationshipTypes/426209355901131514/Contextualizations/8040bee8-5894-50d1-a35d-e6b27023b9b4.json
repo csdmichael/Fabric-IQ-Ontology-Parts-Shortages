@@ -1,11 +1,11 @@
-{
+﻿{
   "id": "8040bee8-5894-50d1-a35d-e6b27023b9b4",
   "dataBindingTable": {
     "sourceType": "LakehouseTable",
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
     "sourceTableName": "zpp_lpr_mch_item",
-    "sourceSchema": "dbo"
+    "sourceSchema": "ecc"
   },
   "sourceKeyRefBindings": [
     {

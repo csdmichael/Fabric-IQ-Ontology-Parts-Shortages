@@ -1,38 +1,44 @@
 name: 02 - Dataflow Model Train
 
+# Run the ML training + prediction notebooks that live INSIDE the Fabric
+# workspace (ml_design_pipeline + ml_prediction_pipeline) via the Fabric
+# Jobs REST API. Local Python training (the old fabric/notebooks/ml_pipeline.py
+# pre-refactor flow) is no longer supported - the notebooks run distributed
+# Spark + Cosmos writes inside Fabric itself.
+
 on:
   workflow_call:
+    inputs:
+      run_prediction:
+        description: Also run the ml_prediction_pipeline after design completes
+        required: false
+        type: boolean
+        default: true
+      wait_minutes:
+        description: Maximum minutes to wait for each notebook run to finish
+        required: false
+        type: number
+        default: 60
   workflow_dispatch:
     inputs:
-      predictions_dir:
-        description: Directory to write local pipeline snapshot (parquet + report)
+      run_prediction:
+        description: Also run the ml_prediction_pipeline after design completes
         required: false
-        type: string
-        default: fabric/output/ml_predictions
-      forecast_weeks:
-        description: Number of forward-looking weeks to forecast
+        type: boolean
+        default: true
+      wait_minutes:
+        description: Maximum minutes to wait for each notebook run to finish
         required: false
-        type: string
-        default: '4'
-      dry_run:
-        description: Train + predict locally without writing Delta tables to OneLake
-        required: false
-        type: choice
-        default: 'no'
-        options:
-          - 'yes'
-          - 'no'
+        type: number
+        default: 60
   push:
     branches:
       - main
     paths:
-      - fabric/notebooks/ml_pipeline.py
-      - fabric/notebooks/01_forecasting_pipeline.ipynb
-      - fabric/notebooks/02_risk_classification_pipeline.ipynb
-      - fabric/notebooks/03_action_recommender_pipeline.ipynb
-      - api/onelake_sql.py
+      - fabric/notebooks/ml_design_pipeline.ipynb
+      - fabric/notebooks/ml_prediction_pipeline.ipynb
+      - scripts/publish_fabric_notebooks.py
       - deployments/config/deployment.target.json
-      - api/requirements.txt
       - .github/workflows/02-dataflow-model-train.yml
 
 permissions:
@@ -55,57 +61,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Microsoft ODBC Driver 18
+      - name: Install dependencies
         shell: bash
-        run: |
-          set -euo pipefail
-          # Detect Ubuntu codename (jammy / noble) so this works regardless of
-          # which ubuntu-latest the runner provides.
-          . /etc/os-release
-          VERSION_ID_SHORT="${VERSION_ID%%.*}"
-          UBUNTU_VER="${VERSION_ID}"
-          echo "Runner Ubuntu: $UBUNTU_VER ($VERSION_CODENAME)"
-
-          # Drop any stale mssql-release.list provisioned by the runner image
-          # (those typically pin to jammy with an outdated GPG key, which now
-          # fails with NO_PUBKEY EB3E94ADBE1229CF).
-          sudo rm -f /etc/apt/sources.list.d/mssql-release.list \
-                     /etc/apt/sources.list.d/microsoft-prod.list
-
-          sudo mkdir -p /etc/apt/keyrings
-          curl -sSL https://packages.microsoft.com/keys/microsoft.asc \
-            | sudo gpg --dearmor -o /etc/apt/keyrings/microsoft-prod.gpg
-          sudo chmod 0644 /etc/apt/keyrings/microsoft-prod.gpg
-
-          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/${UBUNTU_VER}/prod ${VERSION_CODENAME} main" \
-            | sudo tee /etc/apt/sources.list.d/mssql-release.list >/dev/null
-
-          sudo apt-get update -y
-          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
-          odbcinst -q -d
-
-      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          # api/requirements.txt provides pyodbc + azure-identity (OneLake SQL
-          # read path); requirements.txt at repo root provides pandas + numpy
-          # + scikit-learn (model training); deltalake + pyarrow are needed
-          # by ml_pipeline._write_predictions_to_onelake() for the Delta
-          # writeback to OneLake.
-          pip install -r api/requirements.txt
-          pip install -r requirements.txt
-          pip install "deltalake==1.6.0" "pyarrow==24.0.0"
-
-      - name: Resolve runtime inputs
-        id: inputs
-        shell: bash
-        run: |
-          PREDICTIONS_DIR="${{ inputs.predictions_dir || 'fabric/output/ml_predictions' }}"
-          FORECAST_WEEKS="${{ inputs.forecast_weeks || '4' }}"
-          DRY_RUN="${{ inputs.dry_run || 'no' }}"
-          echo "predictions_dir=$PREDICTIONS_DIR" >> "$GITHUB_OUTPUT"
-          echo "forecast_weeks=$FORECAST_WEEKS" >> "$GITHUB_OUTPUT"
-          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          pip install azure-identity requests
 
       - name: Resolve Azure readiness
         id: az-check
@@ -119,7 +79,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Azure OIDC secrets are not configured. Skipping live OneLake training run."
+            echo "Azure OIDC secrets not configured - skipping Fabric notebook runs."
           fi
 
       - name: Azure login (OIDC)
@@ -130,52 +90,64 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Seed ML config tables (idempotent — skips if rows exist)
+      - name: Resolve workspace + notebook ids
         if: ${{ steps.az-check.outputs.ready == 'true' }}
+        id: resolve
         shell: bash
         run: |
           set -euo pipefail
-          # Create + seed the mlcfg.* OneLake tables that ml_pipeline.py reads.
-          # No-op once the tables have any rows (use --force to overwrite).
-          python scripts/seed_ml_config_tables.py
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys, requests
+          from azure.identity import DefaultAzureCredential
 
-      - name: Train + score against live OneLake tables
+          tgt = json.load(open("deployments/config/deployment.target.json"))
+          ws = tgt["workspaceId"]
+          cred = DefaultAzureCredential()
+          tok = cred.get_token("https://api.fabric.microsoft.com/.default").token
+          H = {"Authorization": f"Bearer {tok}"}
+          r = requests.get(
+              f"https://api.fabric.microsoft.com/v1/workspaces/{ws}/notebooks",
+              headers=H, timeout=60)
+          r.raise_for_status()
+          by_name = {it["displayName"]: it["id"] for it in r.json().get("value", [])}
+          design_id  = by_name.get("ml_design_pipeline", "")
+          predict_id = by_name.get("ml_prediction_pipeline", "")
+          print(f"workspace_id={ws}")
+          print(f"design_notebook_id={design_id}")
+          print(f"predict_notebook_id={predict_id}")
+          if not design_id:
+              print("::error::ml_design_pipeline not found in workspace - run scripts/publish_fabric_notebooks.py first", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Run ml_design_pipeline (Fabric on-demand job)
         if: ${{ steps.az-check.outputs.ready == 'true' }}
         shell: bash
         env:
-          PREDICTIONS_DIR: ${{ steps.inputs.outputs.predictions_dir }}
-          FORECAST_WEEKS: ${{ steps.inputs.outputs.forecast_weeks }}
-          DRY_RUN: ${{ steps.inputs.outputs.dry_run }}
+          WORKSPACE_ID: ${{ steps.resolve.outputs.workspace_id }}
+          NOTEBOOK_ID:  ${{ steps.resolve.outputs.design_notebook_id }}
+          WAIT_MIN:     ${{ inputs.wait_minutes || 60 }}
         run: |
           set -euo pipefail
-          mkdir -p "$PREDICTIONS_DIR"
-          EXTRA_ARGS=()
-          if [ "$DRY_RUN" = "yes" ]; then
-            EXTRA_ARGS+=(--dry-run)
-          fi
-          python fabric/notebooks/ml_pipeline.py \
-            --predictions-dir "$PREDICTIONS_DIR" \
-            --forecast-weeks "$FORECAST_WEEKS" \
-            "${EXTRA_ARGS[@]}"
+          python scripts/run_fabric_notebook.py \
+            --workspace-id "$WORKSPACE_ID" \
+            --notebook-id  "$NOTEBOOK_ID" \
+            --wait-minutes "$WAIT_MIN"
 
-      - name: Summarize pipeline report
-        if: ${{ always() && steps.az-check.outputs.ready == 'true' }}
+      - name: Run ml_prediction_pipeline (Fabric on-demand job)
+        if: ${{ steps.az-check.outputs.ready == 'true' && (inputs.run_prediction == true || inputs.run_prediction == 'true') }}
         shell: bash
         env:
-          PREDICTIONS_DIR: ${{ steps.inputs.outputs.predictions_dir }}
+          WORKSPACE_ID: ${{ steps.resolve.outputs.workspace_id }}
+          NOTEBOOK_ID:  ${{ steps.resolve.outputs.predict_notebook_id }}
+          WAIT_MIN:     ${{ inputs.wait_minutes || 60 }}
         run: |
-          REPORT="$PREDICTIONS_DIR/pipeline_report.json"
-          if [ -f "$REPORT" ]; then
-            echo "=== Pipeline Report ==="
-            cat "$REPORT"
-          else
-            echo "No pipeline_report.json was produced at $REPORT"
+          set -euo pipefail
+          if [ -z "$NOTEBOOK_ID" ]; then
+            echo "::warning::ml_prediction_pipeline not in workspace - skipping"
+            exit 0
           fi
-
-      - name: Upload prediction snapshots
-        if: ${{ steps.az-check.outputs.ready == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: fabric-iq-ml-predictions
-          path: ${{ steps.inputs.outputs.predictions_dir }}/
-          if-no-files-found: ignore
+          python scripts/run_fabric_notebook.py \
+            --workspace-id "$WORKSPACE_ID" \
+            --notebook-id  "$NOTEBOOK_ID" \
+            --wait-minutes "$WAIT_MIN"

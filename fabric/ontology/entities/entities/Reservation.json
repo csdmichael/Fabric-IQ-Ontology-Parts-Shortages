@@ -8,6 +8,7 @@
   ],
   "dataBinding": {
     "sourceTableName": "resb",
+    "sourceSchema": "ecc",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [

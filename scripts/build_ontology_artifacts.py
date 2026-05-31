@@ -1,4 +1,4 @@
-"""
+﻿"""
 Build the Fabric IQ business ontology artifacts from a single curated spec
 that is grounded in the 20 customer-provided CSV tables loaded into OneLake.
 
@@ -15,7 +15,7 @@ This script is the single source of truth for the ontology. It writes:
 
 Every entity binds to a real Lakehouse table (lowercase SAP-style name) and
 every property maps to a real CSV column. Every relationship key column is
-present in the bound source table — no synthetic identifiers are introduced.
+present in the bound source table â€” no synthetic identifiers are introduced.
 
 The ontology covers seven business sub-domains:
   * Procurement     : PurchaseOrderHeader, PurchaseOrderLine, Supplier, SupplierActionCode
@@ -70,6 +70,7 @@ class Entity:
     label: str           # Human label for diagrams / UI
     description: str
     source_table: str    # Lakehouse table (lowercase, no schema)
+    source_schema: str   # Lakehouse schema (e.g. ecc, mdm, scm, eng, quality)
     id_properties: list[str]
     display_property: str
     color: str
@@ -84,6 +85,7 @@ class Relationship:
     target: str          # target entity name
     description: str
     source_table: str    # table used to materialise the join
+    source_schema: str   # Lakehouse schema of source_table
     source_keys: list[tuple[str, str]]   # (sourceColumn, targetProperty on source entity)
     target_keys: list[tuple[str, str]]   # (sourceColumn, targetProperty on target entity)
 
@@ -94,6 +96,7 @@ ENTITIES: list[Entity] = [
         label="Purchase Order",
         description="Header record of a purchase order placed with a supplier (SAP EKKO).",
         source_table="ekko",
+        source_schema="ecc",
         id_properties=["ebeln"],
         display_property="ebeln",
         color="#0078d4",
@@ -107,6 +110,7 @@ ENTITIES: list[Entity] = [
         label="Purchase Order Line",
         description="Reporting line of an open or recently created purchase order (rpt_purchase_orders).",
         source_table="rpt_purchase_orders",
+        source_schema="scm",
         id_properties=["po_number", "po_line"],
         display_property="po_number",
         color="#1f6feb",
@@ -127,6 +131,7 @@ ENTITIES: list[Entity] = [
         label="Supplier",
         description="Master record for a supplier, including SCM and commodity ownership (mdm.supplier).",
         source_table="supplier",
+        source_schema="mdm",
         id_properties=["supplier_code"],
         display_property="supplier_code",
         color="#d83b01",
@@ -147,6 +152,7 @@ ENTITIES: list[Entity] = [
         label="Supplier Action Code",
         description="Reference list of supplier disposition / closure codes used when working a shortage (ecc.zsupp_code_mstr).",
         source_table="zsupp_code_mstr",
+        source_schema="ecc",
         id_properties=["zcode"],
         display_property="zcode",
         color="#a4262c",
@@ -161,6 +167,7 @@ ENTITIES: list[Entity] = [
         label="Material @ Plant",
         description="Material master at a plant: safety stock, reorder point, max stock and purchasing group (SAP MARC). Identified by material number for the customer data scope (one plant per material in the active dataset).",
         source_table="marc",
+        source_schema="ecc",
         id_properties=["matnr"],
         display_property="matnr",
         color="#107c10",
@@ -179,6 +186,7 @@ ENTITIES: list[Entity] = [
         label="Material Valuation",
         description="Per-valuation-area inventory accounting record for a material (SAP MBEW). Identified by material number for the customer data scope (one valuation row per material in the active dataset).",
         source_table="mbew",
+        source_schema="ecc",
         id_properties=["matnr"],
         display_property="matnr",
         color="#498205",
@@ -194,6 +202,7 @@ ENTITIES: list[Entity] = [
         label="Demand Forecast",
         description="Forecast of consumption per material (ecc.zmmforecast). Identified by material number for the customer data scope.",
         source_table="zmmforecast",
+        source_schema="ecc",
         id_properties=["matnr"],
         display_property="matnr",
         color="#8764b8",
@@ -210,6 +219,7 @@ ENTITIES: list[Entity] = [
         label="MRP Header",
         description="Header of an MRP planning document for a material at a plant (SAP MDKP).",
         source_table="mdkp",
+        source_schema="ecc",
         id_properties=["dtnum"],
         display_property="dtnum",
         color="#005a9e",
@@ -227,6 +237,7 @@ ENTITIES: list[Entity] = [
         label="MRP Element",
         description="Line item of an MRP document representing a supply or demand element (SAP MDTB).",
         source_table="mdtb",
+        source_schema="ecc",
         id_properties=["dtnum", "dtpos"],
         display_property="dtnum",
         color="#0078d7",
@@ -251,6 +262,7 @@ ENTITIES: list[Entity] = [
         label="Reservation",
         description="Material reservation tied to a production order or planned order (SAP RESB).",
         source_table="resb",
+        source_schema="ecc",
         id_properties=["rsnum", "rspos"],
         display_property="rsnum",
         color="#5c2e91",
@@ -271,6 +283,7 @@ ENTITIES: list[Entity] = [
         label="Sales Order Line",
         description="Sales document line item representing a customer commitment (SAP VBAP). Identified by sales document number for the customer data scope (one line per sales document in the active dataset).",
         source_table="vbap",
+        source_schema="ecc",
         id_properties=["vbeln"],
         display_property="vbeln",
         color="#c239b3",
@@ -286,6 +299,7 @@ ENTITIES: list[Entity] = [
         label="Machine Config Header",
         description="Header of an LPR machine configuration aligned to a sales order (ecc.zpp_lpr_mch_head).",
         source_table="zpp_lpr_mch_head",
+        source_schema="ecc",
         id_properties=["knum"],
         display_property="knum",
         color="#038387",
@@ -302,6 +316,7 @@ ENTITIES: list[Entity] = [
         label="Machine Config Item",
         description="Component / part inside a machine configuration tree (ecc.zpp_lpr_mch_item).",
         source_table="zpp_lpr_mch_item",
+        source_schema="ecc",
         id_properties=["knum", "parentknum", "ben"],
         display_property="knum",
         color="#00b294",
@@ -324,6 +339,7 @@ ENTITIES: list[Entity] = [
         label="Machine Config Milestone",
         description="Milestone / detail row attached to a machine configuration (ecc.zpp_lpr_mch_detl).",
         source_table="zpp_lpr_mch_detl",
+        source_schema="ecc",
         id_properties=["knum", "milestone"],
         display_property="knum",
         color="#018574",
@@ -340,6 +356,7 @@ ENTITIES: list[Entity] = [
         label="Product",
         description="Product master record consumed by machine configurations (ecc.zpp_lpr_product).",
         source_table="zpp_lpr_product",
+        source_schema="ecc",
         id_properties=["product"],
         display_property="product",
         color="#0099bc",
@@ -353,6 +370,7 @@ ENTITIES: list[Entity] = [
         label="POM",
         description="Production Operation Module referenced by configuration items (ecc.zpp_lpr_pom).",
         source_table="zpp_lpr_pom",
+        source_schema="ecc",
         id_properties=["pom"],
         display_property="pom",
         color="#0072c6",
@@ -367,6 +385,7 @@ ENTITIES: list[Entity] = [
         label="Shortage Event",
         description="A confirmed or predicted part shortage, with all linkage to the upstream PO/MRP/sales/config records (ecc.zspm_shortages).",
         source_table="zspm_shortages",
+        source_schema="ecc",
         id_properties=["zshortno"],
         display_property="zshortno",
         color="#b4009e",
@@ -430,6 +449,7 @@ ENTITIES: list[Entity] = [
         label="Non-Conformance",
         description="Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy).",
         source_table="rpt_nci_legacy",
+        source_schema="quality",
         id_properties=["iqms_id"],
         display_property="iqms_id",
         color="#a80000",
@@ -446,6 +466,7 @@ ENTITIES: list[Entity] = [
         label="Problem Report",
         description="Engineering problem report record (eng.zt_iplm_problem_report).",
         source_table="zt_iplm_problem_report",
+        source_schema="eng",
         id_properties=["name"],
         display_property="name",
         color="#d13438",
@@ -459,9 +480,10 @@ ENTITIES: list[Entity] = [
     ),
     Entity(
         name="PartProblemReportLink",
-        label="Part ↔ Problem Report",
+        label="Part â†” Problem Report",
         description="Link table between a part and an engineering problem report (eng.zt_iplm_part_pr).",
         source_table="zt_iplm_part_pr",
+        source_schema="eng",
         id_properties=["part_name", "pr_name"],
         display_property="part_name",
         color="#bf2a13",
@@ -472,8 +494,8 @@ ENTITIES: list[Entity] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # ML Predictions — written by fabric/notebooks/ml_pipeline.py into
-    # the lh_part_shortages lakehouse (schema dbo). Each table is fully
+    # ML Predictions â€” written by fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb into
+    # the lh_part_shortages_v2 lakehouse (schema ml). Each table is fully
     # overwritten on every scoring run, so within a single run the
     # shortage_id / (part_number, forecast_week_starting) keys are
     # unique and safe to use as the entity identifier.
@@ -482,11 +504,12 @@ ENTITIES: list[Entity] = [
         name="PredictedShortageRisk",
         label="Predicted Shortage Risk",
         description=(
-            "ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the "
-            "risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on "
+            "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the "
+            "risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb and refreshed on "
             "every scoring run."
         ),
         source_table="pred_shortage_risk",
+        source_schema="ml",
         id_properties=["shortage_id"],
         display_property="shortage_id",
         color="#5c2d91",
@@ -496,7 +519,7 @@ ENTITIES: list[Entity] = [
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
             Prop("supplier_id", "String", "Supplier code (matches Supplier.supplier_code / SAP LIFNR)."),
-            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0â€“1.0)."),
             Prop("risk_band", "String", "Bucketed risk label: low / medium / high."),
             Prop("days_until_need", "BigInt", "Days remaining until the part is required on the line."),
             Prop("gap_qty", "Double", "Quantity gap (required minus available) at scoring time."),
@@ -508,10 +531,11 @@ ENTITIES: list[Entity] = [
         name="PredictedActionRecommendation",
         label="Predicted Action",
         description=(
-            "ML recommended remediation path per open shortage (dbo.pred_action_recommendation). "
-            "Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py."
+            "ML recommended remediation path per open shortage (ml.pred_action_recommendation). "
+            "Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb."
         ),
         source_table="pred_action_recommendation",
+        source_schema="ml",
         id_properties=["shortage_id"],
         display_property="shortage_id",
         color="#5c2d91",
@@ -520,7 +544,7 @@ ENTITIES: list[Entity] = [
             Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
-            Prop("recommended_path", "String", "Recommended remediation path (expedite, substitute, redesign, …)."),
+            Prop("recommended_path", "String", "Recommended remediation path (expedite, substitute, redesign, â€¦)."),
             Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
             Prop("rationale", "String", "Human-readable rationale for the recommendation."),
             Prop("scored_at", "DateTime", "UTC timestamp when the recommendation was produced."),
@@ -531,11 +555,12 @@ ENTITIES: list[Entity] = [
         name="PredictedDemandForecast",
         label="Predicted Demand Forecast",
         description=(
-            "Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). "
-            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the "
+            "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). "
+            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for the "
             "configured forecast horizon."
         ),
         source_table="pred_demand_forecast",
+        source_schema="ml",
         id_properties=["part_number", "forecast_week_starting"],
         display_property="part_number",
         color="#5c2d91",
@@ -556,10 +581,11 @@ ENTITIES: list[Entity] = [
         name="PredictedShortageInsight",
         label="Predicted Shortage Insight",
         description=(
-            "Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk "
+            "Composite ML insight per open shortage (ml.pred_shortage_insights) blending the risk "
             "classifier, supplier health, quality risk, logistics risk, and the recommended action."
         ),
         source_table="pred_shortage_insights",
+        source_schema="ml",
         id_properties=["shortage_id"],
         display_property="shortage_id",
         color="#5c2d91",
@@ -568,10 +594,10 @@ ENTITIES: list[Entity] = [
             Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
-            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
-            Prop("supplier_health_score", "Double", "Supplier health composite score (0.0–1.0)."),
-            Prop("quality_risk_score", "Double", "Quality risk composite score (0.0–1.0)."),
-            Prop("logistics_risk_score", "Double", "Logistics / lead-time risk composite score (0.0–1.0)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0â€“1.0)."),
+            Prop("supplier_health_score", "Double", "Supplier health composite score (0.0â€“1.0)."),
+            Prop("quality_risk_score", "Double", "Quality risk composite score (0.0â€“1.0)."),
+            Prop("logistics_risk_score", "Double", "Logistics / lead-time risk composite score (0.0â€“1.0)."),
             Prop("recommended_path", "String", "Recommended remediation path inherited from the action model."),
             Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
             Prop("scored_at", "DateTime", "UTC timestamp when the insight was produced."),
@@ -588,6 +614,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A shortage event is raised against a material at a plant.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("matnr", "matnr")],
     ),
@@ -597,6 +624,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="Supplier",
         description="A shortage event is attributed to the supplier responsible for fulfilment.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("lifnr", "supplier_code")],
     ),
@@ -606,6 +634,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="PurchaseOrderHeader",
         description="A shortage event is linked to the open purchase order driving the expected supply.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("ebeln", "ebeln")],
     ),
@@ -615,6 +644,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="SalesOrderItem",
         description="A shortage event is linked to the customer sales-order line it impacts.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("vbeln", "vbeln")],
     ),
@@ -624,6 +654,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MachineConfigHeader",
         description="A shortage event is linked to the machine configuration whose build is blocked.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("knum", "knum")],
     ),
@@ -633,6 +664,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="SupplierActionCode",
         description="A shortage event carries a disposition / closure code from the action-code reference.",
         source_table="zspm_shortages",
+        source_schema="ecc",
         source_keys=[("zshortno", "zshortno")],
         target_keys=[("zdone_cd", "zcode")],
     ),
@@ -642,6 +674,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialValuation",
         description="A material at a plant has an associated valuation record per valuation area.",
         source_table="mbew",
+        source_schema="ecc",
         source_keys=[("matnr", "matnr")],
         target_keys=[("matnr", "matnr")],
     ),
@@ -651,6 +684,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="DemandForecast",
         description="A material at a plant has a demand forecast record.",
         source_table="zmmforecast",
+        source_schema="ecc",
         source_keys=[("matnr", "matnr")],
         target_keys=[("matnr", "matnr")],
     ),
@@ -660,6 +694,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MrpHeader",
         description="An MRP element line belongs to its MRP document header.",
         source_table="mdtb",
+        source_schema="ecc",
         source_keys=[("dtnum", "dtnum"), ("dtpos", "dtpos")],
         target_keys=[("dtnum", "dtnum")],
     ),
@@ -669,6 +704,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="An MRP header plans a specific material at a specific plant.",
         source_table="mdkp",
+        source_schema="ecc",
         source_keys=[("dtnum", "dtnum")],
         target_keys=[("matnr", "matnr")],
     ),
@@ -678,6 +714,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="PurchaseOrderHeader",
         description="An MRP element line can refer to a purchase order in its source document fields.",
         source_table="mdtb",
+        source_schema="ecc",
         source_keys=[("dtnum", "dtnum"), ("dtpos", "dtpos")],
         target_keys=[("delnr", "ebeln")],
     ),
@@ -687,6 +724,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A reservation reserves a quantity of a specific material.",
         source_table="resb",
+        source_schema="ecc",
         source_keys=[("rsnum", "rsnum"), ("rspos", "rspos")],
         target_keys=[("matnr", "matnr")],
     ),
@@ -696,6 +734,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="SalesOrderItem",
         description="A machine configuration header is anchored to its sales order line.",
         source_table="zpp_lpr_mch_head",
+        source_schema="ecc",
         source_keys=[("knum", "knum")],
         target_keys=[("vbeln_vauf", "vbeln")],
     ),
@@ -705,6 +744,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MachineConfigHeader",
         description="A configuration item is a component of its configuration header.",
         source_table="zpp_lpr_mch_item",
+        source_schema="ecc",
         source_keys=[("knum", "knum"), ("parentknum", "parentknum"), ("ben", "ben")],
         target_keys=[("knum", "knum")],
     ),
@@ -714,6 +754,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="Product",
         description="A configuration item references a product master record.",
         source_table="zpp_lpr_mch_item",
+        source_schema="ecc",
         source_keys=[("knum", "knum"), ("parentknum", "parentknum"), ("ben", "ben")],
         target_keys=[("product", "product")],
     ),
@@ -723,6 +764,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="ProductionOperationModule",
         description="A configuration item consumes a Production Operation Module.",
         source_table="zpp_lpr_mch_item",
+        source_schema="ecc",
         source_keys=[("knum", "knum"), ("parentknum", "parentknum"), ("ben", "ben")],
         target_keys=[("pom", "pom")],
     ),
@@ -732,6 +774,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MachineConfigHeader",
         description="A configuration milestone row attaches to its configuration header.",
         source_table="zpp_lpr_mch_detl",
+        source_schema="ecc",
         source_keys=[("knum", "knum"), ("milestone", "milestone")],
         target_keys=[("knum", "knum")],
     ),
@@ -741,6 +784,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A part / problem-report link describes the affected material.",
         source_table="zt_iplm_part_pr",
+        source_schema="eng",
         source_keys=[("part_name", "part_name"), ("pr_name", "pr_name")],
         target_keys=[("part_name", "matnr")],
     ),
@@ -750,6 +794,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="ProblemReport",
         description="A part / problem-report link references a specific engineering problem report.",
         source_table="zt_iplm_part_pr",
+        source_schema="eng",
         source_keys=[("part_name", "part_name"), ("pr_name", "pr_name")],
         target_keys=[("pr_name", "name")],
     ),
@@ -759,6 +804,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="An NCI record is reported against a specific material.",
         source_table="rpt_nci_legacy",
+        source_schema="quality",
         source_keys=[("iqms_id", "iqms_id")],
         target_keys=[("part_number", "matnr")],
     ),
@@ -768,6 +814,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="PurchaseOrderHeader",
         description="A reporting purchase-order line aggregates against its PO header.",
         source_table="rpt_purchase_orders",
+        source_schema="scm",
         source_keys=[("po_number", "po_number"), ("po_line", "po_line")],
         target_keys=[("po_number", "ebeln")],
     ),
@@ -782,6 +829,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="ShortageEvent",
         description="A predicted-shortage-risk row scores a specific open shortage event.",
         source_table="pred_shortage_risk",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("shortage_id", "zshortno")],
     ),
@@ -791,6 +839,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A predicted-shortage-risk row is attributed to a material at a plant.",
         source_table="pred_shortage_risk",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("part_number", "matnr")],
     ),
@@ -800,6 +849,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="Supplier",
         description="A predicted-shortage-risk row is attributed to the supplier on the open shortage.",
         source_table="pred_shortage_risk",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("supplier_id", "supplier_code")],
     ),
@@ -809,6 +859,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="ShortageEvent",
         description="A predicted-action-recommendation row recommends a remediation path for a shortage event.",
         source_table="pred_action_recommendation",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("shortage_id", "zshortno")],
     ),
@@ -818,6 +869,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A predicted-action-recommendation row recommends a remediation path for a material at a plant.",
         source_table="pred_action_recommendation",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("part_number", "matnr")],
     ),
@@ -827,6 +879,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A predicted-demand-forecast row forecasts weekly demand for a material at a plant.",
         source_table="pred_demand_forecast",
+        source_schema="ml",
         source_keys=[("part_number", "part_number"), ("forecast_week_starting", "forecast_week_starting")],
         target_keys=[("part_number", "matnr")],
     ),
@@ -836,6 +889,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="ShortageEvent",
         description="A predicted-shortage-insight row provides composite scores and a recommended path for a shortage event.",
         source_table="pred_shortage_insights",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("shortage_id", "zshortno")],
     ),
@@ -845,6 +899,7 @@ RELATIONSHIPS: list[Relationship] = [
         target="MaterialPlant",
         description="A predicted-shortage-insight row provides composite scores for a material at a plant.",
         source_table="pred_shortage_insights",
+        source_schema="ml",
         source_keys=[("shortage_id", "shortage_id")],
         target_keys=[("part_number", "matnr")],
     ),
@@ -916,14 +971,14 @@ def write_ontology_root() -> None:
     payload = {
         "displayName": "on_part_shortages",
         "description": (
-            "Fabric IQ business ontology for part shortages — built directly from the 20 "
+            "Fabric IQ business ontology for part shortages â€” built directly from the 20 "
             "customer-provided lakehouse tables. Each entity binds to a real table in "
-            "lh_part_shortages and each relationship is a verifiable join between real columns."
+            "lh_part_shortages_v2 and each relationship is a verifiable join between real columns."
         ),
         "namespace": "usertypes",
         "namespaceType": "Custom",
         "lakehouse": {
-            "name": "lh_part_shortages",
+            "name": "lh_part_shortages_v2",
             "schema": "dbo",
         },
     }
@@ -946,6 +1001,7 @@ def write_entity_files() -> None:
             "idProperties": list(entity.id_properties),
             "dataBinding": {
                 "sourceTableName": entity.source_table,
+                "sourceSchema": entity.source_schema,
                 "dataBindingType": "NonTimeSeries",
             },
             "properties": [
@@ -976,6 +1032,7 @@ def write_relationship_files() -> None:
             "target": {"entity": rel.target},
             "contextualization": {
                 "sourceTableName": rel.source_table,
+                "sourceSchema": rel.source_schema,
                 "sourceKeyBindings": [
                     {"sourceColumn": src_col, "targetProperty": tgt_prop}
                     for src_col, tgt_prop in rel.source_keys
@@ -1196,12 +1253,12 @@ def write_docs() -> None:
     ontology_md.append(
         "The `on_part_shortages` ontology is the business knowledge graph for the Part "
         "Shortages domain. It is built directly from the 20 customer-provided source "
-        "tables loaded into the `lh_part_shortages` lakehouse."
+        "tables loaded into the `lh_part_shortages_v2` lakehouse."
     )
     ontology_md.append("")
     ontology_md.append("- Item type: Microsoft Fabric Ontology (preview)")
     ontology_md.append("- Namespace: `usertypes` (Custom)")
-    ontology_md.append("- Lakehouse: `lh_part_shortages` (schema `dbo`)")
+    ontology_md.append("- Lakehouse: `lh_part_shortages_v2` (schema `dbo`)")
     ontology_md.append("- File: `fabric/ontology/fabric_iq_ontology.ttl`")
     ontology_md.append("- Source-of-truth JSON: `fabric/ontology/entities/`")
     ontology_md.append("- Rebuild: `python scripts/build_ontology_artifacts.py`")
@@ -1222,11 +1279,11 @@ def write_docs() -> None:
     ontology_md.append("")
     ontology_md.append("## Relationships")
     ontology_md.append("")
-    ontology_md.append("| Relationship | From | To | Join (source → target) | Materialised via |")
+    ontology_md.append("| Relationship | From | To | Join (source â†’ target) | Materialised via |")
     ontology_md.append("| --- | --- | --- | --- | --- |")
     for rel in RELATIONSHIPS:
         join_text = ", ".join(
-            f"`{s}` → `{t}`"
+            f"`{s}` â†’ `{t}`"
             for (s, _), (_, t) in zip(rel.source_keys, rel.target_keys, strict=False)
         )
         ontology_md.append(
@@ -1237,7 +1294,7 @@ def write_docs() -> None:
 
     # erd-diagram.md (ER-style Mermaid diagram)
     erd_md: list[str] = []
-    erd_md.append("# Part Shortages — Entity Relationship Diagram")
+    erd_md.append("# Part Shortages â€” Entity Relationship Diagram")
     erd_md.append("")
     erd_md.append(
         "This ER diagram is generated from the same spec as the business ontology and "
@@ -1252,7 +1309,7 @@ def write_docs() -> None:
             marker = " PK" if prop.name in entity.id_properties else ""
             erd_md.append(f"    {prop.value_type} {prop.name}{marker}")
         if len(entity.properties) > 12:
-            erd_md.append(f"    string …  +{len(entity.properties) - 12} more")
+            erd_md.append(f"    string â€¦  +{len(entity.properties) - 12} more")
         erd_md.append("  }")
 
     for rel in RELATIONSHIPS:
@@ -1344,11 +1401,11 @@ def write_ui_catalog() -> None:
     lines.append("  ontologyName: \"on_part_shortages\",")
     lines.append(
         "  description: \"Fabric IQ business ontology built directly from the 20 customer-provided "
-        "lakehouse tables — every entity binds to a real table and every relationship is a "
+        "lakehouse tables â€” every entity binds to a real table and every relationship is a "
         "verifiable join.\","
     )
     lines.append("  namespace: \"usertypes (Custom)\",")
-    lines.append("  lakehouse: \"lh_part_shortages\",")
+    lines.append("  lakehouse: \"lh_part_shortages_v2\",")
     lines.append(f"  diagramWidth: {diagram_width},")
     lines.append(f"  diagramHeight: {diagram_height},")
     lines.append(f"  entityBoxWidth: {box_w},")

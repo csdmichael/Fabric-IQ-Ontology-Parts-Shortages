@@ -113,22 +113,22 @@ fiq:PartProblemReportLink a owl:Class ;
 fiq:PredictedShortageRisk a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Shortage Risk" ;
-  rdfs:comment "ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run." .
+  rdfs:comment "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run." .
 
 fiq:PredictedActionRecommendation a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Action" ;
-  rdfs:comment "ML recommended remediation path per open shortage (dbo.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py." .
+  rdfs:comment "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py." .
 
 fiq:PredictedDemandForecast a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Demand Forecast" ;
-  rdfs:comment "Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon." .
+  rdfs:comment "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon." .
 
 fiq:PredictedShortageInsight a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Shortage Insight" ;
-  rdfs:comment "Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action." .
+  rdfs:comment "Composite ML insight per open shortage (ml.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action." .
 
 fiq:PurchaseOrderHeader_ebeln a owl:DatatypeProperty ;
   rdfs:domain fiq:PurchaseOrderHeader ;

@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "mdtb",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "dtnum",

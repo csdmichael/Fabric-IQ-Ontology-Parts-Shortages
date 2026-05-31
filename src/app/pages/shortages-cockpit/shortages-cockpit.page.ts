@@ -16,11 +16,13 @@ import {
 import { Chart, registerables } from 'chart.js';
 import {
   IntegrationDataService,
+  LakehouseDateRange,
   ShortageKpi,
   ShortageSeverityCount,
   ShortageTrendPoint
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { DateRangePickerComponent, DateRangeValue } from '../_shared/date-range-picker.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 import { exportFromTrigger } from '../_shared/asset-export.util';
@@ -42,7 +44,8 @@ Chart.register(...registerables);
     IonGrid,
     IonIcon,
     IonRow,
-    LoadingPanelComponent
+    LoadingPanelComponent,
+    DateRangePickerComponent
   ],
   templateUrl: './shortages-cockpit.page.html',
   styleUrls: ['./shortages-cockpit.page.scss', '../_shared/shortages-shared.scss'],
@@ -60,8 +63,13 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
   protected trendRows: ReadonlyArray<ShortageTrendPoint> = [];
   protected loadError: string | null = null;
   protected isLoading = true;
-  protected readonly lastRefresh: string = new Date().toLocaleString();
+  protected lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
+
+  /** Current date window for all three shortage queries. ``null`` means
+   *  no filter — the API returns the full history. Defaults to the last
+   *  30 days so the first paint of a 30M-row table doesn't time out. */
+  protected activeRange: LakehouseDateRange | null = null;
 
   @ViewChild('severityCanvas') private severityCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('trendCanvas') private trendCanvas?: ElementRef<HTMLCanvasElement>;
@@ -69,15 +77,34 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
   private chartRegistry: Chart[] = [];
 
   async ngOnInit(): Promise<void> {
+    // Default the page to a 30-day lookback so the very first load against
+    // a 30M-row shortages table stays under the gateway timeout. The picker
+    // surfaces both bounds and lets the user clear them when they need a
+    // full-history view.
+    const today = new Date();
+    const past = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    this.activeRange = {
+      dateFrom: ShortagesCockpitPage.toYyyymmdd(past),
+      dateTo: ShortagesCockpitPage.toYyyymmdd(today)
+    };
+    await this.loadCockpit();
+  }
+
+  private async loadCockpit(): Promise<void> {
+    this.isLoading = true;
+    this.loadError = null;
+    this.changeDetectorRef.markForCheck();
     try {
+      const range = this.activeRange ?? undefined;
       const [kpis, severity, trend] = await Promise.all([
-        this.integrationService.getShortageKpis(),
-        this.integrationService.getShortageSeverity(),
-        this.integrationService.getShortageTrend()
+        this.integrationService.getShortageKpis(range),
+        this.integrationService.getShortageSeverity(range),
+        this.integrationService.getShortageTrend(range)
       ]);
       this.kpis = kpis;
       this.severityRows = severity;
       this.trendRows = trend;
+      this.lastRefresh = new Date().toLocaleString();
     } catch (err) {
       this.loadError = `Failed to load cockpit overview: ${(err as Error).message}`;
     } finally {
@@ -85,6 +112,20 @@ export class ShortagesCockpitPage implements OnInit, AfterViewInit, OnDestroy {
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }
+  }
+
+  protected async onDateRangeApplied(value: DateRangeValue | null): Promise<void> {
+    this.activeRange = value
+      ? { dateFrom: value.dateFrom, dateTo: value.dateTo, dateColumn: 'shortdate' }
+      : null;
+    await this.loadCockpit();
+  }
+
+  private static toYyyymmdd(d: Date): string {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}${m}${day}`;
   }
 
   ngAfterViewInit(): void {

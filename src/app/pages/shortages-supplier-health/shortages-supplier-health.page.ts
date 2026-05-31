@@ -26,9 +26,11 @@ import {
 import { Chart, registerables } from 'chart.js';
 import {
   IntegrationDataService,
+  LakehouseDateRange,
   SupplierHealthRow
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { DateRangePickerComponent, DateRangeValue } from '../_shared/date-range-picker.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 import { exportFromTrigger } from '../_shared/asset-export.util';
@@ -50,7 +52,8 @@ Chart.register(...registerables);
     IonGrid,
     IonIcon,
     IonRow,
-    LoadingPanelComponent
+    LoadingPanelComponent,
+    DateRangePickerComponent
   ],
   templateUrl: './shortages-supplier-health.page.html',
   styleUrls: ['./shortages-supplier-health.page.scss', '../_shared/shortages-shared.scss'],
@@ -66,16 +69,38 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
   protected suppliers: ReadonlyArray<SupplierHealthRow> = [];
   protected loadError: string | null = null;
   protected isLoading = true;
-  protected readonly lastRefresh: string = new Date().toLocaleString();
+  protected lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
+  /** Current date window for the 4-subquery supplier-health aggregation.
+   *  ``null`` means no filter — the API runs against full history. Defaults
+   *  to the last 30 days to keep the join cost bounded at 30M-row scale. */
+  protected activeRange: LakehouseDateRange | null = null;
   @ViewChild('supplierCanvas') private supplierCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('riskMixCanvas') private riskMixCanvas?: ElementRef<HTMLCanvasElement>;
 
   private chartRegistry: Chart[] = [];
 
   async ngOnInit(): Promise<void> {
+    // Default to a 30-day lookback so the first paint of the supplier-health
+    // page (which joins 4 sub-queries against the shortages table) stays
+    // under the gateway timeout at production scale.
+    const today = new Date();
+    const past = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    this.activeRange = {
+      dateFrom: ShortagesSupplierHealthPage.toYyyymmdd(past),
+      dateTo: ShortagesSupplierHealthPage.toYyyymmdd(today)
+    };
+    await this.loadSuppliers();
+  }
+
+  private async loadSuppliers(): Promise<void> {
+    this.isLoading = true;
+    this.loadError = null;
+    this.changeDetectorRef.markForCheck();
     try {
-      this.suppliers = await this.integrationService.getSupplierHealth();
+      const range = this.activeRange ?? undefined;
+      this.suppliers = await this.integrationService.getSupplierHealth(range);
+      this.lastRefresh = new Date().toLocaleString();
     } catch (err) {
       this.loadError = `Failed to load supplier health: ${(err as Error).message}`;
     } finally {
@@ -83,6 +108,20 @@ export class ShortagesSupplierHealthPage implements OnInit, AfterViewInit, OnDes
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }
+  }
+
+  protected async onDateRangeApplied(value: DateRangeValue | null): Promise<void> {
+    this.activeRange = value
+      ? { dateFrom: value.dateFrom, dateTo: value.dateTo, dateColumn: 'shortdate' }
+      : null;
+    await this.loadSuppliers();
+  }
+
+  private static toYyyymmdd(d: Date): string {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}${m}${day}`;
   }
 
   ngAfterViewInit(): void {

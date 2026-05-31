@@ -1,9 +1,9 @@
-# Fabric IQ — Customer Tenant Deployment Guide
+﻿# Fabric IQ â€” Customer Tenant Deployment Guide
 
 > **Short, table-driven runbook.** Manual steps create only the three Azure resources that require human decisions (Resource Group, Fabric capacity, Foundry account). Everything else is provisioned, wired, and verified by five idempotent PowerShell scripts under [scripts/deploy/](../scripts/deploy/).
 
-**Solution short name:** `fabriciq` (Fabric IQ — Parts Shortages)
-**Single source of truth:** [deployments/config/azure.config.json](../deployments/config/azure.config.json) — every script and workflow reads from this file.
+**Solution short name:** `fabriciq` (Fabric IQ â€” Parts Shortages)
+**Single source of truth:** [deployments/config/azure.config.json](../deployments/config/azure.config.json) â€” every script and workflow reads from this file.
 
 ---
 
@@ -15,10 +15,10 @@
    - [1.3 Required Tools](#13-required-tools)
    - [1.4 Azure Services Required for the POC](#14-azure-services-required-for-the-poc)
 2. [Manual Steps (One-Time, ~15 min)](#2-manual-steps-one-time-15-min)
-3. [Automated Deployment — 5-Script Pipeline](#3-automated-deployment--5-script-pipeline)
-4. [Appendix A — Manual Kudu Deploy Fallback](#appendix-a--manual-kudu-deploy-fallback)
-5. [Appendix B — GitHub Actions Billing](#appendix-b--github-actions-billing)
-6. [Appendix C — Troubleshooting](#appendix-c--troubleshooting)
+3. [Automated Deployment â€” 5-Script Pipeline](#3-automated-deployment--5-script-pipeline)
+4. [Appendix A â€” Manual Kudu Deploy Fallback](#appendix-a--manual-kudu-deploy-fallback)
+5. [Appendix B â€” GitHub Actions Billing](#appendix-b--github-actions-billing)
+6. [Appendix C â€” Troubleshooting](#appendix-c--troubleshooting)
 
 ---
 
@@ -26,20 +26,20 @@
 
 ### 1.1 Required Access (Who Does What)
 
-Most steps can be performed by a single **Subscription Owner**. Two items must be handled by people outside the Azure team — call them out early because they may sit in a different group with their own change-control process.
+Most steps can be performed by a single **Subscription Owner**. Two items must be handled by people outside the Azure team â€” call them out early because they may sit in a different group with their own change-control process.
 
 | Who | Required role | What it enables | How long |
 |---|---|---|---|
 | **You / Azure platform team** | **`Owner` on the target Azure subscription** | Creates the resource group, Fabric capacity, Foundry account, App Services, Cosmos DB, VNet, all role assignments. Subscription Owner already includes `Contributor` + `User Access Administrator`, so no extra roles are required at the Azure layer. | One-time |
-| **Microsoft Entra ID admin** (often a *separate* identity / IT team) | **`Application Administrator`** or **`Cloud Application Administrator`** on the target tenant | One-time run of [scripts/bootstrap_entra_auth.ps1](../scripts/bootstrap_entra_auth.ps1) to create the API + UI SPA app registrations, OAuth scopes, redirect URIs, and grant tenant admin consent. *Subscription Owner is not enough — Entra app registration is a tenant-level operation.* See [§1.1 a](#11a-handoff-to-the-entra-team) for what to send them. | One-time, ~10 min |
-| **Microsoft Fabric tenant admin** (often the same person as the Entra admin) | **`Fabric Admin`** or **`Power BI Admin`** | One-time toggle of **"Service principals can use Fabric APIs"** = ON at [Fabric admin portal → Tenant settings → Developer settings](https://app.fabric.microsoft.com/admin-portal/tenantSettings). *Without this the deploy identity cannot create Fabric items, workspaces, or run notebooks.* | One-time, ~2 min |
+| **Microsoft Entra ID admin** (often a *separate* identity / IT team) | **`Application Administrator`** or **`Cloud Application Administrator`** on the target tenant | One-time run of [scripts/bootstrap_entra_auth.ps1](../scripts/bootstrap_entra_auth.ps1) to create the API + UI SPA app registrations, OAuth scopes, redirect URIs, and grant tenant admin consent. *Subscription Owner is not enough â€” Entra app registration is a tenant-level operation.* See [Â§1.1 a](#11a-handoff-to-the-entra-team) for what to send them. | One-time, ~10 min |
+| **Microsoft Fabric tenant admin** (often the same person as the Entra admin) | **`Fabric Admin`** or **`Power BI Admin`** | One-time toggle of **"Service principals can use Fabric APIs"** = ON at [Fabric admin portal â†’ Tenant settings â†’ Developer settings](https://app.fabric.microsoft.com/admin-portal/tenantSettings). *Without this the deploy identity cannot create Fabric items, workspaces, or run notebooks.* | One-time, ~2 min |
 | **GitHub org admin** | `admin` on the forked repo | OIDC federated-credential creation + repo-secret push (only needed when you deploy via GitHub Actions; the `-Local` path bypasses this) | One-time |
 
 > If the same person holds Subscription Owner + Application Administrator + Fabric Admin, they can run the full pipeline end-to-end in ~30 min. In siloed enterprise tenants, expect the Entra and Fabric items to be a separate ticket with their own SLA.
 
 #### 1.1a Handoff to the Entra Team
 
-The Fabric IQ GitHub repo is **private**, so the identity / Entra team typically does *not* have a clone or even GitHub access. Send them a self-contained handoff bundle instead — generated by [scripts/package_entra_handoff.ps1](../scripts/package_entra_handoff.ps1).
+The Fabric IQ GitHub repo is **private**, so the identity / Entra team typically does *not* have a clone or even GitHub access. Send them a self-contained handoff bundle instead â€” generated by [scripts/package_entra_handoff.ps1](../scripts/package_entra_handoff.ps1).
 
 **Automated step (run once, on the Azure team's workstation):**
 
@@ -60,38 +60,38 @@ pwsh -File scripts/package_entra_handoff.ps1
 
 Email / upload the zip to the Entra team along with this short ticket template:
 
-> **Subject:** Fabric IQ — create two Entra ID app registrations on tenant `<TENANT_ID>`
+> **Subject:** Fabric IQ â€” create two Entra ID app registrations on tenant `<TENANT_ID>`
 >
-> Attached: `entra-handoff-<timestamp>.zip`. Please unzip and follow `HANDOFF_README.md`. Estimated effort ≈ 10 min. Required role: `Application Administrator` on the target tenant.
+> Attached: `entra-handoff-<timestamp>.zip`. Please unzip and follow `HANDOFF_README.md`. Estimated effort â‰ˆ 10 min. Required role: `Application Administrator` on the target tenant.
 >
 > When done, please reply with the two GUIDs the script prints:
 >
 > - `AUTH_ENTRA_API_CLIENT_ID = <guid>`
 > - `AUTH_ENTRA_UI_CLIENT_ID  = <guid>`
 >
-> No other access is required from your team — the Azure team will store the GUIDs as GitHub repo secrets and grant admin consent on the UI app at portal close-out.
+> No other access is required from your team â€” the Azure team will store the GUIDs as GitHub repo secrets and grant admin consent on the UI app at portal close-out.
 
 **Manual steps the Entra team will follow** (taken directly from `HANDOFF_README.md`):
 
 1. `az login --tenant <TENANT_ID> --allow-no-subscriptions`
 2. `pwsh -File .\bootstrap_entra_auth.ps1 -AzureConfigPath .\azure.config.handoff.json -SkipSecretUpload`
 3. Capture the two GUIDs from the **Summary** block.
-4. Entra portal → Enterprise applications → *UI SPA app* → Permissions → **Grant admin consent**.
+4. Entra portal â†’ Enterprise applications â†’ *UI SPA app* â†’ Permissions â†’ **Grant admin consent**.
 5. Reply on the ticket with the two GUIDs.
 
-The Azure team then stores the GUIDs as repo secrets (this happens automatically in [scripts/deploy/02_bootstrap_identity.ps1](../scripts/deploy/02_bootstrap_identity.ps1) — pass `-EntraApiClientId` and `-EntraUiClientId` from the ticket reply).
+The Azure team then stores the GUIDs as repo secrets (this happens automatically in [scripts/deploy/02_bootstrap_identity.ps1](../scripts/deploy/02_bootstrap_identity.ps1) â€” pass `-EntraApiClientId` and `-EntraUiClientId` from the ticket reply).
 
 ### 1.2 Deployment Workstation (Recommended VM)
 
-> **Recommended for any customer deployment.** A jumpbox VM in the same Azure tenant + VNet avoids the most common failure modes: GitHub-hosted-runner egress restrictions, tenant audit requirements, and "the API became unreachable after lockdown PASS 2 (§3 script 04)" because public access is disabled.
+> **Recommended for any customer deployment.** A jumpbox VM in the same Azure tenant + VNet avoids the most common failure modes: GitHub-hosted-runner egress restrictions, tenant audit requirements, and "the API became unreachable after lockdown PASS 2 (Â§3 script 04)" because public access is disabled.
 
 | Spec | Value | Why |
 |---|---|---|
 | SKU | `Standard_D2s_v5` (2 vCPU / 8 GB) | Enough for `npm ci`, `pip install`, and `pwsh` script execution |
 | OS | Windows Server 2022 | Both shells supported |
-| Network | **Inside the same VNet** as the API web app, in the App Service integration subnet's peer | After lockdown PASS 2, the API is only reachable from the VNet — the workstation needs to live there to keep deploying |
-| RBAC | Subscription Owner (per §1.1) on the same subscription | Identical to local-workstation requirements |
-| Tools | See [§1.3](#13-required-tools) | Install once |
+| Network | **Inside the same VNet** as the API web app, in the App Service integration subnet's peer | After lockdown PASS 2, the API is only reachable from the VNet â€” the workstation needs to live there to keep deploying |
+| RBAC | Subscription Owner (per Â§1.1) on the same subscription | Identical to local-workstation requirements |
+| Tools | See [Â§1.3](#13-required-tools) | Install once |
 
 Provisioning shortcut (run from a workstation that already has `az`):
 
@@ -111,7 +111,7 @@ Then SSH (via Bastion or VPN) and clone the repo to `/home/azureuser/Fabric-IQ-O
 
 ### 1.3 Required Tools
 
-Install on the workstation (or VM from §1.2):
+Install on the workstation (or VM from Â§1.2):
 
 | Tool | Min version | Notes |
 |---|---|---|
@@ -123,34 +123,34 @@ Install on the workstation (or VM from §1.2):
 
 ### 1.4 Azure Services Required for the POC
 
-The full Fabric IQ POC stack is provisioned across the following Azure + Fabric services. Use this table to drive quota requests, cost forecasts, and cross-team approvals **before** running script 1 — once provisioning starts, missing capacity or unapproved services are the most common cause of mid-pipeline failures.
+The full Fabric IQ POC stack is provisioned across the following Azure + Fabric services. Use this table to drive quota requests, cost forecasts, and cross-team approvals **before** running script 1 â€” once provisioning starts, missing capacity or unapproved services are the most common cause of mid-pipeline failures.
 
 | # | Service | SKU / Tier (POC default) | Region | Purpose | Provisioned by |
 |---|---|---|---|---|---|
-| 1 | **Microsoft Fabric Capacity** | F2 (min) — F4 recommended for parallel notebook runs | Same as resource group | Hosts the workspace, lakehouse (`lh_part_shortages`), warehouse, semantic model, Direct Lake Power BI report, and the Fabric data agent | Manual (§2 item 2) |
-| 2 | **Azure AI Foundry account + project** | Standard | East US 2 / West US 2 (model availability) | Hosts the 3 persistent agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) and the `gpt-4.1` model deployment that backs them | Manual (§2 item 3) |
-| 3 | **Azure OpenAI model deployment** (`gpt-4.1`) | Standard, 50K TPM (min) | Same as Foundry | Conversational + reasoning model behind every agent surface (UI chat, Teams, M365 Copilot) | Manual (§2 item 3) |
-| 4 | **Fabric Data Agent connection** (inside Foundry project) | n/a | Same as Foundry project | Grounds every agent answer in the live parts-shortages warehouse via the `fabric_dataagent_preview` tool | Manual (§2 item 3) |
-| 5 | **App Service Plan (Linux)** | B3 (POC) — P1v3 (prod) | Same as RG | Hosts the API + UI App Services | Script 1 |
-| 6 | **App Service — API** (FastAPI / Python 3.12) | Runs on plan above | Same as RG | `/agents/chat`, `/lakehouse/query`, `/auth/*`, `/audit/*` endpoints | Script 1 |
-| 7 | **App Service — UI** (Angular + Ionic, Node 20) | Runs on plan above | Same as RG | Static SPA hosting + Express front-controller (`server.js`) | Script 1 |
+| 1 | **Microsoft Fabric Capacity** | F2 (min) â€” F4 recommended for parallel notebook runs | Same as resource group | Hosts the workspace, lakehouse (`lh_part_shortages_v2`), warehouse, semantic model, Direct Lake Power BI report, and the Fabric data agent | Manual (Â§2 item 2) |
+| 2 | **Azure AI Foundry account + project** | Standard | East US 2 / West US 2 (model availability) | Hosts the 3 persistent agents (`fabric-data-agent`, `foundry-orchestrator`, `chat-assistant`) and the `gpt-4.1` model deployment that backs them | Manual (Â§2 item 3) |
+| 3 | **Azure OpenAI model deployment** (`gpt-4.1`) | Standard, 50K TPM (min) | Same as Foundry | Conversational + reasoning model behind every agent surface (UI chat, Teams, M365 Copilot) | Manual (Â§2 item 3) |
+| 4 | **Fabric Data Agent connection** (inside Foundry project) | n/a | Same as Foundry project | Grounds every agent answer in the live parts-shortages warehouse via the `fabric_dataagent_preview` tool | Manual (Â§2 item 3) |
+| 5 | **App Service Plan (Linux)** | B3 (POC) â€” P1v3 (prod) | Same as RG | Hosts the API + UI App Services | Script 1 |
+| 6 | **App Service â€” API** (FastAPI / Python 3.12) | Runs on plan above | Same as RG | `/agents/chat`, `/lakehouse/query`, `/auth/*`, `/audit/*` endpoints | Script 1 |
+| 7 | **App Service â€” UI** (Angular + Ionic, Node 20) | Runs on plan above | Same as RG | Static SPA hosting + Express front-controller (`server.js`) | Script 1 |
 | 8 | **Azure Cosmos DB (NoSQL)** | Serverless | Same as RG | Stores `agent_chat_log`, `agent_feedback`, `audit_log`, `users`, ML config tables. ~1 GB at steady state. | Script 1 |
 | 9 | **Virtual Network + 2 subnets** | `/24` VNet, `/26` App Service subnet, `/27` private endpoint subnet | Same as RG | Foundation for VNet integration, private endpoints, and lockdown PASS 2 | Script 1 |
 | 10 | **Private DNS Zones** | `privatelink.azurewebsites.net`, `privatelink.documents.azure.com`, `privatelink.openai.azure.com`, `privatelink.cognitiveservices.azure.com`, `privatelink.services.ai.azure.com` | Global | Resolves private endpoint FQDNs inside the VNet after lockdown | Script 1 |
 | 11 | **Private Endpoints** | 1 per locked-down resource (API, UI, Cosmos, Foundry account, OpenAI inference) | Same as RG | Replaces public network access in PASS 2 | Script 4 |
-| 12 | **User-Assigned Managed Identity — runtime** | n/a | Same as RG | Attached to both App Services; holds RBAC on Cosmos, Foundry, Fabric workspace, Key Vault | Script 1 |
-| 13 | **User-Assigned Managed Identity — GitHub OIDC** | n/a | Same as RG | Federated credential for GitHub Actions deploys (skip in `-Local` path) | Script 2 |
+| 12 | **User-Assigned Managed Identity â€” runtime** | n/a | Same as RG | Attached to both App Services; holds RBAC on Cosmos, Foundry, Fabric workspace, Key Vault | Script 1 |
+| 13 | **User-Assigned Managed Identity â€” GitHub OIDC** | n/a | Same as RG | Federated credential for GitHub Actions deploys (skip in `-Local` path) | Script 2 |
 | 14 | **Azure Key Vault** | Standard | Same as RG | Stores the `AUTH_JWT_SIGNING_KEY`, optional `AZURE_FOUNDRY_API_KEY`, and customer-specific secrets | Script 1 |
-| 15 | **Microsoft Entra ID — 2 app registrations** | n/a (tenant-level) | Tenant | API app (audience for Bearer tokens) + UI SPA app (interactive sign-in, PKCE) | [bootstrap_entra_auth.ps1](../scripts/bootstrap_entra_auth.ps1) by Entra team (§1.1a) |
+| 15 | **Microsoft Entra ID â€” 2 app registrations** | n/a (tenant-level) | Tenant | API app (audience for Bearer tokens) + UI SPA app (interactive sign-in, PKCE) | [bootstrap_entra_auth.ps1](../scripts/bootstrap_entra_auth.ps1) by Entra team (Â§1.1a) |
 | 16 | **Application Insights + Log Analytics workspace** *(optional, recommended)* | Pay-as-you-go | Same as RG | Captures API request traces, agent latency, and `_invoke_foundry_agent_run` error chain | Script 1 (if `monitoring.enabled=true` in config) |
 
 **Quota items to validate ahead of time** (the three most common blockers):
 
-1. **Fabric capacity SKU** — F2 is sometimes blocked in EA / CSP tenants; request via the [Fabric admin portal](https://app.fabric.microsoft.com/admin-portal/capacities).
-2. **Azure OpenAI `gpt-4.1` TPM** — default tenant quota is 30K; the POC needs ≥50K to avoid throttling under concurrent chat. Raise via the **Quotas** blade in the Foundry portal.
-3. **App Service plan B3** in the chosen region — verify with `az appservice list-locations --sku B3 -o table`.
+1. **Fabric capacity SKU** â€” F2 is sometimes blocked in EA / CSP tenants; request via the [Fabric admin portal](https://app.fabric.microsoft.com/admin-portal/capacities).
+2. **Azure OpenAI `gpt-4.1` TPM** â€” default tenant quota is 30K; the POC needs â‰¥50K to avoid throttling under concurrent chat. Raise via the **Quotas** blade in the Foundry portal.
+3. **App Service plan B3** in the chosen region â€” verify with `az appservice list-locations --sku B3 -o table`.
 
-**Estimated steady-state POC cost** (East US, ~$USD / month, list price): Fabric F2 ≈ $263, App Service B3 (1 plan, 2 apps) ≈ $110, Cosmos serverless ≈ $25, Foundry + `gpt-4.1` (1M tokens/day) ≈ $90, Key Vault + networking ≈ $15. **Total ≈ $500/mo.** Production sizing (F4 + P1v3 + provisioned throughput Cosmos) is ~3× higher.
+**Estimated steady-state POC cost** (East US, ~$USD / month, list price): Fabric F2 â‰ˆ $263, App Service B3 (1 plan, 2 apps) â‰ˆ $110, Cosmos serverless â‰ˆ $25, Foundry + `gpt-4.1` (1M tokens/day) â‰ˆ $90, Key Vault + networking â‰ˆ $15. **Total â‰ˆ $500/mo.** Production sizing (F4 + P1v3 + provisioned throughput Cosmos) is ~3Ã— higher.
 
 ---
 
@@ -161,8 +161,8 @@ Only **three** resources need to exist before the automation runs. Create them i
 | # | Resource | Purpose | Quick command |
 |---|---|---|---|
 | 1 | **Resource Group** | Container for all Fabric IQ resources | `az group create -n rg-fabriciq-shortages -l eastus` |
-| 2 | **Microsoft Fabric Capacity** (F2 minimum) | Hosts the lakehouse, warehouse, and semantic model | Portal → Fabric → Capacity → SKU F2 (or higher). Note the capacity name. |
-| 3 | **Azure AI Foundry account + project + `gpt-4.1` deployment + Microsoft Fabric data agent connection** | Hosts the 3 agents (data, orchestrator, chat) and provides the grounding tool that backs them on every surface (web UI, Teams, M365 Copilot) | Portal → AI Foundry → create account → create project `proj-default` → deploy `gpt-4.1` model → Project → **Connections** → Add → **Microsoft Fabric data agent** and point it at the parts-shortages workspace. Script 2 auto-discovers the connection ID. |
+| 2 | **Microsoft Fabric Capacity** (F2 minimum) | Hosts the lakehouse, warehouse, and semantic model | Portal â†’ Fabric â†’ Capacity â†’ SKU F2 (or higher). Note the capacity name. |
+| 3 | **Azure AI Foundry account + project + `gpt-4.1` deployment + Microsoft Fabric data agent connection** | Hosts the 3 agents (data, orchestrator, chat) and provides the grounding tool that backs them on every surface (web UI, Teams, M365 Copilot) | Portal â†’ AI Foundry â†’ create account â†’ create project `proj-default` â†’ deploy `gpt-4.1` model â†’ Project â†’ **Connections** â†’ Add â†’ **Microsoft Fabric data agent** and point it at the parts-shortages workspace. Script 2 auto-discovers the connection ID. |
 
 > Capacity and Foundry both require regional capacity quota. If the portal blocks the SKU, request a quota increase before continuing.
 
@@ -188,7 +188,7 @@ Required edits (everything else can be left at the template defaults):
 | `foundry.accountName` | `fabriciq-foundry` |
 | `foundry.projectEndpoint` | `https://fabriciq-foundry.services.ai.azure.com/api/projects/proj-default` |
 
-> The `namePrefix`, `plan`, `apps`, `networking`, `cosmos`, and `identities` blocks have sensible defaults that work in any tenant — change only if you have a naming policy.
+> The `namePrefix`, `plan`, `apps`, `networking`, `cosmos`, and `identities` blocks have sensible defaults that work in any tenant â€” change only if you have a naming policy.
 
 #### 2.1a Configuration-driven naming (no hardcoded resource names)
 
@@ -201,7 +201,7 @@ Every resource name (App Service, VNet, subnet, private endpoint, Cosmos account
 - When you add a new resource category (e.g. a new private endpoint), add it to the JSON schema in both [azure.config.json](../deployments/config/azure.config.json) and [azure.config.template.json](../deployments/config/azure.config.template.json), then surface it via a `$Param = $azCfg.path.to.it` line in the script's config loader.
 - New required fields must be added to the `foreach ($required in @(...))` validation block at the top of each script so a missing value fails fast with a clear error.
 
-This is what lets the *same* PowerShell scripts run unchanged against a developer sandbox, a customer staging tenant, and a customer production tenant — only the JSON differs.
+This is what lets the *same* PowerShell scripts run unchanged against a developer sandbox, a customer staging tenant, and a customer production tenant â€” only the JSON differs.
 
 **Field reference for the most common overrides:**
 
@@ -224,7 +224,7 @@ This is what lets the *same* PowerShell scripts run unchanged against a develope
 
 ---
 
-## 3. Automated Deployment — 5-Script Pipeline
+## 3. Automated Deployment â€” 5-Script Pipeline
 
 Run scripts in order. Each is idempotent (safe to re-run). Each prints smoke commands at the end.
 
@@ -232,7 +232,7 @@ Run scripts in order. Each is idempotent (safe to re-run). Each prints smoke com
 |---|---|---|---|
 | 1 | [`scripts/deploy/01_provision_infra.ps1`](../scripts/deploy/01_provision_infra.ps1) | VNet + 2 subnets, 4 private DNS zones, App Service plan (B3 Linux), API web app (Python 3.12), UI web app (Node 20 LTS), Cosmos DB account + 5 containers (`users` /email, `audit` /email, `agentchat` /tool, `mlconfig` /table, `mloutput` /table), 2 UAMIs (GitHub OIDC + runtime) | `az webapp list -g <rg> --query "[].name"` shows both apps `Running`; `az cosmosdb show` returns `Succeeded` |
 | 2 | [`scripts/deploy/02_bootstrap_identity.ps1`](../scripts/deploy/02_bootstrap_identity.ps1) | Entra app registrations (API + UI SPA), OAuth scopes + redirects, HS256 JWT key, GitHub OIDC federated credential, RBAC on RG (Contributor + UAA) + Foundry project (`Cognitive Services OpenAI User`) + Fabric workspace Admin, 18+ GitHub repo secrets, **and auto-discovers the Microsoft Fabric data agent connection on the Foundry project and publishes it as GitHub repo variables `FABRIC_DATAAGENT_CONNECTION_ID` + `FOUNDRY_PROJECT_ENDPOINT` so workflow 07 can wire the grounding tool onto every persistent agent without further input** | `gh secret list` shows `AZURE_CLIENT_ID`, `AUTH_ENTRA_UI_CLIENT_ID`, `AZURE_FOUNDRY_PROJECT_RESOURCE_ID`, etc.; `gh variable list` shows `FABRIC_DATAAGENT_CONNECTION_ID` + `FOUNDRY_PROJECT_ENDPOINT`; `az role assignment list --assignee <oidc-mi>` shows `Contributor`, `User Access Administrator` |
-| 3 | [`scripts/deploy/03_deploy_application.ps1`](../scripts/deploy/03_deploy_application.ps1) | Triggers GitHub workflow `09-dataflow-orchestrator.yml` → Fabric items → load OneLake data → train models → API zipdeploy → UI zipdeploy → smoke + Foundry agent provisioning (workflow 07 attaches the `fabric_dataagent_preview` tool to all three persistent agents using the auto-discovered connection so the same agent definitions back the web UI **and** any Teams / M365 Copilot package built from the Packaging Console). Use `-Local` to bypass GitHub Actions (Kudu zipdeploy from workstation). | `curl -sI https://<ui>.azurewebsites.net/` returns `HTTP 200`; `curl -sI https://<ui>.azurewebsites.net/api/health` returns `HTTP 200` |
+| 3 | [`scripts/deploy/03_deploy_application.ps1`](../scripts/deploy/03_deploy_application.ps1) | Triggers GitHub workflow `09-dataflow-orchestrator.yml` â†’ Fabric items â†’ load OneLake data â†’ train models â†’ API zipdeploy â†’ UI zipdeploy â†’ smoke + Foundry agent provisioning (workflow 07 attaches the `fabric_dataagent_preview` tool to all three persistent agents using the auto-discovered connection so the same agent definitions back the web UI **and** any Teams / M365 Copilot package built from the Packaging Console). Use `-Local` to bypass GitHub Actions (Kudu zipdeploy from workstation). | `curl -sI https://<ui>.azurewebsites.net/` returns `HTTP 200`; `curl -sI https://<ui>.azurewebsites.net/api/health` returns `HTTP 200` |
 | 4 | [`scripts/deploy/04_lockdown_network.ps1`](../scripts/deploy/04_lockdown_network.ps1) | Wraps `setup_private_networking.ps1`. PASS 1: VNet integration on both apps + API private endpoint + Cosmos private endpoint + Cosmos data-plane RBAC (`Cosmos DB Built-in Data Contributor`). PASS 2 (`-ApplyDeny`): sets `publicNetworkAccess=Disabled` on the API. | After PASS 1: `curl https://<ui>.azurewebsites.net/api/health` still returns `200`. After PASS 2: direct `https://<api>.azurewebsites.net/health` returns `403`; UI proxy still returns `200`. |
 | 5 | [`scripts/deploy/05_verify_deployment.ps1`](../scripts/deploy/05_verify_deployment.ps1) | Runs 8 read-only assertions: UI 200, API via proxy 200, API public 403 (with `-ExpectPrivate`), Cosmos `Succeeded`, Foundry deployment `Succeeded`, `scripts/api_smoke_test.py` exit 0, OTP request endpoint 200/202, `/api/auth/config` exposes `clientId`+`tenantId` | Script exits 0 on full pass, non-zero on any failure (CI-friendly) |
 
@@ -242,8 +242,8 @@ Run scripts in order. Each is idempotent (safe to re-run). Each prints smoke com
 pwsh -File scripts/deploy/01_provision_infra.ps1
 pwsh -File scripts/deploy/02_bootstrap_identity.ps1
 pwsh -File scripts/deploy/03_deploy_application.ps1
-pwsh -File scripts/deploy/04_lockdown_network.ps1               # PASS 1 only — verify UI proxy works
-pwsh -File scripts/deploy/04_lockdown_network.ps1 -ApplyDeny    # PASS 2 — disable public API
+pwsh -File scripts/deploy/04_lockdown_network.ps1               # PASS 1 only â€” verify UI proxy works
+pwsh -File scripts/deploy/04_lockdown_network.ps1 -ApplyDeny    # PASS 2 â€” disable public API
 pwsh -File scripts/deploy/05_verify_deployment.ps1 -ExpectPrivate
 ```
 
@@ -251,17 +251,17 @@ pwsh -File scripts/deploy/05_verify_deployment.ps1 -ExpectPrivate
 
 ### Re-running and rollback
 
-- Every script is idempotent — re-running is safe and is the recommended way to recover from transient failures.
+- Every script is idempotent â€” re-running is safe and is the recommended way to recover from transient failures.
 - To restore public API access: `az webapp update -g <rg> -n <api> --set publicNetworkAccess=Enabled`.
 - To wipe a failed deployment: delete the resource group (`az group delete`); the scripts will recreate everything next time.
 
 ---
 
-## Appendix A — Manual Kudu Deploy Fallback
+## Appendix A â€” Manual Kudu Deploy Fallback
 
 Use when GitHub Actions is unavailable (billing issue, restricted egress, audit hold). Script 03's `-Local` path automates these steps; this appendix documents the equivalent manual commands.
 
-### A.1 API (Python) — vendored deps + raw Kudu zipdeploy
+### A.1 API (Python) â€” vendored deps + raw Kudu zipdeploy
 
 ```powershell
 $APIAPP = (Get-Content deployments\config\azure.config.json | ConvertFrom-Json).apps.api.name
@@ -276,7 +276,7 @@ python -m pip install `
   --python-version 3.12 --implementation cp --abi cp312 --only-binary=:all: `
   -r api-stage\requirements.txt
 
-# 2. POSIX-path zip (do NOT use Compress-Archive — bakes Windows backslashes; Linux unzip silently flattens)
+# 2. POSIX-path zip (do NOT use Compress-Archive â€” bakes Windows backslashes; Linux unzip silently flattens)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path .\api-stage).Path
 $fs   = [System.IO.File]::Create('api-dist\api-package.zip')
@@ -289,7 +289,7 @@ try {
   }
 } finally { $zip.Dispose(); $fs.Dispose() }
 
-# 3. Raw Kudu async zipdeploy + clean=true (mandatory — stale wwwroot shadows vendored deps)
+# 3. Raw Kudu async zipdeploy + clean=true (mandatory â€” stale wwwroot shadows vendored deps)
 $TOKEN = az account get-access-token --resource https://management.azure.com --query accessToken -o tsv
 curl.exe -X POST `
   -H "Authorization: Bearer $TOKEN" `
@@ -303,7 +303,7 @@ Start-Sleep 30
 curl.exe -H "Authorization: Bearer $TOKEN" "https://$APIAPP.scm.azurewebsites.net/api/deployments?`$top=1"
 ```
 
-### A.2 UI (Angular + Express) — POSIX zip + Kudu zipdeploy
+### A.2 UI (Angular + Express) â€” POSIX zip + Kudu zipdeploy
 
 ```powershell
 $UIAPP = (Get-Content deployments\config\azure.config.json | ConvertFrom-Json).apps.ui.name
@@ -325,7 +325,7 @@ Copy-Item server.js $STAGE\
 '@ | Set-Content $STAGE\package.json
 Push-Location $STAGE; npm install --omit=dev --no-audit --no-fund --silent; Pop-Location
 
-# 3. POSIX-path zip (Python zipfile — handles the full node_modules tree reliably;
+# 3. POSIX-path zip (Python zipfile â€” handles the full node_modules tree reliably;
 #    the previous PowerShell System.IO.Compression loop silently truncated at ~18K
 #    entries and produced 0-byte / unreadable zips on the ~24K-file UI stage)
 python scripts\_zip_ui_posix.py   # outputs ui-dist\fabriciq-ui.zip
@@ -351,7 +351,7 @@ az webapp restart -g (Get-Content deployments\config\azure.config.json | Convert
 
 ---
 
-## Appendix B — GitHub Actions Billing
+## Appendix B â€” GitHub Actions Billing
 
 - GitHub Actions requires active billing on the customer org. If billing fails, workflow runs queue indefinitely with no clear error in the UI. Confirm at `https://github.com/organizations/<org>/billing` before first deploy.
 - Free public-repo minutes do **not** apply if the repo is private and the org's spending limit is `$0`.
@@ -360,35 +360,35 @@ az webapp restart -g (Get-Content deployments\config\azure.config.json | Convert
 
 ---
 
-## Appendix C — Troubleshooting
+## Appendix C â€” Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `az login` returns `AADSTS50020` | Account is not a member of the customer tenant | Use `--use-device-code` and an external user; or guest the deploy account with the right roles |
 | `gh secret set` returns 403 | `gh` token missing `admin:repo_hook` scope | `gh auth refresh -s admin:repo_hook,repo,workflow` |
-| Workflow 04 fails with `GLIBC_2.33 not found` | CI runner pulled `manylinux_2_34` wheels (Ubuntu 24.04 default) | Confirm workflow YAML still pins `--platform manylinux_2_28_x86_64` — do not edit |
+| Workflow 04 fails with `GLIBC_2.33 not found` | CI runner pulled `manylinux_2_34` wheels (Ubuntu 24.04 default) | Confirm workflow YAML still pins `--platform manylinux_2_28_x86_64` â€” do not edit |
 | Workflow 05 deploys but UI 404s on every route | `index.html` placed flat at wwwroot root (Windows zip bug) | Confirm `scripts\_zip_ui_posix.py` (POSIX paths via Python `zipfile`) was used, not `Compress-Archive` or PowerShell `System.IO.Compression` |
-| UI Admin → Cosmos DB Tables shows 0 rows for every container | API web app cannot reach Cosmos: either VNet integration / DNS missing, or Cosmos account has `publicNetworkAccess=Disabled` with no private endpoint resolving to the integration VNet | Re-run `scripts/deploy/04_lockdown_network.ps1` PASS 1 (idempotent). Verify from Kudu SSH: `getent hosts <cosmos-account>.documents.azure.com` must return a `10.x` private IP; `curl -sS -o /dev/null -w "%{http_code}\n" https://<cosmos-account>.documents.azure.com:443/` must return `401` (TLS through PE OK, auth header expected). If DNS still returns a public IP, confirm the `privatelink.documents.azure.com` zone is VNet-linked and has A records for both `<account>` and `<account>-<region>`. |
+| UI Admin â†’ Cosmos DB Tables shows 0 rows for every container | API web app cannot reach Cosmos: either VNet integration / DNS missing, or Cosmos account has `publicNetworkAccess=Disabled` with no private endpoint resolving to the integration VNet | Re-run `scripts/deploy/04_lockdown_network.ps1` PASS 1 (idempotent). Verify from Kudu SSH: `getent hosts <cosmos-account>.documents.azure.com` must return a `10.x` private IP; `curl -sS -o /dev/null -w "%{http_code}\n" https://<cosmos-account>.documents.azure.com:443/` must return `401` (TLS through PE OK, auth header expected). If DNS still returns a public IP, confirm the `privatelink.documents.azure.com` zone is VNet-linked and has A records for both `<account>` and `<account>-<region>`. |
 | API responds 200 on `/health` but 500 on protected routes after lockdown | API web app MI never got Cosmos role | Re-run `scripts/deploy/04_lockdown_network.ps1` (PASS 1 step 5 is idempotent) |
 | Foundry agent calls return `403 InvalidApiKey` | Runtime MI missing `Cognitive Services OpenAI User` on project scope | Re-run `scripts/deploy/02_bootstrap_identity.ps1` |
 | `az webapp deploy --async true` hangs ~11 min then false-fails | Az CLI does a sync warmup probe even in async mode | Use the raw Kudu `curl` recipe in Appendix A.1 (returns 202 in <60s) |
 | Fabric workflow 03 cannot reach workspace | "Service principals can use Fabric APIs" disabled on tenant | Fabric tenant admin enables it; or downgrades workflow 03 to PAT-based auth |
 | UI redirects to `/login` after Entra success | `API_PRIVATE_FQDN` secret empty / placeholder | `gh secret set API_PRIVATE_FQDN --body "https://<APIAPP>.privatelink.azurewebsites.net"`, then re-deploy UI |
-| `WEBSITES_CONTAINER_START_TIME_LIMIT` exceeded — `SiteStartupCancelled` | Container cold-start > 230s during heavy vendored-deps extraction | Already set to 600s by script 01; if still failing, check `init_container.sh` logs in Kudu |
-| Existing Cosmos container has wrong partition key after upgrade (e.g. `users` was `/id`, now `/email`) | Cosmos does not allow changing a container PK in place | Re-run `scripts/deploy/01_provision_infra.ps1 -RecreateMismatchedContainers` (DROPS and recreates the container — all docs lost). Re-seed via the notebooks + `scripts/seed_ml_config_tables.py`. |
+| `WEBSITES_CONTAINER_START_TIME_LIMIT` exceeded â€” `SiteStartupCancelled` | Container cold-start > 230s during heavy vendored-deps extraction | Already set to 600s by script 01; if still failing, check `init_container.sh` logs in Kudu |
+| Existing Cosmos container has wrong partition key after upgrade (e.g. `users` was `/id`, now `/email`) | Cosmos does not allow changing a container PK in place | Re-run `scripts/deploy/01_provision_infra.ps1 -RecreateMismatchedContainers` (DROPS and recreates the container â€” all docs lost). Re-seed via the notebooks + `scripts/seed_ml_config_tables.py`. |
 
 ---
 
-## Appendix D — Storage Model (where each table lives)
+## Appendix D â€” Storage Model (where each table lives)
 
 | Storage | Container / schema | Contents | Updated by |
 |---|---|---|---|
-| **Fabric OneLake** (`lh_part_shortages`) | `dbo.*` (20 input tables) | Customer CSV inputs only | Workflow 02 / `scripts/sync_customer_contract.py` |
-| **Fabric OneLake** (`lh_part_shortages` Files/) | `Files/ml_artifacts/{model_version_id}/*.joblib` | Trained sklearn/xgboost binaries | `fabric/notebooks/ml_pipeline.py` |
+| **Fabric OneLake** (`lh_part_shortages_v2`) | `dbo.*` (20 input tables) | Customer CSV inputs only | Workflow 02 / `scripts/sync_customer_contract.py` |
+| **Fabric OneLake** (`lh_part_shortages_v2` Files/) | `Files/ml_artifacts/{model_version_id}/*.joblib` | Trained sklearn/xgboost binaries | `fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb` |
 | **Cosmos DB** (`fabriciq` DB) | `users` (PK `/email`) | Authorized user directory | `/admin/users` API |
 | **Cosmos DB** | `audit` (PK `/email`) | Login + site-visit audit log | API auth middleware |
 | **Cosmos DB** | `mlconfig` (PK `/table`) | 4 `ml_config_*` config tables (model selection, feature engineering, action paths, training params) | `scripts/seed_ml_config_tables.py`, `/admin/ml-config` API |
-| **Cosmos DB** | `mloutput` (PK `/table`) | 11 ML output tables (4 `pred_*` + 7 `ml_*`) | `fabric/notebooks/ml_pipeline.py` via `cosmos_writes.upsert_table` |
+| **Cosmos DB** | `mloutput` (PK `/table`) | 11 ML output tables (4 `pred_*` + 7 `ml_*`) | `fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb` via `cosmos_writes.upsert_table` |
 
 The `/admin/cosmos-tables` page in the UI lets App Owner + Admin users browse every Cosmos table directly. Customer CSV inputs remain in OneLake and are exposed at `/admin/onelake-tables`.
 

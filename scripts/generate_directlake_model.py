@@ -9,8 +9,12 @@ Usage:
     python scripts/generate_directlake_model.py \
         --output fabric/semantic-model/model.bim \
         --sql-endpoint-server <fqdn>.datawarehouse.fabric.microsoft.com \
-        --lakehouse-name lh_part_shortages \
+        --lakehouse-name lh_part_shortages_v2 \
         --model-name sm_part_shortages
+
+CSV files in --objects-dir MUST be named ``<schema>.<table>.csv`` (e.g.
+``ecc.zspm_shortages.csv``). The generator emits one TMSL table per CSV,
+bound to the corresponding ``[schema].[table]`` in the lakehouse SQL endpoint.
 """
 from __future__ import annotations
 
@@ -21,16 +25,20 @@ import uuid
 from pathlib import Path
 
 
-def _table_specs_from_objects(objects_dir: Path) -> list[tuple[str, str, str]]:
-    specs: list[tuple[str, str, str]] = []
+def _table_specs_from_objects(objects_dir: Path) -> list[tuple[str, str, str, str]]:
+    # Returns (logical_name, schema_name, lakehouse_table, csv_filename).
+    specs: list[tuple[str, str, str, str]] = []
     for csv_path in sorted(objects_dir.glob("*.csv")):
         table_name = csv_path.stem
         # Skip non-table helper artifacts if any appear in the objects dir.
         if table_name in {"dataset_manifest", "object_generation_manifest"}:
             continue
-        logical_name = table_name.replace(".", "_")
-        lakehouse_table = table_name.replace(".", "_")
-        specs.append((logical_name, lakehouse_table, csv_path.name))
+        if "." in table_name:
+            schema_name, lakehouse_table = table_name.split(".", 1)
+        else:
+            schema_name, lakehouse_table = "dbo", table_name
+        logical_name = f"{schema_name}_{lakehouse_table}"
+        specs.append((logical_name, schema_name, lakehouse_table, csv_path.name))
     return specs
 
 # Tables/columns assumed to be numeric for measures and visuals.
@@ -61,7 +69,7 @@ def _column_data_type(col_name: str) -> str:
     return "string"
 
 
-def _build_table(logical: str, lakehouse_table: str, columns: list[str]) -> dict:
+def _build_table(logical: str, schema_name: str, lakehouse_table: str, columns: list[str]) -> dict:
     tbl_id = str(uuid.uuid4())
     table_columns = []
     for col in columns:
@@ -88,7 +96,7 @@ def _build_table(logical: str, lakehouse_table: str, columns: list[str]) -> dict
     return {
         "name": logical,
         "lineageTag": tbl_id,
-        "sourceLineageTag": f"[dbo].[{lakehouse_table}]",
+        "sourceLineageTag": f"[{schema_name}].[{lakehouse_table}]",
         "columns": table_columns,
         "partitions": [
             {
@@ -97,7 +105,7 @@ def _build_table(logical: str, lakehouse_table: str, columns: list[str]) -> dict
                 "source": {
                     "type": "entity",
                     "entityName": lakehouse_table,
-                    "schemaName": "dbo",
+                    "schemaName": schema_name,
                     "expressionSource": "DatabaseQuery",
                 },
             }
@@ -119,9 +127,9 @@ def _build_model(model_name: str, sql_server: str, lakehouse_name: str, objects_
         raise RuntimeError(f"No CSV table files found in {objects_dir}")
 
     tables = []
-    for logical, lh_table, csv_file in table_specs:
+    for logical, schema_name, lh_table, csv_file in table_specs:
         cols = _columns_from_csv(objects_dir / csv_file)
-        tables.append(_build_table(logical, lh_table, cols))
+        tables.append(_build_table(logical, schema_name, lh_table, cols))
 
     expression = [
         "let",

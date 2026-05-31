@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "rpt_purchase_orders",
+    "sourceSchema": "scm",
     "sourceKeyBindings": [
       {
         "sourceColumn": "po_number",

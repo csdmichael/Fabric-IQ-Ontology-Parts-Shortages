@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "mbew",
+    "sourceSchema": "ecc",
     "sourceKeyBindings": [
       {
         "sourceColumn": "matnr",

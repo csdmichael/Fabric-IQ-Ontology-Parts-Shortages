@@ -1,4 +1,4 @@
-{
+﻿{
   "$schema": "./azure.config.schema.json",
   "description": "Azure resource coordinates for deployment scripts and CI workflows. Component-owned config: read by scripts/bootstrap_*.ps1, scripts/setup_private_networking.ps1, scripts/deploy/*.ps1, fabric/deploy/*.ps1, and GitHub workflows. Update here only -- code must not hardcode these values. For a brand-new customer deployment, copy azure.config.template.json over this file and fill in the placeholders, then run scripts/deploy/01_provision_infra.ps1.",
   "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
@@ -84,7 +84,7 @@
   "fabric": {
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
     "capacityName": "",
-    "lakehouseName": "lh_part_shortages",
+    "lakehouseName": "lh_part_shortages_v2",
     "warehouseName": "wh_part_shortages",
     "semanticModelName": "sm_part_shortages"
   },

@@ -1,4 +1,4 @@
-"""Smoke test: query the Fabric Lakehouse SQL endpoint via pyodbc + AAD."""
+﻿"""Smoke test: query the Fabric Lakehouse SQL endpoint via pyodbc + AAD."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from azure.identity import DefaultAzureCredential
 
 
 SQL_ENDPOINT = "hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com"
-DATABASE = "lh_part_shortages"
+DATABASE = "lh_part_shortages_v2"
 
 
 def main() -> int:

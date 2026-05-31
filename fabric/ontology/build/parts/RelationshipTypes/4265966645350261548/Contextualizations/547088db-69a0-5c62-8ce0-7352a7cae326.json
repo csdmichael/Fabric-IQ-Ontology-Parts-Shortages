@@ -1,11 +1,11 @@
-{
+﻿{
   "id": "547088db-69a0-5c62-8ce0-7352a7cae326",
   "dataBindingTable": {
     "sourceType": "LakehouseTable",
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
     "sourceTableName": "zt_iplm_part_pr",
-    "sourceSchema": "dbo"
+    "sourceSchema": "eng"
   },
   "sourceKeyRefBindings": [
     {

@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "pred_action_recommendation",
+    "sourceSchema": "ml",
     "sourceKeyBindings": [
       {
         "sourceColumn": "shortage_id",

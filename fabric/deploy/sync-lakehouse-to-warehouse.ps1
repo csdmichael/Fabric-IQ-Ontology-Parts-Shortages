@@ -90,12 +90,14 @@ function Test-SourceTableExists {
     param(
         [Parameter(Mandatory = $true)]$Connection,
         [Parameter(Mandatory = $true)][string]$LakehouseName,
+        [Parameter(Mandatory = $true)][string]$SchemaName,
         [Parameter(Mandatory = $true)][string]$TableName
     )
 
     $quotedLakehouse = "[$($LakehouseName.Replace(']', ']]'))]"
+    $quotedSchema = "[$($SchemaName.Replace(']', ']]'))]"
     $quotedTable = "[$($TableName.Replace(']', ']]'))]"
-    $sql = "SELECT TOP 1 1 FROM $quotedLakehouse.[dbo].$quotedTable"
+    $sql = "SELECT TOP 1 1 FROM $quotedLakehouse.$quotedSchema.$quotedTable"
 
     try {
         [void](Invoke-SqlScalar -Connection $Connection -Sql $sql)
@@ -105,7 +107,11 @@ function Test-SourceTableExists {
     }
 }
 
-function Resolve-SourceTableName {
+function Resolve-SourceTable {
+    # Returns a hashtable @{ schema = '<sch>'; table = '<tbl>' } pointing at the
+    # source table inside the lakehouse SQL endpoint. The schema-enabled
+    # lakehouse exposes tables as [<schema>].[<table>]; older flat layouts
+    # exposed them as [dbo].[<schema>_<table>].
     param(
         [Parameter(Mandatory = $true)]$Connection,
         [Parameter(Mandatory = $true)][string]$LakehouseName,
@@ -113,14 +119,18 @@ function Resolve-SourceTableName {
         [Parameter(Mandatory = $true)][string]$TableName
     )
 
-    $candidates = @($TableName, "$SchemaName`_$TableName") | Select-Object -Unique
-    foreach ($candidate in $candidates) {
-        if (Test-SourceTableExists -Connection $Connection -LakehouseName $LakehouseName -TableName $candidate) {
-            return $candidate
+    $candidates = @(
+        @{ schema = $SchemaName; table = $TableName },
+        @{ schema = 'dbo';        table = "$SchemaName`_$TableName" },
+        @{ schema = 'dbo';        table = $TableName }
+    )
+    foreach ($c in $candidates) {
+        if (Test-SourceTableExists -Connection $Connection -LakehouseName $LakehouseName -SchemaName $c.schema -TableName $c.table) {
+            return $c
         }
     }
 
-    throw "Could not resolve source Lakehouse table for '$SchemaName.$TableName'. Tried: $($candidates -join ', ')"
+    throw "Could not resolve source Lakehouse table for '$SchemaName.$TableName'. Tried: $($candidates | ForEach-Object { "$($_.schema).$($_.table)" } -join ', ')"
 }
 
 function Sync-TableToWarehouse {
@@ -134,15 +144,18 @@ function Sync-TableToWarehouse {
 
     $safeSchema = $SchemaName.Replace(']', ']]')
     $safeTable = $TableName.Replace(']', ']]')
-    $sourceTable = Resolve-SourceTableName -Connection $Connection -LakehouseName $LakehouseName -SchemaName $SchemaName -TableName $TableName
+    $src = Resolve-SourceTable -Connection $Connection -LakehouseName $LakehouseName -SchemaName $SchemaName -TableName $TableName
+    $sourceSchema = [string]$src.schema
+    $sourceTable  = [string]$src.table
 
     $quotedLakehouse = "[$($LakehouseName.Replace(']', ']]'))]"
     $quotedSchema = "[$safeSchema]"
     $quotedTable = "[$safeTable]"
+    $quotedSourceSchema = "[$($sourceSchema.Replace(']', ']]'))]"
     $quotedSourceTable = "[$($sourceTable.Replace(']', ']]'))]"
 
     if ($WhatIf) {
-        Write-Host "[WhatIf] Would sync $SchemaName.$TableName from source $LakehouseName.dbo.$sourceTable" -ForegroundColor Yellow
+        Write-Host "[WhatIf] Would sync $SchemaName.$TableName from source $LakehouseName.$sourceSchema.$sourceTable" -ForegroundColor Yellow
         return
     }
 
@@ -157,12 +170,12 @@ END
     $syncSql = @"
 IF OBJECT_ID(N'$quotedSchema.$quotedTable', N'U') IS NULL
 BEGIN
-    EXEC(N'CREATE TABLE $quotedSchema.$quotedTable AS SELECT * FROM $quotedLakehouse.[dbo].$quotedSourceTable;');
+    EXEC(N'CREATE TABLE $quotedSchema.$quotedTable AS SELECT * FROM $quotedLakehouse.$quotedSourceSchema.$quotedSourceTable;');
 END
 ELSE
 BEGIN
     EXEC(N'TRUNCATE TABLE $quotedSchema.$quotedTable;');
-    EXEC(N'INSERT INTO $quotedSchema.$quotedTable SELECT * FROM $quotedLakehouse.[dbo].$quotedSourceTable;');
+    EXEC(N'INSERT INTO $quotedSchema.$quotedTable SELECT * FROM $quotedLakehouse.$quotedSourceSchema.$quotedSourceTable;');
 END
 "@
 
@@ -170,7 +183,7 @@ END
 
     $countSql = "SELECT COUNT_BIG(1) FROM $quotedSchema.$quotedTable"
     $rowCount = Invoke-SqlScalar -Connection $Connection -Sql $countSql
-    Write-Host "Synced $SchemaName.$TableName from $LakehouseName.dbo.$sourceTable (rows: $rowCount)" -ForegroundColor Green
+    Write-Host "Synced $SchemaName.$TableName from $LakehouseName.$sourceSchema.$sourceTable (rows: $rowCount)" -ForegroundColor Green
 }
 
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {

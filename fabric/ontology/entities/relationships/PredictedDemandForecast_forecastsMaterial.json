@@ -9,6 +9,7 @@
   },
   "contextualization": {
     "sourceTableName": "pred_demand_forecast",
+    "sourceSchema": "ml",
     "sourceKeyBindings": [
       {
         "sourceColumn": "part_number",

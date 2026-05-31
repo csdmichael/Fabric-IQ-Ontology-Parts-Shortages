@@ -272,6 +272,31 @@
               <ion-button expand="block" fill="outline" (click)="goBackToCards()">Back to OneLake Tables</ion-button>
               <ion-button expand="block" [href]="getDownloadUrl()" target="_blank" rel="noopener noreferrer">Download CSV</ion-button>
 
+              @if (hasDateFilter) {
+                <ion-item lines="none">
+                  <ion-label>
+                    Date Window
+                    <p class="ion-text-wrap" style="font-size: 0.75rem; opacity: 0.7;">
+                      Filters on <code>{{ detectedDateColumn }}</code>. Required for 10M+ row tables to stay under the gateway timeout.
+                    </p>
+                  </ion-label>
+                </ion-item>
+                <div class="date-range-wrap" style="display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0 0.5rem 0.5rem;">
+                  <ion-item lines="full" style="flex: 1 1 10rem; min-width: 9rem;">
+                    <ion-label position="stacked">From</ion-label>
+                    <ion-input type="date" [(ngModel)]="dateFrom" [disabled]="isBusy"></ion-input>
+                  </ion-item>
+                  <ion-item lines="full" style="flex: 1 1 10rem; min-width: 9rem;">
+                    <ion-label position="stacked">To</ion-label>
+                    <ion-input type="date" [(ngModel)]="dateTo" [disabled]="isBusy"></ion-input>
+                  </ion-item>
+                </div>
+                <div class="date-range-actions" style="display: flex; gap: 0.5rem; padding: 0 0.5rem 0.75rem;">
+                  <ion-button size="small" fill="solid" [disabled]="isBusy" (click)="applyDateRange()">Apply</ion-button>
+                  <ion-button size="small" fill="outline" color="medium" [disabled]="isBusy" (click)="clearDateRange()">Clear</ion-button>
+                </div>
+              }
+
               <ion-item lines="none">
                 <ion-label>Import Mode</ion-label>
               </ion-item>

@@ -87,6 +87,24 @@ export class OneLakeTablesPage implements OnInit {
   protected searchResults: OneLakeTableSearchResponse | null = null;
   protected searchError: string | null = null;
 
+  // Date-window filter bound to two ``<ion-input type="date">`` controls in
+  // the Table Actions card. Values are ISO ``YYYY-MM-DD`` strings (native
+  // date-input format); ``loadRows`` converts them to ``YYYYMMDD`` for the
+  // API and only includes them when ``detectedDateColumn`` resolves to a
+  // real column on the active table. The defaults are the last 30 days so
+  // the very first paint of a 30M-row shortages table doesn't accidentally
+  // request a full-history scan and time out at the gateway.
+  protected dateFrom = '';
+  protected dateTo = '';
+
+  /** Known date-coded column names sorted by preference. The first one
+   *  that exists on the selected table wins; if none match the date
+   *  filter is silently disabled for that table. */
+  private static readonly KNOWN_DATE_COLUMNS: ReadonlyArray<string> = [
+    'shortdate', 'zneed_dt', 'eindt', 'changed_on', 'po_final_create_date',
+    'po_line_creation_date', 'nci_create_date', 'created_at', 'updated_at'
+  ];
+
   async ngOnInit(): Promise<void> {
     await this.loadTables();
   }
@@ -205,6 +223,18 @@ export class OneLakeTablesPage implements OnInit {
 
   protected async openTable(table: OneLakeTableSummary): Promise<void> {
     this.selectedTable = table;
+    // Seed the date window only when the table actually has a date-coded
+    // column we recognize. Otherwise leave the inputs blank so the chip
+    // doesn't lie about a filter the backend will ignore.
+    if (this.detectedDateColumn) {
+      const today = new Date();
+      const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+      this.dateFrom = OneLakeTablesPage.toIsoDate(thirtyDaysAgo);
+      this.dateTo = OneLakeTablesPage.toIsoDate(today);
+    } else {
+      this.dateFrom = '';
+      this.dateTo = '';
+    }
     await this.loadRows(1);
   }
 
@@ -215,11 +245,87 @@ export class OneLakeTablesPage implements OnInit {
 
     this.isBusy = true;
     try {
-      this.tableRows = await this.integrationService.getOneLakeTableRows(this.selectedTable.tableName, page, this.pageSize);
+      const dateColumn = this.detectedDateColumn;
+      const dateRange = dateColumn
+        ? {
+            dateColumn,
+            dateFrom: OneLakeTablesPage.toYyyymmdd(this.dateFrom),
+            dateTo: OneLakeTablesPage.toYyyymmdd(this.dateTo)
+          }
+        : undefined;
+      this.tableRows = await this.integrationService.getOneLakeTableRows(
+        this.selectedTable.tableName,
+        page,
+        this.pageSize,
+        '',
+        {},
+        dateRange
+      );
     } finally {
       this.isBusy = false;
       this.changeDetectorRef.markForCheck();
     }
+  }
+
+  /** First column on the selected table that matches one of the known
+   *  date-coded names, or ``''`` when none match. Determined client-side
+   *  from the table's column list so we never round-trip just to find out
+   *  whether the filter applies. */
+  protected get detectedDateColumn(): string {
+    const columns = this.selectedTable?.columns ?? [];
+    if (!columns.length) {
+      return '';
+    }
+    const lookup = new Map<string, string>();
+    for (const col of columns) {
+      lookup.set(col.toLowerCase(), col);
+    }
+    for (const candidate of OneLakeTablesPage.KNOWN_DATE_COLUMNS) {
+      const match = lookup.get(candidate);
+      if (match) {
+        return match;
+      }
+    }
+    return '';
+  }
+
+  /** ``true`` when the page should render the date-window controls. */
+  protected get hasDateFilter(): boolean {
+    return !!this.detectedDateColumn;
+  }
+
+  /** Reload page 1 with the current ``dateFrom``/``dateTo`` values. */
+  protected async applyDateRange(): Promise<void> {
+    await this.loadRows(1);
+  }
+
+  /** Clear the date window and reload page 1 without any date predicate. */
+  protected async clearDateRange(): Promise<void> {
+    this.dateFrom = '';
+    this.dateTo = '';
+    await this.loadRows(1);
+  }
+
+  private static toIsoDate(d: Date): string {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  private static toYyyymmdd(iso: string): string | null {
+    const trimmed = (iso || '').trim();
+    if (!trimmed) {
+      return null;
+    }
+    // Native ``<input type="date">`` always emits ``YYYY-MM-DD``.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed.replace(/-/g, '');
+    }
+    if (/^\d{8}$/.test(trimmed)) {
+      return trimmed;
+    }
+    return null;
   }
 
   protected async previousPage(): Promise<void> {

@@ -8,6 +8,7 @@
   ],
   "dataBinding": {
     "sourceTableName": "zt_iplm_part_pr",
+    "sourceSchema": "eng",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [

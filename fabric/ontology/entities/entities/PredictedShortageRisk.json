@@ -1,12 +1,13 @@
-{
+﻿{
   "name": "PredictedShortageRisk",
-  "description": "ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run.",
+  "description": "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb and refreshed on every scoring run.",
   "displayNameProperty": "shortage_id",
   "idProperties": [
     "shortage_id"
   ],
   "dataBinding": {
     "sourceTableName": "pred_shortage_risk",
+    "sourceSchema": "ml",
     "dataBindingType": "NonTimeSeries"
   },
   "properties": [

@@ -1,4 +1,4 @@
-{
+﻿{
   "id": "f8977469-3c4e-58ca-b773-7feac9599617",
   "dataBindingConfiguration": {
     "dataBindingType": "NonTimeSeries",
@@ -39,9 +39,9 @@
     "sourceTableProperties": {
       "sourceType": "LakehouseTable",
       "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-      "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
       "sourceTableName": "resb",
-      "sourceSchema": "dbo"
+      "sourceSchema": "ecc"
     }
   }
 }

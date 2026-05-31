@@ -1,4 +1,4 @@
-{
+﻿{
   "$schema": "./azure.config.schema.json",
   "description": "TEMPLATE for a new customer-tenant deployment. Copy to azure.config.json and edit the <PLACEHOLDER> values, then run scripts/deploy/01_provision_infra.ps1. Single source of truth for all deployment scripts and GitHub workflows.",
   "subscriptionId": "<AZURE_SUBSCRIPTION_ID>",
@@ -84,7 +84,7 @@
   "fabric": {
     "workspaceId": "<FABRIC_WORKSPACE_ID>",
     "capacityName": "<FABRIC_CAPACITY_NAME>",
-    "lakehouseName": "lh_part_shortages",
+    "lakehouseName": "lh_part_shortages_v2",
     "warehouseName": "wh_part_shortages",
     "semanticModelName": "sm_part_shortages"
   },

@@ -12,9 +12,9 @@ just delegates to us for these 11 functions while continuing to own the
 20 OneLake input tables.
 
 Chart helpers (forecast / risk / action) still need to JOIN predictions
-against ``dbo.zspm_shortages`` (which stays in OneLake). They pull the small
-set of needed shortage rows from OneLake on demand and do the join in
-Python over the in-memory result set.
+against ``[ecc].[zspm_shortages]`` (which stays in OneLake). They pull the
+small set of needed shortage rows from OneLake on demand and do the join
+in Python over the in-memory result set.
 """
 
 from __future__ import annotations
@@ -168,7 +168,7 @@ def get_predictions_insights(
     """Per-part risk + recommendation insights, one row per part_number.
 
     Joins ``pred_shortage_insights`` (Cosmos) with ``pred_demand_forecast``
-    (Cosmos) for forecast magnitude and ``dbo.zspm_shortages`` (OneLake) for
+    (Cosmos) for forecast magnitude and ``[ecc].[zspm_shortages]`` (OneLake) for
     the ``zneed_dt`` time-to-need signal.
     """
     safe_limit = max(1, min(500, int(limit)))
@@ -209,7 +209,7 @@ def get_predictions_insights(
         try:
             client = get_client()
             placeholders = ",".join("?" for _ in shortage_ids)
-            sql = f"SELECT zshortno, zneed_dt FROM dbo.zspm_shortages WHERE zshortno IN ({placeholders})"
+            sql = f"SELECT zshortno, zneed_dt FROM [ecc].[zspm_shortages] WHERE zshortno IN ({placeholders})"
             for row in client.query(sql, params=tuple(shortage_ids), ttl=60):
                 need_date_by_id[str(row.get("zshortno") or "")] = _to_int(row.get("zneed_dt", 0))
         except OneLakeUnavailable as exc:
@@ -517,7 +517,7 @@ def _shortages_lookup(shortage_ids: list[str], extra_cols: tuple[str, ...]) -> d
         client = get_client()
         cols = ", ".join(("zshortno",) + extra_cols)
         placeholders = ",".join("?" for _ in shortage_ids)
-        sql = f"SELECT {cols} FROM dbo.zspm_shortages WHERE zshortno IN ({placeholders})"
+        sql = f"SELECT {cols} FROM [ecc].[zspm_shortages] WHERE zshortno IN ({placeholders})"
         rows = client.query(sql, params=tuple(shortage_ids), ttl=120)
     except OneLakeUnavailable:
         return {}
@@ -528,7 +528,7 @@ def _shortages_by_part_plant(extra_cols: tuple[str, ...]) -> list[dict[str, Any]
     try:
         client = get_client()
         cols = ", ".join(("matnr", "werks") + extra_cols)
-        rows = client.query(f"SELECT {cols} FROM dbo.zspm_shortages", ttl=300)
+        rows = client.query(f"SELECT {cols} FROM [ecc].[zspm_shortages]", ttl=300)
     except OneLakeUnavailable:
         return []
     return list(rows)

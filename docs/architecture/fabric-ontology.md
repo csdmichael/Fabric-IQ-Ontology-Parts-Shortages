@@ -1,10 +1,10 @@
-# Fabric IQ Business Ontology
+﻿# Fabric IQ Business Ontology
 
-The `on_part_shortages` ontology is the business knowledge graph for the Part Shortages domain. It is built directly from the 20 customer-provided source tables loaded into the `lh_part_shortages` lakehouse.
+The `on_part_shortages` ontology is the business knowledge graph for the Part Shortages domain. It is built directly from the 20 customer-provided source tables loaded into the `lh_part_shortages_v2` lakehouse.
 
 - Item type: Microsoft Fabric Ontology (preview)
 - Namespace: `usertypes` (Custom)
-- Lakehouse: `lh_part_shortages` (schema `dbo`)
+- Lakehouse: `lh_part_shortages_v2` (schema `dbo`)
 - File: `fabric/ontology/fabric_iq_ontology.ttl`
 - Source-of-truth JSON: `fabric/ontology/entities/`
 - Rebuild: `python scripts/build_ontology_artifacts.py`
@@ -45,7 +45,7 @@ flowchart LR
   subgraph Quality["Quality"]
     NonConformanceRecord["Non-Conformance<br/><small>rpt_nci_legacy</small>"]
     ProblemReport["Problem Report<br/><small>zt_iplm_problem_report</small>"]
-    PartProblemReportLink["Part ↔ Problem Report<br/><small>zt_iplm_part_pr</small>"]
+    PartProblemReportLink["Part â†” Problem Report<br/><small>zt_iplm_part_pr</small>"]
   end
   subgraph MLPredictions["ML Predictions"]
     PredictedShortageRisk["Predicted Shortage Risk<br/><small>pred_shortage_risk</small>"]
@@ -108,42 +108,42 @@ flowchart LR
 | `NonConformanceRecord` | `rpt_nci_legacy` | `iqms_id` | Quality | Quality non-conformance record from the legacy IQMS extract (quality.rpt_nci_legacy). |
 | `ProblemReport` | `zt_iplm_problem_report` | `name` | Quality | Engineering problem report record (eng.zt_iplm_problem_report). |
 | `PartProblemReportLink` | `zt_iplm_part_pr` | `part_name`, `pr_name` | Quality | Link table between a part and an engineering problem report (eng.zt_iplm_part_pr). |
-| `PredictedShortageRisk` | `pred_shortage_risk` | `shortage_id` | ML Predictions | ML risk score per open shortage (dbo.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run. |
-| `PredictedActionRecommendation` | `pred_action_recommendation` | `shortage_id` | ML Predictions | ML recommended remediation path per open shortage (dbo.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py. |
-| `PredictedDemandForecast` | `pred_demand_forecast` | `part_number`, `forecast_week_starting` | ML Predictions | Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon. |
-| `PredictedShortageInsight` | `pred_shortage_insights` | `shortage_id` | ML Predictions | Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action. |
+| `PredictedShortageRisk` | `pred_shortage_risk` | `shortage_id` | ML Predictions | ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb and refreshed on every scoring run. |
+| `PredictedActionRecommendation` | `pred_action_recommendation` | `shortage_id` | ML Predictions | ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb. |
+| `PredictedDemandForecast` | `pred_demand_forecast` | `part_number`, `forecast_week_starting` | ML Predictions | Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for the configured forecast horizon. |
+| `PredictedShortageInsight` | `pred_shortage_insights` | `shortage_id` | ML Predictions | Composite ML insight per open shortage (ml.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action. |
 
 ## Relationships
 
-| Relationship | From | To | Join (source → target) | Materialised via |
+| Relationship | From | To | Join (source â†’ target) | Materialised via |
 | --- | --- | --- | --- | --- |
-| `forMaterial` | `ShortageEvent` | `MaterialPlant` | `zshortno` → `matnr` | `zspm_shortages` |
-| `fromSupplier` | `ShortageEvent` | `Supplier` | `zshortno` → `supplier_code` | `zspm_shortages` |
-| `againstPurchaseOrder` | `ShortageEvent` | `PurchaseOrderHeader` | `zshortno` → `ebeln` | `zspm_shortages` |
-| `forSalesOrderItem` | `ShortageEvent` | `SalesOrderItem` | `zshortno` → `vbeln` | `zspm_shortages` |
-| `againstMachineConfig` | `ShortageEvent` | `MachineConfigHeader` | `zshortno` → `knum` | `zspm_shortages` |
-| `classifiedAs` | `ShortageEvent` | `SupplierActionCode` | `zshortno` → `zcode` | `zspm_shortages` |
-| `hasValuation` | `MaterialPlant` | `MaterialValuation` | `matnr` → `matnr` | `mbew` |
-| `hasForecast` | `MaterialPlant` | `DemandForecast` | `matnr` → `matnr` | `zmmforecast` |
-| `belongsToMrpHeader` | `MrpElement` | `MrpHeader` | `dtnum` → `dtnum` | `mdtb` |
-| `plansMaterial` | `MrpHeader` | `MaterialPlant` | `dtnum` → `matnr` | `mdkp` |
-| `triggersPurchaseOrder` | `MrpElement` | `PurchaseOrderHeader` | `dtnum` → `ebeln` | `mdtb` |
-| `reservesMaterial` | `Reservation` | `MaterialPlant` | `rsnum` → `matnr` | `resb` |
-| `configuresSalesOrder` | `MachineConfigHeader` | `SalesOrderItem` | `knum` → `vbeln` | `zpp_lpr_mch_head` |
-| `partOfConfig` | `MachineConfigItem` | `MachineConfigHeader` | `knum` → `knum` | `zpp_lpr_mch_item` |
-| `forProduct` | `MachineConfigItem` | `Product` | `knum` → `product` | `zpp_lpr_mch_item` |
-| `usesPom` | `MachineConfigItem` | `ProductionOperationModule` | `knum` → `pom` | `zpp_lpr_mch_item` |
-| `milestoneOfConfig` | `MachineConfigDetail` | `MachineConfigHeader` | `knum` → `knum` | `zpp_lpr_mch_detl` |
-| `aboutMaterial` | `PartProblemReportLink` | `MaterialPlant` | `part_name` → `matnr` | `zt_iplm_part_pr` |
-| `reportsProblem` | `PartProblemReportLink` | `ProblemReport` | `part_name` → `name` | `zt_iplm_part_pr` |
-| `nonConformanceOnMaterial` | `NonConformanceRecord` | `MaterialPlant` | `iqms_id` → `matnr` | `rpt_nci_legacy` |
-| `purchaseLineOfHeader` | `PurchaseOrderLine` | `PurchaseOrderHeader` | `po_number` → `ebeln` | `rpt_purchase_orders` |
-| `predictsShortage` | `PredictedShortageRisk` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_shortage_risk` |
-| `risksMaterial` | `PredictedShortageRisk` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_shortage_risk` |
-| `riskFromSupplier` | `PredictedShortageRisk` | `Supplier` | `shortage_id` → `supplier_code` | `pred_shortage_risk` |
-| `recommendsForShortage` | `PredictedActionRecommendation` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_action_recommendation` |
-| `recommendsForMaterial` | `PredictedActionRecommendation` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_action_recommendation` |
-| `forecastsMaterial` | `PredictedDemandForecast` | `MaterialPlant` | `part_number` → `matnr` | `pred_demand_forecast` |
-| `insightsForShortage` | `PredictedShortageInsight` | `ShortageEvent` | `shortage_id` → `zshortno` | `pred_shortage_insights` |
-| `insightsForMaterial` | `PredictedShortageInsight` | `MaterialPlant` | `shortage_id` → `matnr` | `pred_shortage_insights` |
+| `forMaterial` | `ShortageEvent` | `MaterialPlant` | `zshortno` â†’ `matnr` | `zspm_shortages` |
+| `fromSupplier` | `ShortageEvent` | `Supplier` | `zshortno` â†’ `supplier_code` | `zspm_shortages` |
+| `againstPurchaseOrder` | `ShortageEvent` | `PurchaseOrderHeader` | `zshortno` â†’ `ebeln` | `zspm_shortages` |
+| `forSalesOrderItem` | `ShortageEvent` | `SalesOrderItem` | `zshortno` â†’ `vbeln` | `zspm_shortages` |
+| `againstMachineConfig` | `ShortageEvent` | `MachineConfigHeader` | `zshortno` â†’ `knum` | `zspm_shortages` |
+| `classifiedAs` | `ShortageEvent` | `SupplierActionCode` | `zshortno` â†’ `zcode` | `zspm_shortages` |
+| `hasValuation` | `MaterialPlant` | `MaterialValuation` | `matnr` â†’ `matnr` | `mbew` |
+| `hasForecast` | `MaterialPlant` | `DemandForecast` | `matnr` â†’ `matnr` | `zmmforecast` |
+| `belongsToMrpHeader` | `MrpElement` | `MrpHeader` | `dtnum` â†’ `dtnum` | `mdtb` |
+| `plansMaterial` | `MrpHeader` | `MaterialPlant` | `dtnum` â†’ `matnr` | `mdkp` |
+| `triggersPurchaseOrder` | `MrpElement` | `PurchaseOrderHeader` | `dtnum` â†’ `ebeln` | `mdtb` |
+| `reservesMaterial` | `Reservation` | `MaterialPlant` | `rsnum` â†’ `matnr` | `resb` |
+| `configuresSalesOrder` | `MachineConfigHeader` | `SalesOrderItem` | `knum` â†’ `vbeln` | `zpp_lpr_mch_head` |
+| `partOfConfig` | `MachineConfigItem` | `MachineConfigHeader` | `knum` â†’ `knum` | `zpp_lpr_mch_item` |
+| `forProduct` | `MachineConfigItem` | `Product` | `knum` â†’ `product` | `zpp_lpr_mch_item` |
+| `usesPom` | `MachineConfigItem` | `ProductionOperationModule` | `knum` â†’ `pom` | `zpp_lpr_mch_item` |
+| `milestoneOfConfig` | `MachineConfigDetail` | `MachineConfigHeader` | `knum` â†’ `knum` | `zpp_lpr_mch_detl` |
+| `aboutMaterial` | `PartProblemReportLink` | `MaterialPlant` | `part_name` â†’ `matnr` | `zt_iplm_part_pr` |
+| `reportsProblem` | `PartProblemReportLink` | `ProblemReport` | `part_name` â†’ `name` | `zt_iplm_part_pr` |
+| `nonConformanceOnMaterial` | `NonConformanceRecord` | `MaterialPlant` | `iqms_id` â†’ `matnr` | `rpt_nci_legacy` |
+| `purchaseLineOfHeader` | `PurchaseOrderLine` | `PurchaseOrderHeader` | `po_number` â†’ `ebeln` | `rpt_purchase_orders` |
+| `predictsShortage` | `PredictedShortageRisk` | `ShortageEvent` | `shortage_id` â†’ `zshortno` | `pred_shortage_risk` |
+| `risksMaterial` | `PredictedShortageRisk` | `MaterialPlant` | `shortage_id` â†’ `matnr` | `pred_shortage_risk` |
+| `riskFromSupplier` | `PredictedShortageRisk` | `Supplier` | `shortage_id` â†’ `supplier_code` | `pred_shortage_risk` |
+| `recommendsForShortage` | `PredictedActionRecommendation` | `ShortageEvent` | `shortage_id` â†’ `zshortno` | `pred_action_recommendation` |
+| `recommendsForMaterial` | `PredictedActionRecommendation` | `MaterialPlant` | `shortage_id` â†’ `matnr` | `pred_action_recommendation` |
+| `forecastsMaterial` | `PredictedDemandForecast` | `MaterialPlant` | `part_number` â†’ `matnr` | `pred_demand_forecast` |
+| `insightsForShortage` | `PredictedShortageInsight` | `ShortageEvent` | `shortage_id` â†’ `zshortno` | `pred_shortage_insights` |
+| `insightsForMaterial` | `PredictedShortageInsight` | `MaterialPlant` | `shortage_id` â†’ `matnr` | `pred_shortage_insights` |
 
