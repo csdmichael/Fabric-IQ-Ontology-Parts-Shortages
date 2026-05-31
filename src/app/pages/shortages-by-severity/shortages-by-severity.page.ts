@@ -27,9 +27,11 @@ import {
 import { Chart, registerables } from 'chart.js';
 import {
   IntegrationDataService,
+  LakehouseDateRange,
   ShortageBySeverityRow
 } from '../../services/integration-data.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
+import { DateRangePickerComponent, DateRangeValue } from '../_shared/date-range-picker.component';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 import { exportFromTrigger } from '../_shared/asset-export.util';
@@ -61,7 +63,8 @@ interface SeverityBucket {
     IonGrid,
     IonIcon,
     IonRow,
-    LoadingPanelComponent
+    LoadingPanelComponent,
+    DateRangePickerComponent
   ],
   templateUrl: './shortages-by-severity.page.html',
   styleUrls: ['./shortages-by-severity.page.scss', '../_shared/shortages-shared.scss'],
@@ -77,10 +80,16 @@ export class ShortagesBySeverityPage implements OnInit, AfterViewInit, OnDestroy
   protected shortages: ReadonlyArray<ShortageBySeverityRow> = [];
   protected loadError: string | null = null;
   protected isLoading = true;
-  protected readonly lastRefresh: string = new Date().toLocaleString();
+  protected lastRefresh: string = new Date().toLocaleString();
   protected descExpanded = false;
   protected severityFilter: SeverityFilter = 'all';
   protected selectedShortage: ShortageBySeverityRow | null = null;
+
+  /** Current date window for the shortages list. ``null`` means no filter
+   *  — the API returns the full TOP-500 across all history. Defaults to
+   *  the last 30 days so the first load against a 30M-row table doesn't
+   *  time out at the gateway. */
+  protected activeRange: LakehouseDateRange | null = null;
 
   @ViewChild('severityChartCanvas') private severityChartCanvas?: ElementRef<HTMLCanvasElement>;
 
@@ -90,12 +99,28 @@ export class ShortagesBySeverityPage implements OnInit, AfterViewInit, OnDestroy
   private static readonly SEVERITY_ORDER: ReadonlyArray<string> = ['Critical', 'High', 'Medium', 'Low'];
 
   async ngOnInit(): Promise<void> {
+    // Default to a 30-day lookback so the first paint of a 30M-row
+    // shortages table stays under the gateway timeout. The picker surfaces
+    // both bounds and lets the user widen or clear the window.
+    const today = new Date();
+    const past = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    this.activeRange = {
+      dateFrom: ShortagesBySeverityPage.toYyyymmdd(past),
+      dateTo: ShortagesBySeverityPage.toYyyymmdd(today)
+    };
+    await this.loadShortages();
+  }
+
+  private async loadShortages(): Promise<void> {
+    this.isLoading = true;
+    this.loadError = null;
+    this.changeDetectorRef.markForCheck();
     try {
-      this.shortages = await this.integrationService.getShortagesBySeverity();
+      const range = this.activeRange ?? undefined;
+      this.shortages = await this.integrationService.getShortagesBySeverity(range);
       // Auto-select the first row so the drill-through panel has content on load
-      if (this.shortages.length > 0) {
-        this.selectedShortage = this.shortages[0];
-      }
+      this.selectedShortage = this.shortages.length > 0 ? this.shortages[0] : null;
+      this.lastRefresh = new Date().toLocaleString();
     } catch (err) {
       this.loadError = `Failed to load shortages by severity: ${(err as Error).message}`;
     } finally {
@@ -103,6 +128,20 @@ export class ShortagesBySeverityPage implements OnInit, AfterViewInit, OnDestroy
       this.changeDetectorRef.markForCheck();
       setTimeout(() => this.renderCharts(), 0);
     }
+  }
+
+  protected async onDateRangeApplied(value: DateRangeValue | null): Promise<void> {
+    this.activeRange = value
+      ? { dateFrom: value.dateFrom, dateTo: value.dateTo, dateColumn: 'shortdate' }
+      : null;
+    await this.loadShortages();
+  }
+
+  private static toYyyymmdd(d: Date): string {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}${m}${day}`;
   }
 
   ngAfterViewInit(): void {

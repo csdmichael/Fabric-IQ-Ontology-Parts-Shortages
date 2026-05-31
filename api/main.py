@@ -1449,7 +1449,7 @@ class AgentFeedbackEntry(BaseModel):
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
     # Operational shortage stream (re-published by the pipeline).
     "ecc.zspm_shortages",
-    # Prediction tables written by fabric/notebooks/ml_pipeline.py.
+    # Prediction tables written by fabric/notebooks/ml_prediction_pipeline.ipynb.
     "mlout.pred_shortage_risk",
     "mlout.pred_action_recommendation",
     "mlout.pred_demand_forecast",
@@ -1494,6 +1494,16 @@ class OneLakeTableRowsResponse(BaseModel):
     # by the canonical (case-corrected) column name so the UI can render
     # active-filter chips even if the caller sent a lowercase key.
     columnFilters: dict[str, str] = {}
+    # Echoes the date-window predicate the backend actually applied.
+    # ``dateColumn`` is the canonical column name (case-corrected) that
+    # was used for the predicate, or ``None`` when no filter was applied
+    # (either because none was requested or because the requested column
+    # doesn't exist on the table). ``dateFrom`` / ``dateTo`` are the
+    # validated YYYYMMDD strings or ``None``. The UI uses these to render
+    # the active date-window chip and to round-trip the filter on URL.
+    dateColumn: str | None = None
+    dateFrom: str | None = None
+    dateTo: str | None = None
 
 
 class OneLakeTableRelatedRowsResponse(BaseModel):
@@ -1670,19 +1680,36 @@ def get_shortage_feedback(
     return [item for item in entries if str(item.get("partNumber", "")).strip().lower() == part][:200]
 
 
-def _lakehouse_topic_payload(topic: str, part_number: str | None) -> list[dict[str, Any]]:
+def _lakehouse_topic_payload(
+    topic: str,
+    part_number: str | None,
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     feedback_entries = _get_feedback_entries()
 
     # Topics backed by live Fabric OneLake SQL â€” always query the lakehouse so
     # the UI reflects the real customer dataset and never the stale CSV mocks.
+    # Shortage-derived topics accept the optional YYYYMMDD date window so
+    # large-scale reports (30M+ shortage rows) only ever scan the relevant
+    # rows. ML output topics ignore the window because their tables are
+    # already a point-in-time snapshot of the latest scoring run.
     sql_topics = {
-        "shortageKpi": lambda: onelake_queries.get_shortage_kpis(),
-        "shortageSeverity": lambda: onelake_queries.get_shortage_severity(),
-        "shortagesByPlant": lambda: onelake_queries.get_shortages_by_plant(),
-        "shortageTrend": lambda: onelake_queries.get_shortage_trend(),
-        "topAtRiskParts": lambda: onelake_queries.get_top_at_risk_parts(limit=20),
-        "shortagesBySeverity": lambda: onelake_queries.get_shortages_by_severity(limit=500),
-        "supplierHealth": lambda: onelake_queries.get_supplier_health(),
+        "shortageKpi": lambda: onelake_queries.get_shortage_kpis(
+            date_from=date_from, date_to=date_to),
+        "shortageSeverity": lambda: onelake_queries.get_shortage_severity(
+            date_from=date_from, date_to=date_to),
+        "shortagesByPlant": lambda: onelake_queries.get_shortages_by_plant(
+            date_from=date_from, date_to=date_to),
+        "shortageTrend": lambda: onelake_queries.get_shortage_trend(
+            date_from=date_from, date_to=date_to),
+        "topAtRiskParts": lambda: onelake_queries.get_top_at_risk_parts(
+            limit=20, date_from=date_from, date_to=date_to),
+        "shortagesBySeverity": lambda: onelake_queries.get_shortages_by_severity(
+            limit=500, date_from=date_from, date_to=date_to),
+        "supplierHealth": lambda: onelake_queries.get_supplier_health(
+            date_from=date_from, date_to=date_to),
         "pipelineHealth": lambda: onelake_queries.get_pipeline_health(),
         "actionMixQueue": lambda: onelake_queries.get_action_mix_queue(),
         "predictionsInsights": lambda: onelake_queries.get_predictions_insights(
@@ -1890,7 +1917,8 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
     """List every table that lives in the Fabric Lakehouse SQL endpoint.
 
     Returns input, output, and config tables. The dual-write pipeline
-    (``fabric/notebooks/ml_pipeline.py``) now materialises every ML output
+    (``fabric/notebooks/ml_design_pipeline.ipynb`` + ``ml_prediction_pipeline.ipynb``)
+    now materialises every ML output
     and ML config table as a Delta table in the Lakehouse alongside the
     Cosmos DB system-of-record copy, so the Microsoft Fabric data agent
     tool attached to the Foundry agents can ground answers in the same
@@ -2035,6 +2063,28 @@ def get_onelake_table_rows(
             "``searchKeyword`` (also AND)."
         ),
     ),
+    dateFrom: str | None = Query(
+        default=None,
+        description=(
+            "Optional YYYYMMDD lower bound for the date-window predicate. "
+            "Pushed into SQL via the shared validator so a 30M-row table "
+            "only ever scans the relevant rows. Silently ignored when "
+            "``dateColumn`` is missing on the table."
+        ),
+    ),
+    dateTo: str | None = Query(
+        default=None,
+        description="Optional YYYYMMDD upper bound for the date-window predicate.",
+    ),
+    dateColumn: str | None = Query(
+        default=None,
+        description=(
+            "Optional date-coded column name (eg. ``shortdate``, ``zneed_dt``, "
+            "``eindt``) to apply the ``dateFrom``/``dateTo`` window to. "
+            "Validated against the table's actual columns; silently dropped "
+            "when absent so a stale UI filter cannot break the query."
+        ),
+    ),
     _user: AuthUser = Depends(get_current_user),
 ) -> OneLakeTableRowsResponse:
     """Paginated rows for a OneLake table, optionally filtered.
@@ -2069,6 +2119,9 @@ def get_onelake_table_rows(
             page_size=pageSize,
             search_keyword=searchKeyword,
             column_filters=column_filters or None,
+            date_from=dateFrom,
+            date_to=dateTo,
+            date_column=dateColumn,
         )
     except OneLakeUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"OneLake SQL endpoint unavailable: {exc}") from exc
@@ -2085,6 +2138,9 @@ def get_onelake_table_rows(
         rows=list(result.get("rows", [])),
         searchKeyword=str(result.get("searchKeyword", "") or ""),
         columnFilters=dict(result.get("columnFilters", {}) or {}),
+        dateColumn=result.get("dateColumn"),
+        dateFrom=result.get("dateFrom"),
+        dateTo=result.get("dateTo"),
     )
 
 
@@ -2479,11 +2535,30 @@ def search_ontology_triples(
 def query_lakehouse_topic(
     topic: str,
     partNumber: str | None = None,
+    dateFrom: str | None = Query(
+        default=None,
+        description=(
+            "Optional YYYYMMDD lower bound applied to shortage-derived "
+            "topics (shortageKpi, shortageSeverity, shortagesByPlant, "
+            "shortageTrend, topAtRiskParts, shortagesBySeverity, "
+            "supplierHealth). Ignored for ML output topics which already "
+            "reflect the latest scoring snapshot."
+        ),
+    ),
+    dateTo: str | None = Query(
+        default=None,
+        description="Optional YYYYMMDD upper bound; see ``dateFrom``.",
+    ),
     _user: AuthUser = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
     if not topic.strip():
         raise HTTPException(status_code=400, detail="Query parameter 'topic' is required.")
-    return _lakehouse_topic_payload(topic=topic.strip(), part_number=partNumber.strip() if partNumber else None)
+    return _lakehouse_topic_payload(
+        topic=topic.strip(),
+        part_number=partNumber.strip() if partNumber else None,
+        date_from=dateFrom.strip() if dateFrom else None,
+        date_to=dateTo.strip() if dateTo else None,
+    )
 
 
 @app.post("/agents/chat", response_model=PromptResponse)

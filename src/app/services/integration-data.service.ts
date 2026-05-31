@@ -361,6 +361,26 @@ export interface OneLakeTableRowsResponse {
    *  canonical (case-corrected) column name. Powers the per-column
    *  active-filter chips in Data Explorer. */
   readonly columnFilters?: Readonly<Record<string, string>>;
+  /** Echo of the date-window predicate the backend actually applied.
+   *  ``dateColumn`` is the canonical (case-corrected) column name used in
+   *  the WHERE clause, or ``null`` when no filter was applied. ``dateFrom``
+   *  and ``dateTo`` are the validated YYYYMMDD strings or ``null``. The UI
+   *  uses these to render the active date-window chip. */
+  readonly dateColumn?: string | null;
+  readonly dateFrom?: string | null;
+  readonly dateTo?: string | null;
+}
+
+/** Optional YYYYMMDD bounds passed to lakehouse queries that operate on the
+ *  multi-million-row shortage tables. Pushing the window into SQL lets the
+ *  API stay well under the gateway 230 s timeout even at 30M+ row scale.
+ *  ``dateColumn`` only applies to ``getOneLakeTableRows`` which queries
+ *  arbitrary tables; the dedicated topic getters always filter on each
+ *  table's canonical shortage-date column server-side. */
+export interface LakehouseDateRange {
+  readonly dateFrom?: string | null;
+  readonly dateTo?: string | null;
+  readonly dateColumn?: string | null;
 }
 
 /** Paginated rows of a table filtered by a single column = value clause.
@@ -754,32 +774,32 @@ export class IntegrationDataService {
     return this.queryLakehouseTopic<MlProblemEfficiency>('mlEfficiency');
   }
 
-  async getShortageKpis(): Promise<ReadonlyArray<ShortageKpi>> {
-    return this.queryLakehouseTopic<ShortageKpi>('shortageKpi');
+  async getShortageKpis(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<ShortageKpi>> {
+    return this.queryLakehouseTopic<ShortageKpi>('shortageKpi', undefined, dateRange);
   }
 
-  async getShortageSeverity(): Promise<ReadonlyArray<ShortageSeverityCount>> {
-    return this.queryLakehouseTopic<ShortageSeverityCount>('shortageSeverity');
+  async getShortageSeverity(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<ShortageSeverityCount>> {
+    return this.queryLakehouseTopic<ShortageSeverityCount>('shortageSeverity', undefined, dateRange);
   }
 
-  async getShortagesByPlant(): Promise<ReadonlyArray<ShortageByPlant>> {
-    return this.queryLakehouseTopic<ShortageByPlant>('shortagesByPlant');
+  async getShortagesByPlant(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<ShortageByPlant>> {
+    return this.queryLakehouseTopic<ShortageByPlant>('shortagesByPlant', undefined, dateRange);
   }
 
-  async getShortageTrend(): Promise<ReadonlyArray<ShortageTrendPoint>> {
-    return this.queryLakehouseTopic<ShortageTrendPoint>('shortageTrend');
+  async getShortageTrend(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<ShortageTrendPoint>> {
+    return this.queryLakehouseTopic<ShortageTrendPoint>('shortageTrend', undefined, dateRange);
   }
 
-  async getTopAtRiskParts(): Promise<ReadonlyArray<TopAtRiskPart>> {
-    return this.queryLakehouseTopic<TopAtRiskPart>('topAtRiskParts');
+  async getTopAtRiskParts(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<TopAtRiskPart>> {
+    return this.queryLakehouseTopic<TopAtRiskPart>('topAtRiskParts', undefined, dateRange);
   }
 
-  async getShortagesBySeverity(): Promise<ReadonlyArray<ShortageBySeverityRow>> {
-    return this.queryLakehouseTopic<ShortageBySeverityRow>('shortagesBySeverity');
+  async getShortagesBySeverity(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<ShortageBySeverityRow>> {
+    return this.queryLakehouseTopic<ShortageBySeverityRow>('shortagesBySeverity', undefined, dateRange);
   }
 
-  async getSupplierHealth(): Promise<ReadonlyArray<SupplierHealthRow>> {
-    return this.queryLakehouseTopic<SupplierHealthRow>('supplierHealth');
+  async getSupplierHealth(dateRange?: LakehouseDateRange): Promise<ReadonlyArray<SupplierHealthRow>> {
+    return this.queryLakehouseTopic<SupplierHealthRow>('supplierHealth', undefined, dateRange);
   }
 
   async getActionMixQueue(): Promise<ReadonlyArray<ActionMixQueueRow>> {
@@ -842,7 +862,8 @@ export class IntegrationDataService {
     page: number,
     pageSize: number,
     searchKeyword: string = '',
-    columnFilters: Readonly<Record<string, string>> = {}
+    columnFilters: Readonly<Record<string, string>> = {},
+    dateRange?: LakehouseDateRange
   ): Promise<OneLakeTableRowsResponse | null> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
@@ -871,6 +892,21 @@ export class IntegrationDataService {
         }
         params.append('cf', `${col}=${trimmed}`);
       }
+    }
+    // Optional YYYYMMDD window. The API validates ``dateColumn`` against the
+    // table's actual columns and silently drops the predicate when absent so
+    // a stale Data Explorer filter can't 400.
+    const dateFrom = (dateRange?.dateFrom ?? '').trim();
+    const dateTo = (dateRange?.dateTo ?? '').trim();
+    const dateColumn = (dateRange?.dateColumn ?? '').trim();
+    if (dateFrom) {
+      params.set('dateFrom', dateFrom);
+    }
+    if (dateTo) {
+      params.set('dateTo', dateTo);
+    }
+    if (dateColumn) {
+      params.set('dateColumn', dateColumn);
     }
 
     for (const endpoint of this.getApiEndpointCandidates(
@@ -1267,12 +1303,20 @@ export class IntegrationDataService {
     return config.integrations.topics?.[topicKey as keyof NonNullable<typeof config.integrations.topics>] ?? topicKey;
   }
 
-  private async queryLakehouseTopic<T>(topicKey: string, partNumber?: string): Promise<ReadonlyArray<T>> {
+  private async queryLakehouseTopic<T>(
+    topicKey: string,
+    partNumber?: string,
+    dateRange?: LakehouseDateRange
+  ): Promise<ReadonlyArray<T>> {
     const topic = this.resolveTopic(topicKey);
-    return this.queryLakehouseByTopic<T>(topic, partNumber);
+    return this.queryLakehouseByTopic<T>(topic, partNumber, dateRange);
   }
 
-  private async queryLakehouseByTopic<T>(topic: string, partNumber?: string): Promise<ReadonlyArray<T>> {
+  private async queryLakehouseByTopic<T>(
+    topic: string,
+    partNumber?: string,
+    dateRange?: LakehouseDateRange
+  ): Promise<ReadonlyArray<T>> {
     const config = this.configService.runtimeConfig;
     if (!config.integrations.useApi) {
       // Per the locked architecture, the UI must never substitute hardcoded
@@ -1297,6 +1341,17 @@ export class IntegrationDataService {
     if (partNumber) {
       params.set('partNumber', partNumber);
     }
+    // Forward YYYYMMDD bounds when provided. The API silently drops them on
+    // topics whose underlying tables don't carry a date column, so it's
+    // safe to always pass through.
+    const dateFrom = (dateRange?.dateFrom ?? '').trim();
+    const dateTo = (dateRange?.dateTo ?? '').trim();
+    if (dateFrom) {
+      params.set('dateFrom', dateFrom);
+    }
+    if (dateTo) {
+      params.set('dateTo', dateTo);
+    }
 
     const candidates = this.getApiEndpointCandidates(
       `${config.integrations.endpoints.lakehouseQuery}?${params.toString()}`
@@ -1318,7 +1373,7 @@ export class IntegrationDataService {
     }
 
     this.reportTopicFailure(topic, lastError, () => {
-      void this.queryLakehouseByTopic<T>(topic, partNumber);
+      void this.queryLakehouseByTopic<T>(topic, partNumber, dateRange);
     });
     return [];
   }

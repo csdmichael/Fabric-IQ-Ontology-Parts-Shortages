@@ -58,7 +58,8 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # ML output tables -- written by fabric/notebooks/ml_pipeline.py via the
+    # ML output tables -- written by fabric/notebooks/ml_design_pipeline.ipynb +
+    # ml_prediction_pipeline.ipynb via the
     # Option A dual-write (Cosmos DB remains the system of record for low-
     # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
     # data agent tool (attached to the Foundry agents) grounds its answers in).
@@ -74,7 +75,8 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ml_performance": "mlout.ml_performance",
     "ml_efficiency": "mlout.ml_efficiency",
     # ML config tables -- seeded by scripts/seed_ml_config_tables.py and
-    # also dual-written by ml_pipeline.py via record_* helpers in ml_config.py.
+    # also dual-written by the Spark notebooks via the Cosmos rollup + Delta
+    # writes documented inline in fabric/notebooks/ml_*_pipeline.ipynb.
     "ml_config_action_paths": "mlcfg.ml_config_action_paths",
     "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
     "ml_config_model_selection": "mlcfg.ml_config_model_selection",
@@ -205,6 +207,78 @@ def _parse_yyyymmdd(value: Any) -> datetime | None:
         except ValueError:
             return None
     return None
+
+
+# ---------------------------------------------------------------------------
+# Date filter helper (LAM-Specific-ML-LargeScale)
+# ---------------------------------------------------------------------------
+# All shortage queries below historically scanned the full zspm_shortages
+# table. At customer scale (30M+ rows) that times out the SQL endpoint, so
+# every shortage-aware endpoint now accepts an optional ``date_from``/
+# ``date_to`` window and pushes it into SQL as a WHERE predicate on the
+# named column.
+#
+# zspm_shortages stores dates as zero-padded YYYYMMDD *strings*, so we
+# compare the column to an 8-digit string literal — lex compare equals date
+# compare because of the zero-padding. We normalise user input (YYYY-MM-DD
+# or YYYYMMDD) into YYYYMMDD before inlining, and only ever inline values
+# that pass an exact 8-digit ``\d{8}`` check, so this is injection-safe.
+
+_DATE_LITERAL_RE = re.compile(r"^\d{8}$")
+
+
+def _to_yyyymmdd(value: Any) -> str | None:
+    """Normalise ISO YYYY-MM-DD / YYYYMMDD strings into a YYYYMMDD literal.
+
+    Returns ``None`` for anything that doesn't parse to a valid date.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    compact = text.replace("-", "")
+    if not _DATE_LITERAL_RE.match(compact):
+        return None
+    try:
+        datetime.strptime(compact, "%Y%m%d")
+    except ValueError:
+        return None
+    return compact
+
+
+def _shortages_date_predicate(
+    column: str = "shortdate",
+    *,
+    date_from: Any = None,
+    date_to: Any = None,
+    alias: str = "",
+) -> str | None:
+    """Build a SQL date-range predicate for a shortage table column.
+
+    Returns ``None`` when neither bound resolves to a valid YYYYMMDD. The
+    ``alias`` argument is the table alias used in the parent SELECT (eg.
+    ``s`` in ``FROM dbo.zspm_shortages AS s``). Pass an empty string when
+    the parent query has no alias.
+
+    We DON'T parameterise the date literals because pyodbc on the Fabric
+    SQL endpoint can't always combine a parameterised string with the
+    YYYYMMDD lex-compare reliably; instead we hard-validate the input is
+    exactly 8 digits and inline it, which is safe.
+    """
+    df = _to_yyyymmdd(date_from)
+    dt = _to_yyyymmdd(date_to)
+    if not df and not dt:
+        return None
+    if not _IDENT_RE.match(column):
+        return None
+    qualified = f"{alias}.{column}" if alias else column
+    parts: list[str] = []
+    if df:
+        parts.append(f"{qualified} >= '{df}'")
+    if dt:
+        parts.append(f"{qualified} <= '{dt}'")
+    return " AND ".join(parts)
 
 
 def _utc_iso(dt: Any) -> str | None:
@@ -347,10 +421,13 @@ def read_table_rows(
     page_size: int,
     search_keyword: str | None = None,
     column_filters: dict[str, str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    date_column: str | None = None,
 ) -> dict[str, Any]:
     """Paginated rows for a table.
 
-    The result can be narrowed in two complementary ways:
+    The result can be narrowed in three complementary ways:
 
     * ``search_keyword`` — when supplied (>=2 chars after stripping), the
       result is restricted to rows where ANY column equals the keyword
@@ -365,6 +442,14 @@ def read_table_rows(
       per entry. Unknown column names are silently dropped so a stale
       filter from the UI can't break the query. Powers the per-column
       filter dropdowns in the master grid.
+    * ``date_from`` / ``date_to`` / ``date_column`` — pushes a YYYYMMDD
+      window predicate into the SQL endpoint so reports against tables
+      with date-coded columns (``shortdate``, ``zneed_dt``, ``eindt``,
+      ``zmudt``) only ever scan the relevant rows. Critical at 30M+ row
+      scale where a full-table COUNT_BIG would otherwise time out.
+      ``date_column`` is validated against the table's actual columns
+      and silently dropped if absent; both bounds are validated as
+      8-digit YYYYMMDD strings before being inlined.
 
     Column names come from INFORMATION_SCHEMA so they are safe to inline
     inside brackets; all filter values are bound as parameters.
@@ -423,6 +508,29 @@ def read_table_rows(
             where_params.append(value)
             accepted_filters[actual_col] = value
 
+    # Date-range filter — pushed into SQL via the shared validator so a
+    # 30M-row table only ever scans the relevant rows. Silently dropped
+    # when the column doesn't exist on this table.
+    applied_date_column: str | None = None
+    applied_date_from: str | None = None
+    applied_date_to: str | None = None
+    if date_column and (date_from or date_to):
+        resolved_date_col = column_lookup.get(
+            str(date_column).strip().casefold()
+        )
+        if resolved_date_col:
+            predicate = _shortages_date_predicate(
+                resolved_date_col,
+                date_from=date_from,
+                date_to=date_to,
+                alias="",
+            )
+            if predicate:
+                where_clauses.append(predicate)
+                applied_date_column = resolved_date_col
+                applied_date_from = _to_yyyymmdd(date_from)
+                applied_date_to = _to_yyyymmdd(date_to)
+
     where_sql = (" WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
     total_rows = _to_int(
@@ -467,6 +575,9 @@ def read_table_rows(
         "rows": str_rows,
         "searchKeyword": needle,
         "columnFilters": accepted_filters,
+        "dateColumn": applied_date_column,
+        "dateFrom": applied_date_from,
+        "dateTo": applied_date_to,
     }
 
 
@@ -744,15 +855,28 @@ def _recommended_path(ztype: Any) -> str:
     return PATH_LABEL.get(key, "Path C: PPO Re-sequence / Production Reschedule")
 
 
-def get_shortage_signals(limit: int = 200) -> list[dict[str, Any]]:
+def get_shortage_signals(
+    limit: int = 200,
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     """Return rows in the PartShortageSignal shape used by the UI.
 
     Joins zspm_shortages with mbew (on-hand proxy) and zmmforecast (consumption
     proxy) so the UI's gap/lead-time math reflects real customer data.
+
+    ``date_from`` / ``date_to`` (YYYY-MM-DD or YYYYMMDD) are pushed down as
+    a SQL predicate on ``zspm_shortages.shortdate`` so the SQL endpoint
+    doesn't have to scan the entire fact table at customer scale.
     """
     client = get_client()
     safe_limit = max(1, min(2000, int(limit)))
-    sql = """
+    date_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias="s"
+    )
+    where_clause = f"WHERE {date_pred}" if date_pred else ""
+    sql = f"""
         SELECT TOP (?)
             s.matnr,
             s.werks,
@@ -779,6 +903,7 @@ def get_shortage_signals(limit: int = 200) -> list[dict[str, Any]]:
             ON f.matnr = s.matnr AND f.werks = s.werks
         LEFT JOIN dbo.marc AS m
             ON m.matnr = s.matnr AND m.werks = s.werks
+        {where_clause}
         ORDER BY
             CASE UPPER(ISNULL(s.ztype, '')) WHEN 'RED' THEN 0 WHEN 'BRICKRED' THEN 0
                 WHEN 'ORANGE' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
@@ -864,15 +989,27 @@ def get_shortage_signals(limit: int = 200) -> list[dict[str, Any]]:
     return signals
 
 
-def get_shortage_kpis() -> list[dict[str, Any]]:
+def get_shortage_kpis(
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     client = get_client()
     today = datetime.now(UTC).date()
     today_yyyymmdd = today.strftime("%Y%m%d")
     week_ago_yyyymmdd = (today - timedelta(days=7)).strftime("%Y%m%d")
     week_2_ago_yyyymmdd = (today - timedelta(days=14)).strftime("%Y%m%d")
 
+    # Optional zspm_shortages.shortdate predicate inlined into both the
+    # main KPI rollup and the supplier-OTD subquery so a UI date filter
+    # affects every metric on the operations cockpit consistently.
+    short_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias=""
+    )
+    short_where_inner = f"WHERE {short_pred}" if short_pred else ""
+
     counts = client.query_one(
-        """
+        f"""
         SELECT
             COUNT_BIG(*) AS total_shortages,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_shortages,
@@ -891,6 +1028,7 @@ def get_shortage_kpis() -> list[dict[str, Any]]:
             SELECT *,
                    CAST(ISNULL(TRY_CONVERT(int, gap), 0) AS INT) AS _gap
             FROM dbo.zspm_shortages
+            {short_where_inner}
         ) s
         """,
         params=[
@@ -1084,7 +1222,12 @@ def _days_between_yyyymmdd(value: Any) -> int:
     return (dt.date() - today).days
 
 
-def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
+def get_shortages_by_severity(
+    limit: int = 500,
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     """Return every open shortage joined with its ML recommendation.
 
     Drives the Shortages-by-Severity drill-through report. Each row has both
@@ -1097,10 +1240,19 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
     Ordering: severity weight (most severe first) â†’ days-until-need (most
     urgent first) â†’ impact (largest first). This matches the daily HTL
     triage workflow described in the customer's MVP scope.
+
+    The optional ``date_from`` / ``date_to`` YYYYMMDD bounds are pushed
+    into the SQL via the shared ``_shortages_date_predicate`` helper so
+    a 30M-row shortages table only ever scans the requested window
+    instead of streaming the full history into the API process.
     """
     client = get_client()
     safe_limit = max(1, min(2000, int(limit)))
-    sql = """
+    date_predicate = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias="s"
+    )
+    where_clause = f"\n        WHERE {date_predicate}" if date_predicate else ""
+    sql = f"""
         SELECT TOP (?)
             s.zshortno     AS shortage_id,
             s.matnr        AS part_number,
@@ -1116,7 +1268,7 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
             ISNULL(s.plifz, 0)           AS lead_time_days,
             s.eindt                       AS need_date,
             ISNULL(s.zdone_cd, '')       AS done_code
-        FROM dbo.zspm_shortages AS s
+        FROM dbo.zspm_shortages AS s{where_clause}
         ORDER BY
             CASE UPPER(ISNULL(s.ztype, ''))
                 WHEN 'BRICKRED' THEN 0
@@ -1197,13 +1349,21 @@ def get_shortages_by_severity(limit: int = 500) -> list[dict[str, Any]]:
     return out
 
 
-def get_shortage_severity() -> list[dict[str, Any]]:
+def get_shortage_severity(
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     client = get_client()
+    date_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias=""
+    )
+    extra_where = f" AND {date_pred}" if date_pred else ""
     rows = client.query(
-        """
+        f"""
         SELECT UPPER(ISNULL(ztype, '')) AS ztype, COUNT_BIG(*) AS count
         FROM dbo.zspm_shortages
-        WHERE ISNULL(zdone_cd, '') = ''
+        WHERE ISNULL(zdone_cd, '') = ''{extra_where}
         GROUP BY UPPER(ISNULL(ztype, ''))
         """,
         ttl=60,
@@ -1224,19 +1384,28 @@ def get_shortage_severity() -> list[dict[str, Any]]:
     return out
 
 
-def get_shortages_by_plant() -> list[dict[str, Any]]:
+def get_shortages_by_plant(
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     client = get_client()
     today_yyyymmdd = int(datetime.now(UTC).date().strftime("%Y%m%d"))
     week_ago_yyyymmdd = int((datetime.now(UTC).date() - timedelta(days=7)).strftime("%Y%m%d"))
     next7_yyyymmdd = int((datetime.now(UTC).date() + timedelta(days=7)).strftime("%Y%m%d"))
+    date_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias=""
+    )
+    where_clause = f"WHERE {date_pred}" if date_pred else ""
     rows = client.query(
-        """
+        f"""
         SELECT
             ISNULL(werks, '(unspecified)') AS plant,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_count,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' AND TRY_CONVERT(int, eindt) <= ? THEN 1 ELSE 0 END) AS at_risk_count,
             SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, zmudt) >= ? THEN 1 ELSE 0 END) AS resolved_7d
         FROM dbo.zspm_shortages
+        {where_clause}
         GROUP BY werks
         ORDER BY open_count DESC
         """,
@@ -1255,18 +1424,31 @@ def get_shortages_by_plant() -> list[dict[str, Any]]:
     ]
 
 
-def get_shortage_trend(weeks: int = 14) -> list[dict[str, Any]]:
-    """Bucket shortages by week using zneed_dt; older buckets get older data."""
+def get_shortage_trend(
+    weeks: int = 14,
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
+    """Bucket shortages by week using zneed_dt; older buckets get older data.
+
+    ``date_from`` / ``date_to`` push a ``shortdate`` predicate into SQL so
+    the trend chart only ever loads the slice the user is looking at.
+    """
     client = get_client()
+    date_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias=""
+    )
+    extra_where = f" AND {date_pred}" if date_pred else ""
     rows = client.query(
-        """
+        f"""
         SELECT
             TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) AS need_date,
             ISNULL(zdone_cd, '') AS done_cd,
             UPPER(ISNULL(ztype, '')) AS ztype,
             TRY_CONVERT(date, CAST(zmudt AS varchar(8)), 112) AS resolved_date
         FROM dbo.zspm_shortages
-        WHERE TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) IS NOT NULL
+        WHERE TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) IS NOT NULL{extra_where}
         """,
         ttl=120,
     )
@@ -1316,11 +1498,20 @@ def get_shortage_trend(weeks: int = 14) -> list[dict[str, Any]]:
     return out
 
 
-def get_top_at_risk_parts(limit: int = 10) -> list[dict[str, Any]]:
+def get_top_at_risk_parts(
+    limit: int = 10,
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> list[dict[str, Any]]:
     client = get_client()
     safe_limit = max(1, min(50, int(limit)))
+    date_pred = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias="s"
+    )
+    extra_where = f" AND {date_pred}" if date_pred else ""
     rows = client.query(
-        """
+        f"""
         SELECT TOP (?)
             s.matnr, s.werks, s.name1, s.maktx, s.ztype, s.plifz, s.eindt,
             ISNULL(s.shrt_qty, 0) AS shrt_qty, ISNULL(s.gap, 0) AS gap,
@@ -1330,7 +1521,7 @@ def get_top_at_risk_parts(limit: int = 10) -> list[dict[str, Any]]:
             ON mb.matnr = s.matnr AND mb.bwkey = s.werks
         LEFT JOIN dbo.zmmforecast AS f
             ON f.matnr = s.matnr AND f.werks = s.werks
-        WHERE ISNULL(s.zdone_cd, '') = ''
+        WHERE ISNULL(s.zdone_cd, '') = ''{extra_where}
         ORDER BY
             CASE UPPER(ISNULL(s.ztype, '')) WHEN 'RED' THEN 0 WHEN 'BRICKRED' THEN 0
                 WHEN 'ORANGE' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
@@ -1366,7 +1557,11 @@ def get_top_at_risk_parts(limit: int = 10) -> list[dict[str, Any]]:
     return out
 
 
-def get_supplier_health() -> list[dict[str, Any]]:
+def get_supplier_health(
+    *,
+    date_from: Any = None,
+    date_to: Any = None,
+) -> list[dict[str, Any]]:
     """Compute per-supplier health scores entirely from OneLake customer tables.
 
     Aggregation is done by supplier *name* (``zspm_shortages.name1``) rather
@@ -1390,10 +1585,26 @@ def get_supplier_health() -> list[dict[str, Any]]:
     * ``dbo.rpt_nci_legacy`` JOIN ``dbo.zspm_shortages`` on ``part_number``
       -> quality risk from open/total NCIs for parts sourced from that
       supplier, again pooled by supplier name.
+
+    Optional ``date_from`` / ``date_to`` (YYYYMMDD strings or ``datetime``
+    instances) restrict every shortage-side aggregation to the window so
+    the supplier card reflects activity in a specific reporting period
+    rather than the full historical dataset. The PO and NCI fallback
+    aggregations are filtered on their own date columns
+    (``po_final_create_date`` / ``nci_create_date`` when present) so the
+    rates are computed over the same window.
     """
     client = get_client()
+    shortage_predicate = _shortages_date_predicate(
+        "shortdate", date_from=date_from, date_to=date_to, alias="s"
+    )
+    short_where_extra = f" AND {shortage_predicate}" if shortage_predicate else ""
+    po_date_predicate = _shortages_date_predicate(
+        "po_final_create_date", date_from=date_from, date_to=date_to, alias=""
+    )
+    po_where_extra = f" AND {po_date_predicate}" if po_date_predicate else ""
     rows = client.query(
-        """
+        f"""
         SELECT
             ISNULL(s.name1, '(unknown supplier)') AS supplier,
             COUNT(DISTINCT ISNULL(s.lifnr, '')) AS supplier_codes,
@@ -1404,7 +1615,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
             AVG(CAST(NULLIF(s.plifz, 0) AS FLOAT)) AS avg_lead_time,
             MAX(ISNULL(s.ekgrp, '')) AS dominant_buyer_group
         FROM dbo.zspm_shortages AS s
-        WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''
+        WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''{short_where_extra}
         GROUP BY s.name1
         ORDER BY open_count DESC
         """,
@@ -1418,7 +1629,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
     # name1 only — pooling all PO lines from every lifnr code that shares a
     # trade name gives a smooth percentage instead of a binary 0/1.
     supplier_po_rows = client.query(
-        """
+        f"""
         SELECT
             ISNULL(s.name1, '') AS supplier,
             COUNT_BIG(*) AS po_lines_total,
@@ -1431,7 +1642,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
            AND LTRIM(RTRIM(ISNULL(s.ebelp, ''))) = LTRIM(RTRIM(ISNULL(po.po_line, '')))
         WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''
           AND po.po_final_create_date IS NOT NULL
-          AND po.po_line_creation_date IS NOT NULL
+          AND po.po_line_creation_date IS NOT NULL{short_where_extra}
         GROUP BY s.name1
         """,
         ttl=300,
@@ -1448,7 +1659,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
 
     # Buyer-group OTD fallback for suppliers with no matched POs.
     buyer_group_rows = client.query(
-        """
+        f"""
         SELECT
             ISNULL(buyer_group, '') AS buyer_group,
             COUNT_BIG(*) AS total_po,
@@ -1457,7 +1668,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
                      THEN 1 ELSE 0 END) AS on_time_po
         FROM dbo.rpt_purchase_orders
         WHERE po_final_create_date IS NOT NULL
-          AND po_line_creation_date IS NOT NULL
+          AND po_line_creation_date IS NOT NULL{po_where_extra}
         GROUP BY buyer_group
         """,
         ttl=300,
@@ -1478,7 +1689,7 @@ def get_supplier_health() -> list[dict[str, Any]]:
     # shortage table tells us which supplier ships that part. Group by name1
     # so the pool includes parts ordered against any lifnr for that trade.
     quality_rows = client.query(
-        """
+        f"""
         SELECT
             ISNULL(s.name1, '') AS supplier,
             COUNT_BIG(*) AS nci_total,
@@ -1486,9 +1697,9 @@ def get_supplier_health() -> list[dict[str, Any]]:
         FROM dbo.rpt_nci_legacy AS n
         INNER JOIN (
             SELECT DISTINCT matnr, name1
-            FROM dbo.zspm_shortages
-            WHERE LTRIM(RTRIM(ISNULL(matnr, ''))) <> ''
-              AND LTRIM(RTRIM(ISNULL(name1, ''))) <> ''
+            FROM dbo.zspm_shortages AS s
+            WHERE LTRIM(RTRIM(ISNULL(s.matnr, ''))) <> ''
+              AND LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''{short_where_extra}
         ) AS s
             ON LTRIM(RTRIM(ISNULL(s.matnr, ''))) = LTRIM(RTRIM(ISNULL(n.part_number, '')))
         GROUP BY s.name1

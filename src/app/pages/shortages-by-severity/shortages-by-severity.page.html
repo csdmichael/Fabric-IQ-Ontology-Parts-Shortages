@@ -44,6 +44,22 @@
       </ion-col>
     </ion-row>
 
+    <ion-row>
+      <ion-col size="12">
+        <ion-card>
+          <ion-card-content>
+            <app-date-range-picker
+              label="Date Window (shortdate)"
+              helper="Required for 10M+ row tables. Defaults to the last 30 days; clear to query full history."
+              [disabled]="isLoading"
+              [defaultLookbackDays]="30"
+              (rangeApplied)="onDateRangeApplied($event)"
+            ></app-date-range-picker>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+
     @if (isLoading) {
       <ion-row>
         <ion-col size="12">

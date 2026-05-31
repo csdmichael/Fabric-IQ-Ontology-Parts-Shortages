@@ -10,11 +10,11 @@ Delta tables on its next scheduled run.
 Design vs. execution split:
     * This module is **design**: it picks model algorithms, feature flags,
       ensemble weights, and stages them as ``config_version = v<N+1>``.
-    * The **prediction-only** pipeline (``fabric/notebooks/ml_prediction_pipeline.py``)
+    * The **prediction-only** pipeline (``fabric/notebooks/ml_prediction_pipeline.ipynb``)
       loads the current active model_version_id from the registry and only
       scores into ``pred_*`` tables — no training. It runs on a frequent
       schedule.
-    * The **design pipeline** (``fabric/notebooks/ml_design_pipeline.py``)
+    * The **design pipeline** (``fabric/notebooks/ml_design_pipeline.ipynb``)
       runs when this redesign job stages a new config_version (or on demand
       via the MLOps UI) and produces the new model_version_id artifacts.
 
@@ -380,7 +380,7 @@ def _phase_stage_active_pointer(job: JobRecord) -> None:
     finish_phase(
         job, "stage_active_pointer",
         detail=(
-            f"new config_version={pointer!r} ready for ml_design_pipeline.py; "
+            f"new config_version={pointer!r} ready for ml_design_pipeline.ipynb; "
             "active model_version_id will be set after the design notebook runs"
         ),
     )
@@ -394,7 +394,7 @@ def _phase_done(job: JobRecord) -> None:
         "newConfigVersion": job.new_config_version,
         "parentModelVersionId": job.parent_model_version_id,
         "nextStep": (
-            "Run fabric/notebooks/ml_design_pipeline.py "
+            "Run fabric/notebooks/ml_design_pipeline.ipynb "
             "(triggers training + writes new model_version_id)."
         ),
     }
