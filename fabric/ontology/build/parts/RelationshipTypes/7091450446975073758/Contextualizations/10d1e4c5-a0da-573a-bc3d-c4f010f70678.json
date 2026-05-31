@@ -1,9 +1,9 @@
-{
+﻿{
   "id": "10d1e4c5-a0da-573a-bc3d-c4f010f70678",
   "dataBindingTable": {
     "sourceType": "LakehouseTable",
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-    "itemId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
     "sourceTableName": "mdtb",
     "sourceSchema": "ecc"
   },

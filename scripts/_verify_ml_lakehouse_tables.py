@@ -29,16 +29,16 @@ def main() -> int:
     client = get_client()
 
     catalog_sql = (
-        "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
-        "WHERE TABLE_SCHEMA='dbo' AND "
+        "SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
+        "WHERE TABLE_SCHEMA IN ('ml','mlcfg') AND "
         "(TABLE_NAME LIKE 'pred_%' OR TABLE_NAME LIKE 'ml_%') "
-        "ORDER BY TABLE_NAME"
+        "ORDER BY TABLE_SCHEMA, TABLE_NAME"
     )
     rows = client.query(catalog_sql)
-    visible = [r["TABLE_NAME"] for r in rows]
-    print(f"Found {len(visible)} ML/pred tables in dbo.*:")
-    for name in visible:
-        print(f"  {name}")
+    visible = {r["TABLE_NAME"]: r["TABLE_SCHEMA"] for r in rows}
+    print(f"Found {len(visible)} ML/pred tables in ml/mlcfg schemas:")
+    for name, schema in visible.items():
+        print(f"  [{schema}].[{name}]")
 
     missing = [t for t in EXPECTED if t not in visible]
     if missing:
@@ -46,14 +46,15 @@ def main() -> int:
 
     print("\nRow counts:")
     for table in EXPECTED:
-        if table not in visible:
+        schema = visible.get(table)
+        if not schema:
             print(f"  {table}: <not visible>")
             continue
         try:
-            n = client.query_scalar(f"SELECT COUNT(*) FROM dbo.{table}")
-            print(f"  {table}: {n}")
+            n = client.query_scalar(f"SELECT COUNT(*) FROM [{schema}].[{table}]")
+            print(f"  [{schema}].[{table}]: {n}")
         except Exception as exc:  # noqa: BLE001
-            print(f"  {table}: ERROR {exc}")
+            print(f"  [{schema}].[{table}]: ERROR {exc}")
 
     return 0 if not missing else 1
 

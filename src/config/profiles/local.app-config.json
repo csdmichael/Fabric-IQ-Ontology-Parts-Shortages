@@ -1,4 +1,4 @@
-{
+﻿{
   "environment": "local",
   "azure": {
     "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
@@ -21,7 +21,7 @@
   },
   "fabric": {
     "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-    "lakehouseName": "lh_part_shortages",
+    "lakehouseName": "lh_part_shortages_v2",
     "warehouseName": "wh_part_shortages",
     "semanticModelName": "sm_part_shortages",
     "ontologyModelPath": "fabric/ontology/fabric_iq_ontology.ttl"

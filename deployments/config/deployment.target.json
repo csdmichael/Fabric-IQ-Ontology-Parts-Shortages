@@ -5,12 +5,18 @@
   "subscriptionId": "86b37969-9445-49cf-b03f-d8866235171c",
   "deploymentMode": "create-or-update",
   "fabricItems": {
-    "lakehouse": "lh_part_shortages",
-    "lakehouseId": "e37a4a36-465c-46ee-ac08-ede02adcaab3",
+    "lakehouse": "lh_part_shortages_v2",
+    "lakehouseId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
     "lakehouseSqlEndpoint": "hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com",
+    "lakehouseSqlEndpointId": "12c47d8c-d0c6-4cae-8599-760f7c18b048",
+    "lakehouseSchemaEnabled": true,
+    "lakehouseSchemas": ["ecc", "eng", "mdm", "quality", "scm"],
     "warehouse": "wh_part_shortages",
     "warehouseId": "4ed01805-71a4-4ca6-8aaf-4af7518db6c6",
     "semanticModel": "sm_part_shortages",
-    "semanticModelId": "96cabc5e-0c2a-453d-9ded-b2ec5046ee63"
+    "semanticModelId": "96cabc5e-0c2a-453d-9ded-b2ec5046ee63",
+    "capacityId": "8e15809a-168a-4027-b8f0-d6c65e1d8523",
+    "capacityName": "fabcapmyaacoub2",
+    "capacitySku": "F2"
   }
 }

@@ -1,4 +1,4 @@
-"""Seed the customer-editable ``ml_config_*`` Cosmos DB tables with default config.
+﻿"""Seed the customer-editable ``ml_config_*`` Cosmos DB tables with default config.
 
 Idempotent: only writes if the target table is empty (or --force is passed).
 The defaults are the production tuning values that the ML pipeline expects
@@ -48,9 +48,9 @@ NOW = datetime.now(UTC).replace(tzinfo=None)
 # Production-grade defaults
 # ======================================================================
 # These are the *seed* defaults shipped with the application. They are
-# tuned for scale (10k–1M rows) where the rich 3-member ensemble shines.
+# tuned for scale (10kâ€“1M rows) where the rich 3-member ensemble shines.
 # On tiny pilot data (< 200 rows) the same config still trains in seconds
-# but holdout metrics are noisier — *expected* and not a reason to dumb
+# but holdout metrics are noisier â€” *expected* and not a reason to dumb
 # down the production config.
 #
 # Every value below is also live-editable in Cosmos DB on the
@@ -64,7 +64,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
     # risk_classifier ensemble (3 members, soft-voted by ensemble_weight)
     # ====================================================================
     # HistGradientBoosting is the strongest single learner on small
-    # tabular data with mixed signal/noise — gets highest weight. RF
+    # tabular data with mixed signal/noise â€” gets highest weight. RF
     # reduces variance. ExtraTrees adds further decorrelation. Together
     # they outperform any individual member while keeping training
     # cheap (<5s on full dataset).
@@ -80,7 +80,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.50,
         "is_active": True,
-        "notes": "Primary risk learner — HistGBM with early stopping + L2 regularization.",
+        "notes": "Primary risk learner â€” HistGBM with early stopping + L2 regularization.",
     },
     {
         "task": "risk_classifier",
@@ -106,7 +106,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.20,
         "is_active": True,
-        "notes": "Decorrelation member — randomised split thresholds.",
+        "notes": "Decorrelation member â€” randomised split thresholds.",
     },
     # ====================================================================
     # action_recommender ensemble (3 members)
@@ -168,7 +168,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.50,
         "is_active": True,
-        "notes": "Primary forecast learner — HistGBM with MAE loss (robust to outliers).",
+        "notes": "Primary forecast learner â€” HistGBM with MAE loss (robust to outliers).",
     },
     {
         "task": "demand_forecast",
@@ -180,7 +180,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.30,
         "is_active": True,
-        "notes": "Huber-loss GBM — adds bias/variance balance.",
+        "notes": "Huber-loss GBM â€” adds bias/variance balance.",
     },
     {
         "task": "demand_forecast",
@@ -196,7 +196,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
     },
     # --- Diagnostic linear baselines (ensemble_weight=0.0) -------------------
     # These are trained alongside the primary tree-based models so the
-    # ``mlout.ml_coefficient_matrix`` Cosmos partition gets populated (it
+    # ``ml.ml_coefficient_matrix`` Cosmos partition gets populated (it
     # only accepts rows from estimators that expose ``coef_``). They
     # contribute nothing to ensemble predictions (weight=0) but provide
     # per-feature signed coefficients for the Feature Engineering /
@@ -212,7 +212,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.0,
         "is_active": True,
-        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
     },
     {
         "task": "action_recommender",
@@ -224,7 +224,7 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         }),
         "ensemble_weight": 0.0,
         "is_active": True,
-        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
     },
     {
         "task": "demand_forecast",
@@ -233,13 +233,13 @@ DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
         "hyperparams_json": json.dumps({"alpha": 1.0}),
         "ensemble_weight": 0.0,
         "is_active": True,
-        "notes": "Diagnostic-only: populates mlout.ml_coefficient_matrix.",
+        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
     },
 ]
 
 
 # ======================================================================
-# Feature catalog — every feature that build_feature_frame() can produce.
+# Feature catalog â€” every feature that build_feature_frame() can produce.
 # ======================================================================
 # Inclusion per task is governed by `include_in_model` in the seeded
 # rows. ML Ops can toggle any feature on/off via Cosmos data-plane edits
@@ -270,7 +270,7 @@ _BASE_FEATURES = [
     ("logistics_risk_score",  "zspm_shortages",      "Derived: gap / shrt_qty"),
     ("lead_time_pressure",    "marc",                "Derived: marc_lead_time - days_until_need"),
     # Engineered interaction / composite features. Tree-based learners
-    # naturally select & ignore via feature importance — at scale these
+    # naturally select & ignore via feature importance â€” at scale these
     # capture non-linear signal that the base features alone miss.
     ("coverage_ratio",        "zspm_shortages",      "Derived: mrbqoh / shrt_qty (inventory coverage)"),
     ("forecast_pressure",     "zmmforecast",         "Derived: forecast_mean / mrbqoh (demand-vs-stock pressure)"),
@@ -302,7 +302,7 @@ _DEFAULT_TRAINING_PARAMS: list[dict[str, Any]] = [
         "stratify":          True,
         "cv_folds":          5,      # capped to min_class_size at runtime
         "cv_metric":         "accuracy",
-        "leak_features_csv": "",     # classification — no leak excluded
+        "leak_features_csv": "",     # classification â€” no leak excluded
         "notes":             "Binary: is ztype in {brickred,red}",
         "is_active":         True,
     },
@@ -315,7 +315,7 @@ _DEFAULT_TRAINING_PARAMS: list[dict[str, Any]] = [
         "cv_folds":          5,
         "cv_metric":         "accuracy",
         "leak_features_csv": "",
-        "notes":             "Multi-class: ztype → action path label",
+        "notes":             "Multi-class: ztype â†’ action path label",
         "is_active":         True,
     },
     {

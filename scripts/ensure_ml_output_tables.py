@@ -1,5 +1,5 @@
-"""Sidecar: create-if-not-exists for every OneLake Delta table the ML
-pipeline writes (the "non-input" tables — outputs + optional config tables).
+﻿"""Sidecar: create-if-not-exists for every OneLake Delta table the ML
+pipeline writes (the "non-input" tables â€” outputs + optional config tables).
 
 Run from PowerShell wrapper ``ensure_ml_output_tables.ps1`` or directly:
 
@@ -13,7 +13,7 @@ Behaviour
 * For each target table, checks whether a Delta log exists at the OneLake
   ABFSS path. If yes -> skipped. If no -> writes an empty pyarrow.Table
   with the typed schema via ``deltalake.write_deltalake`` (the same primitive
-  the ML pipeline uses for runtime writes — keeps the on-disk format
+  the ML pipeline uses for runtime writes â€” keeps the on-disk format
   identical).
 * All operations are idempotent. Existing tables with data are NEVER
   touched.
@@ -30,7 +30,7 @@ Schema policy
 * ``--schema mlout`` writes under ``Tables/mlout/`` -- only valid for
   schema-enabled lakehouses (``properties.lakehouseSchemaEnabled = True``).
   When schemas are enabled the SQL endpoint exposes tables as
-  ``mlout.<name>`` instead of ``dbo.<name>``.
+  ``ml.<name>`` instead of ``dbo.<name>``.
 
 Authentication
 --------------

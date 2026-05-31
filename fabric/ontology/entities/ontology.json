@@ -1,10 +1,10 @@
 {
   "displayName": "on_part_shortages",
-  "description": "Fabric IQ business ontology for part shortages \u2014 built directly from the 20 customer-provided lakehouse tables. Each entity binds to a real table in lh_part_shortages and each relationship is a verifiable join between real columns.",
+  "description": "Fabric IQ business ontology for part shortages \u2014 built directly from the 20 customer-provided lakehouse tables. Each entity binds to a real table in lh_part_shortages_v2 and each relationship is a verifiable join between real columns.",
   "namespace": "usertypes",
   "namespaceType": "Custom",
   "lakehouse": {
-    "name": "lh_part_shortages",
-    "schema": "dbo"
+    "name": "lh_part_shortages_v2",
+    "schema": "ecc"
   }
 }

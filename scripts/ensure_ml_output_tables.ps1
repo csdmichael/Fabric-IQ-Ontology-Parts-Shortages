@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Idempotently create every non-customer-input OneLake Delta table the
     Fabric-IQ ML pipeline writes (4 pred_* + 7 ml_* tables, optionally 4
@@ -59,7 +59,7 @@
 .EXAMPLE
     .\ensure_ml_output_tables.ps1 -Schema mlout -IncludeConfig
 
-    Schema-enabled lakehouse: create mlout.pred_* + mlout.ml_* +
+    Schema-enabled lakehouse: create ml.pred_* + ml.ml_* +
     mlcfg.ml_config_*.
 
 .NOTES

@@ -1,11 +1,13 @@
 """SQL-backed query functions over the Fabric OneLake lakehouse.
 
 Every function here returns rows in the exact shape the UI's TypeScript
-interfaces expect. The OneLake lakehouse exposes its tables under the `dbo`
-schema with plain physical names (`zspm_shortages`, `marc`, `supplier`, ...).
-The UI catalogues them with logical qualified names (`ecc.zspm_shortages`,
-`mdm.supplier`, ...) so users can see provenance; `physical_table()` maps
-between the two.
+interfaces expect. The OneLake lakehouse is **schema-enabled** and stores
+each table under its ontology-defined schema (e.g. ``ecc.zspm_shortages``,
+``mdm.supplier``, ``scm.rpt_purchase_orders``). The UI also catalogues tables
+with logical qualified names that mirror those schemas, and ``physical_table()``
+maps between the dotted display form and the bare table name. Schema selection
+is driven entirely by :data:`PHYSICAL_TO_LOGICAL`; new tables only have to be
+registered there once for every query helper to pick them up.
 
 Topic coverage:
 
@@ -63,17 +65,17 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     # Option A dual-write (Cosmos DB remains the system of record for low-
     # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
     # data agent tool (attached to the Foundry agents) grounds its answers in).
-    "pred_shortage_risk": "mlout.pred_shortage_risk",
-    "pred_action_recommendation": "mlout.pred_action_recommendation",
-    "pred_demand_forecast": "mlout.pred_demand_forecast",
-    "pred_shortage_insights": "mlout.pred_shortage_insights",
-    "ml_model_registry": "mlout.ml_model_registry",
-    "ml_feature_importance": "mlout.ml_feature_importance",
-    "ml_coefficient_matrix": "mlout.ml_coefficient_matrix",
-    "ml_selected_features": "mlout.ml_selected_features",
-    "ml_training_metrics": "mlout.ml_training_metrics",
-    "ml_performance": "mlout.ml_performance",
-    "ml_efficiency": "mlout.ml_efficiency",
+    "pred_shortage_risk": "ml.pred_shortage_risk",
+    "pred_action_recommendation": "ml.pred_action_recommendation",
+    "pred_demand_forecast": "ml.pred_demand_forecast",
+    "pred_shortage_insights": "ml.pred_shortage_insights",
+    "ml_model_registry": "ml.ml_model_registry",
+    "ml_feature_importance": "ml.ml_feature_importance",
+    "ml_coefficient_matrix": "ml.ml_coefficient_matrix",
+    "ml_selected_features": "ml.ml_selected_features",
+    "ml_training_metrics": "ml.ml_training_metrics",
+    "ml_performance": "ml.ml_performance",
+    "ml_efficiency": "ml.ml_efficiency",
     # ML config tables -- seeded by scripts/seed_ml_config_tables.py and
     # also dual-written by the Spark notebooks via the Cosmos rollup + Delta
     # writes documented inline in fabric/notebooks/ml_*_pipeline.ipynb.
@@ -86,6 +88,19 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}
+
+# Lakehouse-backed schemas (the rest live in Cosmos DB). Used to filter
+# INFORMATION_SCHEMA queries so we only ever surface tables that actually
+# live in the Fabric Lakehouse SQL endpoint.
+LAKEHOUSE_SCHEMAS: tuple[str, ...] = ("ecc", "eng", "mdm", "quality", "scm")
+LAKEHOUSE_SCHEMA_FILTER: str = (
+    "(" + ", ".join(f"'{s}'" for s in LAKEHOUSE_SCHEMAS) + ")"
+)
+_LAKEHOUSE_SCHEMA_SET: frozenset[str] = frozenset(LAKEHOUSE_SCHEMAS)
+# Default schema for tables that don't have an entry in PHYSICAL_TO_LOGICAL --
+# preserves the original fall-through behaviour so unknown tables still
+# resolve to dbo and surface a clean error from the SQL endpoint.
+_DEFAULT_LAKEHOUSE_SCHEMA: str = "dbo"
 
 # A defensive identifier guard. T-SQL identifiers we hand-build never come
 # from user input directly, but this still protects against any accidental
@@ -108,11 +123,16 @@ def _known_physical_names() -> frozenset[str]:
     (``login_audit_log``) and the qualified form (``audit.login_audit_log``)
     when both could plausibly be valid. Returns an empty set if the lakehouse
     isn't reachable -- callers must tolerate that and fall back to the input.
+
+    The query restricts to the schemas listed in :data:`LAKEHOUSE_SCHEMAS`
+    so we don't accidentally surface tables that the SQL endpoint exposes
+    from system catalogs (e.g. ``INFORMATION_SCHEMA`` shims).
     """
     try:
         client = get_client()
         rows = client.query(
-            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo'",
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
+            f"WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER}",
             ttl=60,
         )
     except OneLakeUnavailable:
@@ -166,10 +186,50 @@ def logical_table(physical_name: str) -> str:
     return PHYSICAL_TO_LOGICAL.get(physical_name.strip().lower(), physical_name.strip().lower())
 
 
+def _schema_for(physical_name: str) -> str:
+    """Return the lakehouse schema that owns a physical table.
+
+    Looks the table up in :data:`PHYSICAL_TO_LOGICAL` (whose values are
+    ``schema.table`` strings) and returns the schema prefix. Unknown tables
+    fall back to :data:`_DEFAULT_LAKEHOUSE_SCHEMA` (``dbo``) so the SQL
+    endpoint either resolves the table from the default namespace or returns
+    a clean error instead of crashing inside Python.
+    """
+    logical = PHYSICAL_TO_LOGICAL.get((physical_name or "").strip().lower())
+    if not logical or "." not in logical:
+        return _DEFAULT_LAKEHOUSE_SCHEMA
+    return logical.split(".", 1)[0]
+
+
 def _qualified(physical_name: str) -> str:
+    """Return a bracket-quoted ``[schema].[table]`` identifier safe for T-SQL.
+
+    Schema is resolved via :func:`_schema_for` so that every table is read
+    from the schema declared in :data:`PHYSICAL_TO_LOGICAL` (and therefore
+    in the ontology). The physical name is validated against the strict
+    ``_PHYSICAL_NAME_RE`` guard before being inlined.
+    """
     if not _PHYSICAL_NAME_RE.match(physical_name):
         raise ValueError(f"Unsafe table identifier: {physical_name!r}")
-    return f"dbo.[{physical_name}]"
+    schema = _schema_for(physical_name)
+    if not _IDENT_RE.match(schema):
+        # Defensive: schemas are hard-coded module constants, but if a
+        # future caller mutates PHYSICAL_TO_LOGICAL with an unsafe key we
+        # refuse to build the identifier rather than expose an injection.
+        raise ValueError(f"Unsafe schema identifier: {schema!r}")
+    return f"[{schema}].[{physical_name}]"
+
+
+# Pre-computed schema-qualified identifiers for every lakehouse table that
+# the API knows about. Built once at import time so every SQL string can
+# do ``f"FROM {_T['zspm_shortages']}"`` without repeating the lookup at
+# request time. New tables added to PHYSICAL_TO_LOGICAL are picked up
+# automatically on the next process start.
+_T: dict[str, str] = {
+    name: _qualified(name)
+    for name in PHYSICAL_TO_LOGICAL
+    if _PHYSICAL_NAME_RE.match(name) and _schema_for(name) in _LAKEHOUSE_SCHEMA_SET
+}
 
 
 def _to_float(value: Any, default: float = 0.0) -> float:
@@ -258,7 +318,7 @@ def _shortages_date_predicate(
 
     Returns ``None`` when neither bound resolves to a valid YYYYMMDD. The
     ``alias`` argument is the table alias used in the parent SELECT (eg.
-    ``s`` in ``FROM dbo.zspm_shortages AS s``). Pass an empty string when
+    ``s`` in ``FROM [ecc].[zspm_shortages] AS s``). Pass an empty string when
     the parent query has no alias.
 
     We DON'T parameterise the date literals because pyodbc on the Fabric
@@ -315,10 +375,10 @@ def list_known_tables() -> list[dict[str, Any]]:
     client = get_client()
     # Single round-trip for table list, columns, and row counts.
     table_rows = client.query(
-        """
+        f"""
         SELECT TABLE_NAME
         FROM INFORMATION_SCHEMA.TABLES
-        WHERE TABLE_SCHEMA = 'dbo'
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER}
         ORDER BY TABLE_NAME
         """,
         ttl=60,
@@ -396,10 +456,10 @@ def _column_map(physical_names: list[str]) -> dict[str, list[str]]:
         return {}
     client = get_client()
     rows = client.query(
-        """
+        f"""
         SELECT TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'dbo'
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER}
         ORDER BY TABLE_NAME, ORDINAL_POSITION
         """,
         ttl=300,
@@ -460,10 +520,10 @@ def read_table_rows(
     safe_page_size = max(5, min(200, page_size))
     client = get_client()
     columns = client.query(
-        """
+        f"""
         SELECT COLUMN_NAME
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER} AND TABLE_NAME = ?
         ORDER BY ORDINAL_POSITION
         """,
         params=[physical_name],
@@ -603,10 +663,10 @@ def read_related_rows(
     client = get_client()
 
     columns_meta = client.query(
-        """
+        f"""
         SELECT COLUMN_NAME
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER} AND TABLE_NAME = ?
         ORDER BY ORDINAL_POSITION
         """,
         params=[physical_name],
@@ -674,10 +734,10 @@ def stream_table_rows(logical_or_physical: str) -> tuple[str, list[str], list[di
     physical_name = physical_table(logical_or_physical)
     client = get_client()
     columns_meta = client.query(
-        """
+        f"""
         SELECT COLUMN_NAME
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = ?
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER} AND TABLE_NAME = ?
         ORDER BY ORDINAL_POSITION
         """,
         params=[physical_name],
@@ -719,10 +779,10 @@ def search_across_tables(
 
     # Pull every (table, column, dtype) once so we can group by table.
     columns_rows = client.query(
-        """
+        f"""
         SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'dbo'
+        WHERE TABLE_SCHEMA IN {LAKEHOUSE_SCHEMA_FILTER}
         ORDER BY TABLE_NAME, ORDINAL_POSITION
         """,
         ttl=300,
@@ -896,12 +956,12 @@ def get_shortage_signals(
             f.cons,
             f.eisbe AS forecast_safety_stock,
             m.minbe AS material_reorder
-        FROM dbo.zspm_shortages AS s
-        LEFT JOIN dbo.mbew AS mb
+        FROM {_T['zspm_shortages']} AS s
+        LEFT JOIN {_T['mbew']} AS mb
             ON mb.matnr = s.matnr AND mb.bwkey = s.werks
-        LEFT JOIN dbo.zmmforecast AS f
+        LEFT JOIN {_T['zmmforecast']} AS f
             ON f.matnr = s.matnr AND f.werks = s.werks
-        LEFT JOIN dbo.marc AS m
+        LEFT JOIN {_T['marc']} AS m
             ON m.matnr = s.matnr AND m.werks = s.werks
         {where_clause}
         ORDER BY
@@ -913,11 +973,11 @@ def get_shortage_signals(
 
     # Quality / logistics risk lookups (one round-trip each, small results).
     quality_rows = client.query(
-        """
+        f"""
         SELECT part_number,
                COUNT_BIG(*) AS total_count,
                SUM(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(is_closed, '')))) = 'N' THEN 1 ELSE 0 END) AS open_count
-        FROM dbo.rpt_nci_legacy
+        FROM {_T['rpt_nci_legacy']}
         GROUP BY part_number
         """,
         ttl=120,
@@ -932,7 +992,7 @@ def get_shortage_signals(
         quality_by_part[part] = max(0.0, min(100.0, (open_n / total) * 100.0))
 
     logistics_rows = client.query(
-        """
+        f"""
         SELECT po_number,
                po_line,
                DATEDIFF(
@@ -941,7 +1001,7 @@ def get_shortage_signals(
                    TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
                ) AS lag_days,
                open_qty
-        FROM dbo.rpt_purchase_orders
+        FROM {_T['rpt_purchase_orders']}
         WHERE po_final_create_date IS NOT NULL
           AND po_line_creation_date IS NOT NULL
         """,
@@ -1027,7 +1087,7 @@ def get_shortage_kpis(
         FROM (
             SELECT *,
                    CAST(ISNULL(TRY_CONVERT(int, gap), 0) AS INT) AS _gap
-            FROM dbo.zspm_shortages
+            FROM {_T['zspm_shortages']}
             {short_where_inner}
         ) s
         """,
@@ -1054,14 +1114,14 @@ def get_shortage_kpis(
     # Supplier OTD from PO data: fraction of POs whose final create date matches
     # or precedes the original line creation date (proxy for on-time placement).
     otd_row = client.query_one(
-        """
+        f"""
         SELECT
             COUNT_BIG(*) AS total_po,
             SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112) IS NULL THEN 0
                      WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112) <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
                      THEN 1 ELSE 0 END) AS on_time_po,
             COUNT(DISTINCT po_number) AS distinct_po
-        FROM dbo.rpt_purchase_orders
+        FROM {_T['rpt_purchase_orders']}
         """,
         ttl=120,
     ) or {}
@@ -1268,7 +1328,7 @@ def get_shortages_by_severity(
             ISNULL(s.plifz, 0)           AS lead_time_days,
             s.eindt                       AS need_date,
             ISNULL(s.zdone_cd, '')       AS done_code
-        FROM dbo.zspm_shortages AS s{where_clause}
+        FROM {_T['zspm_shortages']} AS s{where_clause}
         ORDER BY
             CASE UPPER(ISNULL(s.ztype, ''))
                 WHEN 'BRICKRED' THEN 0
@@ -1362,7 +1422,7 @@ def get_shortage_severity(
     rows = client.query(
         f"""
         SELECT UPPER(ISNULL(ztype, '')) AS ztype, COUNT_BIG(*) AS count
-        FROM dbo.zspm_shortages
+        FROM {_T['zspm_shortages']}
         WHERE ISNULL(zdone_cd, '') = ''{extra_where}
         GROUP BY UPPER(ISNULL(ztype, ''))
         """,
@@ -1404,7 +1464,7 @@ def get_shortages_by_plant(
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_count,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' AND TRY_CONVERT(int, eindt) <= ? THEN 1 ELSE 0 END) AS at_risk_count,
             SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, zmudt) >= ? THEN 1 ELSE 0 END) AS resolved_7d
-        FROM dbo.zspm_shortages
+        FROM {_T['zspm_shortages']}
         {where_clause}
         GROUP BY werks
         ORDER BY open_count DESC
@@ -1447,7 +1507,7 @@ def get_shortage_trend(
             ISNULL(zdone_cd, '') AS done_cd,
             UPPER(ISNULL(ztype, '')) AS ztype,
             TRY_CONVERT(date, CAST(zmudt AS varchar(8)), 112) AS resolved_date
-        FROM dbo.zspm_shortages
+        FROM {_T['zspm_shortages']}
         WHERE TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) IS NOT NULL{extra_where}
         """,
         ttl=120,
@@ -1516,10 +1576,10 @@ def get_top_at_risk_parts(
             s.matnr, s.werks, s.name1, s.maktx, s.ztype, s.plifz, s.eindt,
             ISNULL(s.shrt_qty, 0) AS shrt_qty, ISNULL(s.gap, 0) AS gap,
             mb.lbkum, f.cons
-        FROM dbo.zspm_shortages AS s
-        LEFT JOIN dbo.mbew AS mb
+        FROM {_T['zspm_shortages']} AS s
+        LEFT JOIN {_T['mbew']} AS mb
             ON mb.matnr = s.matnr AND mb.bwkey = s.werks
-        LEFT JOIN dbo.zmmforecast AS f
+        LEFT JOIN {_T['zmmforecast']} AS f
             ON f.matnr = s.matnr AND f.werks = s.werks
         WHERE ISNULL(s.zdone_cd, '') = ''{extra_where}
         ORDER BY
@@ -1574,15 +1634,15 @@ def get_supplier_health(
     Three independent OneLake queries are stitched together so every metric
     varies *per supplier* (no global constants applied to every row):
 
-    * ``dbo.zspm_shortages`` -> shortage volumes, severity mix, lead time,
+    * ``ecc.zspm_shortages`` -> shortage volumes, severity mix, lead time,
       dominant buyer group, code count.
-    * ``dbo.zspm_shortages`` JOIN ``dbo.rpt_purchase_orders`` on
+    * ``ecc.zspm_shortages`` JOIN ``scm.rpt_purchase_orders`` on
       (``ebeln``=``po_number``, ``ebelp``=``po_line``) -> on-time PO
       confirmation rate. The shortage row carries the supplier identity, so
       the join propagates it onto PO rows that have no supplier column.
       All ``lifnr`` codes mapped to the same name are pooled together so a
       single supplier has many PO lines, not a binary 0/1 sample.
-    * ``dbo.rpt_nci_legacy`` JOIN ``dbo.zspm_shortages`` on ``part_number``
+    * ``quality.rpt_nci_legacy`` JOIN ``ecc.zspm_shortages`` on ``part_number``
       -> quality risk from open/total NCIs for parts sourced from that
       supplier, again pooled by supplier name.
 
@@ -1614,7 +1674,7 @@ def get_supplier_health(
             SUM(CASE WHEN UPPER(ISNULL(s.ztype, '')) IN ('RED','BRICKRED') THEN 1 ELSE 0 END) AS critical_count,
             AVG(CAST(NULLIF(s.plifz, 0) AS FLOAT)) AS avg_lead_time,
             MAX(ISNULL(s.ekgrp, '')) AS dominant_buyer_group
-        FROM dbo.zspm_shortages AS s
+        FROM {_T['zspm_shortages']} AS s
         WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''{short_where_extra}
         GROUP BY s.name1
         ORDER BY open_count DESC
@@ -1636,8 +1696,8 @@ def get_supplier_health(
             SUM(CASE WHEN TRY_CONVERT(date, CAST(po.po_final_create_date AS varchar(8)), 112)
                          <= TRY_CONVERT(date, CAST(po.po_line_creation_date AS varchar(8)), 112)
                      THEN 1 ELSE 0 END) AS po_lines_on_time
-        FROM dbo.zspm_shortages AS s
-        INNER JOIN dbo.rpt_purchase_orders AS po
+        FROM {_T['zspm_shortages']} AS s
+        INNER JOIN {_T['rpt_purchase_orders']} AS po
             ON LTRIM(RTRIM(ISNULL(s.ebeln, ''))) = LTRIM(RTRIM(ISNULL(po.po_number, '')))
            AND LTRIM(RTRIM(ISNULL(s.ebelp, ''))) = LTRIM(RTRIM(ISNULL(po.po_line, '')))
         WHERE LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''
@@ -1666,7 +1726,7 @@ def get_supplier_health(
             SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112)
                          <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
                      THEN 1 ELSE 0 END) AS on_time_po
-        FROM dbo.rpt_purchase_orders
+        FROM {_T['rpt_purchase_orders']}
         WHERE po_final_create_date IS NOT NULL
           AND po_line_creation_date IS NOT NULL{po_where_extra}
         GROUP BY buyer_group
@@ -1694,10 +1754,10 @@ def get_supplier_health(
             ISNULL(s.name1, '') AS supplier,
             COUNT_BIG(*) AS nci_total,
             SUM(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(n.is_closed, '')))) = 'N' THEN 1 ELSE 0 END) AS nci_open
-        FROM dbo.rpt_nci_legacy AS n
+        FROM {_T['rpt_nci_legacy']} AS n
         INNER JOIN (
             SELECT DISTINCT matnr, name1
-            FROM dbo.zspm_shortages AS s
+            FROM {_T['zspm_shortages']} AS s
             WHERE LTRIM(RTRIM(ISNULL(s.matnr, ''))) <> ''
               AND LTRIM(RTRIM(ISNULL(s.name1, ''))) <> ''{short_where_extra}
         ) AS s
@@ -1792,7 +1852,7 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
       * ``mloutput.pred_action_recommendation`` (Cosmos DB) â€” one row per
         shortage scored by the recommender, with ``recommended_path``,
         ``shortage_id`` and ``scored_at``.
-      * ``dbo.zspm_shortages`` (OneLake) â€” provides ``zdone_cd`` (resolution
+      * ``ecc.zspm_shortages`` (OneLake) -- provides ``zdone_cd`` (resolution
         code) and ``zmudt`` (last-modified date, yyyymmdd) so we can compute
         queued vs. resolved-in-last-7-days per path.
 
@@ -1829,7 +1889,7 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
             sql = (
                 "SELECT zshortno, ISNULL(zdone_cd, '') AS done_cd, "
                 "ISNULL(zmudt, 0) AS modified_date "
-                "FROM dbo.zspm_shortages WHERE zshortno IN (" + placeholders + ")"
+                f"FROM {_T['zspm_shortages']} WHERE zshortno IN (" + placeholders + ")"
             )
             shortage_lookup = {
                 str(row.get("zshortno") or ""): row
@@ -2153,7 +2213,7 @@ def get_ingestion_volume(weeks: int = 12) -> list[dict[str, Any]]:
                 COUNT_BIG(*) AS n
             FROM (
                 SELECT TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) AS dt
-                FROM dbo.zspm_shortages
+                FROM {_T['zspm_shortages']}
             ) s
             WHERE dt IS NOT NULL
             GROUP BY DATEPART(year, dt), DATEPART(iso_week, dt)

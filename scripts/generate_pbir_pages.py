@@ -1,4 +1,4 @@
-"""
+﻿"""
 Generate PBIR per-report `<basename>.pages/` directory trees with table visuals.
 
 Layout produced (one folder per report):
@@ -82,7 +82,7 @@ def _table_visual(visual_name: str, entity: str, columns: list[str]) -> dict:
 
 # Report definitions: each report has one or more pages, each page has one table visual.
 # Every entity + column referenced here must exist in the customer-provided lakehouse tables
-# (lh_part_shortages) and in fabric/semantic-model/fabric_iq_semantic_model.json.
+# (lh_part_shortages_v2) and in fabric/semantic-model/fabric_iq_semantic_model.json.
 REPORTS = {
     "shortages-executive-report": [
         {

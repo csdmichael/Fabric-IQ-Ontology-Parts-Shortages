@@ -1,0 +1,379 @@
+"""
+Publish ML notebooks to Microsoft Fabric using the canonical Git-integration
+format (`notebook-content.py` + `.platform`).
+
+What this script does:
+  1) Reads `fabric/notebooks/ml_design_pipeline.ipynb` and
+     `fabric/notebooks/ml_prediction_pipeline.ipynb`.
+  2) Converts each .ipynb -> Fabric `notebook-content.py` source (with the
+     `# CELL ********************`, `# MARKDOWN ********************`, and
+     `# METADATA ********************` markers that Fabric's notebook
+     renderer relies on).
+  3) Builds a minimal `.platform` JSON descriptor.
+  4) POSTs (create) or POSTs `/updateDefinition` (update) via Fabric REST,
+     wrapped in `InlineBase64` parts.
+  5) Deletes the 4 legacy ML notebooks
+     (01/02/03_*_pipeline + demo_load_mock_data_to_lakehouse_tables).
+
+Why this format:
+  The default `.ipynb` upload path is opaque to Fabric's renderer in some
+  workspace+capacity configurations - cells render blank in the browser even
+  though the JSON is valid. The `notebook-content.py` + `.platform` pair is
+  the canonical Git-integration format documented at
+  https://learn.microsoft.com/fabric/cicd/git-integration/source-code-format
+  and always renders correctly.
+
+Auth:
+  Uses `DefaultAzureCredential` for `https://api.fabric.microsoft.com/.default`.
+  Run `az login` once before invoking this script.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import sys
+import time
+from pathlib import Path
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+from azure.identity import DefaultAzureCredential
+
+ROOT = Path(__file__).resolve().parent.parent
+TARGET_FILE = ROOT / "deployments" / "config" / "deployment.target.json"
+NB_DIR = ROOT / "fabric" / "notebooks"
+
+NOTEBOOKS_TO_PUBLISH = [
+    ("ml_design_pipeline", NB_DIR / "ml_design_pipeline.ipynb"),
+    ("ml_prediction_pipeline", NB_DIR / "ml_prediction_pipeline.ipynb"),
+]
+
+# Legacy notebooks superseded by ml_design_pipeline / ml_prediction_pipeline.
+LEGACY_NOTEBOOK_IDS = {
+    "01_forecasting_pipeline": "8597aa3b-eb9b-4d25-b2cd-7cc092a93390",
+    "02_risk_classification_pipeline": "727503c1-2f53-4fb7-8e50-20fe41b1a3fb",
+    "03_action_recommender_pipeline": "6cd824d3-1f12-4106-a9eb-616bafb903f9",
+    "demo_load_mock_data_to_lakehouse_tables": "6c8b1580-0d1e-4166-bd78-008e85ba8543",
+}
+
+FABRIC_API = "https://api.fabric.microsoft.com/v1"
+
+
+def _make_session() -> requests.Session:
+    """Build a connection-pooled Session.
+
+    On Windows, opening many ephemeral sockets to api.fabric.microsoft.com
+    is risky when GlobalSecureAccessClient already holds most ephemeral
+    ports. A single Session reuses keep-alive connections + applies retry
+    with backoff on 429/5xx.
+    """
+    s = requests.Session()
+    retry = Retry(
+        total=5, backoff_factor=2.0,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset(["GET", "POST", "DELETE"]),
+        respect_retry_after_header=True,
+    )
+    adapter = HTTPAdapter(pool_connections=4, pool_maxsize=8, max_retries=retry)
+    s.mount("https://", adapter)
+    s.mount("http://", adapter)
+    return s
+
+
+SESSION = _make_session()
+
+
+# ---------------------------------------------------------------------------
+# .ipynb -> notebook-content.py conversion
+# ---------------------------------------------------------------------------
+
+def _platform_json(display_name: str) -> str:
+    return json.dumps(
+        {
+            "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+            "metadata": {
+                "type": "Notebook",
+                "displayName": display_name,
+            },
+            "config": {
+                "version": "2.0",
+                "logicalId": "00000000-0000-0000-0000-000000000000",
+            },
+        },
+        indent=2,
+    )
+
+
+def _meta_block(payload: dict) -> str:
+    """Render a `# META { ... }` block - Fabric's parser is strict about prefix."""
+    raw = json.dumps(payload, indent=2)
+    return "# META {}\n".format("") + "".join(
+        f"# META {line}\n" for line in raw.splitlines()
+    )
+
+
+# Actually the spec is: each line of the JSON is prefixed with `# META `.
+# The opening `# META {` line is the first JSON line. Re-write to match the
+# Fabric Git source format exactly.
+def _meta_block_v2(payload: dict) -> str:
+    raw = json.dumps(payload, indent=2)
+    return "".join(f"# META {line}\n" for line in raw.splitlines())
+
+
+def _comment_prefix(text: str, prefix: str = "# ") -> str:
+    """Prefix each line of `text` with `prefix`, preserving blank lines."""
+    out: list[str] = []
+    for line in text.splitlines():
+        if line:
+            out.append(prefix + line)
+        else:
+            out.append(prefix.rstrip())
+    return "\n".join(out) + "\n"
+
+
+def _ipynb_to_fabric_py(ipynb_path: Path, lakehouse_id: str,
+                       lakehouse_name: str, workspace_id: str) -> str:
+    nb = json.loads(ipynb_path.read_text(encoding="utf-8"))
+    parts: list[str] = []
+    parts.append("# Fabric notebook source\n\n")
+
+    # Notebook-level METADATA block (kernel + default lakehouse).
+    nb_meta = {
+        "kernel_info": {"name": "synapse_pyspark"},
+        "dependencies": {
+            "lakehouse": {
+                "default_lakehouse": lakehouse_id,
+                "default_lakehouse_name": lakehouse_name,
+                "default_lakehouse_workspace_id": workspace_id,
+            }
+        },
+    }
+    parts.append("# METADATA ********************\n\n")
+    parts.append(_meta_block_v2(nb_meta))
+    parts.append("\n")
+
+    cell_meta_py = {"language": "python", "language_group": "synapse_pyspark"}
+
+    for cell in nb.get("cells", []):
+        ctype = cell.get("cell_type")
+        src = cell.get("source", [])
+        if isinstance(src, list):
+            src_text = "".join(src)
+        else:
+            src_text = str(src)
+        # Strip trailing newline so we can normalize.
+        src_text = src_text.rstrip("\n")
+        if ctype == "markdown":
+            parts.append("# MARKDOWN ********************\n\n")
+            parts.append(_comment_prefix(src_text, "# "))
+            parts.append("\n")
+        elif ctype == "code":
+            parts.append("# CELL ********************\n\n")
+            parts.append(src_text + "\n\n")
+            parts.append("# METADATA ********************\n\n")
+            parts.append(_meta_block_v2(cell_meta_py))
+            parts.append("\n")
+        # raw cells are ignored - Fabric notebooks don't have them
+    return "".join(parts)
+
+
+def _b64(text: str) -> str:
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+# ---------------------------------------------------------------------------
+# Fabric REST helpers
+# ---------------------------------------------------------------------------
+
+def _get_token() -> str:
+    cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
+    return cred.get_token("https://api.fabric.microsoft.com/.default").token
+
+
+def _list_notebooks(workspace_id: str, token: str) -> list[dict]:
+    url = f"{FABRIC_API}/workspaces/{workspace_id}/notebooks"
+    H = {"Authorization": f"Bearer {token}"}
+    items: list[dict] = []
+    while url:
+        r = SESSION.get(url, headers=H, timeout=60)
+        r.raise_for_status()
+        body = r.json()
+        items.extend(body.get("value", []))
+        url = body.get("continuationUri")
+    return items
+
+
+def _poll_lro(headers: dict, location: str, *, retry_after: float = 5.0,
+              max_wait_s: float = 600.0) -> None:
+    """Poll long-running-operation Location URL until terminal state."""
+    if not location:
+        return
+    deadline = time.time() + max_wait_s
+    while time.time() < deadline:
+        r = SESSION.get(location, headers=headers, timeout=60)
+        if r.status_code in (200, 201):
+            try:
+                body = r.json()
+            except Exception:
+                body = {}
+            status = (body.get("status") or "").lower()
+            if status in ("succeeded", "completed", ""):
+                return
+            if status in ("failed", "cancelled", "canceled"):
+                raise RuntimeError(f"Fabric LRO failed: {body}")
+        elif r.status_code == 202:
+            pass
+        else:
+            r.raise_for_status()
+        time.sleep(retry_after)
+    raise TimeoutError(f"Fabric LRO did not complete within {max_wait_s}s")
+
+
+def _create_notebook(workspace_id: str, display_name: str,
+                    nb_py_b64: str, platform_b64: str, token: str) -> str:
+    url = f"{FABRIC_API}/workspaces/{workspace_id}/notebooks"
+    H = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    body = {
+        "displayName": display_name,
+        "definition": {
+            "parts": [
+                {"path": ".platform", "payload": platform_b64, "payloadType": "InlineBase64"},
+                {"path": "notebook-content.py", "payload": nb_py_b64, "payloadType": "InlineBase64"},
+            ],
+        },
+    }
+    # Retry on 409 ItemDisplayNameNotAvailableYet (name in cooldown from
+    # a previous failed validation - usually clears in 30-120 seconds).
+    last_err: str | None = None
+    for attempt in range(1, 8):
+        r = SESSION.post(url, headers=H, json=body, timeout=120)
+        if r.status_code in (201,):
+            return r.json()["id"]
+        if r.status_code == 202:
+            loc = r.headers.get("Location")
+            _poll_lro({"Authorization": f"Bearer {token}"}, loc)
+            items = _list_notebooks(workspace_id, token)
+            for it in items:
+                if it.get("displayName") == display_name:
+                    return it["id"]
+            raise RuntimeError(f"created {display_name!r} but couldn't resolve id")
+        if r.status_code == 409 and "NotAvailableYet" in r.text:
+            wait = 30 * attempt
+            print(f"[publish-nb]   409 name-cooldown, sleeping {wait}s (attempt {attempt})")
+            time.sleep(wait)
+            last_err = r.text
+            continue
+        raise RuntimeError(f"create failed {r.status_code} {r.text[:600]}")
+    raise RuntimeError(f"create kept failing with NotAvailableYet: {last_err}")
+
+
+def _update_notebook(workspace_id: str, notebook_id: str,
+                    nb_py_b64: str, platform_b64: str, token: str) -> None:
+    url = f"{FABRIC_API}/workspaces/{workspace_id}/notebooks/{notebook_id}/updateDefinition"
+    H = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    body = {
+        "definition": {
+            "parts": [
+                {"path": ".platform", "payload": platform_b64, "payloadType": "InlineBase64"},
+                {"path": "notebook-content.py", "payload": nb_py_b64, "payloadType": "InlineBase64"},
+            ],
+        }
+    }
+    r = SESSION.post(url, headers=H, json=body, timeout=120)
+    if r.status_code in (200,):
+        return
+    if r.status_code == 202:
+        loc = r.headers.get("Location")
+        _poll_lro({"Authorization": f"Bearer {token}"}, loc)
+        return
+    raise RuntimeError(f"update failed {r.status_code} {r.text[:600]}")
+
+
+def _delete_notebook(workspace_id: str, notebook_id: str, token: str) -> bool:
+    url = f"{FABRIC_API}/workspaces/{workspace_id}/notebooks/{notebook_id}"
+    H = {"Authorization": f"Bearer {token}"}
+    r = SESSION.delete(url, headers=H, timeout=60)
+    if r.status_code in (200, 204):
+        return True
+    if r.status_code == 404:
+        return False
+    raise RuntimeError(f"delete {notebook_id} failed {r.status_code} {r.text[:300]}")
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workspace-id", default=None)
+    ap.add_argument("--lakehouse-id", default=None)
+    ap.add_argument("--lakehouse-name", default=None)
+    ap.add_argument("--skip-delete-legacy", action="store_true",
+                    help="Don't delete the 4 superseded notebooks")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="Convert .ipynb -> Fabric source on disk only; no REST calls")
+    args = ap.parse_args()
+
+    tgt = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
+    workspace_id = args.workspace_id or tgt["workspaceId"]
+    lakehouse_id = args.lakehouse_id or tgt["fabricItems"]["lakehouseId"]
+    lakehouse_name = args.lakehouse_name or tgt["fabricItems"]["lakehouse"]
+
+    print(f"[publish-nb] workspace={workspace_id}")
+    print(f"[publish-nb] lakehouse={lakehouse_name} ({lakehouse_id})")
+
+    # Convert both notebooks to Fabric source.
+    conversions: list[tuple[str, str]] = []
+    for display, path in NOTEBOOKS_TO_PUBLISH:
+        if not path.exists():
+            raise FileNotFoundError(path)
+        py_src = _ipynb_to_fabric_py(path, lakehouse_id, lakehouse_name, workspace_id)
+        out_path = path.with_suffix(".fabric.py")
+        out_path.write_text(py_src, encoding="utf-8")
+        print(f"[publish-nb] converted {path.name} -> {out_path.name} "
+              f"({len(py_src):,} chars)")
+        conversions.append((display, py_src))
+
+    if args.dry_run:
+        print("[publish-nb] dry-run: skipping REST publish")
+        return 0
+
+    print("[publish-nb] acquiring Fabric token...")
+    token = _get_token()
+    existing = _list_notebooks(workspace_id, token)
+    by_name = {it["displayName"]: it["id"] for it in existing}
+    print(f"[publish-nb] {len(existing)} existing notebooks in workspace")
+
+    # Publish / update.
+    for display, py_src in conversions:
+        nb_b64 = _b64(py_src)
+        pl_b64 = _b64(_platform_json(display))
+        if display in by_name:
+            nb_id = by_name[display]
+            print(f"[publish-nb] UPDATE {display}  (id={nb_id})")
+            _update_notebook(workspace_id, nb_id, nb_b64, pl_b64, token)
+        else:
+            print(f"[publish-nb] CREATE {display}")
+            nb_id = _create_notebook(workspace_id, display, nb_b64, pl_b64, token)
+            by_name[display] = nb_id
+            print(f"[publish-nb]   -> id={nb_id}")
+
+    # Delete legacy notebooks.
+    if not args.skip_delete_legacy:
+        for name, legacy_id in LEGACY_NOTEBOOK_IDS.items():
+            print(f"[publish-nb] DELETE legacy {name}  (id={legacy_id})")
+            try:
+                gone = _delete_notebook(workspace_id, legacy_id, token)
+                print(f"[publish-nb]   -> {'deleted' if gone else 'already absent'}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"[publish-nb]   -> WARN {exc}")
+
+    print("[publish-nb] done.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

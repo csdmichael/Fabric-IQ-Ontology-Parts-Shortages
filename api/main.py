@@ -1209,7 +1209,7 @@ def _category_from_prefix(normalized: str) -> str | None:
         return cat
     # Physical-name prefixes for tables that don't carry a dotted namespace
     # (e.g. the SQL endpoint returns ``ml_model_registry`` rather than the
-    # logical ``mlout.ml_model_registry``).
+    # logical ``ml.ml_model_registry``).
     if normalized.startswith(("pred_", "ml_model_", "ml_feature_", "ml_coefficient_",
                               "ml_selected_", "ml_training_", "ml_performance",
                               "ml_efficiency")):
@@ -1247,7 +1247,7 @@ def _table_category(table_name: str) -> str:
         if category in ("input", "output", "config", "system"):
             return category
     # Defensive prefix-based fallback: kicks in when the JSON catalog is
-    # missing/unreadable on the deployed App Service so mlout.*, mlcfg.*
+    # missing/unreadable on the deployed App Service so ml.*, mlcfg.*
     # and audit.* still render under the correct chip on the OneLake
     # Tables admin page.
     by_prefix = _category_from_prefix(normalized)
@@ -1450,18 +1450,18 @@ OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
     # Operational shortage stream (re-published by the pipeline).
     "ecc.zspm_shortages",
     # Prediction tables written by fabric/notebooks/ml_prediction_pipeline.ipynb.
-    "mlout.pred_shortage_risk",
-    "mlout.pred_action_recommendation",
-    "mlout.pred_demand_forecast",
-    "mlout.pred_shortage_insights",
+    "ml.pred_shortage_risk",
+    "ml.pred_action_recommendation",
+    "ml.pred_demand_forecast",
+    "ml.pred_shortage_insights",
     # ML model registry + training artefacts per model_version_id.
-    "mlout.ml_model_registry",
-    "mlout.ml_feature_importance",
-    "mlout.ml_coefficient_matrix",
-    "mlout.ml_selected_features",
-    "mlout.ml_training_metrics",
-    "mlout.ml_performance",
-    "mlout.ml_efficiency",
+    "ml.ml_model_registry",
+    "ml.ml_feature_importance",
+    "ml.ml_coefficient_matrix",
+    "ml.ml_selected_features",
+    "ml.ml_training_metrics",
+    "ml.ml_performance",
+    "ml.ml_efficiency",
 })
 
 
@@ -1715,7 +1715,7 @@ def _lakehouse_topic_payload(
         "predictionsInsights": lambda: onelake_queries.get_predictions_insights(
             part_number=part_number, limit=100
         ),
-        # New Phase 3 topics â€” all served from mlout.* tables produced by the
+        # New Phase 3 topics â€” all served from ml.* tables produced by the
         # ML pipeline. UI must surface a 503-driven error banner if the
         # lakehouse is unavailable rather than render stale hardcoded data.
         "mlPerformance":            lambda: onelake_queries.get_ml_performance_v2(),
@@ -1903,7 +1903,7 @@ def _lakehouse_topic_payload(
             "message": (
                 f"Topic '{topic}' is not backed by an OneLake query and no fallback "
                 "data is served. Re-run the ML pipeline / data refresh to materialize "
-                "the underlying mlout.* table, or wire a new SQL topic in "
+                "the underlying ml.* table, or wire a new SQL topic in "
                 "api/onelake_queries.py."
             ),
         },
@@ -1926,7 +1926,7 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
     exposed via ``/cosmos/tables``.
 
     The lakehouse is queried directly; there is no local CSV fallback. The
-    UI-facing logical name (``ecc.zspm_shortages``, ``mlout.pred_shortage_risk``,
+    UI-facing logical name (``ecc.zspm_shortages``, ``ml.pred_shortage_risk``,
     ...) is derived from the catalog mapping while the row count and columns
     come straight from ``INFORMATION_SCHEMA``.
     """

@@ -1,10 +1,10 @@
-# Semantic Model
+﻿# Semantic Model
 
 ## Purpose
-The semantic model standardises shortage analytics for Power BI, Foundry agent retrieval, and governance metrics. It is bound 1:1 to the 20 customer-provided OneLake tables loaded into `lh_part_shortages`; every table, relationship, and measure must trace back to a real column in those tables.
+The semantic model standardises shortage analytics for Power BI, Foundry agent retrieval, and governance metrics. It is bound 1:1 to the 20 customer-provided OneLake tables loaded into `lh_part_shortages_v2`; every table, relationship, and measure must trace back to a real column in those tables.
 
 ## Logical Model
-The semantic model mirrors the `on_part_shortages` business ontology — see [docs/architecture/fabric-ontology.md](fabric-ontology.md) and [docs/architecture/erd-diagram.md](erd-diagram.md) for the full graph.
+The semantic model mirrors the `on_part_shortages` business ontology â€” see [docs/architecture/fabric-ontology.md](fabric-ontology.md) and [docs/architecture/erd-diagram.md](erd-diagram.md) for the full graph.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
 ```
 
 ## Core Facts and Dimensions
-- **Primary fact:** `zspm_shortages` — shortage events with severity (`ztype`), supply gap (`gap`), and supply-path / disposition codes (`zsupway`, `zdone_cd`).
+- **Primary fact:** `zspm_shortages` â€” shortage events with severity (`ztype`), supply gap (`gap`), and supply-path / disposition codes (`zsupway`, `zdone_cd`).
 - **Procurement dimensions:** `ekko`, `rpt_purchase_orders`, `supplier`, `zsupp_code_mstr`.
 - **Material dimensions:** `marc`, `mbew`, `zmmforecast`.
 - **Planning facts:** `mdkp`, `mdtb`, `resb`.
@@ -51,12 +51,12 @@ flowchart LR
 - **Quality:** `rpt_nci_legacy`, `zt_iplm_problem_report`, `zt_iplm_part_pr`.
 
 ## KPI Measures
-- `Total Shortages` — `COUNTROWS(zspm_shortages)`
-- `Critical Shortages` — shortages where `ztype IN { "BLACK", "BRICKRED" }`
-- `Average Supply Gap` — `AVERAGE(zspm_shortages[gap])`
-- `Open Quantity` — `SUM(rpt_purchase_orders[open_qty])`
-- `Open Non-Conformances` — count of `rpt_nci_legacy` where `is_closed = FALSE()`
-- `Forecast Consumption` — `SUM(zmmforecast[cons])`
+- `Total Shortages` â€” `COUNTROWS(zspm_shortages)`
+- `Critical Shortages` â€” shortages where `ztype IN { "BLACK", "BRICKRED" }`
+- `Average Supply Gap` â€” `AVERAGE(zspm_shortages[gap])`
+- `Open Quantity` â€” `SUM(rpt_purchase_orders[open_qty])`
+- `Open Non-Conformances` â€” count of `rpt_nci_legacy` where `is_closed = FALSE()`
+- `Forecast Consumption` â€” `SUM(zmmforecast[cons])`
 
 ## Artifact
 - [fabric/semantic-model/fabric_iq_semantic_model.json](../../fabric/semantic-model/fabric_iq_semantic_model.json)

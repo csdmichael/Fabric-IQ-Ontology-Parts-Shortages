@@ -1,4 +1,4 @@
-"""Fabric OneLake SQL client.
+﻿"""Fabric OneLake SQL client.
 
 Provides a thin wrapper around pyodbc that:
 
@@ -51,7 +51,7 @@ _TRANSIENT_SQLSTATES: frozenset[str] = frozenset(
 )
 
 # Substrings in the ODBC driver message that signal Fabric has invalidated
-# the cached AAD token — the only safe response is to drop the cache,
+# the cached AAD token â€” the only safe response is to drop the cache,
 # acquire a fresh token, and reconnect.
 _TOKEN_REFRESH_HINTS: tuple[str, ...] = (
     "system update",
@@ -192,7 +192,7 @@ class OneLakeClient:
         )
 
         server = env_server or str(fabric_items.get("lakehouseSqlEndpoint", "")).strip()
-        database = env_db or str(fabric_items.get("lakehouse", "")).strip() or "lh_part_shortages"
+        database = env_db or str(fabric_items.get("lakehouse", "")).strip() or "lh_part_shortages_v2"
 
         if not server:
             raise OneLakeUnavailable(
