@@ -38,6 +38,45 @@ DEFAULT_DRIVER_CANDIDATES: tuple[str, ...] = (
     "ODBC Driver 17 for SQL Server",
 )
 
+# Maximum number of attempts (initial + retries) per query when the SQL
+# endpoint reports a transient/auth error such as Fabric's "Couldn't
+# complete the operation due to a system update" (SQLSTATE 28000 / native
+# 18456). Each retry forces a fresh AAD token before reconnecting.
+_MAX_QUERY_ATTEMPTS = 3
+
+# pyodbc SQLSTATE values that indicate a transient connection-level error
+# worth retrying with a fresh token + new connection.
+_TRANSIENT_SQLSTATES: frozenset[str] = frozenset(
+    {"08S01", "08001", "08003", "08004", "HYT00", "HYT01", "01000"}
+)
+
+# Substrings in the ODBC driver message that signal Fabric has invalidated
+# the cached AAD token — the only safe response is to drop the cache,
+# acquire a fresh token, and reconnect.
+_TOKEN_REFRESH_HINTS: tuple[str, ...] = (
+    "system update",
+    "close out this connection",
+    "sign in again",
+    "login failed",
+    "18456",
+)
+
+
+def _classify_pyodbc_error(exc: "pyodbc.Error") -> tuple[bool, bool]:
+    """Inspect a pyodbc error and decide whether it warrants a retry.
+
+    Returns ``(is_transient, requires_token_refresh)``. ``is_transient`` is
+    ``True`` when the caller should retry the operation; ``requires_token_refresh``
+    is ``True`` when the cached AAD token must be discarded before retrying
+    (typical for Fabric's mid-session token invalidation on system updates).
+    """
+    args = getattr(exc, "args", ()) or ()
+    sqlstate = str(args[0]).strip() if args else ""
+    detail = str(args[1]).lower() if len(args) >= 2 else str(exc).lower()
+    needs_refresh = any(hint in detail for hint in _TOKEN_REFRESH_HINTS)
+    is_transient = needs_refresh or sqlstate in _TRANSIENT_SQLSTATES
+    return is_transient, needs_refresh
+
 
 class OneLakeUnavailable(RuntimeError):
     """Raised when the OneLake SQL endpoint can't be reached or authenticated."""
@@ -99,6 +138,17 @@ class _TokenCache:
             self._token = access.token
             self._expires_on = float(getattr(access, "expires_on", now + 600))
             return self._token
+
+    def invalidate(self) -> None:
+        """Drop the cached token so the next ``get()`` re-acquires from AAD.
+
+        Called after the SQL driver reports that the existing token has been
+        invalidated by a Fabric system update (SQLSTATE 28000 / native 18456
+        with the "system update" hint).
+        """
+        with self._lock:
+            self._token = None
+            self._expires_on = 0.0
 
 
 class _ResultCache:
@@ -175,14 +225,15 @@ class OneLakeClient:
     def _connect(self) -> pyodbc.Connection:
         token = self._token_cache.get().encode("utf-16-le")
         token_struct = struct.pack(f"=I{len(token)}s", len(token), token)
-        try:
-            return pyodbc.connect(
-                self._conn_str,
-                attrs_before={SQL_COPT_SS_ACCESS_TOKEN: token_struct},
-                timeout=30,
-            )
-        except pyodbc.Error as exc:
-            raise OneLakeUnavailable(f"Lakehouse SQL connection failed: {exc}") from exc
+        # NB: do not wrap pyodbc.Error here so callers (``query``) can
+        # classify the failure and decide whether to refresh the token and
+        # retry. The retry loop in ``query`` is responsible for converting
+        # terminal failures to ``OneLakeUnavailable``.
+        return pyodbc.connect(
+            self._conn_str,
+            attrs_before={SQL_COPT_SS_ACCESS_TOKEN: token_struct},
+            timeout=30,
+        )
 
     def query(
         self,
@@ -191,23 +242,54 @@ class OneLakeClient:
         *,
         ttl: float = 60.0,
     ) -> list[dict[str, Any]]:
-        """Execute a SELECT and return rows as plain dicts."""
+        """Execute a SELECT and return rows as plain dicts.
+
+        Transparently retries the connect+execute cycle up to
+        ``_MAX_QUERY_ATTEMPTS`` times on transient pyodbc errors. When the
+        Fabric SQL endpoint reports an auth/system-update failure (SQLSTATE
+        28000 / native 18456) the cached AAD token is invalidated before
+        the next attempt so the new connection authenticates with a fresh
+        token.
+        """
         cache_key = self._cache_key(sql, params)
         cached = self._result_cache.get(cache_key, ttl)
         if cached is not None:
             return cached
 
-        try:
-            with self._connect() as conn:
-                cursor = conn.cursor()
-                if params:
-                    cursor.execute(sql, list(params))
-                else:
-                    cursor.execute(sql)
-                columns = [col[0] for col in cursor.description or []]
-                raw_rows = cursor.fetchall()
-        except pyodbc.Error as exc:
-            raise OneLakeUnavailable(f"Lakehouse SQL query failed: {exc}") from exc
+        columns: list[str] = []
+        raw_rows: list[Any] = []
+        last_exc: Exception | None = None
+
+        for attempt in range(1, _MAX_QUERY_ATTEMPTS + 1):
+            try:
+                with self._connect() as conn:
+                    cursor = conn.cursor()
+                    if params:
+                        cursor.execute(sql, list(params))
+                    else:
+                        cursor.execute(sql)
+                    columns = [col[0] for col in cursor.description or []]
+                    raw_rows = cursor.fetchall()
+                break
+            except pyodbc.Error as exc:
+                last_exc = exc
+                is_transient, needs_refresh = _classify_pyodbc_error(exc)
+                if needs_refresh:
+                    # Fabric invalidated our token mid-session; drop it so
+                    # the next attempt acquires a fresh one from AAD.
+                    self._token_cache.invalidate()
+                if not is_transient or attempt >= _MAX_QUERY_ATTEMPTS:
+                    raise OneLakeUnavailable(
+                        f"Lakehouse SQL query failed after {attempt} attempt(s): {exc}"
+                    ) from exc
+                # Exponential backoff: 0.5s, 1.0s
+                time.sleep(min(2.0, 0.5 * (2 ** (attempt - 1))))
+        else:
+            # Defensive: only reached if the for-else fires without a break,
+            # which means every attempt raised. ``last_exc`` is guaranteed set.
+            raise OneLakeUnavailable(
+                f"Lakehouse SQL query failed after {_MAX_QUERY_ATTEMPTS} attempts: {last_exc}"
+            )
 
         rows: list[dict[str, Any]] = []
         for row in raw_rows:
