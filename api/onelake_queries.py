@@ -1,4 +1,4 @@
-"""SQL-backed query functions over the Fabric OneLake lakehouse.
+﻿"""SQL-backed query functions over the Fabric OneLake lakehouse.
 
 Every function here returns rows in the exact shape the UI's TypeScript
 interfaces expect. The OneLake lakehouse is **schema-enabled** and stores
@@ -284,7 +284,7 @@ def _parse_yyyymmdd(value: Any) -> datetime | None:
 # named column.
 #
 # zspm_shortages stores dates as zero-padded YYYYMMDD *strings*, so we
-# compare the column to an 8-digit string literal — lex compare equals date
+# compare the column to an 8-digit string literal â€” lex compare equals date
 # compare because of the zero-padding. We normalise user input (YYYY-MM-DD
 # or YYYYMMDD) into YYYYMMDD before inlining, and only ever inline values
 # that pass an exact 8-digit ``\d{8}`` check, so this is injection-safe.
@@ -494,7 +494,7 @@ def read_table_rows(
 
     The result can be narrowed in three complementary ways:
 
-    * ``search_keyword`` — when supplied (>=2 chars after stripping), the
+    * ``search_keyword`` â€” when supplied (>=2 chars after stripping), the
       result is restricted to rows where ANY column equals the keyword
       (case-insensitive, exact value match): ``LOWER(CAST([col] AS
       NVARCHAR(MAX))) = LOWER(?)``. This is the "find this value anywhere
@@ -502,12 +502,12 @@ def read_table_rows(
       LIKE so a search for ``GREEN`` returns only rows with ``GREEN`` in
       some column, not rows that happen to contain the substring (e.g.
       ``EVERGREEN``).
-    * ``column_filters`` — a ``{column: value}`` mapping that adds an
+    * ``column_filters`` â€” a ``{column: value}`` mapping that adds an
       AND-ed ``LOWER(CAST([col] AS NVARCHAR(MAX))) = LOWER(?)`` clause
       per entry. Unknown column names are silently dropped so a stale
       filter from the UI can't break the query. Powers the per-column
       filter dropdowns in the master grid.
-    * ``date_from`` / ``date_to`` / ``date_column`` — pushes a YYYYMMDD
+    * ``date_from`` / ``date_to`` / ``date_column`` â€” pushes a YYYYMMDD
       window predicate into the SQL endpoint so reports against tables
       with date-coded columns (``shortdate``, ``zneed_dt``, ``eindt``,
       ``zmudt``) only ever scan the relevant rows. Critical at 30M+ row
@@ -542,7 +542,7 @@ def read_table_rows(
     where_clauses: list[str] = []
     where_params: list[Any] = []
 
-    # Global keyword filter — exact value match (case-insensitive) on
+    # Global keyword filter â€” exact value match (case-insensitive) on
     # ANY column. Stripped to drop accidental whitespace; tiny needles
     # are ignored to avoid scanning the whole table for a single char.
     needle = (search_keyword or "").strip()
@@ -555,7 +555,7 @@ def read_table_rows(
             where_params.append(needle)
         where_clauses.append("(" + " OR ".join(or_clauses) + ")")
 
-    # Per-column filters — each adds an AND-ed exact (case-insensitive)
+    # Per-column filters â€” each adds an AND-ed exact (case-insensitive)
     # match on the named column. Unknown columns are skipped silently.
     accepted_filters: dict[str, str] = {}
     if column_filters:
@@ -573,7 +573,7 @@ def read_table_rows(
             where_params.append(value)
             accepted_filters[actual_col] = value
 
-    # Date-range filter — pushed into SQL via the shared validator so a
+    # Date-range filter â€” pushed into SQL via the shared validator so a
     # 30M-row table only ever scans the relevant rows. Silently dropped
     # when the column doesn't exist on this table.
     applied_date_column: str | None = None
@@ -1026,8 +1026,8 @@ def get_shortage_signals(
                po_line,
                DATEDIFF(
                    DAY,
-                   TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112),
-                   TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
+                   TRY_CONVERT(date, CONVERT(varchar(8), po_final_create_date, 112), 112),
+                   TRY_CONVERT(date, CONVERT(varchar(8), po_line_creation_date, 112), 112)
                ) AS lag_days,
                open_qty
         FROM {_T['rpt_purchase_orders']}
@@ -1103,15 +1103,15 @@ def get_shortage_kpis(
             COUNT_BIG(*) AS total_shortages,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_shortages,
             SUM(CASE WHEN UPPER(ISNULL(ztype, '')) IN ('RED','BRICKRED') THEN 1 ELSE 0 END) AS critical_shortages,
-            SUM(CASE WHEN TRY_CONVERT(int, eindt) <= ? AND TRY_CONVERT(int, eindt) IS NOT NULL THEN 1 ELSE 0 END) AS at_risk_24h,
-            SUM(CASE WHEN TRY_CONVERT(int, eindt) <= ? AND TRY_CONVERT(int, eindt) > ? THEN 1 ELSE 0 END) AS at_risk_prev,
+            SUM(CASE WHEN TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) <= ? AND TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) IS NOT NULL THEN 1 ELSE 0 END) AS at_risk_24h,
+            SUM(CASE WHEN TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) <= ? AND TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) > ? THEN 1 ELSE 0 END) AS at_risk_prev,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_now,
-            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, zmudt) >= ? THEN 1 ELSE 0 END) AS resolved_7d,
-            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, zmudt) >= ? AND TRY_CONVERT(int, zmudt) < ? THEN 1 ELSE 0 END) AS resolved_prev_7d,
+            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, CONVERT(varchar(8), zmudt, 112)) >= ? THEN 1 ELSE 0 END) AS resolved_7d,
+            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, CONVERT(varchar(8), zmudt, 112)) >= ? AND TRY_CONVERT(int, CONVERT(varchar(8), zmudt, 112)) < ? THEN 1 ELSE 0 END) AS resolved_prev_7d,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN _gap ELSE 0 END) AS open_gap_qty,
             AVG(CAST(DATEDIFF(DAY,
-                              TRY_CONVERT(date, CAST(shortdate AS varchar(8)), 112),
-                              TRY_CONVERT(date, CAST(zmudt AS varchar(8)), 112)) AS FLOAT))
+                              TRY_CONVERT(date, CONVERT(varchar(8), shortdate, 112), 112),
+                              TRY_CONVERT(date, CONVERT(varchar(8), zmudt, 112), 112)) AS FLOAT))
                 AS avg_resolve_days
         FROM (
             SELECT *,
@@ -1146,8 +1146,8 @@ def get_shortage_kpis(
         f"""
         SELECT
             COUNT_BIG(*) AS total_po,
-            SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112) IS NULL THEN 0
-                     WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112) <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
+            SUM(CASE WHEN TRY_CONVERT(date, CONVERT(varchar(8), po_final_create_date, 112), 112) IS NULL THEN 0
+                     WHEN TRY_CONVERT(date, CONVERT(varchar(8), po_final_create_date, 112), 112) <= TRY_CONVERT(date, CONVERT(varchar(8), po_line_creation_date, 112), 112)
                      THEN 1 ELSE 0 END) AS on_time_po,
             COUNT(DISTINCT po_number) AS distinct_po
         FROM {_T['rpt_purchase_orders']}
@@ -1269,7 +1269,7 @@ def get_shortage_kpis(
 PATH_EXPLANATION: dict[str, str] = {
     "RED": (
         "Critical severity (RED). Demand cannot be met from current supply within SLA. "
-        "Expedite an alternate source â€” engage SBM to pull from a qualified dual-source "
+        "Expedite an alternate source Ã¢â‚¬â€ engage SBM to pull from a qualified dual-source "
         "supplier, or accelerate the next-best-supplier shipment via air freight."
     ),
     "BRICKRED": (
@@ -1283,7 +1283,7 @@ PATH_EXPLANATION: dict[str, str] = {
         "buffer stock availability across plants."
     ),
     "YELLOW": (
-        "Medium severity (YELLOW). Production schedule can absorb a small slip â€” re-sequence "
+        "Medium severity (YELLOW). Production schedule can absorb a small slip Ã¢â‚¬â€ re-sequence "
         "the production order (PPO) or issue a Production Plan Override. Engage MFG / PMO."
     ),
     "GREEN": (
@@ -1326,8 +1326,8 @@ def get_shortages_by_severity(
     fall back to a deterministic, ztype-based path so the operator still
     sees a defensible next action.
 
-    Ordering: severity weight (most severe first) â†’ days-until-need (most
-    urgent first) â†’ impact (largest first). This matches the daily HTL
+    Ordering: severity weight (most severe first) Ã¢â€ â€™ days-until-need (most
+    urgent first) Ã¢â€ â€™ impact (largest first). This matches the daily HTL
     triage workflow described in the customer's MVP scope.
 
     The optional ``date_from`` / ``date_to`` YYYYMMDD bounds are pushed
@@ -1491,8 +1491,8 @@ def get_shortages_by_plant(
         SELECT
             ISNULL(werks, '(unspecified)') AS plant,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_count,
-            SUM(CASE WHEN ISNULL(zdone_cd, '') = '' AND TRY_CONVERT(int, eindt) <= ? THEN 1 ELSE 0 END) AS at_risk_count,
-            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, zmudt) >= ? THEN 1 ELSE 0 END) AS resolved_7d
+            SUM(CASE WHEN ISNULL(zdone_cd, '') = '' AND TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) <= ? THEN 1 ELSE 0 END) AS at_risk_count,
+            SUM(CASE WHEN ISNULL(zdone_cd, '') <> '' AND TRY_CONVERT(int, CONVERT(varchar(8), zmudt, 112)) >= ? THEN 1 ELSE 0 END) AS resolved_7d
         FROM {_T['zspm_shortages']}
         {where_clause}
         GROUP BY werks
@@ -1532,12 +1532,12 @@ def get_shortage_trend(
     rows = client.query(
         f"""
         SELECT
-            TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) AS need_date,
+            TRY_CONVERT(date, CONVERT(varchar(8), zneed_dt, 112), 112) AS need_date,
             ISNULL(zdone_cd, '') AS done_cd,
             UPPER(ISNULL(ztype, '')) AS ztype,
-            TRY_CONVERT(date, CAST(zmudt AS varchar(8)), 112) AS resolved_date
+            TRY_CONVERT(date, CONVERT(varchar(8), zmudt, 112), 112) AS resolved_date
         FROM {_T['zspm_shortages']}
-        WHERE TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) IS NOT NULL{extra_where}
+        WHERE TRY_CONVERT(date, CONVERT(varchar(8), zneed_dt, 112), 112) IS NOT NULL{extra_where}
         """,
         ttl=120,
     )
@@ -1715,15 +1715,15 @@ def get_supplier_health(
     # supplier column, so we use the shortage table as the bridge: every
     # shortage carries (ebeln, ebelp, lifnr, name1). Joining on ebeln+ebelp
     # lifts the supplier identity onto each matched PO line. We GROUP BY
-    # name1 only — pooling all PO lines from every lifnr code that shares a
+    # name1 only â€” pooling all PO lines from every lifnr code that shares a
     # trade name gives a smooth percentage instead of a binary 0/1.
     supplier_po_rows = client.query(
         f"""
         SELECT
             ISNULL(s.name1, '') AS supplier,
             COUNT_BIG(*) AS po_lines_total,
-            SUM(CASE WHEN TRY_CONVERT(date, CAST(po.po_final_create_date AS varchar(8)), 112)
-                         <= TRY_CONVERT(date, CAST(po.po_line_creation_date AS varchar(8)), 112)
+            SUM(CASE WHEN TRY_CONVERT(date, CONVERT(varchar(8), po.po_final_create_date, 112), 112)
+                         <= TRY_CONVERT(date, CONVERT(varchar(8), po.po_line_creation_date, 112), 112)
                      THEN 1 ELSE 0 END) AS po_lines_on_time
         FROM {_T['zspm_shortages']} AS s
         INNER JOIN {_T['rpt_purchase_orders']} AS po
@@ -1752,8 +1752,8 @@ def get_supplier_health(
         SELECT
             ISNULL(buyer_group, '') AS buyer_group,
             COUNT_BIG(*) AS total_po,
-            SUM(CASE WHEN TRY_CONVERT(date, CAST(po_final_create_date AS varchar(8)), 112)
-                         <= TRY_CONVERT(date, CAST(po_line_creation_date AS varchar(8)), 112)
+            SUM(CASE WHEN TRY_CONVERT(date, CONVERT(varchar(8), po_final_create_date, 112), 112)
+                         <= TRY_CONVERT(date, CONVERT(varchar(8), po_line_creation_date, 112), 112)
                      THEN 1 ELSE 0 END) AS on_time_po
         FROM {_T['rpt_purchase_orders']}
         WHERE po_final_create_date IS NOT NULL
@@ -1871,14 +1871,14 @@ def get_ml_performance() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Action mix queue â€” aggregated AI recommendation backlog by path
+# Action mix queue Ã¢â‚¬â€ aggregated AI recommendation backlog by path
 # ---------------------------------------------------------------------------
 
 def get_action_mix_queue() -> list[dict[str, Any]]:
     """Return AI recommended-path queue aggregates for the Action Queue page.
 
     Source tables:
-      * ``mloutput.pred_action_recommendation`` (Cosmos DB) â€” one row per
+      * ``mloutput.pred_action_recommendation`` (Cosmos DB) Ã¢â‚¬â€ one row per
         shortage scored by the recommender, with ``recommended_path``,
         ``shortage_id`` and ``scored_at``.
       * ``ecc.zspm_shortages`` (OneLake) -- provides ``zdone_cd`` (resolution
@@ -2118,9 +2118,9 @@ def get_ml_config_action_paths() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# Data Ingestion topics â€” shaped to match the UI's DataflowStep,
+# Data Ingestion topics Ã¢â‚¬â€ shaped to match the UI's DataflowStep,
 # IngestionVolumePoint and IngestionQualityPoint interfaces. All values are
-# derived from live OneLake / Lakehouse tables â€” never hardcoded mock data.
+# derived from live OneLake / Lakehouse tables Ã¢â‚¬â€ never hardcoded mock data.
 # ---------------------------------------------------------------------------
 
 # Source-table catalog for the ingestion screens. Limited to a handful of
@@ -2146,7 +2146,7 @@ def _count_table(client, physical_name: str) -> int:
 
 
 def get_dataflow_steps() -> list[dict[str, Any]]:
-    """Five-step dataflow narrative (ingest â†’ harmonize â†’ features â†’ train â†’ serve).
+    """Five-step dataflow narrative (ingest Ã¢â€ â€™ harmonize Ã¢â€ â€™ features Ã¢â€ â€™ train Ã¢â€ â€™ serve).
 
     Each step's ``details`` list is generated from live OneLake counts so the
     Data Ingestion admin page always reflects the current lakehouse state.
@@ -2178,13 +2178,13 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
     return [
         {
             "id": "ingest",
-            "title": "1 Â· Ingest source systems",
+            "title": "1 Ã‚Â· Ingest source systems",
             "summary": f"{total_source_rows:,} rows landed from {len(_INGEST_SOURCE_TABLES)} source tables.",
             "details": [f"{label}: {source_counts[label]:,} rows" for label, _, _ in _INGEST_SOURCE_TABLES],
         },
         {
             "id": "harmonize",
-            "title": "2 Â· Harmonize into ontology",
+            "title": "2 Ã‚Â· Harmonize into ontology",
             "summary": f"{ontology_rows:,} shortage facts derived from raw sources.",
             "details": [
                 "Joins enforce supplier, plant, material and PO grain",
@@ -2193,7 +2193,7 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "features",
-            "title": "3 Â· Feature engineering",
+            "title": "3 Ã‚Â· Feature engineering",
             "summary": "Active feature catalog and selected features per ML task.",
             "details": [
                 "Features published to ml_feature_importance for traceability",
@@ -2202,7 +2202,7 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "train",
-            "title": "4 Â· Train & register models",
+            "title": "4 Ã‚Â· Train & register models",
             "summary": f"{active_models} active model versions in ml_model_registry.",
             "details": [
                 "Training metrics persisted to ml_training_metrics",
@@ -2211,9 +2211,9 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
         },
         {
             "id": "serve",
-            "title": "5 Â· Serve predictions",
+            "title": "5 Ã‚Â· Serve predictions",
             "summary": (
-                f"{risk_rows:,} risk Â· {forecast_rows:,} forecast Â· "
+                f"{risk_rows:,} risk Ã‚Â· {forecast_rows:,} forecast Ã‚Â· "
                 f"{action_rows:,} action recommendations available."
             ),
             "details": [
@@ -2230,7 +2230,7 @@ def get_ingestion_volume(weeks: int = 12) -> list[dict[str, Any]]:
 
     Buckets by ``zneed_dt`` (YYYYMMDD char/int) using TRY_CONVERT so malformed
     legacy rows don't crash the page. Returns up to ``weeks`` recent buckets
-    ordered oldest â†’ newest.
+    ordered oldest Ã¢â€ â€™ newest.
     """
     client = get_client()
     try:
@@ -2241,7 +2241,7 @@ def get_ingestion_volume(weeks: int = 12) -> list[dict[str, Any]]:
                 DATEPART(iso_week, dt) AS w,
                 COUNT_BIG(*) AS n
             FROM (
-                SELECT TRY_CONVERT(date, CAST(zneed_dt AS varchar(8)), 112) AS dt
+                SELECT TRY_CONVERT(date, CONVERT(varchar(8), zneed_dt, 112), 112) AS dt
                 FROM {_T['zspm_shortages']}
             ) s
             WHERE dt IS NOT NULL
