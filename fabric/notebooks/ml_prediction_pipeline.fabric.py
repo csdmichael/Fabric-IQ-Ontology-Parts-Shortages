@@ -323,24 +323,47 @@ _bread("31_models_loaded")
 # Resolve the scoring window:
 #   - explicit date_from/date_to wins
 #   - otherwise score the last `scoring_window_days` days of shortages
+# v2 lakehouse stores date columns as `datetime2` (NOT INT yyyymmdd as v1
+# did), so we build the window bounds as Python `date` objects and pass
+# them through F.lit(...).cast("date"). Spark's implicit timestamp->date
+# cast on the column side then makes the comparison work for both int and
+# datetime source columns.
+from datetime import date as _date
+
+def _parse_yyyymmdd(s: Any) -> _date:
+    s = str(s)
+    return _date(int(s[0:4]), int(s[4:6]), int(s[6:8]))
+
 if date_from is None:
-    date_from_eff = (datetime.now(timezone.utc).date()
-                      - timedelta(days=int(scoring_window_days))).strftime("%Y%m%d")
+    date_from_eff_d = (datetime.now(timezone.utc).date()
+                       - timedelta(days=int(scoring_window_days)))
 else:
-    date_from_eff = str(date_from)
-date_to_eff = str(date_to) if date_to else datetime.now(timezone.utc).date().strftime("%Y%m%d")
+    date_from_eff_d = _parse_yyyymmdd(date_from)
+date_to_eff_d = _parse_yyyymmdd(date_to) if date_to else datetime.now(timezone.utc).date()
+date_from_eff = date_from_eff_d.strftime("%Y%m%d")
+date_to_eff   = date_to_eff_d.strftime("%Y%m%d")
 print(f"[predict] scoring window: shortdate >= {date_from_eff}  AND  shortdate <= {date_to_eff}")
 
 
 def _read_with_date(table: str, *, date_col: str | None = None,
-                     date_from_v: str | None = None,
-                     date_to_v: str | None = None) -> DataFrame:
+                     date_from_v: _date | None = None,
+                     date_to_v: _date | None = None) -> DataFrame:
     df = spark.read.table(_qualified(table))
     if date_col and date_col in df.columns:
-        if date_from_v:
-            df = df.filter(F.col(date_col) >= F.lit(date_from_v))
-        if date_to_v:
-            df = df.filter(F.col(date_col) <= F.lit(date_to_v))
+        # Cast the source column to DateType so the comparison works for
+        # both INT yyyymmdd (legacy v1) and datetime/timestamp (v2). For
+        # an INT column F.to_date(col.cast("string"), "yyyyMMdd") is
+        # required; for a timestamp/date column F.to_date(col) is enough
+        # and tolerates an explicit format being passed.
+        src_t = dict(df.dtypes).get(date_col, "string")
+        if src_t in {"int", "integer", "bigint", "long", "short"}:
+            col_d = F.to_date(F.col(date_col).cast("string"), "yyyyMMdd")
+        else:
+            col_d = F.to_date(F.col(date_col))
+        if date_from_v is not None:
+            df = df.filter(col_d >= F.lit(date_from_v))
+        if date_to_v is not None:
+            df = df.filter(col_d <= F.lit(date_to_v))
     return df
 
 
@@ -348,14 +371,20 @@ print("[predict] loading source tables...")
 t0 = time.time()
 
 # Score only OPEN shortages within the window
-shortages = (_read_with_date("zspm_shortages", date_col="shortdate",
-                              date_from_v=date_from_eff, date_to_v=date_to_eff)
-             .filter((F.col("zdone_cd").isNull()) | (F.col("zdone_cd") == "")))
+_raw_shortages = _read_with_date("zspm_shortages", date_col="shortdate",
+                                  date_from_v=date_from_eff_d, date_to_v=date_to_eff_d)
+_n_in_window = _raw_shortages.count()
+_bread("39_pre_open_filter", n_in_window=_n_in_window,
+       date_from=date_from_eff, date_to=date_to_eff)
+shortages = _raw_shortages.filter(
+    (F.col("zdone_cd").isNull()) | (F.col("zdone_cd") == "")
+)
 shortages = shortages.repartition(200).cache()
 n_shortages = shortages.count()
-print(f"[predict]   open shortages in window: {n_shortages:,}")
+print(f"[predict]   open shortages in window: {n_shortages:,}  (raw in-window: {_n_in_window:,})")
 _bread("40_shortages_loaded", n_shortages=n_shortages,
-       date_from=date_from_eff, date_to=date_to_eff)
+       date_from=date_from_eff, date_to=date_to_eff,
+       n_in_window=_n_in_window)
 
 if n_shortages == 0:
     print("[predict] no open shortages in window - nothing to score. Exiting cleanly.")
@@ -415,7 +444,7 @@ CATEGORICAL_FEATS = ["buyer_group", "buyer_group_name", "supplier_commodity", "w
 
 
 def build_feature_frame() -> DataFrame:
-    today_lit = F.lit(datetime.now(timezone.utc).date().strftime("%Y%m%d"))
+    today_d = F.lit(datetime.now(timezone.utc).date())  # DateType literal
     df = shortages.alias("s")
     df = df.join(supplier_b.alias("sup"),
                  F.col("s.lifnr") == F.col("sup.supplier_code"), "left")
@@ -435,6 +464,24 @@ def build_feature_frame() -> DataFrame:
                  "left")
     # nci_agg already renamed part_number -> matnr so the join key matches.
     df = df.join(nci_b.alias("nci"), F.col("s.matnr") == F.col("nci.matnr"), "left")
+
+    # Build date-typed columns from whatever the source columns are.
+    # v2 lakehouse has these as `timestamp`/`date`; v1 had them as INT
+    # yyyymmdd. _to_date_from_any handles both transparently.
+    def _to_date_from_any(col, src_type: str):
+        t = (src_type or "string").lower()
+        if t in {"int", "integer", "bigint", "long", "short"}:
+            return F.to_date(col.cast("string"), "yyyyMMdd")
+        if t.startswith("timestamp") or t == "date":
+            return F.to_date(col)
+        # string fallback: try yyyyMMdd
+        return F.to_date(col, "yyyyMMdd")
+
+    _eindt_type = shortages.schema["eindt"].dataType.simpleString() if "eindt" in shortages.columns else "string"
+    _po_date_type = po_agg.schema["po_latest_create_date"].dataType.simpleString() if "po_latest_create_date" in po_agg.columns else "string"
+    eindt_d = _to_date_from_any(F.col("s.eindt"), _eindt_type)
+    po_latest_d = _to_date_from_any(F.col("po.po_latest_create_date"), _po_date_type)
+
     feats = df.select(
         F.col("s.zshortno").alias("shortage_id"),
         F.col("s.matnr").alias("matnr"),
@@ -458,25 +505,20 @@ def build_feature_frame() -> DataFrame:
         F.coalesce(F.col("s.ekgrp"), F.lit("UNK")).alias("buyer_group"),
         F.coalesce(F.col("s.eknam"), F.lit("UNK")).alias("buyer_group_name"),
         F.coalesce(F.col("po.open_po_count").cast("double"), F.lit(0.0)).alias("open_po_count"),
-        F.coalesce(F.col("po.po_latest_create_date"), F.lit(None).cast("string"))
-            .alias("po_latest_create_date"),
+        po_latest_d.alias("po_latest_create_date_d"),
         F.coalesce(F.col("nci.nci_count").cast("double"), F.lit(0.0)).alias("nci_count"),
-        F.coalesce(F.col("s.eindt"), F.lit("")).alias("eindt"),
+        F.coalesce(F.date_format(eindt_d, "yyyyMMdd"), F.lit("")).alias("eindt"),
+        eindt_d.alias("eindt_d"),
     )
     feats = feats.withColumn(
         "eindt_days",
-        F.coalesce(
-            F.datediff(F.to_date(F.col("eindt"), "yyyyMMdd"),
-                       F.to_date(today_lit, "yyyyMMdd")),
-            F.lit(0)
-        ).cast("double"))
+        F.coalesce(F.datediff(F.col("eindt_d"), today_d), F.lit(0)).cast("double"),
+    )
     feats = feats.withColumn(
         "po_avg_age_days",
-        F.coalesce(
-            F.datediff(F.to_date(today_lit, "yyyyMMdd"),
-                       F.to_date(F.col("po_latest_create_date"), "yyyyMMdd")),
-            F.lit(0)
-        ).cast("double"))
+        F.coalesce(F.datediff(today_d, F.col("po_latest_create_date_d")), F.lit(0)).cast("double"),
+    )
+    feats = feats.drop("eindt_d", "po_latest_create_date_d")
     return feats
 
 

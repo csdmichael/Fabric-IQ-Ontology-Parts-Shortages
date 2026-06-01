@@ -432,7 +432,7 @@ def build_feature_frame() -> DataFrame:
     All joins are LEFT so we never drop a shortage row that's missing its
     dim record (common in prod when MDM is behind the operational system).
     """
-    today_lit = F.lit(datetime.now(timezone.utc).date().strftime("%Y%m%d"))
+    today_d = F.lit(datetime.now(timezone.utc).date())  # DateType literal
 
     df = shortages.alias("s")
     df = df.join(supplier_b.alias("sup"),
@@ -454,6 +454,23 @@ def build_feature_frame() -> DataFrame:
                  "left")
     # nci_agg already renamed part_number -> matnr so the join key matches.
     df = df.join(nci_b.alias("nci"), F.col("s.matnr") == F.col("nci.matnr"), "left")
+
+    # Build date-typed columns from whatever the source columns are.
+    # v2 lakehouse has these as `timestamp`/`date`; v1 had them as INT
+    # yyyymmdd. Same helper as the prediction notebook so training and
+    # serving compute eindt_days / po_avg_age_days the same way.
+    def _to_date_from_any(col, src_type: str):
+        t = (src_type or "string").lower()
+        if t in {"int", "integer", "bigint", "long", "short"}:
+            return F.to_date(col.cast("string"), "yyyyMMdd")
+        if t.startswith("timestamp") or t == "date":
+            return F.to_date(col)
+        return F.to_date(col, "yyyyMMdd")
+
+    _eindt_type = shortages.schema["eindt"].dataType.simpleString() if "eindt" in shortages.columns else "string"
+    _po_date_type = po_agg.schema["po_latest_create_date"].dataType.simpleString() if "po_latest_create_date" in po_agg.columns else "string"
+    eindt_d = _to_date_from_any(F.col("s.eindt"), _eindt_type)
+    po_latest_d = _to_date_from_any(F.col("po.po_latest_create_date"), _po_date_type)
 
     feats = df.select(
         F.col("s.zshortno").alias("shortage_id"),
@@ -486,27 +503,22 @@ def build_feature_frame() -> DataFrame:
         F.coalesce(F.col("s.ekgrp"), F.lit("UNK")).alias("buyer_group"),
         F.coalesce(F.col("s.eknam"), F.lit("UNK")).alias("buyer_group_name"),
         F.coalesce(F.col("po.open_po_count").cast("double"), F.lit(0.0)).alias("open_po_count"),
-        F.coalesce(F.col("po.po_latest_create_date"), F.lit(None).cast("string"))
-            .alias("po_latest_create_date"),
+        po_latest_d.alias("po_latest_create_date_d"),
         F.coalesce(F.col("nci.nci_count").cast("double"), F.lit(0.0)).alias("nci_count"),
-        F.coalesce(F.col("s.eindt"), F.lit("")).alias("eindt"),
+        F.coalesce(F.date_format(eindt_d, "yyyyMMdd"), F.lit("")).alias("eindt"),
+        eindt_d.alias("eindt_d"),
     )
 
     # Derived features (computed in Spark, no Python UDFs - vectorized)
     feats = feats.withColumn(
         "eindt_days",
-        F.coalesce(
-            F.datediff(F.to_date(F.col("eindt"), "yyyyMMdd"),
-                       F.to_date(today_lit, "yyyyMMdd")),
-            F.lit(0)
-        ).cast("double"))
+        F.coalesce(F.datediff(F.col("eindt_d"), today_d), F.lit(0)).cast("double"),
+    )
     feats = feats.withColumn(
         "po_avg_age_days",
-        F.coalesce(
-            F.datediff(F.to_date(today_lit, "yyyyMMdd"),
-                       F.to_date(F.col("po_latest_create_date"), "yyyyMMdd")),
-            F.lit(0)
-        ).cast("double"))
+        F.coalesce(F.datediff(today_d, F.col("po_latest_create_date_d")), F.lit(0)).cast("double"),
+    )
+    feats = feats.drop("eindt_d", "po_latest_create_date_d")
 
     # Target columns -- binary at-risk label is driven by the customer's
     # ml_config_action_paths.is_high_risk flag (see config-cell above). NEVER
