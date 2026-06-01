@@ -144,12 +144,12 @@ export class HomePage implements OnInit {
       rationale: [
         'Production pipeline (fabric/notebooks/03_ml_design_demand_forecast.fabric.py) trains a single SynapseML LightGBMRegressor on Spark, wrapped in a pyspark.ml.Pipeline with Imputer (median) + StringIndexer (handleInvalid="keep") + VectorAssembler, tuned by CrossValidator over a ParamGridBuilder grid (numLeaves, learningRate, numIterations).',
         'LightGBM dominates Spark MLlib GBT / RF on this workload: histogram-binned splits scale linearly to the 30M-row feature frame; bagging + featureFraction control variance; native handling of sparse + categorical features keeps the feature engineering layer minimal.',
-        'Runs ~15-25 min on a small Fabric Spark pool and scales horizontally by increasing the pool size. Latest holdout metrics are persisted to the Cosmos ml_training_metrics partition and visible on /admin/ml-performance.'
+        'Runs ~15-25 min on a small Fabric Spark pool and scales horizontally by increasing the pool size. Latest holdout metrics are persisted to the OneLake ml.ml_training_metrics table and visible on /admin/ml-performance.'
       ],
       trainedMetrics: [
         { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
         { label: 'Tuning', value: 'CrossValidator over ParamGridBuilder (3-fold default; bump folds for higher accuracy)' },
-        { label: 'Headline metrics', value: 'RMSE / MAE / R² logged to MLflow + Cosmos ml_training_metrics (latest version is the live source of truth)' },
+        { label: 'Headline metrics', value: 'RMSE / MAE / R² logged to MLflow + OneLake ml.ml_training_metrics (latest version is the live source of truth)' },
         { label: 'Single learner per task', value: 'ensemble_weight = 1.0 (LightGBM bagging handles within-model variance reduction)' },
         { label: 'Top features', value: 'rolling_demand_*, mean_lead_time, lag_*_rate, supplier_health_score (full list in ml_feature_importance)' }
       ],
@@ -170,10 +170,14 @@ export class HomePage implements OnInit {
           pros: 'Histogram splits scale linearly; native sparse/categorical handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
           cons: 'Lower native temporal interpretability than classical univariate time-series models — we surface ml_feature_importance gain to compensate',
           selectionNote: 'Chosen — currently trained by 03_ml_design_demand_forecast.fabric.py',
+          chosen: true
+        },
+        {
+          algorithmFamily: 'Spark MLlib GBTRegressor',
           useCaseFit: 'Spark-native benchmark on the same feature frame',
           pros: 'Zero extra dependencies (pyspark.ml only); proven scalability',
           cons: 'Slower per-iteration than LightGBM histogram splits; weaker on sparse categorical features',
-          selectionNote: 'Seeded as inactive benchmark candidates; ops can promote via /admin/ml-config'
+          selectionNote: 'Seeded as inactive benchmark candidates in the OneLake mlcfg.ml_config_model_selection table'
         },
         {
           algorithmFamily: 'ARIMA / SARIMA / Prophet (per-series)',
@@ -195,16 +199,16 @@ export class HomePage implements OnInit {
       id: 'classification',
       title: 'Problem 2: Risk classification (is_at_risk binary)',
       recommendedAlgorithm: 'LightGBMClassifier (SynapseML on Spark) with isUnbalance=true; single distributed model trained on full event volume',
-      objective: 'Score every open shortage with a calibrated P(at-risk) probability that drives the cockpit, the at-risk parts view, and the severity bucket roll-ups. Output lands in ml.pred_shortage_risk (Lakehouse Delta) with the riskiest top_n rows mirrored into Cosmos for sub-100ms UI reads.',
+      objective: 'Score every open shortage with a calibrated P(at-risk) probability that drives the cockpit, the at-risk parts view, and the severity bucket roll-ups. Output lands in ml.pred_shortage_risk (Lakehouse Delta) and is served directly from the OneLake SQL endpoint for the UI.',
       rationale: [
         'Production pipeline (fabric/notebooks/01_ml_design_risk_classifier.fabric.py) trains a single SynapseML LightGBMClassifier on Spark with objective="binary" and isUnbalance=true to handle class imbalance natively (no row-level resampling required).',
-        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator over a ParamGridBuilder grid. AUC + AUPRC + accuracy logged to MLflow Spark and to the Cosmos ml_training_metrics partition.',
+        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator over a ParamGridBuilder grid. AUC + AUPRC + accuracy logged to MLflow Spark and to the OneLake ml.ml_training_metrics table.',
         'Single-active invariant: ensemble_weight = 1.0; Spark MLlib GBTClassifier / RandomForestClassifier / LogisticRegression alternatives are seeded as inactive benchmark candidates in ml_config_model_selection. ml_feature_importance carries gain values per feature.'
       ],
       trainedMetrics: [
         { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
         { label: 'Class balance', value: 'isUnbalance=true (native LightGBM handling)' },
-        { label: 'Headline metrics', value: 'test_auc / test_auprc / test_acc logged to MLflow + Cosmos ml_training_metrics' },
+        { label: 'Headline metrics', value: 'test_auc / test_auprc / test_acc logged to MLflow + OneLake ml.ml_training_metrics' },
         { label: 'Algorithm string in registry', value: 'LightGBMClassifier(Spark) | model_id = lgbm_spark | ensemble_weight = 1.0' },
         { label: 'Top features', value: 'shortage_probability_inputs, lead_time_days, supplier_health_score, gap_qty, demand_qty (see ml_feature_importance for live ranking)' }
       ],
@@ -215,7 +219,7 @@ export class HomePage implements OnInit {
         'pyspark_ml_pipeline_for_train_serve_consistency',
         'binary_classification_evaluator_auc_auprc',
         'mlflow_spark_run_tracking',
-        'cosmos_ml_model_registry_with_active_invariant',
+        'lakehouse_ml_model_registry_with_active_invariant',
         'feature_importance_via_gain'
       ],
       comparison: [
@@ -225,10 +229,14 @@ export class HomePage implements OnInit {
           pros: 'Histogram splits scale linearly; native isUnbalance handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
           cons: 'Less interpretable than linear baselines — mitigated by ml_feature_importance gain rankings + governance dashboards',
           selectionNote: 'Chosen — currently trained by 01_ml_design_risk_classifier.fabric.py',
+          chosen: true
+        },
+        {
+          algorithmFamily: 'Spark MLlib GBTClassifier',
           useCaseFit: 'Spark-native gradient boosting benchmark',
           pros: 'Zero extra dependencies; proven scalability',
           cons: 'No native isUnbalance equivalent; slower per-iteration than LightGBM histogram splits',
-          selectionNote: 'Seeded as inactive benchmark candidate; ops can promote via /admin/ml-config'
+          selectionNote: 'Seeded as inactive benchmark candidate in the OneLake mlcfg.ml_config_model_selection table'
         },
         {
           algorithmFamily: 'Spark MLlib RandomForestClassifier',
@@ -253,12 +261,12 @@ export class HomePage implements OnInit {
       objective: 'Recommend one of 4 mitigation paths per open shortage (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) with per-class confidence and a USD impact estimate. Output lands in ml.pred_action_recommendation and drives the AI Action Queue.',
       rationale: [
         'Production pipeline (fabric/notebooks/02_ml_design_action_recommender.fabric.py) trains a single multiclass SynapseML LightGBMClassifier on Spark with objective="multiclass" over the 4-path label, replacing the prior two-model policy + outcome decomposition with one distributed model that emits per-class probabilities directly.',
-        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator + ParamGridBuilder; weighted F1 / weighted precision / weighted recall are logged via MulticlassClassificationEvaluator and persisted to MLflow + Cosmos ml_training_metrics.',
+        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator + ParamGridBuilder; weighted F1 / weighted precision / weighted recall are logged via MulticlassClassificationEvaluator and persisted to MLflow + OneLake ml.ml_training_metrics.',
         'SPM approvals / rejections from the AI Action Queue are written back via /agent/feedback and consumed by the next redesign as a continuous-retraining signal.'
       ],
       trainedMetrics: [
         { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
-        { label: 'Headline metrics', value: 'test_f1 / test_acc / test_weighted_precision / test_weighted_recall logged to MLflow + Cosmos ml_training_metrics' },
+        { label: 'Headline metrics', value: 'test_f1 / test_acc / test_weighted_precision / test_weighted_recall logged to MLflow + OneLake ml.ml_training_metrics' },
         { label: 'Algorithm string in registry', value: 'LightGBMClassifier(Spark,multiclass) | model_id = lgbm_spark | ensemble_weight = 1.0' },
         { label: 'Path classes', value: 'Path A / Path B / Path C / Path D' },
         { label: 'Top policy features', value: 'shortage_probability inputs, severity buckets, lead_time_days, supplier_health_score (see ml_feature_importance for live ranking)' }
@@ -270,7 +278,7 @@ export class HomePage implements OnInit {
         'pyspark_ml_pipeline_for_train_serve_consistency',
         'multiclass_classification_evaluator_weighted_metrics',
         'mlflow_spark_run_tracking',
-        'cosmos_ml_model_registry_with_active_invariant',
+        'lakehouse_ml_model_registry_with_active_invariant',
         'feedback_loop_writeback_for_retraining'
       ],
       comparison: [

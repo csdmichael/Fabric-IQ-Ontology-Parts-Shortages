@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "description": "Customer-specific severity vocabulary + action-path catalog. Single source of truth for severity bands, expected impact, recommended paths, and at-risk classification. The 5 severity bands (BRICKRED, BLACK, RED, YELLOW, GREEN) come directly from the customer's `ecc.zspm_shortages.ztype` column. Loaded by: scripts/seed_ml_config_tables.py, api/onelake_queries.py, the 01-03 design notebooks under fabric/notebooks/ (via the publish script's inline-bootstrap injection). Edit this JSON to add / remove / rename severity bands or paths -- DO NOT hardcode severity names in Python.",
+    "description": "Customer-specific severity vocabulary + action-path catalog. Single source of truth for severity bands, expected impact, recommended paths, and at-risk classification. The 5 severity bands (BRICKRED, BLACK, RED, YELLOW, GREEN) come directly from the customer's `ecc.zspm_shortages.ztype` column. Loaded by: api/onelake_queries.py, the 01-03 design notebooks under fabric/notebooks/ (via the publish script's inline-bootstrap injection). Edit this JSON to add / remove / rename severity bands or paths -- DO NOT hardcode severity names in Python.",
     "config_version": "v2",
     "schema_version": 2,
     "source_field": "ecc.zspm_shortages.ztype",

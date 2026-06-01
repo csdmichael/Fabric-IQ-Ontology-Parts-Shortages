@@ -10,8 +10,8 @@
       2. 4 private DNS zones (azurewebsites, documents, services.ai, cognitiveservices) + VNet links
       3. App Service plan (Linux B3)
       4. 2 Web Apps (API Python 3.12, UI Node 20 LTS) with system-assigned managed identities
-      5. Cosmos DB account (Standard, single region, public for now) + database + 5 containers
-             (users, audit, agentchat, mlconfig, mloutput — see deployments/config/azure.config.json)
+      5. Cosmos DB account (Standard, single region, public for now) + database + 3 containers
+             (users, audit, agentchat — see deployments/config/azure.config.json)
       6. 2 User-assigned managed identities (one for GitHub OIDC, one for runtime Foundry access)
       7. Writes the API system-MI principalId back to deployments/config/azure.config.json
 

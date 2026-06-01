@@ -24,9 +24,6 @@ from users_api import require_admin, router as users_router
 from audit_api import router as audit_router
 from users_store import maybe_seed_on_startup
 from onelake_sql import OneLakeUnavailable
-import ml_config_store
-import mlops_runner
-import mlops_store
 import onelake_queries
 import cosmos_tables
 import agent_chat_store
@@ -2245,10 +2242,12 @@ async def import_onelake_table_csv(
 # Cosmos DB Tables (Admin Operations > Cosmos DB Tables)
 # ---------------------------------------------------------------------------
 #
-# The ML output tables, ML config tables, the login audit log and the users
-# directory live in Cosmos DB (database ``fabriciq``, containers ``mloutput``
-# / ``mlconfig`` / ``audit`` / ``users``). The endpoints below mirror the
-# OneLake table endpoints but read from Cosmos via ``api/cosmos_tables.py``.
+# The login audit log, users directory and agent chat log live in Cosmos DB
+# (database ``fabriciq``, containers ``audit`` / ``users`` / ``agentchat``).
+# The endpoints below mirror the OneLake table endpoints but read from Cosmos
+# via ``api/cosmos_tables.py``. ML output + ML config rows formerly lived in
+# ``mloutput`` / ``mlconfig`` but now live in the Fabric Lakehouse under the
+# ``[ml]`` and ``[mlcfg]`` schemas; see ``api/onelake_ml_reads.py``.
 # Access is restricted to app_owner / admin (same gate as the rest of the
 # Admin Operations area).
 
@@ -2261,12 +2260,6 @@ _COSMOS_TABLE_REGISTRY: list[dict[str, str]] = [
 ] + [
     {"table": t, "container": cosmos_tables.CONTAINER_AGENTCHAT, "category": "system"}
     for t in cosmos_tables.AGENTCHAT_TABLES
-] + [
-    {"table": t, "container": cosmos_tables.CONTAINER_MLCONFIG, "category": "config"}
-    for t in cosmos_tables.MLCONFIG_TABLES
-] + [
-    {"table": t, "container": cosmos_tables.CONTAINER_MLOUTPUT, "category": "output"}
-    for t in cosmos_tables.MLOUTPUT_TABLES
 ]
 
 
@@ -2279,10 +2272,6 @@ def _cosmos_table_entry(name: str) -> dict[str, str] | None:
 
 
 def _cosmos_data_source_for(container: str) -> str:
-    if container == cosmos_tables.CONTAINER_MLOUTPUT:
-        return "Fabric IQ ML Pipeline"
-    if container == cosmos_tables.CONTAINER_MLCONFIG:
-        return "Fabric IQ ML Config (Admin)"
     if container == cosmos_tables.CONTAINER_AUDIT:
         return "Fabric IQ Operations"
     if container == cosmos_tables.CONTAINER_USERS:
@@ -2813,255 +2802,3 @@ def get_agent_status(_admin: AuthUser = Depends(require_admin)) -> AgentConnecti
         issues=issues,
     )
 
-
-# ---------------------------------------------------------------------------
-# Admin: ML configuration editor (staged edits + active-model selector)
-# ---------------------------------------------------------------------------
-#
-# The OneLake SQL endpoint is read-only, so admin edits are staged into
-# api/data/ml-config-pending.json and merged into the mlcfg.* Delta tables by
-# the next fabric/notebooks/ml_config.py run. Each GET returns three views:
-#
-#   - committed: the latest snapshot read from OneLake (mlcfg.*).
-#   - pending:   the staged replacement set (null when no edits queued).
-#   - effective: pending if present, else committed (what the notebook will
-#                merge / what the UI should display).
-
-_ML_CONFIG_KINDS: dict[str, dict[str, Any]] = {
-    "model-selection": {
-        "store_kind": "model_selection",
-        "reader": lambda: onelake_queries.get_ml_config_model_selection(),
-    },
-    "feature-engineering": {
-        "store_kind": "feature_engineering",
-        "reader": lambda: onelake_queries.get_ml_config_feature_engineering(),
-    },
-    "action-paths": {
-        "store_kind": "action_paths",
-        "reader": lambda: onelake_queries.get_ml_config_action_paths(),
-    },
-}
-
-
-class MlConfigUpdate(BaseModel):
-    """Replacement row set for a staged ml-config edit. Use ``rows=None`` to clear."""
-
-    rows: list[dict[str, Any]] | None = Field(default=None)
-
-
-def _ml_config_kind_or_404(kind: str) -> dict[str, Any]:
-    if kind not in _ML_CONFIG_KINDS:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unknown ml-config kind '{kind}'. Expected one of: {sorted(_ML_CONFIG_KINDS)}",
-        )
-    return _ML_CONFIG_KINDS[kind]
-
-
-def _ml_config_snapshot(kind: str) -> dict[str, Any]:
-    entry = _ml_config_kind_or_404(kind)
-    committed: list[dict[str, Any]] = []
-    onelake_error: str | None = None
-    try:
-        committed = entry["reader"]()
-    except OneLakeUnavailable as exc:
-        # Degrade gracefully so admins can still view/manage pending edits
-        # when the Fabric SQL endpoint is temporarily unreachable.
-        onelake_error = (
-            f"OneLake SQL endpoint unavailable while reading ml-config "
-            f"'{kind}': {exc}"
-        )
-    pending = ml_config_store.pending_for_kind(entry["store_kind"])
-    pending_payload = ml_config_store.load_pending()
-    return {
-        "kind": kind,
-        "committed": committed,
-        "pending": pending,
-        "effective": pending if pending is not None else committed,
-        "hasPendingEdit": pending is not None,
-        "lastEditedAt": pending_payload.get("lastEditedAt"),
-        "lastEditedBy": pending_payload.get("lastEditedBy"),
-        "oneLakeError": onelake_error,
-    }
-
-
-@app.get("/admin/ml-config/{kind}")
-def get_admin_ml_config(
-    kind: str,
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    return _ml_config_snapshot(kind)
-
-
-@app.put("/admin/ml-config/{kind}")
-def put_admin_ml_config(
-    kind: str,
-    payload: MlConfigUpdate,
-    admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    entry = _ml_config_kind_or_404(kind)
-    ml_config_store.set_pending_kind(
-        entry["store_kind"],
-        payload.rows,
-        user_email=admin.email or admin.name or "unknown",
-    )
-    return _ml_config_snapshot(kind)
-
-
-@app.get("/admin/model-registry")
-def get_admin_model_registry(
-    limit: int = 50,
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    rows: list[dict[str, Any]] = []
-    onelake_error: str | None = None
-    try:
-        rows = onelake_queries.get_model_registry(limit=max(1, min(500, limit)))
-    except OneLakeUnavailable as exc:
-        # Degrade gracefully so the Model Registry tab still loads pending edits.
-        onelake_error = (
-            f"OneLake SQL endpoint unavailable while reading model registry: {exc}"
-        )
-    pending_active = ml_config_store.pending_active_model()
-    payload = ml_config_store.load_pending()
-    return {
-        "rows": rows,
-        "pendingActiveModelVersionId": pending_active,
-        "hasPendingActivate": pending_active is not None,
-        "lastEditedAt": payload.get("lastEditedAt"),
-        "lastEditedBy": payload.get("lastEditedBy"),
-        "oneLakeError": onelake_error,
-    }
-
-
-@app.post("/admin/model-registry/{model_version_id}/activate")
-def activate_admin_model(
-    model_version_id: str,
-    admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    candidate = (model_version_id or "").strip()
-    if not candidate:
-        raise HTTPException(status_code=400, detail="model_version_id is required")
-    # Sanity-check that the requested version exists in the registry.
-    try:
-        registry = onelake_queries.get_model_registry(limit=500)
-    except OneLakeUnavailable as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"OneLake SQL endpoint unavailable while reading model registry: {exc}",
-        ) from exc
-    known_versions = {str(r.get("modelVersionId", "")).strip() for r in registry}
-    if candidate not in known_versions:
-        raise HTTPException(
-            status_code=404,
-            detail=f"model_version_id '{candidate}' not found in ml_model_registry",
-        )
-    ml_config_store.set_pending_active_model(
-        candidate,
-        user_email=admin.email or admin.name or "unknown",
-    )
-    return {
-        "status": "staged",
-        "pendingActiveModelVersionId": candidate,
-        "message": (
-            "Activation staged. The Fabric ml_config notebook will flip the "
-            "active model on its next run."
-        ),
-    }
-
-
-@app.delete("/admin/model-registry/pending-activate")
-def clear_admin_pending_activate(
-    admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    ml_config_store.set_pending_active_model(
-        None,
-        user_email=admin.email or admin.name or "unknown",
-    )
-    return {"status": "cleared", "pendingActiveModelVersionId": None}
-
-
-# ---------------------------------------------------------------------------
-# MLOps: drift detection + redesign job orchestration
-# ---------------------------------------------------------------------------
-#
-# MLOps is intentionally NOT a form-driven admin page. The UX is a single
-# progress-tracked action ("Run MLOps Redesign") that:
-#   1. Compares the active model's metrics against drift thresholds.
-#   2. When drift is flagged, snapshots the current mlcfg.* tables, picks
-#      a new set of algorithms + features + ensemble weights, and stages
-#      them as a NEW ``config_version`` into ml-config-pending.json.
-#   3. The Fabric design notebook then commits those rows and trains a
-#      new model_version_id. The prediction-only notebook (run far more
-#      frequently) picks up the new active model on its next run.
-
-def _mlops_job_payload(job: mlops_store.JobRecord) -> dict[str, Any]:
-    payload = job.to_dict()
-    # Convert dataclass datetimes to plain strings for the wire.
-    return payload
-
-
-@app.get("/mlops/drift-status")
-def get_mlops_drift_status(
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    """Lightweight read used by the ML Performance banner + MLOps page."""
-    return mlops_runner.evaluate_drift()
-
-
-@app.post("/mlops/redesign")
-def start_mlops_redesign(
-    admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    """Kick off a redesign job in the background and return its job_id."""
-    actor = admin.email or admin.name or "unknown"
-    # Block double-launch so the progress page doesn't fork mid-run.
-    latest = mlops_store.load_latest()
-    if latest is not None and latest.status in {"queued", "running"}:
-        return {
-            "status": "already-running",
-            "jobId": latest.job_id,
-            "message": "An MLOps redesign job is already in progress.",
-        }
-    drift = mlops_runner.evaluate_drift()
-    reason = "manual"
-    if drift.get("driftDetected"):
-        tasks = ", ".join(t["task"] for t in drift.get("tasks", []) if t.get("status") == "drift")
-        reason = f"drift_detected[{tasks}]" if tasks else "drift_detected"
-    elif drift.get("warningOnly"):
-        reason = "warn_thresholds"
-    job = mlops_store.create_job(triggered_by=actor, trigger_reason=reason)
-    mlops_store.run_job(job, mlops_runner.execute)
-    return {
-        "status": "started",
-        "jobId": job.job_id,
-        "triggerReason": reason,
-    }
-
-
-@app.get("/mlops/run-status/{job_id}")
-def get_mlops_run_status(
-    job_id: str,
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    job = mlops_store.load_job(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"MLOps job '{job_id}' not found")
-    return _mlops_job_payload(job)
-
-
-@app.get("/mlops/latest")
-def get_mlops_latest(
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    job = mlops_store.load_latest()
-    return _mlops_job_payload(job) if job is not None else {"status": "none", "jobId": None}
-
-
-@app.get("/mlops/jobs")
-def list_mlops_jobs(
-    limit: int = 25,
-    _admin: AuthUser = Depends(require_admin),
-) -> dict[str, Any]:
-    jobs = mlops_store.list_jobs(limit=max(1, min(100, limit)))
-    return {"jobs": [_mlops_job_payload(j) for j in jobs]}

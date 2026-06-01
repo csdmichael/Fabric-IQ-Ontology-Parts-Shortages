@@ -29,48 +29,6 @@ ion-card {
   --background: rgba(255, 255, 255, 0.88);
 }
 
-.drift-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin-top: 1rem;
-  padding: 0.85rem 1.1rem;
-  border-radius: 8px;
-  background: rgba(235, 68, 90, 0.1);
-  border-left: 5px solid var(--ion-color-danger, #eb445a);
-  color: #842029;
-  flex-wrap: wrap;
-
-  ion-icon {
-    font-size: 1.6rem;
-    flex-shrink: 0;
-  }
-
-  .drift-text {
-    flex: 1 1 320px;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    font-size: 0.93rem;
-
-    strong { font-size: 1rem; }
-  }
-
-  ion-button {
-    flex-shrink: 0;
-    --color: #842029;
-    font-weight: 600;
-  }
-
-  &.drift-banner-warning {
-    background: rgba(255, 196, 9, 0.12);
-    border-left-color: var(--ion-color-warning, #ffc409);
-    color: #6a4d00;
-
-    ion-button { --color: #6a4d00; }
-  }
-}
-
 ion-segment {
   --background: rgba(13, 90, 93, 0.08);
   border-radius: 10px;

@@ -230,8 +230,6 @@ export class AppComponent {
         { label: 'Feature Engineering', path: '/admin/feature-engineering', icon: 'bar-chart-outline' },
         { label: 'Model Training', path: '/admin/model-training', icon: 'flask-outline' },
         { label: 'ML Performance & Drift', path: '/admin/ml-performance', icon: 'analytics-outline' },
-        { label: 'ML Configuration', path: '/admin/ml-config', icon: 'construct-outline' },
-        { label: 'MLOps Redesign', path: '/admin/mlops', icon: 'sync-outline' },
         { label: 'Predictions & Insights', path: '/admin/predictions-insights', icon: 'bulb-outline' },
         { label: 'Agent Orchestration', path: '/admin/agent-orchestration', icon: 'git-network-outline' },
         { label: 'Agent Packaging', path: '/admin/packaging', icon: 'archive-outline' },

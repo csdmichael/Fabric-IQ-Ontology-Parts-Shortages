@@ -10,29 +10,6 @@
       </ion-col>
     </ion-row>
 
-    @if (driftStatus && !driftStatus.error && (driftStatus.driftDetected || driftStatus.warningOnly)) {
-      <ion-row>
-        <ion-col size="12">
-          <div class="drift-banner" [class.drift-banner-danger]="driftStatus.driftDetected" [class.drift-banner-warning]="!driftStatus.driftDetected && driftStatus.warningOnly">
-            <ion-icon [name]="driftStatus.driftDetected ? 'alert-circle-outline' : 'warning-outline'" aria-hidden="true"></ion-icon>
-            <div class="drift-text">
-              @if (driftStatus.driftDetected) {
-                <strong>Model accuracy degraded.</strong>
-                <span>One or more tasks have crossed the drift threshold. Run MLOps redesign to refresh feature engineering, re-rank algorithms, and assemble a new ensemble.</span>
-              } @else {
-                <strong>Model accuracy approaching drift threshold.</strong>
-                <span>Performance is still acceptable but trending down. Consider running MLOps redesign before drift triggers.</span>
-              }
-            </div>
-            <ion-button color="light" routerLink="/admin/mlops" fill="solid">
-              Run MLOps redesign
-              <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
-            </ion-button>
-          </div>
-        </ion-col>
-      </ion-row>
-    }
-
     @if (isLoading) {
       <ion-row>
         <ion-col size="12">

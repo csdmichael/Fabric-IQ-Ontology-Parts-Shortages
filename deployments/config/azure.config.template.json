@@ -58,9 +58,7 @@
     "containers": [
       { "name": "users",     "partitionKey": "/email" },
       { "name": "audit",     "partitionKey": "/email" },
-      { "name": "agentchat", "partitionKey": "/tool"  },
-      { "name": "mlconfig",  "partitionKey": "/table" },
-      { "name": "mloutput",  "partitionKey": "/table" }
+      { "name": "agentchat", "partitionKey": "/tool"  }
     ]
   },
   "identities": {

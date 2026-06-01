@@ -33,9 +33,7 @@ type PageKey =
   | 'fabric-data-agent'
   | 'recommendation-copilot'
   | 'admin-users'
-  | 'admin-login-audit'
-  | 'ml-config'
-  | 'mlops';
+  | 'admin-login-audit';
 
 const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
@@ -95,10 +93,7 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   'admin-login-audit': () =>
     import('./pages/admin-login-audit/admin-login-audit.page').then(
       (module) => module.AdminLoginAuditPage
-    ),
-  'ml-config': () =>
-    import('./pages/ml-config/ml-config.page').then((module) => module.MlConfigPage),
-  mlops: () => import('./pages/mlops/mlops.page').then((module) => module.MlopsPage)
+    )
 };
 
 const createRoute = (path: string, page: PageKey, ...sections: SiteSection[]): Route => ({
@@ -166,8 +161,6 @@ export const routes: Routes = [
   createRoute('admin/onelake-tables', 'onelake-tables', 'admin'),
   createRoute('admin/data-explorer', 'data-explorer', 'admin'),
   createRoute('admin/cosmos-tables', 'cosmos-tables', 'cosmos_admin'),
-  createRoute('admin/ml-config', 'ml-config', 'admin'),
-  createRoute('admin/mlops', 'mlops', 'admin'),
   {
     path: 'home',
     redirectTo: 'docs/home',
@@ -238,11 +231,6 @@ export const routes: Routes = [
   {
     path: 'feedback-learning',
     redirectTo: 'admin/feedback-learning',
-    pathMatch: 'full'
-  },
-  {
-    path: 'ml-config',
-    redirectTo: 'admin/ml-config',
     pathMatch: 'full'
   },
   {

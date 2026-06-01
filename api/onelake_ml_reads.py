@@ -1,20 +1,19 @@
-"""Cosmos-backed implementations of the ML output / config readers.
+"""OneLake-backed implementations of the ML output / config readers.
 
-The 11 ML output tables, the 4 customer-editable ML config tables, and the
-login audit log all live in Cosmos DB (database ``fabriciq``, containers
-``mloutput`` / ``mlconfig`` / ``audit``). This module owns the readers that
-surface those tables to the API in the exact UI shapes the front-end
-expects.
+The 11 ML output tables and the 4 customer-editable ML config tables live
+in the Fabric Lakehouse (schemas ``[ml]`` and ``[mlcfg]``), populated by
+the design-bread / ML notebooks. This module owns the readers that surface
+those tables to the API in the exact UI shapes the front-end expects.
 
 Public functions mirror the equivalent helpers in ``onelake_queries`` so the
 ``api.main`` module can keep its import surface stable; ``onelake_queries``
-just delegates to us for these 11 functions while continuing to own the
+just delegates to us for these 13 functions while continuing to own the
 20 OneLake input tables.
 
-Chart helpers (forecast / risk / action) still need to JOIN predictions
-against ``[ecc].[zspm_shortages]`` (which stays in OneLake). They pull the
-small set of needed shortage rows from OneLake on demand and do the join
-in Python over the in-memory result set.
+Chart helpers (forecast / risk / action) JOIN predictions against
+``[ecc].[zspm_shortages]`` (also in OneLake) by pulling the small set of
+needed shortage rows on demand and doing the join in Python over the
+in-memory result set.
 """
 
 from __future__ import annotations
@@ -23,10 +22,9 @@ import logging
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
-import cosmos_tables
 from onelake_sql import OneLakeUnavailable, get_client
 
-logger = logging.getLogger("fabriciq.cosmos_ml_reads")
+logger = logging.getLogger("fabriciq.onelake_ml_reads")
 
 
 # ---------------------------------------------------------------------------
@@ -71,18 +69,34 @@ def _utc_iso(value: Any) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Cosmos accessors
+# Lakehouse accessors (replace the former Cosmos discriminated-table reads)
 # ---------------------------------------------------------------------------
 
 
+def _lakehouse_rows(schema: str, table: str) -> list[dict[str, Any]]:
+    """Return every row from ``[schema].[table]`` in the lakehouse.
+
+    Fails closed: an offline SQL endpoint or a missing table returns an
+    empty list rather than raising. Callers already tolerate empty results
+    (the UI shows "no data" panels).
+    """
+    try:
+        client = get_client()
+        rows = client.query(f"SELECT * FROM [{schema}].[{table}]", ttl=60)
+    except OneLakeUnavailable as exc:
+        logger.debug("lakehouse read failed for [%s].[%s]: %s", schema, table, exc)
+        return []
+    return [dict(r) for r in rows]
+
+
 def _ml_rows(table: str) -> list[dict[str, Any]]:
-    """Return all rows for a logical mloutput table."""
-    return cosmos_tables.list_table_rows(cosmos_tables.CONTAINER_MLOUTPUT, table)
+    """Return all rows for a logical ``ml.<table>`` lakehouse table."""
+    return _lakehouse_rows("ml", table)
 
 
 def _cfg_rows(table: str) -> list[dict[str, Any]]:
-    """Return all rows for a logical mlconfig table."""
-    return cosmos_tables.list_table_rows(cosmos_tables.CONTAINER_MLCONFIG, table)
+    """Return all rows for a logical ``mlcfg.<table>`` lakehouse table."""
+    return _lakehouse_rows("mlcfg", table)
 
 
 def _active_model_version_id(task: str | None = None) -> str | None:
@@ -157,7 +171,7 @@ def _task_display(task: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Predictions Insights (joins 3 Cosmos tables + 1 OneLake table)
+# 1. Predictions Insights (joins 3 lakehouse tables: ml.* + ecc.zspm_shortages)
 # ---------------------------------------------------------------------------
 
 
@@ -167,9 +181,9 @@ def get_predictions_insights(
 ) -> list[dict[str, Any]]:
     """Per-part risk + recommendation insights, one row per part_number.
 
-    Joins ``pred_shortage_insights`` (Cosmos) with ``pred_demand_forecast``
-    (Cosmos) for forecast magnitude and ``[ecc].[zspm_shortages]`` (OneLake) for
-    the ``zneed_dt`` time-to-need signal.
+    Joins ``ml.pred_shortage_insights`` with ``ml.pred_demand_forecast``
+    for forecast magnitude and ``[ecc].[zspm_shortages]`` for the
+    ``zneed_dt`` time-to-need signal -- all in the Fabric Lakehouse.
     """
     safe_limit = max(1, min(500, int(limit)))
     insights = _ml_rows("pred_shortage_insights")
@@ -487,7 +501,7 @@ def get_training_metrics() -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# 8. Chart helpers (Cosmos predictions + OneLake zspm_shortages)
+# 8. Chart helpers (lakehouse ml.pred_* + ecc.zspm_shortages)
 # ---------------------------------------------------------------------------
 
 

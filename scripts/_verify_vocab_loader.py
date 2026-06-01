@@ -1,5 +1,4 @@
-"""Smoke-test the new severity_vocabulary.json loader path used by both
-the seeder (scripts/seed_ml_config_tables.py) and the API
+"""Smoke-test the severity_vocabulary.json loader path used by the API
 (api/onelake_queries.py). Pure read-only -- no Cosmos / Lakehouse calls."""
 from __future__ import annotations
 

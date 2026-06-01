@@ -35,10 +35,9 @@ from typing import Any
 
 from onelake_sql import OneLakeUnavailable, get_client
 
-# Cosmos-backed implementations of the 11 ML output + 3 ML config readers.
+# OneLake-backed implementations of the 11 ML output + 4 ML config readers.
 # Re-exported below so callers (api.main) keep their existing import surface.
-import cosmos_ml_reads as _cosmos_ml_reads
-import cosmos_tables as _cosmos_tables
+import onelake_ml_reads as _onelake_ml_reads
 
 
 PHYSICAL_TO_LOGICAL: dict[str, str] = {
@@ -62,11 +61,10 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # ML output tables -- written by the 01-03 design + 04-06 prediction notebooks
-    # under fabric/notebooks/ via the
-    # Option A dual-write (Cosmos DB remains the system of record for low-
-    # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
-    # data agent tool (attached to the Foundry agents) grounds its answers in).
+    # ML output tables -- written by the 01-03 design + 04-06 prediction
+    # notebooks under fabric/notebooks/ directly to the Fabric Lakehouse
+    # under the [ml] schema. The Foundry data-agent tool and every UI
+    # surface read from these Delta tables via the SQL endpoint.
     "pred_shortage_risk": "ml.pred_shortage_risk",
     "pred_action_recommendation": "ml.pred_action_recommendation",
     "pred_demand_forecast": "ml.pred_demand_forecast",
@@ -78,15 +76,14 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ml_training_metrics": "ml.ml_training_metrics",
     "ml_performance": "ml.ml_performance",
     "ml_efficiency": "ml.ml_efficiency",
-    # ML config tables -- seeded by scripts/seed_ml_config_tables.py and
-    # also dual-written by the Spark notebooks via the Cosmos rollup + Delta
-    # writes documented inline in fabric/notebooks/ml_*_pipeline.fabric.py.
+    # ML config tables -- seeded by scripts/ensure_ml_output_tables.py and
+    # rewritten by the Spark notebooks under fabric/notebooks/ml_*_pipeline.fabric.py.
     "ml_config_action_paths": "mlcfg.ml_config_action_paths",
     "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
     "ml_config_model_selection": "mlcfg.ml_config_model_selection",
     "ml_config_training_params": "mlcfg.ml_config_training_params",
-    # NOTE: The 4 audit / users tables remain Cosmos-only (containers ``audit``
-    # and ``users`` of database ``fabriciq``) and are surfaced via /cosmos/tables.
+    # NOTE: The operational tables (``audit``, ``users``, ``agentchat``) remain
+    # Cosmos-only and are surfaced via /cosmos/tables.
 }
 
 LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.items()}
@@ -1372,11 +1369,11 @@ def get_shortages_by_severity(
     """
     rows = client.query(sql, params=[safe_limit], ttl=60)
 
-    # Cosmos-resident ML insights joined in memory by shortage_id.
+    # Lakehouse ML insights joined in memory by shortage_id.
     insight_lookup: dict[str, dict[str, Any]] = {}
     try:
-        for ins in _cosmos_tables.list_table_rows(
-            _cosmos_tables.CONTAINER_MLOUTPUT, "pred_shortage_insights"
+        for ins in client.query(
+            f"SELECT * FROM {_T['pred_shortage_insights']}", ttl=60
         ):
             sid = str(ins.get("shortage_id") or "")
             if sid:
@@ -1854,20 +1851,20 @@ def get_supplier_health(
 
 
 # ---------------------------------------------------------------------------
-# ML output + ML config topics (Cosmos-backed -- see api/cosmos_ml_reads.py).
+# ML output + ML config topics (OneLake-backed -- see api/onelake_ml_reads.py).
 # These names are re-exported as module-level functions so api.main can keep
 # calling onelake_queries.<func>(...) without any import churn. Each
 # delegation forwards positional/keyword arguments verbatim to the
-# Cosmos-backed implementation, which preserves the exact UI response shape
+# OneLake-backed implementation, which preserves the exact UI response shape
 # the front-end already expects.
 # ---------------------------------------------------------------------------
 
 def get_predictions_insights(part_number: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_predictions_insights(part_number=part_number, limit=limit)
+    return _onelake_ml_reads.get_predictions_insights(part_number=part_number, limit=limit)
 
 
 def get_ml_performance() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_performance()
+    return _onelake_ml_reads.get_ml_performance()
 
 
 # ---------------------------------------------------------------------------
@@ -1878,10 +1875,10 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
     """Return AI recommended-path queue aggregates for the Action Queue page.
 
     Source tables:
-      * ``mloutput.pred_action_recommendation`` (Cosmos DB) Ã¢â‚¬â€ one row per
+      * ``ml.pred_action_recommendation`` (Lakehouse) -- one row per
         shortage scored by the recommender, with ``recommended_path``,
         ``shortage_id`` and ``scored_at``.
-      * ``ecc.zspm_shortages`` (OneLake) -- provides ``zdone_cd`` (resolution
+      * ``ecc.zspm_shortages`` (Lakehouse) -- provides ``zdone_cd`` (resolution
         code) and ``zmudt`` (last-modified date, yyyymmdd) so we can compute
         queued vs. resolved-in-last-7-days per path.
 
@@ -1900,11 +1897,12 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
     today_int = int(datetime.now(UTC).strftime("%Y%m%d"))
     cutoff_int = int((datetime.now(UTC) - timedelta(days=7)).strftime("%Y%m%d"))
 
-    # 1. Read recommender output rows from Cosmos.
-    recs = _cosmos_tables.list_table_rows(
-        _cosmos_tables.CONTAINER_MLOUTPUT,
-        "pred_action_recommendation",
-    )
+    # 1. Read recommender output rows from the Lakehouse.
+    try:
+        client = get_client()
+        recs = list(client.query(f"SELECT * FROM {_T['pred_action_recommendation']}", ttl=60))
+    except OneLakeUnavailable:
+        return []
     if not recs:
         return []
 
@@ -1913,7 +1911,6 @@ def get_action_mix_queue() -> list[dict[str, Any]]:
     shortage_lookup: dict[str, dict[str, Any]] = {}
     if shortage_ids:
         try:
-            client = get_client()
             placeholders = ",".join("?" for _ in shortage_ids)
             sql = (
                 "SELECT zshortno, ISNULL(zdone_cd, '') AS done_cd, "
@@ -2067,54 +2064,54 @@ def get_pipeline_health() -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------------------
 # ML registry / feature importance / training metrics / efficiency / problems /
-# performance v2 / mlconfig -- Cosmos-backed (mloutput + mlconfig containers).
+# performance v2 / mlconfig -- OneLake-backed (ml.* + mlcfg.* schemas).
 # These names remain on the onelake_queries module so api.main keeps a single
-# import surface; each one forwards to api/cosmos_ml_reads.py which owns the
-# real implementation against the Cosmos mloutput + mlconfig containers.
+# import surface; each one forwards to api/onelake_ml_reads.py which owns the
+# real implementation against the Lakehouse SQL endpoint.
 # ---------------------------------------------------------------------------
 
 def get_model_registry(limit: int = 50) -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_model_registry(limit=limit)
+    return _onelake_ml_reads.get_model_registry(limit=limit)
 
 
 def get_feature_importance(top_n: int = 25) -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_feature_importance(top_n=top_n)
+    return _onelake_ml_reads.get_feature_importance(top_n=top_n)
 
 
 def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_coefficient_matrix(limit=limit)
+    return _onelake_ml_reads.get_coefficient_matrix(limit=limit)
 
 
 def get_selected_features() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_selected_features()
+    return _onelake_ml_reads.get_selected_features()
 
 
 def get_training_metrics() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_training_metrics()
+    return _onelake_ml_reads.get_training_metrics()
 
 
 def get_ml_efficiency() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_efficiency()
+    return _onelake_ml_reads.get_ml_efficiency()
 
 
 def get_ml_problems() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_problems()
+    return _onelake_ml_reads.get_ml_problems()
 
 
 def get_ml_performance_v2() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_performance_v2()
+    return _onelake_ml_reads.get_ml_performance_v2()
 
 
 def get_ml_config_model_selection() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_config_model_selection()
+    return _onelake_ml_reads.get_ml_config_model_selection()
 
 
 def get_ml_config_feature_engineering() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_config_feature_engineering()
+    return _onelake_ml_reads.get_ml_config_feature_engineering()
 
 
 def get_ml_config_action_paths() -> list[dict[str, Any]]:
-    return _cosmos_ml_reads.get_ml_config_action_paths()
+    return _onelake_ml_reads.get_ml_config_action_paths()
 
 
 # ---------------------------------------------------------------------------
@@ -2156,23 +2153,27 @@ def get_dataflow_steps() -> list[dict[str, Any]]:
     total_source_rows = sum(source_counts.values())
     ontology_rows = _count_table(client, "zspm_shortages")
 
-    # ML output tables live in Cosmos now; count via the cosmos_tables shim.
-    def _cosmos_count(table: str) -> int:
+    # ML output tables live in the Lakehouse [ml] schema; count via SQL.
+    def _ml_count(physical_name: str) -> int:
         try:
-            return len(_cosmos_tables.list_table_rows(_cosmos_tables.CONTAINER_MLOUTPUT, table))
-        except Exception:  # pragma: no cover - defensive
+            row = client.query_one(
+                f"SELECT COUNT_BIG(*) AS n FROM {_T[physical_name]}", ttl=120
+            )
+            return _to_int(row.get("n", 0)) if row else 0
+        except OneLakeUnavailable:
             return 0
 
-    risk_rows = _cosmos_count("pred_shortage_risk")
-    forecast_rows = _cosmos_count("pred_demand_forecast")
-    action_rows = _cosmos_count("pred_action_recommendation")
+    risk_rows = _ml_count("pred_shortage_risk")
+    forecast_rows = _ml_count("pred_demand_forecast")
+    action_rows = _ml_count("pred_action_recommendation")
     try:
-        active_models = sum(
-            1
-            for r in _cosmos_tables.list_table_rows(_cosmos_tables.CONTAINER_MLOUTPUT, "ml_model_registry")
-            if str(r.get("status") or "").lower() == "active"
+        row = client.query_one(
+            f"SELECT COUNT_BIG(*) AS n FROM {_T['ml_model_registry']} "
+            "WHERE LOWER(ISNULL(status, '')) = 'active'",
+            ttl=120,
         )
-    except Exception:  # pragma: no cover - defensive
+        active_models = _to_int(row.get("n", 0)) if row else 0
+    except OneLakeUnavailable:  # pragma: no cover - defensive
         active_models = 0
 
     return [

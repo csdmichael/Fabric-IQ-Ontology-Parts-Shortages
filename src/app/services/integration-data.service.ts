@@ -420,7 +420,7 @@ export interface OneLakeTableSearchResponse {
   readonly results: ReadonlyArray<OneLakeTableSearchHit>;
 }
 
-export type CosmosTableContainer = 'users' | 'audit' | 'agentchat' | 'mlconfig' | 'mloutput';
+export type CosmosTableContainer = 'users' | 'audit' | 'agentchat';
 export type CosmosTableCategory = 'users' | 'audit' | 'config' | 'output' | 'system';
 
 export interface CosmosTableSummary {
