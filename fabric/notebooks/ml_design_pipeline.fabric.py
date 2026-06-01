@@ -1004,13 +1004,43 @@ new_rows = [
     },
 ]
 
-new_df = spark.createDataFrame(new_rows)
+# Explicit StructType to avoid NullType schema inference from parent_version_id=None
+# (Spark NullType is rejected by Delta's column type system and causes saveAsTable
+# to hang on metastore RPC with no error surfacing to the kernel.)
+from pyspark.sql.types import StructType, StructField, StringType, DoubleType, LongType
+_registry_schema = StructType([
+    StructField("model_version_id",  StringType(), False),
+    StructField("task",              StringType(), False),
+    StructField("model_id",          StringType(), True),
+    StructField("algorithm",         StringType(), True),
+    StructField("ensemble_weight",   DoubleType(), True),
+    StructField("artifact_path",     StringType(), True),
+    StructField("trained_at",        StringType(), True),
+    StructField("trained_rows",      LongType(),   True),
+    StructField("config_version",    StringType(), True),
+    StructField("metrics_json",      StringType(), True),
+    StructField("status",            StringType(), True),
+    StructField("parent_version_id", StringType(), True),
+])
+
 registry_qname = f"{OUTPUT_SCHEMA}.ml_model_registry"
 _bread("90_registry_writing", table=registry_qname, n_new_rows=len(new_rows))
+
+try:
+    new_df = spark.createDataFrame(new_rows, schema=_registry_schema)
+    _bread("90a_new_df_created", n_rows=new_df.count(),
+           schema=str(new_df.schema.simpleString())[:500])
+except Exception as exc:
+    import traceback as _tb
+    _bread("90a_new_df_FAILED", ok=False, err=str(exc),
+           trace=_tb.format_exc()[:2000])
+    raise
 
 # Read prior table if it exists; archive prior active rows for these tasks.
 try:
     prior = spark.read.table(registry_qname)
+    n_prior = prior.count()
+    _bread("90b_prior_read", n_prior=int(n_prior))
     active_tasks = {r["task"] for r in new_rows}
     archived = prior.withColumn(
         "status",
@@ -1021,17 +1051,21 @@ try:
     )
     # Align columns so unionByName picks up any drift gracefully.
     merged = archived.unionByName(new_df, allowMissingColumns=True)
+    _bread("90c_merged", n_total=int(merged.count()))
 except Exception as exc:
     print(f"[design]   no prior registry table (will create): {exc}")
+    _bread("90b_prior_missing_use_new_only", err=str(exc)[:300])
     merged = new_df
 
 if not dry_run:
     try:
+        _bread("90d_write_starting", mode="overwrite", overwriteSchema=True)
         (merged.write.format("delta")
                .mode("overwrite")
                .option("overwriteSchema", "true")
                .saveAsTable(registry_qname))
-        n_wrote = merged.count()
+        _bread("90e_write_returned")
+        n_wrote = spark.read.table(registry_qname).count()
         print(f"[design]   wrote {n_wrote} rows to {registry_qname}")
         _bread("91_registry_written", table=registry_qname, n_rows=int(n_wrote))
     except Exception as exc:
@@ -1083,13 +1117,28 @@ metrics_rows = [
 ]
 
 if not dry_run:
-    (spark.createDataFrame(metrics_rows)
-          .write.format("delta")
-          .mode("append")
-          .option("mergeSchema", "true")
-          .saveAsTable(f"{OUTPUT_SCHEMA}.ml_training_metrics"))
-    print(f"[design]   appended {len(metrics_rows)} metric rows to "
-          f"{OUTPUT_SCHEMA}.ml_training_metrics")
+    try:
+        _bread("92_metrics_writing", n_rows=len(metrics_rows))
+        _metrics_schema = StructType([
+            StructField("model_version_id", StringType(), False),
+            StructField("task",             StringType(), False),
+            StructField("metric_name",      StringType(), False),
+            StructField("metric_value",     DoubleType(), True),
+            StructField("trained_at",       StringType(), True),
+        ])
+        (spark.createDataFrame(metrics_rows, schema=_metrics_schema)
+              .write.format("delta")
+              .mode("append")
+              .option("mergeSchema", "true")
+              .saveAsTable(f"{OUTPUT_SCHEMA}.ml_training_metrics"))
+        print(f"[design]   appended {len(metrics_rows)} metric rows to "
+              f"{OUTPUT_SCHEMA}.ml_training_metrics")
+        _bread("92_metrics_written", n_rows=len(metrics_rows))
+    except Exception as exc:
+        import traceback as _tb
+        _bread("92_metrics_FAILED", ok=False, err=str(exc),
+               trace=_tb.format_exc()[:2000])
+        raise
 
 # Feature importance: LightGBM exposes featureImportances on the learner
 # stage. The fitted PipelineModel.stages[-1] is the LightGBM model.
@@ -1121,13 +1170,30 @@ importance_rows = (
 )
 
 if not dry_run and importance_rows:
-    (spark.createDataFrame(importance_rows)
-          .write.format("delta")
-          .mode("append")
-          .option("mergeSchema", "true")
-          .saveAsTable(f"{OUTPUT_SCHEMA}.ml_feature_importance"))
-    print(f"[design]   appended {len(importance_rows)} importance rows to "
-          f"{OUTPUT_SCHEMA}.ml_feature_importance")
+    try:
+        _bread("93_importance_writing", n_rows=len(importance_rows))
+        _imp_schema = StructType([
+            StructField("model_version_id", StringType(), False),
+            StructField("task",             StringType(), False),
+            StructField("feature_name",     StringType(), False),
+            StructField("importance",       DoubleType(), True),
+            StructField("trained_at",       StringType(), True),
+        ])
+        (spark.createDataFrame(importance_rows, schema=_imp_schema)
+              .write.format("delta")
+              .mode("append")
+              .option("mergeSchema", "true")
+              .saveAsTable(f"{OUTPUT_SCHEMA}.ml_feature_importance"))
+        print(f"[design]   appended {len(importance_rows)} importance rows to "
+              f"{OUTPUT_SCHEMA}.ml_feature_importance")
+        _bread("93_importance_written", n_rows=len(importance_rows))
+    except Exception as exc:
+        import traceback as _tb
+        _bread("93_importance_FAILED", ok=False, err=str(exc),
+               trace=_tb.format_exc()[:2000])
+        raise
+elif not dry_run:
+    _bread("93_importance_skipped_empty")
 
 print(f"[design] DONE. model_version_id = {version_id}")
 _bread("99_done", version_id=version_id,
