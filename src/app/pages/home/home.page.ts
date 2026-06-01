@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   IonBadge,
@@ -142,14 +142,14 @@ export class HomePage implements OnInit {
       recommendedAlgorithm: 'CV-weighted ensemble: GradientBoostingRegressor + RandomForestRegressor (sklearn)',
       objective: 'Predict the next-period plant-level shortage rate (target = shortage_rate) from rolling demand, on-hand, lead-time, and lagged shortage signals to give SPMs a forward signal before material shortages impact production.',
       rationale: [
-        'Production pipeline (fabric/notebooks/ml_design_pipeline.ipynb) trains both a GradientBoostingRegressor and a RandomForestRegressor independently, then blends them using weights derived from each modelâ€™s holdout CV-MAE (so the better learner gets the higher weight).',
-        'GradientBoosting captures sequential lag interactions (lag_1_rate, lag_7_rate, rolling windows) while RandomForest stabilizes variance on noisy customer plants â€” the blend reduces overfit on the small 28/7 train/test window.',
-        'Validated against the loaded customer dataset (28 train / 7 test rows, 12 engineered features) â€” reported in fabric/output/model_artifacts/training_metrics.json after the latest OneLake refresh.'
+        'Production pipeline (fabric/notebooks/ml_design_pipeline.ipynb) trains both a GradientBoostingRegressor and a RandomForestRegressor independently, then blends them using weights derived from each model’s holdout CV-MAE (so the better learner gets the higher weight).',
+        'GradientBoosting captures sequential lag interactions (lag_1_rate, lag_7_rate, rolling windows) while RandomForest stabilizes variance on noisy customer plants — the blend reduces overfit on the small 28/7 train/test window.',
+        'Validated against the loaded customer dataset (28 train / 7 test rows, 12 engineered features) — reported in fabric/output/model_artifacts/training_metrics.json after the latest OneLake refresh.'
       ],
       trainedMetrics: [
         { label: 'MAE (holdout)', value: '0.175' },
         { label: 'RMSE (holdout)', value: '0.282' },
-        { label: 'RÂ² (holdout)', value: '0.350' },
+        { label: 'R² (holdout)', value: '0.350' },
         { label: 'Ensemble weights', value: 'GB 0.48 / RF 0.52' },
         { label: 'Top features', value: 'rolling_7_rate, mean_lead_time, rolling_14_rate, day_of_week' }
       ],
@@ -168,7 +168,7 @@ export class HomePage implements OnInit {
           useCaseFit: 'Tabular plant-level forecasting with rolling + lag features',
           pros: 'CV-weighted blend reduces variance on small windows; ensemble weights from training_metrics.json (GB 0.48 / RF 0.52)',
           cons: 'Lower native temporal interpretability than pure statistical time-series models',
-          selectionNote: 'Chosen â€” currently deployed in ml_design_pipeline notebook',
+          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
           chosen: true
         },
         {
@@ -200,8 +200,8 @@ export class HomePage implements OnInit {
       recommendedAlgorithm: 'Dual class-weight-balanced RandomForestClassifier (binary + 4-class severity)',
       objective: 'Score every open shortage with (a) a binary P(high-risk) probability and (b) a 4-class severity label (low/medium/high/critical). Outputs land in dbo.pred_shortage_risk and feed the cockpit + at-risk parts views.',
       rationale: [
-        'Two separate RandomForestClassifier models are trained in fabric/notebooks/ml_design_pipeline.ipynb â€” the binary head produces calibrated P(critical-or-high), the severity head gives the operational class label.',
-        'Both heads use class_weight="balanced" and grid-searched hyperparameters (n_estimators 180â€“340, varied max_features/min_samples_leaf) to handle the imbalanced customer dataset (18 positive vs 2 negative in the binary holdout, 4-class severity skewed toward "high").',
+        'Two separate RandomForestClassifier models are trained in fabric/notebooks/ml_design_pipeline.ipynb — the binary head produces calibrated P(critical-or-high), the severity head gives the operational class label.',
+        'Both heads use class_weight="balanced" and grid-searched hyperparameters (n_estimators 180–340, varied max_features/min_samples_leaf) to handle the imbalanced customer dataset (18 positive vs 2 negative in the binary holdout, 4-class severity skewed toward "high").',
         'Brier score is reported alongside accuracy to monitor probability calibration; topFeatureImportance is persisted into training_metrics.json so the Feature Engineering page can surface drivers (event_day_of_week, lead_time_days, gap_qty).'
       ],
       trainedMetrics: [
@@ -226,8 +226,8 @@ export class HomePage implements OnInit {
           algorithmFamily: 'Dual RandomForestClassifier (risk_binary + risk_severity)',
           useCaseFit: 'Mixed-type risk prediction with class imbalance',
           pros: 'Class-weight balancing + grid search produced 0.95 F1 on binary head; explainable feature importance for governance',
-          cons: 'Severity head currently 0.55 accuracy on the small loaded customer holdout â€” needs more rows to lift macro-F1',
-          selectionNote: 'Chosen â€” currently deployed in ml_design_pipeline notebook',
+          cons: 'Severity head currently 0.55 accuracy on the small loaded customer holdout — needs more rows to lift macro-F1',
+          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
           chosen: true
         },
         {
@@ -261,7 +261,7 @@ export class HomePage implements OnInit {
       rationale: [
         'Policy model (fabric/notebooks/ml_design_pipeline.ipynb) is a 4-class RandomForestClassifier predicting the recommended Path (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) from severity, shortage_probability, and operational features.',
         'Outcome model is a separate binary RandomForestClassifier estimating P(success) conditional on the recommended path; Brier score is monitored to keep the probability calibrated for SPM trust.',
-        'On the loaded customer dataset, the policy head distributes recommendations across 4 paths (A:57, C:19, B:13, D:11) â€” visible in the AI Action Queue â€” and SPM approvals/rejections are written back to feed continuous retraining.'
+        'On the loaded customer dataset, the policy head distributes recommendations across 4 paths (A:57, C:19, B:13, D:11) — visible in the AI Action Queue — and SPM approvals/rejections are written back to feed continuous retraining.'
       ],
       trainedMetrics: [
         { label: 'Policy accuracy / F1-weighted', value: '1.00 / 1.00 (small holdout, 20 rows)' },
@@ -284,8 +284,8 @@ export class HomePage implements OnInit {
           algorithmFamily: 'Two-model decomposition (recommender_policy + recommender_outcome, both RandomForest)',
           useCaseFit: 'Human-in-loop action recommendation with explainable components',
           pros: 'Explicit action likelihood and success confidence; SPM approvals flow back into retraining',
-          cons: 'Outcome head still at 0.65 accuracy on the loaded customer holdout â€” will improve as feedback accumulates',
-          selectionNote: 'Chosen â€” currently deployed in ml_design_pipeline notebook',
+          cons: 'Outcome head still at 0.65 accuracy on the loaded customer holdout — will improve as feedback accumulates',
+          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
           chosen: true
         },
         {

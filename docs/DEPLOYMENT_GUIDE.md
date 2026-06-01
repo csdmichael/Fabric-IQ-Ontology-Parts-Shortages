@@ -384,11 +384,11 @@ az webapp restart -g (Get-Content deployments\config\azure.config.json | Convert
 | Storage | Container / schema | Contents | Updated by |
 |---|---|---|---|
 | **Fabric OneLake** (`lh_part_shortages_v2`) | `dbo.*` (20 input tables) | Customer CSV inputs only | Workflow 02 / `scripts/sync_customer_contract.py` |
-| **Fabric OneLake** (`lh_part_shortages_v2` Files/) | `Files/ml_artifacts/{model_version_id}/*.joblib` | Trained sklearn/xgboost binaries | `fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb` |
+| **Fabric OneLake** (`lh_part_shortages_v2` Files/) | `Files/ml_artifacts/{model_version_id}/*.joblib` | Trained sklearn/xgboost binaries | `fabric/notebooks/ml_design_pipeline.ipynb` |
 | **Cosmos DB** (`fabriciq` DB) | `users` (PK `/email`) | Authorized user directory | `/admin/users` API |
 | **Cosmos DB** | `audit` (PK `/email`) | Login + site-visit audit log | API auth middleware |
 | **Cosmos DB** | `mlconfig` (PK `/table`) | 4 `ml_config_*` config tables (model selection, feature engineering, action paths, training params) | `scripts/seed_ml_config_tables.py`, `/admin/ml-config` API |
-| **Cosmos DB** | `mloutput` (PK `/table`) | 11 ML output tables (4 `pred_*` + 7 `ml_*`) | `fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb` via `cosmos_writes.upsert_table` |
+| **Cosmos DB** | `mloutput` (PK `/table`) | 11 ML output tables (4 `pred_*` + 7 `ml_*`) | `fabric/notebooks/ml_design_pipeline.ipynb` + `fabric/notebooks/ml_prediction_pipeline.ipynb` via `api/cosmos_tables.py` write helpers |
 
 The `/admin/cosmos-tables` page in the UI lets App Owner + Admin users browse every Cosmos table directly. Customer CSV inputs remain in OneLake and are exposed at `/admin/onelake-tables`.
 

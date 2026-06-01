@@ -1,4 +1,4 @@
-﻿import { Injectable, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AppConfigService } from './app-config.service';
@@ -219,14 +219,14 @@ export type SupplierRiskBand = 'healthy' | 'watch' | 'critical' | string;
 export interface SupplierHealthRow {
   readonly supplier: string;
   /** Sample SAP supplier number (`lifnr`) from `dbo.zspm_shortages`. One
-   * trade name often rolls up multiple plant-level codes â€” use
+   * trade name often rolls up multiple plant-level codes — use
    * `supplierCodesCount` for the total. Optional for backwards
    * compatibility with older API builds. */
   readonly supplierCode?: string;
   /** Number of distinct `lifnr` codes mapped to this supplier name. */
   readonly supplierCodesCount?: number;
   /** Number of matched PO lines underlying the OTD percentage. Useful for
-   * judging confidence â€” a 100% OTD over 2 lines is weaker evidence than
+   * judging confidence — a 100% OTD over 2 lines is weaker evidence than
    * the same number over 20 lines. */
   readonly otdSampleSize?: number;
   readonly otd: number;
@@ -578,7 +578,7 @@ const ALL_ONELAKE_TABLES: ReadonlyArray<OneLakeTableMeta & { tableName: string }
   { tableName: 'ml.pred_action_recommendation', description: 'Recommended Path A/B/C/D action per part with expected impact.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'recommended_path', 'expected_impact_usd', 'rationale', 'scored_at'] },
   { tableName: 'ml.pred_demand_forecast', description: 'Forecasted weekly demand and on-hand projections per part.', tableCategory: 'output', sampleColumns: ['part_number', 'plant', 'forecast_week', 'forecast_qty', 'forecast_low', 'forecast_high', 'scored_at'] },
   { tableName: 'ml.pred_shortage_insights', description: 'Composite scoring rollup: risk, supplier health, quality, logistics, and recommended action per part.', tableCategory: 'output', sampleColumns: ['part_number', 'risk_score', 'supplier_health_score', 'quality_risk_score', 'logistics_risk_score', 'recommended_path', 'scored_at'] },
-  { tableName: 'audit.login_audit_log', description: 'Append-only sign-in audit log â€” one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations â†’ Login Audit dashboard.', tableCategory: 'system', sampleColumns: ['eventId', 'eventType', 'occurredAtUtc', 'email', 'provider', 'success', 'message', 'clientIp', 'userAgent', 'sessionHint'] }
+  { tableName: 'audit.login_audit_log', description: 'Append-only sign-in audit log — one row per email/OTP/Entra step with success or failure outcome. Powers the Admin Operations → Login Audit dashboard.', tableCategory: 'system', sampleColumns: ['eventId', 'eventType', 'occurredAtUtc', 'email', 'provider', 'success', 'message', 'clientIp', 'userAgent', 'sessionHint'] }
 ];
 
 @Injectable({
@@ -843,7 +843,7 @@ export class IntegrationDataService {
       try {
         const value = await firstValueFrom(this.http.get<ReadonlyArray<OneLakeTableSummary>>(endpoint));
         if (Array.isArray(value)) {
-          // Trust the API response even if it's empty â€” the live OneLake
+          // Trust the API response even if it's empty — the live OneLake
           // SQL endpoint is the source of truth. Empty arrays mean the
           // lakehouse really has no tables yet, not that we should hide it
           // behind synthetic placeholder data.
@@ -1361,7 +1361,7 @@ export class IntegrationDataService {
     for (const endpoint of candidates) {
       try {
         const apiResult = await firstValueFrom(this.http.get<ReadonlyArray<T>>(endpoint));
-        // Successful call (including a legitimately empty result) â€” clear any
+        // Successful call (including a legitimately empty result) — clear any
         // prior outage flag and return the API answer as-is. Empty pages are a
         // real signal from OneLake, not a reason to substitute mock data.
         this.availability.clear(topic);

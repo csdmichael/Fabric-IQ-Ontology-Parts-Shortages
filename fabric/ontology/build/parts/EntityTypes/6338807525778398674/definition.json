@@ -68,5 +68,5 @@
     }
   ],
   "timeseriesProperties": [],
-  "description": "ML recommended remediation path per open shortage (dbo.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py."
+  "description": "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb."
 }

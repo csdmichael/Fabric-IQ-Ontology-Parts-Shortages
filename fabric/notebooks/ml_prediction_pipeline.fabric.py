@@ -126,6 +126,9 @@ spark.conf.set("spark.sql.shuffle.partitions", "400")
 # workspace MLflow server. Local runs fall back to a per-run temp file store.
 if not os.getenv("MLFLOW_TRACKING_URI"):
     mlflow.set_tracking_uri(f"file:///tmp/mlflow-{uuid.uuid4().hex[:8]}")
+# Defensive: keep partial cell-by-cell execution working when the
+# parameters cell wasn't run first.
+globals().setdefault("mlflow_experiment", "/Shared/fabric-iq-design")
 mlflow.set_experiment(mlflow_experiment)
 
 print(f"Spark version       : {spark.version}")

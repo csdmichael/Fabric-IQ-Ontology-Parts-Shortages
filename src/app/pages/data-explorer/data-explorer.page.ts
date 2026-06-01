@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -95,10 +95,10 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
       'The shortage fact table and the procurement / quality bridges that feed supplier health and OTD.',
     icon: 'pulse-outline',
     tables: [
-      { tableName: 'ecc.zspm_shortages', label: 'Shortages (zspm_shortages)', description: 'Per-shortage fact table â€” one row per material + plant + need date.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ecc.zspm_shortages', label: 'Shortages (zspm_shortages)', description: 'Per-shortage fact table — one row per material + plant + need date.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'scm.rpt_purchase_orders', label: 'Purchase order lines (rpt_purchase_orders)', description: 'PO lines used to compute supplier OTD.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'quality.rpt_nci_legacy', label: 'Non-conformance items (rpt_nci_legacy)', description: 'Quality incidents joined back via material number.', isMaster: true, hierarchyDepth: 0 },
-      { tableName: 'ecc.ekko', label: 'PO header (ekko)', description: 'SAP PO document header â€” joins to zspm_shortages.ebeln.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'scm.rpt_purchase_orders', relationship: 'one-to-many' } }
+      { tableName: 'ecc.ekko', label: 'PO header (ekko)', description: 'SAP PO document header — joins to zspm_shortages.ebeln.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'scm.rpt_purchase_orders', relationship: 'one-to-many' } }
     ],
     relationsByMaster: {
       'ecc.zspm_shortages': [
@@ -121,18 +121,18 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
   {
     id: 'production',
     label: 'Production Planning',
-    description: 'Production order routing â€” header > item > detail and the supporting product / POM lookups.',
+    description: 'Production order routing — header > item > detail and the supporting product / POM lookups.',
     icon: 'flask-outline',
     tables: [
       { tableName: 'ecc.zpp_lpr_mch_head', label: 'Machine header (zpp_lpr_mch_head)', description: 'Production order header keyed on knum.', isMaster: true, hierarchyDepth: 0 },
-      { tableName: 'ecc.zpp_lpr_mch_item', label: 'Machine items (zpp_lpr_mch_item)', description: 'Production items for a header â€” many per knum.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'ecc.zpp_lpr_mch_head', relationship: 'one-to-many' } },
-      { tableName: 'ecc.zpp_lpr_mch_detl', label: 'Machine details (zpp_lpr_mch_detl)', description: 'Milestone-level detail rows â€” many per knum.', isMaster: false, hierarchyDepth: 2, relatedTo: { masterTable: 'ecc.zpp_lpr_mch_head', relationship: 'one-to-many' } },
+      { tableName: 'ecc.zpp_lpr_mch_item', label: 'Machine items (zpp_lpr_mch_item)', description: 'Production items for a header — many per knum.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'ecc.zpp_lpr_mch_head', relationship: 'one-to-many' } },
+      { tableName: 'ecc.zpp_lpr_mch_detl', label: 'Machine details (zpp_lpr_mch_detl)', description: 'Milestone-level detail rows — many per knum.', isMaster: false, hierarchyDepth: 2, relatedTo: { masterTable: 'ecc.zpp_lpr_mch_head', relationship: 'one-to-many' } },
       { tableName: 'ecc.zpp_lpr_product', label: 'Product rollup (zpp_lpr_product)', description: 'Product lookup referenced from zpp_lpr_mch_item.product.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ecc.zpp_lpr_pom', label: 'POM lookup (zpp_lpr_pom)', description: 'Production-order material description lookup.', isMaster: true, hierarchyDepth: 0 }
     ],
     relationsByMaster: {
       'ecc.zpp_lpr_mch_head': [
-        { tableName: 'ecc.zpp_lpr_mch_item', label: 'Items in this order', relatedColumn: 'knum', masterColumn: 'knum', relationship: 'one-to-many', hierarchyDepth: 1, description: 'All production items for this header â€” typical 1:N.' },
+        { tableName: 'ecc.zpp_lpr_mch_item', label: 'Items in this order', relatedColumn: 'knum', masterColumn: 'knum', relationship: 'one-to-many', hierarchyDepth: 1, description: 'All production items for this header — typical 1:N.' },
         { tableName: 'ecc.zpp_lpr_mch_detl', label: 'Milestone detail rows', relatedColumn: 'knum', masterColumn: 'knum', relationship: 'one-to-many', hierarchyDepth: 1, description: 'Detail / milestone rows for this header.' }
       ],
       'ecc.zpp_lpr_mch_item': [
@@ -147,7 +147,7 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
     description: 'MRP planning runs and dependent / sales demand that draw down on-hand stock.',
     icon: 'git-network-outline',
     tables: [
-      { tableName: 'ecc.mdkp', label: 'MRP run header (mdkp)', description: 'One row per MRP run â€” snapshot metadata.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ecc.mdkp', label: 'MRP run header (mdkp)', description: 'One row per MRP run — snapshot metadata.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ecc.mdtb', label: 'MRP run line items (mdtb)', description: 'Supply / demand elements produced by an MRP run.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'ecc.mdkp', relationship: 'one-to-many' } },
       { tableName: 'ecc.resb', label: 'Reservations (resb)', description: 'BOM allocations / dependent requirements by material.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ecc.vbap', label: 'Sales order lines (vbap)', description: 'Downstream customer demand pulling stock.', isMaster: true, hierarchyDepth: 0 }
@@ -170,8 +170,8 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
     description: 'Supplier and engineering reference data.',
     icon: 'people-outline',
     tables: [
-      { tableName: 'mdm.supplier', label: 'Supplier master (supplier)', description: 'Supplier master â€” business manager, SQAD lead, commodity head.', isMaster: true, hierarchyDepth: 0 },
-      { tableName: 'ecc.zsupp_code_mstr', label: 'Supplier code lookup (zsupp_code_mstr)', description: 'Custom supplier code â†’ description lookup.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'mdm.supplier', label: 'Supplier master (supplier)', description: 'Supplier master — business manager, SQAD lead, commodity head.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ecc.zsupp_code_mstr', label: 'Supplier code lookup (zsupp_code_mstr)', description: 'Custom supplier code → description lookup.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'eng.zt_iplm_part_pr', label: 'Part / PR records (zt_iplm_part_pr)', description: 'Engineering part / problem-report mapping.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'eng.zt_iplm_problem_report', label: 'Problem reports (zt_iplm_problem_report)', description: 'Engineering problem reports.', isMaster: true, hierarchyDepth: 0 }
     ],
@@ -191,10 +191,10 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
     description: 'Predictions and recommendations produced by the ML pipeline (dual-written to Lakehouse).',
     icon: 'sparkles-outline',
     tables: [
-      { tableName: 'ml.pred_shortage_insights', label: 'Shortage insights (pred_shortage_insights)', description: 'Composite rollup â€” risk + supplier + quality + recommendation per shortage.', isMaster: true, hierarchyDepth: 0 },
-      { tableName: 'ml.pred_shortage_risk', label: 'Shortage risk (pred_shortage_risk)', description: 'Risk scores by part Ã— plant.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ml.pred_shortage_insights', label: 'Shortage insights (pred_shortage_insights)', description: 'Composite rollup — risk + supplier + quality + recommendation per shortage.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ml.pred_shortage_risk', label: 'Shortage risk (pred_shortage_risk)', description: 'Risk scores by part × plant.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ml.pred_action_recommendation', label: 'Action recommendations (pred_action_recommendation)', description: 'Recommended action path A/B/C/D per shortage.', isMaster: true, hierarchyDepth: 0 },
-      { tableName: 'ml.pred_demand_forecast', label: 'Demand forecast (pred_demand_forecast)', description: 'Weekly demand forecast by part Ã— plant.', isMaster: true, hierarchyDepth: 0 },
+      { tableName: 'ml.pred_demand_forecast', label: 'Demand forecast (pred_demand_forecast)', description: 'Weekly demand forecast by part × plant.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ml.ml_model_registry', label: 'Model registry (ml_model_registry)', description: 'Versions, status and metrics for each trained model.', isMaster: true, hierarchyDepth: 0 },
       { tableName: 'ml.ml_feature_importance', label: 'Feature importance (ml_feature_importance)', description: 'Per-model feature rankings.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'ml.ml_model_registry', relationship: 'one-to-many' } },
       { tableName: 'ml.ml_coefficient_matrix', label: 'Coefficient matrix (ml_coefficient_matrix)', description: 'Per-model coefficients.', isMaster: false, hierarchyDepth: 1, relatedTo: { masterTable: 'ml.ml_model_registry', relationship: 'one-to-many' } },
@@ -227,7 +227,7 @@ const EXPLORER_TABS: ReadonlyArray<ExplorerTab> = [
   {
     id: 'ml-config',
     label: 'ML Configuration',
-    description: 'Pipeline configuration â€” feature engineering, model selection, training params, action paths.',
+    description: 'Pipeline configuration — feature engineering, model selection, training params, action paths.',
     icon: 'construct-outline',
     tables: [
       { tableName: 'mlcfg.ml_config_action_paths', label: 'Action paths (ml_config_action_paths)', description: 'Action playbook configuration consumed by the recommender.', isMaster: true, hierarchyDepth: 0 },
@@ -359,7 +359,7 @@ export class DataExplorerPage implements OnInit {
     return this.activeTab.relationsByMaster[this.selectedTableName] ?? [];
   }
 
-  /** Tooltip text for a column header â€” surfaced as a `title` attribute
+  /** Tooltip text for a column header — surfaced as a `title` attribute
    *  on the info icon next to every `<th>`. */
   protected columnTooltip(tableName: string | null | undefined, column: string): string {
     return getColumnDescription(tableName ?? '', column);
@@ -393,7 +393,7 @@ export class DataExplorerPage implements OnInit {
     this.selectedRowIndex = null;
     this.relatedPanels = [];
     this.loadError = null;
-    // Reset the keyword + per-column filters when switching tables â€”
+    // Reset the keyword + per-column filters when switching tables —
     // filters meaningful on one table rarely make sense on another, and
     // silently inheriting them would make the new table look empty.
     this.searchKeyword = '';
@@ -403,7 +403,7 @@ export class DataExplorerPage implements OnInit {
   }
 
   /** Bound to the search textbox's ``ionInput``. Just captures the
-   *  current keyword into component state â€” the actual query is fired
+   *  current keyword into component state — the actual query is fired
    *  explicitly by [runSearchNow]{@link DataExplorerPage.runSearchNow}
    *  (Search button / Enter key) so the user is always in control of
    *  when an expensive cross-column LIKE scan executes. */
@@ -424,7 +424,7 @@ export class DataExplorerPage implements OnInit {
     const needle = (this.searchKeyword || '').trim();
     if (needle.length === 1) {
       // Backend treats 1-char as "no filter", so don't bother firing a
-      // round-trip â€” surface a hint instead (template handles the copy).
+      // round-trip — surface a hint instead (template handles the copy).
       return;
     }
     this.selectedRow = null;
@@ -443,7 +443,7 @@ export class DataExplorerPage implements OnInit {
       || (this.masterRows?.searchKeyword ?? '').length > 0;
     this.searchKeyword = '';
     if (!hadFilter) {
-      // Nothing to reload â€” the textbox was already empty.
+      // Nothing to reload — the textbox was already empty.
       this.changeDetectorRef.markForCheck();
       return;
     }
@@ -583,7 +583,7 @@ export class DataExplorerPage implements OnInit {
 
   /** Clears every per-column filter at once (the "Clear all filters"
    *  button on the active-filter chip row). The keyword search is left
-   *  alone â€” users tend to want one but not both reset at a time. */
+   *  alone — users tend to want one but not both reset at a time. */
   protected async clearAllColumnFilters(): Promise<void> {
     if (!this.hasAnyColumnFilter) {
       return;
@@ -638,7 +638,7 @@ export class DataExplorerPage implements OnInit {
   protected async onSelectRow(row: Record<string, string>, index: number): Promise<void> {
     this.selectedRow = row;
     this.selectedRowIndex = index;
-    // Build a fresh panel array â€” one per declared relation â€” and start
+    // Build a fresh panel array — one per declared relation — and start
     // loading the first page of each in parallel.
     const panels: RelatedPanel[] = this.activeRelations.map((descriptor) => ({
       descriptor,
@@ -673,7 +673,7 @@ export class DataExplorerPage implements OnInit {
       );
       panel.rows = value;
       if (!value) {
-        panel.error = 'Backend unreachable â€” try again later.';
+        panel.error = 'Backend unreachable — try again later.';
       }
     } catch (err) {
       panel.rows = null;
@@ -734,40 +734,40 @@ export class DataExplorerPage implements OnInit {
     this.changeDetectorRef.markForCheck();
   }
 
-  /** Compact pagination ribbon for the master pager â€” mirrors the
+  /** Compact pagination ribbon for the master pager — mirrors the
    *  pattern used by [the OneLake Tables page](src/app/pages/data-sources/onelake-tables.page.ts). */
-  protected get pageNumbers(): ReadonlyArray<number | 'â€¦'> {
+  protected get pageNumbers(): ReadonlyArray<number | '…'> {
     return DataExplorerPage.buildPageNumbers(
       this.masterRows?.page ?? 1,
       this.masterRows?.totalPages ?? 1
     );
   }
 
-  protected relatedPageNumbers(panel: RelatedPanel): ReadonlyArray<number | 'â€¦'> {
+  protected relatedPageNumbers(panel: RelatedPanel): ReadonlyArray<number | '…'> {
     if (!panel.rows) return [];
     return DataExplorerPage.buildPageNumbers(panel.rows.page, panel.rows.totalPages);
   }
 
-  private static buildPageNumbers(current: number, total: number): ReadonlyArray<number | 'â€¦'> {
+  private static buildPageNumbers(current: number, total: number): ReadonlyArray<number | '…'> {
     if (total <= 1) {
       return [];
     }
     if (total <= 7) {
       return Array.from({ length: total }, (_, i) => i + 1);
     }
-    const pages: Array<number | 'â€¦'> = [];
+    const pages: Array<number | '…'> = [];
     const window = 1;
     const start = Math.max(2, current - window);
     const end = Math.min(total - 1, current + window);
-    const add = (v: number | 'â€¦'): void => {
+    const add = (v: number | '…'): void => {
       if (pages.length === 0 || pages[pages.length - 1] !== v) {
         pages.push(v);
       }
     };
     add(1);
-    if (start > 2) add('â€¦');
+    if (start > 2) add('…');
     for (let p = start; p <= end; p++) add(p);
-    if (end < total - 1) add('â€¦');
+    if (end < total - 1) add('…');
     add(total);
     return pages;
   }

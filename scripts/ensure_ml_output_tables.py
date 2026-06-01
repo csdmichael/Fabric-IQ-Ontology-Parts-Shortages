@@ -312,12 +312,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="Lakehouse GUID (defaults to deployment.target.json)")
     p.add_argument("--lakehouse-name", default=os.environ.get("FABRIC_LAKEHOUSE_NAME"),
                    help="Lakehouse friendly name (used when GUID missing)")
-    p.add_argument("--schema", default="dbo",
-                   help="OneLake schema for the created tables (default: dbo). "
-                        "Use 'mlout' for schema-enabled lakehouses.")
-    p.add_argument("--config-schema", default="mlcfg",
+    p.add_argument("--schema", default="ml",
+                   help="OneLake schema for the created tables (default: ml). "
+                        "Use 'dbo' for legacy flat (non-schema-enabled) lakehouses.")
+    p.add_argument("--config-schema", default="ml",
                    help="Schema for ml_config_* tables when --include-config is set "
-                        "(default: mlcfg; overridden to 'dbo' on flat lakehouses).")
+                        "(default: ml; overridden to 'dbo' on flat lakehouses).")
     p.add_argument("--include-config", action="store_true",
                    help="Also create the 4 ml_config_* tables. Skip if config "
                         "lives in Cosmos only (the default).")

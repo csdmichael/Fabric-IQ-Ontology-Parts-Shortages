@@ -121,6 +121,12 @@ try {
         Copy-Item -Force api\startup.sh api-stage\startup.sh -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force api-stage\deployments\config | Out-Null
         Copy-Item -Force $ConfigPath api-stage\deployments\config\azure.config.json
+        # Ontology spec must ship with the API so /ontology/browse works
+        # (api/main.py reads ROOT/fabric/ontology/entities/ at request time).
+        if (Test-Path 'fabric\ontology\entities') {
+            New-Item -ItemType Directory -Force api-stage\fabric\ontology | Out-Null
+            Copy-Item -Recurse -Force fabric\ontology\entities api-stage\fabric\ontology\entities
+        }
         Write-Host 'Vendoring Python deps (cp312 manylinux_2_28)...'
         & python -m pip install --target api-stage\.python_packages\lib\site-packages `
             --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --platform any `

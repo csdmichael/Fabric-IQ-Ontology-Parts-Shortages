@@ -10,7 +10,7 @@
     "lakehouseSqlEndpoint": "hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com",
     "lakehouseSqlEndpointId": "12c47d8c-d0c6-4cae-8599-760f7c18b048",
     "lakehouseSchemaEnabled": true,
-    "lakehouseSchemas": ["ecc", "eng", "mdm", "quality", "scm"],
+    "lakehouseSchemas": ["ecc", "eng", "mdm", "ml", "mlcfg", "quality", "scm"],
     "warehouse": "wh_part_shortages",
     "warehouseId": "4ed01805-71a4-4ca6-8aaf-4af7518db6c6",
     "semanticModel": "sm_part_shortages",

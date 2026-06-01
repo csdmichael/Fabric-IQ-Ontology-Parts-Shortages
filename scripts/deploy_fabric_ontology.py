@@ -40,12 +40,47 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
+import http.client
+import ssl
 import urllib.error
 import urllib.request
 
 
 FABRIC_BASE = "https://api.fabric.microsoft.com/v1"
+
+# Persistent HTTPS connection cache keyed by (host, port).
+# Reusing a single TCP socket across all REST calls avoids burning Windows
+# ephemeral ports — critical on hosts running Global Secure Access Client
+# (or similar) that consume the entire 49152-65535 range.
+_HTTPS_CONNS: dict[tuple[str, int], http.client.HTTPSConnection] = {}
+_SSL_CTX = ssl.create_default_context()
+
+
+def _get_conn(url: str) -> tuple[http.client.HTTPSConnection, str]:
+    """Return a pooled HTTPSConnection for ``url`` plus the path+query portion."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    port = parts.port or 443
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    key = (host, port)
+    conn = _HTTPS_CONNS.get(key)
+    if conn is None:
+        conn = http.client.HTTPSConnection(host, port, timeout=120, context=_SSL_CTX)
+        _HTTPS_CONNS[key] = conn
+    return conn, path
+
+
+def _close_conns() -> None:
+    for c in _HTTPS_CONNS.values():
+        try:
+            c.close()
+        except Exception:
+            pass
+    _HTTPS_CONNS.clear()
 LRO_TERMINAL = {"Succeeded", "Failed", "Undefined"}
 PROGRESS_STATES = {"Running", "NotStarted", "Pending"}
 
@@ -115,24 +150,67 @@ def _http(
     token: str,
     body: dict[str, Any] | None = None,
 ) -> tuple[int, dict[str, str], bytes]:
-    data = None
+    """Issue an HTTPS request reusing a pooled connection (keep-alive).
+
+    Falls back to a one-shot reconnect if the pooled socket has gone stale
+    (server closed it, or it was idle too long). This keeps us at exactly
+    1 ephemeral TCP port per (host:port) for the entire deploy session.
+    """
+    data: bytes | None = None
     if body is not None:
         data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(url=url, method=method, data=data)
-    req.add_header("Authorization", f"Bearer {token}")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Connection": "keep-alive",
+        "Accept": "application/json",
+    }
     if body is not None:
-        req.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(req) as resp:  # nosec B310 (controlled URL)
-            return resp.status, dict(resp.headers), resp.read()
-    except urllib.error.HTTPError as exc:
-        return exc.code, dict(exc.headers or {}), exc.read()
+        headers["Content-Type"] = "application/json"
+
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        conn, path = _get_conn(url)
+        try:
+            conn.request(method, path, body=data, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read()
+            return resp.status, {k: v for k, v in resp.getheaders()}, raw
+        except (http.client.HTTPException, ConnectionError, OSError) as exc:
+            last_exc = exc
+            # Drop the dead connection so the retry opens a fresh one.
+            try:
+                conn.close()
+            finally:
+                parts = urlsplit(url)
+                _HTTPS_CONNS.pop((parts.hostname or "", parts.port or 443), None)
+            if attempt == 0:
+                continue
+            raise
+    # Unreachable, but keeps the type checker happy.
+    raise RuntimeError(f"_http exhausted retries: {last_exc!r}")
 
 
-def _wait_lro(loc: str, token: str, timeout: int = 600) -> dict[str, Any]:
+def _wait_lro(loc: str, token: str, timeout: int = 900) -> dict[str, Any]:
+    """Poll a Fabric LRO until terminal.
+
+    Polls every 20s (not 3s) to avoid burning through Windows ephemeral TCP
+    ports — each urllib.urlopen opens a new socket and TIME_WAIT keeps it
+    around for ~4 minutes. Tolerates transient socket-exhaustion errors with
+    a longer back-off so the operation can still finish even if the host is
+    running low on outbound sockets.
+    """
     deadline = time.time() + timeout
+    transient = 0
     while True:
-        status, _, body = _http("GET", loc, token)
+        try:
+            status, _, body = _http("GET", loc, token)
+        except (OSError, urllib.error.URLError) as exc:
+            transient += 1
+            if transient > 8:
+                raise RuntimeError(f"LRO poll {loc} kept failing: {exc}") from exc
+            time.sleep(30)
+            continue
+        transient = 0
         if status not in (200, 202):
             raise RuntimeError(f"LRO poll {loc} failed status={status}: {body!r}")
         op = json.loads(body)
@@ -143,7 +221,7 @@ def _wait_lro(loc: str, token: str, timeout: int = 600) -> dict[str, Any]:
             return op
         if time.time() > deadline:
             raise TimeoutError(f"LRO {loc} did not finish within {timeout}s")
-        time.sleep(3)
+        time.sleep(20)
 
 
 def _lro_result(loc: str, token: str) -> dict[str, Any] | None:
@@ -159,21 +237,22 @@ def _lro_result(loc: str, token: str) -> dict[str, Any] | None:
 
 
 def _load_source(root: Path) -> dict[str, Any]:
+    # Use utf-8-sig so we tolerate UTF-8 BOMs that some editors add silently.
     ont_path = root / "ontology.json"
     if not ont_path.exists():
         raise FileNotFoundError(f"missing {ont_path}")
-    config = json.loads(ont_path.read_text(encoding="utf-8"))
+    config = json.loads(ont_path.read_text(encoding="utf-8-sig"))
 
     entities = []
     for entity_file in sorted((root / "entities").glob("*.json")):
-        entities.append(json.loads(entity_file.read_text(encoding="utf-8")))
+        entities.append(json.loads(entity_file.read_text(encoding="utf-8-sig")))
 
     relationships = []
     rel_dir = root / "relationships"
     if rel_dir.exists():
         for rel_file in sorted(rel_dir.glob("*.json")):
             relationships.append(
-                json.loads(rel_file.read_text(encoding="utf-8"))
+                json.loads(rel_file.read_text(encoding="utf-8-sig"))
             )
 
     return {"config": config, "entities": entities, "relationships": relationships}
@@ -647,4 +726,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    finally:
+        _close_conns()

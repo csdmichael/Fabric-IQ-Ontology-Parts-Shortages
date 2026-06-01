@@ -77,7 +77,7 @@ param(
     [string]$WorkspaceId,
     [string]$LakehouseId,
     [string]$LakehouseName,
-    [string]$Schema = 'dbo',
+    [string]$Schema = 'ml',
     [string]$ConfigSchema = 'mlcfg',
     [switch]$IncludeConfig,
     [switch]$DryRun,

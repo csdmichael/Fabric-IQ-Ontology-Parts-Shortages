@@ -91,8 +91,11 @@ LOGICAL_TO_PHYSICAL: dict[str, str] = {v: k for k, v in PHYSICAL_TO_LOGICAL.item
 
 # Lakehouse-backed schemas (the rest live in Cosmos DB). Used to filter
 # INFORMATION_SCHEMA queries so we only ever surface tables that actually
-# live in the Fabric Lakehouse SQL endpoint.
-LAKEHOUSE_SCHEMAS: tuple[str, ...] = ("ecc", "eng", "mdm", "quality", "scm")
+# live in the Fabric Lakehouse SQL endpoint. ``ml`` holds the four ML
+# output tables (pred_*) written by the prediction notebook, plus the
+# three model-registry / training-metrics rollups. ``mlcfg`` holds the
+# four ml_config_* tables that the API + UI ml-config page surface.
+LAKEHOUSE_SCHEMAS: tuple[str, ...] = ("ecc", "eng", "mdm", "ml", "mlcfg", "quality", "scm")
 LAKEHOUSE_SCHEMA_FILTER: str = (
     "(" + ", ".join(f"'{s}'" for s in LAKEHOUSE_SCHEMAS) + ")"
 )

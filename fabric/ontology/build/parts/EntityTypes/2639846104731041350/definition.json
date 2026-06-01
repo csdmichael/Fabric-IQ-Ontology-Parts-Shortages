@@ -89,5 +89,5 @@
     }
   ],
   "timeseriesProperties": [],
-  "description": "Composite ML insight per open shortage (dbo.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action."
+  "description": "Composite ML insight per open shortage (ml.pred_shortage_insights) blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action."
 }

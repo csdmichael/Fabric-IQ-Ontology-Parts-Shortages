@@ -979,7 +979,7 @@ def write_ontology_root() -> None:
         "namespaceType": "Custom",
         "lakehouse": {
             "name": "lh_part_shortages_v2",
-            "schema": "dbo",
+            "schemaEnabled": True,
         },
     }
     _write_json(ENTITIES_DIR / "ontology.json", payload)

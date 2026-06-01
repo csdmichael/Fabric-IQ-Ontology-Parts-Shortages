@@ -76,5 +76,5 @@
     }
   ],
   "timeseriesProperties": [],
-  "description": "Forward-looking per-week demand forecast per part-plant (dbo.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon."
+  "description": "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for the configured forecast horizon."
 }

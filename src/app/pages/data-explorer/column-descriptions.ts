@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Column-level descriptions for the OneLake tables surfaced by the
  * Admin > Data Explorer page. Used to render hover tooltips on every
  * column header so customers can understand each field without having
@@ -21,47 +21,47 @@ export type ColumnDescriptionMap = Readonly<Record<string, string>>;
 export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>> = {
   /* ----------------------------- Shortages ----------------------------- */
   'ecc.zspm_shortages': {
-    zshortno: 'Shortage number â€” unique identifier for this shortage record (e.g. SHRT-2026-0001).',
+    zshortno: 'Shortage number — unique identifier for this shortage record (e.g. SHRT-2026-0001).',
     zmgrcd: 'Manager / owner code responsible for resolving this shortage.',
-    ekgrp: 'SAP purchasing group (EKGRP) â€” the buyer team that owns the material.',
+    ekgrp: 'SAP purchasing group (EKGRP) — the buyer team that owns the material.',
     eknam: 'Display name of the purchasing group (EKNAM).',
-    invoh_flag: 'Inventory-on-hand flag (Y/N) â€” whether usable stock is currently available.',
-    mrbqoh: 'Material Review Board quantity on hand â€” stock held in MRB pending disposition.',
+    invoh_flag: 'Inventory-on-hand flag (Y/N) — whether usable stock is currently available.',
+    mrbqoh: 'Material Review Board quantity on hand — stock held in MRB pending disposition.',
     fcid: 'Forecast / configuration id linking back to the production plan.',
     sernr: 'Serial number of the affected unit or assembly.',
-    matnr: 'SAP material number (MATNR) â€” the part that is short.',
-    maktx: 'Material description (MAKTX) â€” short text for the part.',
-    name1: 'Supplier name (NAME1) â€” vendor of record for this part.',
+    matnr: 'SAP material number (MATNR) — the part that is short.',
+    maktx: 'Material description (MAKTX) — short text for the part.',
+    name1: 'Supplier name (NAME1) — vendor of record for this part.',
     plifz: 'Planned delivery time in days (PLIFZ).',
-    shrt_qty: 'Shortage quantity â€” units needed but not currently available.',
+    shrt_qty: 'Shortage quantity — units needed but not currently available.',
     zsoft: 'Soft (S) vs Hard (H) shortage indicator. Hard shortages stop production.',
-    zhtfg: 'Hot-flag (Y/N) â€” emergency expedite required.',
-    ebeln: 'SAP Purchasing Document number (EBELN) â€” the PO covering this part.',
+    zhtfg: 'Hot-flag (Y/N) — emergency expedite required.',
+    ebeln: 'SAP Purchasing Document number (EBELN) — the PO covering this part.',
     ebelp: 'PO line item number (EBELP) inside the EBELN document.',
     etenr: 'Schedule line number (ETENR) for the PO line.',
-    poqty: 'Open PO quantity â€” units still expected on this PO line.',
+    poqty: 'Open PO quantity — units still expected on this PO line.',
     short_notes: 'Free-text notes captured by the buyer about this shortage.',
     sbm_comments: 'Supplier Base Management commentary captured during status reviews.',
-    zneed_dt: 'Need date (YYYYMMDD) â€” when production needs the part.',
+    zneed_dt: 'Need date (YYYYMMDD) — when production needs the part.',
     zmudt: 'Last-modified date (YYYYMMDD) on the shortage record.',
     eindt: 'Expected delivery date (EINDT) from the supplier.',
-    zsupway: 'Supply path â€” DIRECT, EXPEDITE, ALTERNATE, etc.',
-    gap: 'Gap quantity â€” short_qty minus on-hand and in-transit.',
-    zdone_cd: 'Completion code â€” populated when the shortage is closed.',
+    zsupway: 'Supply path — DIRECT, EXPEDITE, ALTERNATE, etc.',
+    gap: 'Gap quantity — short_qty minus on-hand and in-transit.',
+    zdone_cd: 'Completion code — populated when the shortage is closed.',
     supkz: 'Supplier code / vendor classification tag.',
-    mfg_cmmt_dt: 'Manufacturing commitment date â€” when supplier promised to ship.',
-    werks: 'Plant key (WERKS) â€” the receiving plant for this material.',
-    majmod_dsnam: 'Major modification display name â€” programme / product line.',
+    mfg_cmmt_dt: 'Manufacturing commitment date — when supplier promised to ship.',
+    werks: 'Plant key (WERKS) — the receiving plant for this material.',
+    majmod_dsnam: 'Major modification display name — programme / product line.',
     customer: 'End customer impacted by this shortage.',
-    zerfg: 'ERFG flag â€” engineering release indicator.',
-    vbeln: 'Sales document number (VBELN) â€” sales order linked to this shortage.',
+    zerfg: 'ERFG flag — engineering release indicator.',
+    vbeln: 'Sales document number (VBELN) — sales order linked to this shortage.',
     ztype: 'Shortage severity classification (RED / YELLOW / GREEN).',
-    lifnr: 'SAP supplier code (LIFNR) â€” vendor account number.',
+    lifnr: 'SAP supplier code (LIFNR) — vendor account number.',
     posnr: 'Sales document item number (POSNR).',
     vornr: 'Operation / routing number (VORNR) in the production order.',
     tsd: 'Target ship date (YYYYMMDD).',
     sobsl: 'Special procurement key (SOBSL).',
-    delkz: 'MRP element indicator (DELKZ) â€” BB stock, BE purchase order, ZU receipts, AB issues.',
+    delkz: 'MRP element indicator (DELKZ) — BB stock, BE purchase order, ZU receipts, AB issues.',
     delnr: 'Reference document number (DELNR) for the MRP element.',
     delps: 'Reference document item (DELPS).',
     shortdate: 'Date the shortage was first flagged.',
@@ -69,9 +69,9 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     majmod: 'Major modification flag.',
     majmod_code: 'Major modification code.',
     sup_qty: 'Quantity already supplied / received so far.',
-    menge: 'Quantity field (MENGE) â€” generic unit quantity.',
+    menge: 'Quantity field (MENGE) — generic unit quantity.',
     seqrel: 'Sequence release indicator.',
-    knum: 'Machine configuration number (custom KNUM) â€” links to ZPP_LPR_MCH_HEAD.'
+    knum: 'Machine configuration number (custom KNUM) — links to ZPP_LPR_MCH_HEAD.'
   },
 
   /* --------------------------- Procurement reports --------------------------- */
@@ -91,12 +91,12 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     iqms_id: 'IQMS / quality system identifier for the non-conformance issue.',
     part_number: 'Part / material number associated with the NCI.',
     date_opened: 'Date the NCI was raised.',
-    is_closed: 'Closure flag (Y/N) â€” whether disposition is complete.'
+    is_closed: 'Closure flag (Y/N) — whether disposition is complete.'
   },
 
   /* ----------------------------- SAP ECC core ----------------------------- */
   'ecc.ekko': {
-    ebeln: 'Purchasing document number (EBELN) â€” the PO header key.'
+    ebeln: 'Purchasing document number (EBELN) — the PO header key.'
   },
 
   'ecc.marc': {
@@ -110,7 +110,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
 
   'ecc.mbew': {
     matnr: 'Material number (MATNR).',
-    bwkey: 'Valuation area (BWKEY) â€” typically the plant.',
+    bwkey: 'Valuation area (BWKEY) — typically the plant.',
     lbkum: 'Total valuated stock quantity (LBKUM).'
   },
 
@@ -124,7 +124,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
   /* --------------------------- MRP & reservations --------------------------- */
   'ecc.mdkp': {
     dtart: 'MRP planning file entry type (DTART).',
-    dtnum: 'MRP run identifier (DTNUM) â€” joins to MDTB line items.',
+    dtnum: 'MRP run identifier (DTNUM) — joins to MDTB line items.',
     matnr: 'Material number (MATNR) the run was scoped to.',
     plwrk: 'Planning plant (PLWRK).',
     dsdat: 'Date of last MRP run (DSDAT).'
@@ -141,7 +141,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     delps: 'Reference document item (DELPS).',
     delet: 'Reference schedule line (DELET).',
     umdat: 'Conversion / posting date (UMDAT).',
-    delkz: 'MRP element indicator â€” BE PO, BA PReq, BB stock, ZU receipts, AB issues.',
+    delkz: 'MRP element indicator — BE PO, BA PReq, BB stock, ZU receipts, AB issues.',
     baart: 'Order type for the planned / production order (BAART).'
   },
 
@@ -152,7 +152,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     rsnum: 'Reservation number (RSNUM).',
     rspos: 'Reservation item number (RSPOS).',
     lgort: 'Storage location (LGORT).',
-    bdart: 'Reservation type (BDART) â€” dependent vs manual.',
+    bdart: 'Reservation type (BDART) — dependent vs manual.',
     wempf: 'Goods recipient (WEMPF).'
   },
 
@@ -164,48 +164,48 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
 
   /* --------------------------- Production planning --------------------------- */
   'ecc.zpp_lpr_mch_head': {
-    knum: 'Machine configuration number (KNUM) â€” production header key.',
+    knum: 'Machine configuration number (KNUM) — production header key.',
     fcid: 'Forecast / configuration id (FCID).',
     vbeln_vauf: 'Originating sales document (VBELN_VAUF).',
     configtype: 'Configuration type (e.g. TOOL_BUILD, SPARE).'
   },
 
   'ecc.zpp_lpr_mch_item': {
-    knum: 'Machine configuration number (KNUM) â€” joins back to the header.',
+    knum: 'Machine configuration number (KNUM) — joins back to the header.',
     parentknum: 'Parent KNUM for tree / BOM hierarchy.',
     ben: 'Benefit / item identifier inside the configuration.',
-    pom: 'Production order material code (POM) â€” lookup into ZPP_LPR_POM.',
-    product: 'Product identifier â€” lookup into ZPP_LPR_PRODUCT.',
+    pom: 'Production order material code (POM) — lookup into ZPP_LPR_POM.',
+    product: 'Product identifier — lookup into ZPP_LPR_PRODUCT.',
     vbelp: 'Sales document item link (VBELP).',
     serialnum: 'Serial number for the configured unit.',
-    ship_compl: 'Ship-complete flag â€” must this item ship with the rest of the order.',
+    ship_compl: 'Ship-complete flag — must this item ship with the rest of the order.',
     zposition: 'Position number inside the configuration.',
-    inactive: 'Inactive flag â€” X = removed from active configuration.'
+    inactive: 'Inactive flag — X = removed from active configuration.'
   },
 
   'ecc.zpp_lpr_mch_detl': {
-    inactive: 'Inactive flag â€” X = milestone removed from active plan.',
-    knum: 'Machine configuration number (KNUM) â€” joins to the header.',
+    inactive: 'Inactive flag — X = milestone removed from active plan.',
+    knum: 'Machine configuration number (KNUM) — joins to the header.',
     milestone: 'Milestone identifier.',
     milestone_date: 'Date / target for this milestone.'
   },
 
   'ecc.zpp_lpr_product': {
-    product: 'Product identifier â€” primary key for product rollup lookup.'
+    product: 'Product identifier — primary key for product rollup lookup.'
   },
 
   'ecc.zpp_lpr_pom': {
-    pom: 'Production order material code â€” primary key for POM lookup.',
+    pom: 'Production order material code — primary key for POM lookup.',
     description: 'Free-text description of the POM entry.'
   },
 
   /* ----------------------------- Master data ----------------------------- */
   'mdm.supplier': {
     supplier_code: 'Supplier code (matches SAP LIFNR).',
-    supplier_business_mgr_text: 'Supplier business manager â€” primary commercial contact.',
+    supplier_business_mgr_text: 'Supplier business manager — primary commercial contact.',
     sqad_grp_lead_text: 'Supplier Quality Assurance / Development lead.',
     commodity_head_text: 'Commodity head responsible for the supplier category.',
-    commodity_sub_head_text: 'Commodity sub-head â€” specialised sub-category owner.',
+    commodity_sub_head_text: 'Commodity sub-head — specialised sub-category owner.',
     scm_lead_text: 'Supply Chain Management lead for this supplier.',
     strat_commodity_mgr_text: 'Strategic commodity manager.',
     supplier_engnr_text: 'Supplier engineering contact for technical issues.'
@@ -219,13 +219,13 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
   /* ----------------------------- Engineering ----------------------------- */
   'eng.zt_iplm_part_pr': {
     part_name: 'Engineering part name / number.',
-    pr_name: 'Problem report name â€” joins to ZT_IPLM_PROBLEM_REPORT.name.'
+    pr_name: 'Problem report name — joins to ZT_IPLM_PROBLEM_REPORT.name.'
   },
 
   'eng.zt_iplm_problem_report': {
     name: 'Problem report identifier (primary key).',
-    state: 'Lifecycle state â€” Open, Investigating, Closed, etc.',
-    priority: 'Priority rating â€” P1 (critical) through P4.',
+    state: 'Lifecycle state — Open, Investigating, Closed, etc.',
+    priority: 'Priority rating — P1 (critical) through P4.',
     reason: 'Reason / root-cause classification.'
   },
 
@@ -234,11 +234,11 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     part_number: 'Part / material number.',
     plant: 'Plant identifier (WERKS).',
     shortage_id: 'Source shortage id (matches zspm_shortages.zshortno).',
-    risk_score: 'Composite risk score 0â€“1 for this shortage (higher = riskier).',
+    risk_score: 'Composite risk score 0–1 for this shortage (higher = riskier).',
     supplier_health_score: 'Supplier-health component of the risk score.',
     quality_risk_score: 'Quality / NCI component of the risk score.',
     logistics_risk_score: 'Logistics / on-time-delivery component.',
-    recommended_path: 'Recommended remediation path â€” A (expedite), B (alternate), C (substitute), D (escalate).',
+    recommended_path: 'Recommended remediation path — A (expedite), B (alternate), C (substitute), D (escalate).',
     expected_impact_usd: 'Estimated cost impact of inaction in USD.',
     scored_at: 'Timestamp the score was produced.',
     model_version_id: 'Version id of the model that produced this row.'
@@ -249,8 +249,8 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     plant: 'Plant identifier.',
     supplier_id: 'Supplier code (LIFNR) that owns the at-risk PO.',
     shortage_id: 'Source shortage id.',
-    risk_score: 'Risk score 0â€“1 (higher = riskier).',
-    risk_band: 'Discrete risk band â€” LOW / MEDIUM / HIGH / CRITICAL.',
+    risk_score: 'Risk score 0–1 (higher = riskier).',
+    risk_band: 'Discrete risk band — LOW / MEDIUM / HIGH / CRITICAL.',
     days_until_need: 'Days remaining until zneed_dt.',
     gap_qty: 'Quantity gap between need and on-hand + in-transit.',
     scored_at: 'Timestamp the score was produced.',
@@ -282,16 +282,16 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
 
   'ml.ml_model_registry': {
     model_version_id: 'Unique version id for this trained model.',
-    task: 'Task the model addresses â€” risk, recommendation, forecast.',
+    task: 'Task the model addresses — risk, recommendation, forecast.',
     model_id: 'Family identifier (e.g. xgboost_risk_v3).',
     algorithm: 'Algorithm class (xgboost, randomforest, prophet, etc.).',
     hyperparams_json: 'Serialized hyperparameter set used for training.',
-    ensemble_weight: 'Weight in the live ensemble (0â€“1).',
+    ensemble_weight: 'Weight in the live ensemble (0–1).',
     artifact_path: 'OneLake / blob path of the serialized model artifact.',
     trained_rows: 'Number of training rows used.',
     config_version: 'Config-table version snapshot used during training.',
     metrics_json: 'Compact JSON snapshot of headline metrics.',
-    status: 'Lifecycle status â€” staged, active, deprecated.',
+    status: 'Lifecycle status — staged, active, deprecated.',
     parent_version_id: 'Previous version id this model was derived from.',
     notes: 'Free-text notes captured at registration.'
   },
@@ -318,7 +318,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     model_version_id: 'Model version this selection belongs to.',
     task: 'Task.',
     feature_name: 'Candidate feature name.',
-    retained: 'Y/N â€” whether the feature survived selection.',
+    retained: 'Y/N — whether the feature survived selection.',
     reason: 'Reason for retention or rejection.'
   },
 
@@ -326,10 +326,10 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     model_version_id: 'Model version evaluated.',
     task: 'Task.',
     model_id: 'Model family identifier.',
-    metric_name: 'Metric name â€” F1, precision, recall, MAE, etc.',
+    metric_name: 'Metric name — F1, precision, recall, MAE, etc.',
     observed_value: 'Observed metric value on the split.',
     target_value: 'Target / acceptance threshold for the metric.',
-    split: 'Data split â€” train, validation, holdout.'
+    split: 'Data split — train, validation, holdout.'
   },
 
   'ml.ml_performance': {
@@ -354,10 +354,10 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
   /* --------------------------- ML configuration --------------------------- */
   'mlcfg.ml_config_action_paths': {
     severity: 'Severity bucket the playbook entry applies to.',
-    path_code: 'Action path code â€” A / B / C / D.',
+    path_code: 'Action path code — A / B / C / D.',
     path_label: 'Human-readable path label (e.g. Expedite).',
     expected_impact_usd: 'Expected USD impact of taking this path.',
-    is_active: 'Y/N â€” whether the playbook entry is in force.',
+    is_active: 'Y/N — whether the playbook entry is in force.',
     notes: 'Free-text notes.',
     config_version: 'Config snapshot version.',
     updated_by: 'User that last updated this row.'
@@ -368,9 +368,9 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     feature_name: 'Feature name.',
     source_table: 'Source OneLake table the feature is derived from.',
     transform_expr: 'Transform / SQL expression used to build the feature.',
-    include_in_model: 'Y/N â€” whether to include in training.',
+    include_in_model: 'Y/N — whether to include in training.',
     fill_default: 'Default value to fill when source is null.',
-    is_active: 'Y/N â€” whether the row is active.',
+    is_active: 'Y/N — whether the row is active.',
     notes: 'Free-text notes.',
     config_version: 'Config snapshot version.',
     updated_by: 'User that last updated this row.'
@@ -379,7 +379,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
   'mlcfg.ml_config_model_selection': {
     task: 'Task name (risk, recommendation, forecast).',
     model_id: 'Model family identifier.',
-    is_active: 'Y/N â€” whether this model is selected for serving.',
+    is_active: 'Y/N — whether this model is selected for serving.',
     notes: 'Free-text notes.',
     config_version: 'Config snapshot version.',
     updated_by: 'User that last updated this row.'
@@ -390,7 +390,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
     model_id: 'Model family identifier.',
     param_name: 'Hyperparameter name.',
     param_value: 'Hyperparameter value (string).',
-    is_active: 'Y/N â€” whether the param is active.',
+    is_active: 'Y/N — whether the param is active.',
     notes: 'Free-text notes.',
     config_version: 'Config snapshot version.',
     updated_by: 'User that last updated this row.'
@@ -398,7 +398,7 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
 };
 
 /**
- * Common SAP column names â€” used as a fallback when the per-table
+ * Common SAP column names — used as a fallback when the per-table
  * registry does not declare a description for a column. This keeps
  * coverage broad for SAP technical fields without having to repeat
  * them on every table.
@@ -430,7 +430,7 @@ const COMMON_SAP_COLUMNS: ColumnDescriptionMap = {
   model_version_id: 'Identifier of the ML model version that produced this row.',
   config_version: 'Config snapshot version that was in effect.',
   updated_by: 'User that last updated this row.',
-  is_active: 'Y/N â€” whether the row is currently active.',
+  is_active: 'Y/N — whether the row is currently active.',
   notes: 'Free-text notes.'
 };
 
@@ -451,5 +451,5 @@ export function getColumnDescription(tableName: string, column: string): string 
   if (COMMON_SAP_COLUMNS[key]) {
     return COMMON_SAP_COLUMNS[key];
   }
-  return `Column "${column}" â€” no description available yet.`;
+  return `Column "${column}" — no description available yet.`;
 }
