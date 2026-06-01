@@ -252,7 +252,12 @@ def main() -> int:
                     help="Polling interval per phase (default 15s).")
     ap.add_argument("--only-phase", type=int, default=None,
                     help="Run only one phase (1-based): 1=designs, 2=risk+action preds, 3=forecast.")
+    ap.add_argument("--skip", default="",
+                    help="Comma-separated notebook names to skip "
+                         "(useful when re-running after a partial failure). "
+                         "Example: --skip 01_ml_design_risk_classifier,03_ml_design_demand_forecast")
     args = ap.parse_args()
+    skip_set = {s.strip() for s in args.skip.split(",") if s.strip()}
 
     tgt = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
     workspace_id = args.workspace_id or tgt["workspaceId"]
@@ -269,6 +274,9 @@ def main() -> int:
     for phase in PHASES:
         ph: list[tuple[str, str]] = []
         for nb_name in phase:
+            if nb_name in skip_set:
+                print(f"[run-pl] SKIP {nb_name} (--skip)")
+                continue
             nb_id = name_to_id.get(nb_name)
             if not nb_id:
                 missing.append(nb_name)
@@ -284,6 +292,9 @@ def main() -> int:
     for i, ph in enumerate(resolved, start=1):
         if args.only_phase and args.only_phase != i:
             print(f"[run-pl] === Phase {i} skipped (--only-phase={args.only_phase}) ===")
+            continue
+        if not ph:
+            print(f"[run-pl] === Phase {i} empty after --skip, nothing to run ===")
             continue
         names = [n for n, _ in ph]
         print(f"\n[run-pl] === Phase {i} (parallel x{len(ph)}): {names} ===")

@@ -200,13 +200,21 @@ if not models_cfg or not features_cfg or not paths_cfg:
         "Seed via scripts/seed_mlcfg_delta_tables.py.")
 
 # --- Severity -> action-path mapping derived from mlcfg.ml_config_action_paths ---
+# Seeder schema uses `path_label` (with `path_code` as a short form); legacy
+# code referenced `action_path`. Accept any of the three so the notebook is
+# robust regardless of which seeder version populated the table.
 SEVERITY_TO_PATH:       dict[str, str]   = {}
 PATH_TO_IMPACT_USD:     dict[str, float] = {}
 ACTION_PATH_LABELS:     list[str]        = []
 _seen_paths: set[str] = set()
+def _path_value(r: dict) -> str:
+    v = r.get("path_label") or r.get("action_path") or r.get("path_code") or ""
+    return str(v).strip().upper()
 for row in sorted(paths_cfg, key=lambda r: float(r.get("polarity_order", 999) or 999)):
     sev = str(row["severity"]).strip().upper()
-    ap  = str(row["action_path"]).strip().upper()
+    ap  = _path_value(row)
+    if not ap:
+        continue
     SEVERITY_TO_PATH[sev] = ap
     try:
         PATH_TO_IMPACT_USD[ap] = float(row.get("expected_impact_usd", 0.0) or 0.0)

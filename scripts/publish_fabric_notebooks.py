@@ -321,9 +321,16 @@ def main() -> int:
     ap.add_argument("--lakehouse-name", default=None)
     ap.add_argument("--skip-delete-legacy", action="store_true",
                     help="Don't delete the 4 superseded notebooks")
+    ap.add_argument("--only", default="",
+                    help="Comma-separated displayName(s) to publish (skip the rest). "
+                         "Implies --skip-delete-legacy. Example: "
+                         "--only 02_ml_design_action_recommender,05_ml_prediction_action_recommender")
     ap.add_argument("--dry-run", action="store_true",
                     help="Load + re-inject .fabric.py headers on disk only; no REST calls")
     args = ap.parse_args()
+    only_set = {s.strip() for s in args.only.split(",") if s.strip()}
+    if only_set:
+        args.skip_delete_legacy = True
 
     tgt = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
     workspace_id = args.workspace_id or tgt["workspaceId"]
@@ -337,6 +344,8 @@ def main() -> int:
     # level lakehouse metadata pointing at the current deploy target.
     conversions: list[tuple[str, str]] = []
     for display, path in NOTEBOOKS_TO_PUBLISH:
+        if only_set and display not in only_set:
+            continue
         if not path.exists():
             raise FileNotFoundError(path)
         py_src = _load_fabric_py(path, lakehouse_id, lakehouse_name, workspace_id)

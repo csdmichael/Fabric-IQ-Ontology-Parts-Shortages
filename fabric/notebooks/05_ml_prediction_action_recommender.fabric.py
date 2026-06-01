@@ -177,12 +177,17 @@ if not paths_cfg:
         "Seed via scripts/seed_mlcfg_delta_tables.py.")
 
 PATH_TO_IMPACT_USD: dict[str, float] = {}
+def _path_value(r: dict) -> str:
+    v = r.get("path_label") or r.get("action_path") or r.get("path_code") or ""
+    return str(v).strip().upper()
 for p in paths_cfg:
+    ap = _path_value(p)
+    if not ap:
+        continue
     try:
-        PATH_TO_IMPACT_USD[str(p["action_path"]).strip().upper()] = float(
-            p.get("expected_impact_usd", 0.0) or 0.0)
+        PATH_TO_IMPACT_USD[ap] = float(p.get("expected_impact_usd", 0.0) or 0.0)
     except Exception:
-        PATH_TO_IMPACT_USD[str(p["action_path"]).strip().upper()] = 0.0
+        PATH_TO_IMPACT_USD[ap] = 0.0
 print(f"PATH_TO_IMPACT_USD ({len(PATH_TO_IMPACT_USD)}): {PATH_TO_IMPACT_USD}")
 _bread("20_mlcfg_loaded", n_paths=len(PATH_TO_IMPACT_USD))
 
