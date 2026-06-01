@@ -1,6 +1,6 @@
-﻿{
+{
   "schemaVersion": 4,
-  "dataSource": "Customer Contract (Data.docx + stellaris_synthetic) for INPUT tables; fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for OUTPUT tables. The Lakehouse holds both the raw customer inputs and the Delta copy of every ML output (dual-written from Cosmos DB so the Microsoft Fabric data agent tool attached to the Foundry agents can ground answers in the same rows the UI sees). Audit / users tables remain Cosmos-only and are listed at /admin/cosmos-tables.",
+  "dataSource": "Customer Contract (Data.docx + stellaris_synthetic) for INPUT tables; fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for OUTPUT tables. The Lakehouse holds both the raw customer inputs and the Delta copy of every ML output (dual-written from Cosmos DB so the Microsoft Fabric data agent tool attached to the Foundry agents can ground answers in the same rows the UI sees). Audit / users tables remain Cosmos-only and are listed at /admin/cosmos-tables.",
   "generatedAtUtc": "2026-05-25T23:11:52Z",
   "generatedFor": "Fabric IQ customer-aligned lakehouse baseline (Option A dual-write)",
   "tables": [
@@ -168,7 +168,7 @@
       "tableName": "ml.pred_shortage_risk",
       "displayOrder": 21,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Per-shortage risk score + probability band (low / medium / high / critical) \u2014 ensembled output of the risk_classifier task; drives the risk-band tiles and the recommendation list ranking"
     },
@@ -176,7 +176,7 @@
       "tableName": "ml.pred_action_recommendation",
       "displayOrder": 22,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Recommended remediation action per shortage (expedite_existing_po, switch_supplier, accept_substitute, internal_repair, \u2026) with confidence and expected savings"
     },
@@ -184,7 +184,7 @@
       "tableName": "ml.pred_demand_forecast",
       "displayOrder": 23,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Multi-week forward demand forecast per material/plant \u2014 4 horizon weeks per shortage from the demand_forecast regressor ensemble"
     },
@@ -192,7 +192,7 @@
       "tableName": "ml.pred_shortage_insights",
       "displayOrder": 24,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Narrative insight per shortage \u2014 plain-language summary that powers the floating chat assistant and agent grounding"
     },
@@ -200,7 +200,7 @@
       "tableName": "ml.ml_model_registry",
       "displayOrder": 25,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Append-only registry of every trained model member (task, algorithm, ensemble weight, hyperparams, metrics, artifact URI) keyed by model_version_id"
     },
@@ -208,7 +208,7 @@
       "tableName": "ml.ml_feature_importance",
       "displayOrder": 26,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Per-feature importance ranking emitted by each tree-based ensemble member \u2014 surfaces which signals drove a given model version"
     },
@@ -216,15 +216,15 @@
       "tableName": "ml.ml_coefficient_matrix",
       "displayOrder": 27,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
-      "description": "Linear-model coefficient matrix for the diagnostic LogisticRegression / Ridge members \u2014 used to explain directional pull of each feature"
+      "description": "Linear-model coefficient matrix populated when SparkML LogisticRegression / LinearRegression benchmark candidates are promoted active in ml_config_model_selection — empty under the default LightGBM-only configuration; LightGBM feature importance is surfaced via ml_feature_importance gain rankings instead"
     },
     {
       "tableName": "ml.ml_selected_features",
       "displayOrder": 28,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Feature-selection trace per model version \u2014 lists every input column considered and whether it was retained for training"
     },
@@ -232,7 +232,7 @@
       "tableName": "ml.ml_training_metrics",
       "displayOrder": 29,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Held-out train/test/CV metrics (accuracy, f1, mae, r2, cv_*) per model member \u2014 powers the Model Performance lab"
     },
@@ -240,7 +240,7 @@
       "tableName": "ml.ml_performance",
       "displayOrder": 30,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Aggregated performance roll-up per task across all ensemble members \u2014 the ensemble-weighted accuracy / f1 / mae numbers shown in the Performance dashboards"
     },
@@ -248,7 +248,7 @@
       "tableName": "ml.ml_efficiency",
       "displayOrder": 31,
       "domain": "Fabric IQ ML Pipeline",
-      "dataSource": "fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb",
+      "dataSource": "fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py",
       "category": "output",
       "description": "Inference efficiency snapshot per task \u2014 prediction count, scoring latency, ensemble member count; used by the ML Efficiency monitoring tile"
     }

@@ -346,7 +346,7 @@
           "path": "UI/3. System Design and Documentation/04. ML Algos.png",
           "caption": "Algorithm comparison and selection rationale for each ML track.",
           "details": [
-            "Algorithm-by-algorithm comparison and selection rationale for each ML track: forecast (Prophet vs. LightGBM), risk (Random Forest vs. XGBoost), action recommender (multi-class XGBoost)."
+            "Algorithm-by-algorithm comparison and selection rationale for each ML track: forecast (SynapseML LightGBMRegressor on Spark vs. GBT / RF MLlib), risk (SynapseML LightGBMClassifier on Spark with isUnbalance=true vs. GBT / RF MLlib), action recommender (SynapseML LightGBMClassifier multiclass on Spark over the 4 mitigation paths)."
           ]
         },
         {

@@ -27,8 +27,10 @@ chart re-render.
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from onelake_sql import OneLakeUnavailable, get_client
@@ -60,8 +62,8 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # ML output tables -- written by fabric/notebooks/ml_design_pipeline.ipynb +
-    # ml_prediction_pipeline.ipynb via the
+    # ML output tables -- written by fabric/notebooks/ml_design_pipeline.fabric.py +
+    # ml_prediction_pipeline.fabric.py via the
     # Option A dual-write (Cosmos DB remains the system of record for low-
     # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
     # data agent tool (attached to the Foundry agents) grounds its answers in).
@@ -78,7 +80,7 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "ml_efficiency": "ml.ml_efficiency",
     # ML config tables -- seeded by scripts/seed_ml_config_tables.py and
     # also dual-written by the Spark notebooks via the Cosmos rollup + Delta
-    # writes documented inline in fabric/notebooks/ml_*_pipeline.ipynb.
+    # writes documented inline in fabric/notebooks/ml_*_pipeline.fabric.py.
     "ml_config_action_paths": "mlcfg.ml_config_action_paths",
     "ml_config_feature_engineering": "mlcfg.ml_config_feature_engineering",
     "ml_config_model_selection": "mlcfg.ml_config_model_selection",
@@ -889,33 +891,57 @@ def search_across_tables(
 # Shortage signals + per-topic aggregates
 # ---------------------------------------------------------------------------
 
+# Customer-specific severity vocabulary lives in `api/config/severity_vocabulary.json`.
+# Edit that JSON to add / remove / rename severity bands -- DO NOT hardcode
+# severity strings here. The mapping is loaded once at module import.
+
+_VOCAB_PATH = Path(__file__).resolve().parent / "config" / "severity_vocabulary.json"
+
+
+def _load_severity_vocabulary() -> dict[str, Any]:
+    try:
+        return json.loads(_VOCAB_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"severity_vocabulary.json not found at {_VOCAB_PATH}. "
+            "This file is the system-of-record for severity bands and action paths."
+        ) from exc
+
+
+_VOCAB = _load_severity_vocabulary()
+
+# Build SEVERITY_MAP keyed by uppercase severity for fast lookup.
 SEVERITY_MAP: dict[str, dict[str, Any]] = {
-    "RED":      {"severity": "Critical", "color": "#b6322e", "slaHours": 4,   "weight": 1.00, "polarityOrder": 0},
-    "ORANGE":   {"severity": "High",     "color": "#d97328", "slaHours": 12,  "weight": 0.75, "polarityOrder": 1},
-    "YELLOW":   {"severity": "Medium",   "color": "#d6a824", "slaHours": 48,  "weight": 0.50, "polarityOrder": 2},
-    "GREEN":    {"severity": "Low",      "color": "#179a8c", "slaHours": 120, "weight": 0.25, "polarityOrder": 3},
-    "BRICKRED": {"severity": "Critical", "color": "#7d1f1c", "slaHours": 2,   "weight": 1.10, "polarityOrder": 0},
+    str(p["severity_upper"]).strip().upper(): {
+        "severity":      p["severity_band_label"],
+        "color":         p["color"],
+        "slaHours":      int(p["sla_hours"]),
+        "weight":        float(p["weight"]),
+        "polarityOrder": int(p["polarity_order"]),
+    }
+    for p in _VOCAB["action_paths"]
+    if p.get("is_active", True)
 }
 
 PATH_LABEL: dict[str, str] = {
-    "RED":      "Path A: Expedite Alternate Source",
-    "BRICKRED": "Path A: Expedite Alternate Source",
-    "ORANGE":   "Path B: Materials Pull-in / Buffer Stock",
-    "YELLOW":   "Path C: PPO Re-sequence / Production Reschedule",
-    "GREEN":    "Path D: Monitor / Demand Change",
+    str(p["severity_upper"]).strip().upper(): str(p["path_label"])
+    for p in _VOCAB["action_paths"]
+    if p.get("is_active", True)
 }
 
-UNIT_COST_USD: float = 5000.0
+_DEFAULT_SEVERITY_KEY: str = str(_VOCAB["defaults"]["severity_upper"]).strip().upper()
+_DEFAULT_PATH_LABEL: str   = str(_VOCAB["defaults"]["path_label"])
+UNIT_COST_USD: float       = float(_VOCAB["defaults"]["unit_cost_usd"])
 
 
 def _severity_record(ztype: Any) -> dict[str, Any]:
-    key = str(ztype or "").strip().upper() or "YELLOW"
-    return SEVERITY_MAP.get(key, SEVERITY_MAP["YELLOW"])
+    key = str(ztype or "").strip().upper() or _DEFAULT_SEVERITY_KEY
+    return SEVERITY_MAP.get(key, SEVERITY_MAP[_DEFAULT_SEVERITY_KEY])
 
 
 def _recommended_path(ztype: Any) -> str:
-    key = str(ztype or "").strip().upper() or "YELLOW"
-    return PATH_LABEL.get(key, "Path C: PPO Re-sequence / Production Reschedule")
+    key = str(ztype or "").strip().upper() or _DEFAULT_SEVERITY_KEY
+    return PATH_LABEL.get(key, _DEFAULT_PATH_LABEL)
 
 
 def get_shortage_signals(

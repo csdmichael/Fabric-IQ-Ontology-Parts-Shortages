@@ -421,7 +421,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedShortageRisk",
       label: "Predicted Shortage Risk",
-      description: "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb and refreshed on every scoring run.",
+      description: "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py and refreshed on every scoring run.",
       sourceTable: "pred_shortage_risk",
       domain: "ML Predictions",
       color: "#5c2d91",
@@ -441,7 +441,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedActionRecommendation",
       label: "Predicted Action",
-      description: "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb.",
+      description: "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py.",
       sourceTable: "pred_action_recommendation",
       domain: "ML Predictions",
       color: "#5c2d91",
@@ -459,7 +459,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedDemandForecast",
       label: "Predicted Demand Forecast",
-      description: "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for the configured forecast horizon.",
+      description: "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for the configured forecast horizon.",
       sourceTable: "pred_demand_forecast",
       domain: "ML Predictions",
       color: "#5c2d91",

@@ -4,24 +4,26 @@ Walks a ``JobRecord`` through the design phases. Reads the current
 configuration from OneLake, derives the next ``config_version`` from
 heuristics over the model registry + recent performance, and stages the
 new row sets into ``api/data/ml-config-pending.json`` so the
-``fabric/notebooks/ml_config.py`` notebook commits them back into the
-Delta tables on its next scheduled run.
+``fabric/notebooks/ml_design_pipeline.fabric.py`` notebook commits them
+back into the Cosmos ``mlconfig`` container on its next scheduled run.
 
 Design vs. execution split:
     * This module is **design**: it picks model algorithms, feature flags,
-      ensemble weights, and stages them as ``config_version = v<N+1>``.
-    * The **prediction-only** pipeline (``fabric/notebooks/ml_prediction_pipeline.ipynb``)
+      and stages them as ``config_version = v<N+1>``.
+    * The **prediction-only** pipeline (``fabric/notebooks/ml_prediction_pipeline.fabric.py``)
       loads the current active model_version_id from the registry and only
       scores into ``pred_*`` tables — no training. It runs on a frequent
       schedule.
-    * The **design pipeline** (``fabric/notebooks/ml_design_pipeline.ipynb``)
+    * The **design pipeline** (``fabric/notebooks/ml_design_pipeline.fabric.py``)
       runs when this redesign job stages a new config_version (or on demand
       via the MLOps UI) and produces the new model_version_id artifacts.
 
-We deliberately avoid running scikit-learn here; the API container should
-not pin heavy ML libs. The MLOps backend's job is to make decisions about
-*which* algorithms/features/ensembles to try, and produce that recipe as
-configuration rows. The actual fit happens inside Fabric / a notebook.
+We deliberately avoid running any ML training in the API container; the
+container should not pin Spark / SynapseML / MLflow. The MLOps backend's
+job is to make decisions about *which* algorithms/features to try and
+produce that recipe as configuration rows. The actual fit happens inside
+Fabric on a Spark pool (`pyspark.ml` + SynapseML `LightGBMClassifier` /
+`LightGBMRegressor`, CrossValidator-tuned).
 """
 
 from __future__ import annotations
@@ -45,44 +47,66 @@ from mlops_store import (
 from onelake_sql import OneLakeUnavailable, get_client
 
 
-# Algorithm catalogue per task. The redesign chooses the top-K by recent
-# performance, falling back to the catalogue order when no history is
-# available. Keep this list aligned with
-# ``fabric/notebooks/ml_config.ALGORITHM_REGISTRY``.
+# Algorithm catalogue per task. The design notebook
+# ``fabric/notebooks/ml_design_pipeline.fabric.py`` trains a single
+# SynapseML LightGBM model per task at distributed Spark scale (30M+
+# shortage rows), CrossValidator-tuned over a ParamGridBuilder grid. The
+# alternatives listed here are PySpark MLlib / SynapseML learners ranked
+# by historical performance; the redesign loop picks the top one as the
+# primary and stages the rest as `is_active=False` benchmark candidates
+# the design notebook can promote if CV proves them better.
+#
+# Keep this catalogue in sync with the algorithm strings written into
+# ``ml_model_registry`` by the design notebook
+# (e.g. ``LightGBMClassifier(Spark)``, ``LightGBMRegressor(Spark)``).
 ALGORITHM_CATALOGUE: dict[str, list[str]] = {
     "risk_classifier": [
-        "RandomForestClassifier",
-        "GradientBoostingClassifier",
-        "LogisticRegression",
-        "ExtraTreesClassifier",
-        "HistGradientBoostingClassifier",
+        "LightGBMClassifier(Spark)",
+        "GBTClassifier(SparkML)",
+        "RandomForestClassifier(SparkML)",
+        "LogisticRegression(SparkML)",
     ],
     "action_recommender": [
-        "ExtraTreesClassifier",
-        "RandomForestClassifier",
-        "GradientBoostingClassifier",
-        "LogisticRegression",
+        "LightGBMClassifier(Spark,multiclass)",
+        "RandomForestClassifier(SparkML,multiclass)",
+        "LogisticRegression(SparkML,multinomial)",
     ],
     "demand_forecast": [
-        "GradientBoostingRegressor",
-        "RandomForestRegressor",
-        "ExtraTreesRegressor",
-        "Ridge",
+        "LightGBMRegressor(Spark)",
+        "GBTRegressor(SparkML)",
+        "RandomForestRegressor(SparkML)",
+        "LinearRegression(SparkML)",
     ],
 }
 
 # Hyperparameter defaults per algorithm — used as a seed when no prior row
-# exists. Real tuning happens inside the design notebook on Fabric.
+# exists. Real tuning happens inside the design notebook on Fabric via
+# ``CrossValidator`` + ``ParamGridBuilder``. Parameter names match the
+# Spark / SynapseML estimator APIs.
 DEFAULT_HYPERPARAMS: dict[str, dict[str, Any]] = {
-    "RandomForestClassifier":      {"n_estimators": 250, "max_depth": 12, "class_weight": "balanced"},
-    "RandomForestRegressor":       {"n_estimators": 300, "max_depth": 16},
-    "ExtraTreesClassifier":        {"n_estimators": 250, "max_depth": 14, "class_weight": "balanced"},
-    "ExtraTreesRegressor":         {"n_estimators": 300, "max_depth": 18},
-    "GradientBoostingClassifier":  {"n_estimators": 200, "max_depth": 4, "learning_rate": 0.05},
-    "GradientBoostingRegressor":   {"n_estimators": 200, "max_depth": 4, "learning_rate": 0.05},
-    "HistGradientBoostingClassifier": {"max_depth": 6, "learning_rate": 0.05},
-    "LogisticRegression":          {"C": 0.5, "max_iter": 500, "class_weight": "balanced"},
-    "Ridge":                       {"alpha": 1.0},
+    "LightGBMClassifier(Spark)": {
+        "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+        "numIterations": 400, "featureFraction": 0.9, "baggingFraction": 0.9,
+        "baggingFreq": 5, "objective": "binary", "isUnbalance": True,
+    },
+    "LightGBMClassifier(Spark,multiclass)": {
+        "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+        "numIterations": 400, "featureFraction": 0.9, "baggingFraction": 0.9,
+        "baggingFreq": 5, "objective": "multiclass",
+    },
+    "LightGBMRegressor(Spark)": {
+        "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+        "numIterations": 400, "featureFraction": 0.9, "baggingFraction": 0.9,
+        "baggingFreq": 5, "objective": "regression",
+    },
+    "GBTClassifier(SparkML)":     {"maxIter": 100, "maxDepth": 6, "stepSize": 0.1},
+    "GBTRegressor(SparkML)":      {"maxIter": 100, "maxDepth": 6, "stepSize": 0.1},
+    "RandomForestClassifier(SparkML)":           {"numTrees": 200, "maxDepth": 12, "featureSubsetStrategy": "sqrt"},
+    "RandomForestClassifier(SparkML,multiclass)":{"numTrees": 200, "maxDepth": 12, "featureSubsetStrategy": "sqrt"},
+    "RandomForestRegressor(SparkML)":            {"numTrees": 250, "maxDepth": 14, "featureSubsetStrategy": "onethird"},
+    "LogisticRegression(SparkML)":             {"regParam": 0.01, "elasticNetParam": 0.0, "maxIter": 200},
+    "LogisticRegression(SparkML,multinomial)": {"regParam": 0.01, "elasticNetParam": 0.0, "maxIter": 200, "family": "multinomial"},
+    "LinearRegression(SparkML)":               {"regParam": 0.1,  "elasticNetParam": 0.0, "maxIter": 200},
 }
 
 # Drift thresholds: when ``primary_metric`` falls below ``min_value`` (or
@@ -187,7 +211,16 @@ def evaluate_drift() -> dict[str, Any]:
 
 
 def _pick_models_for_task(task: str, registry_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Choose 2-3 ensemble members for ``task`` based on registry history."""
+    """Choose model rows for ``task`` based on registry history.
+
+    The Fabric design notebook trains a single SynapseML LightGBM model
+    per task. We stage that LightGBM row as the primary
+    (``ensemble_weight=1.0``, ``is_active=True``) and the remaining
+    catalogue entries as inactive Spark MLlib benchmark candidates
+    (``ensemble_weight=0.0``, ``is_active=False``) — admins can flip one
+    active in `/admin/ml-config` and the design notebook will train it as
+    the new primary on the next redesign.
+    """
     catalogue = ALGORITHM_CATALOGUE.get(task) or []
     # Rank algorithms in the catalogue by best historical metrics_json score.
     scored: list[tuple[str, float]] = []
@@ -204,23 +237,31 @@ def _pick_models_for_task(task: str, registry_rows: list[dict[str, Any]]) -> lis
                 metrics.get("f1")
                 or metrics.get("accuracy")
                 or metrics.get("r2")
+                or metrics.get("test_auc")
+                or metrics.get("test_f1")
                 or 0.0
             )
             best = max(best, score)
         scored.append((algo, best))
     scored.sort(key=lambda x: (x[1] >= 0, x[1]), reverse=True)
-    top = [s[0] for s in scored[:3]] or catalogue[:2]
+    ordered = [s[0] for s in scored] or list(catalogue)
     rows: list[dict[str, Any]] = []
-    for idx, algo in enumerate(top):
-        weight = round(1.0 - (idx * 0.20), 4)
+    today = datetime.now(UTC).date().isoformat()
+    for idx, algo in enumerate(ordered):
+        is_primary = idx == 0
         rows.append({
             "task": task,
-            "model_id": f"{task}_{algo.lower()}_v{idx + 1}",
+            "model_id": "lgbm_spark" if algo.startswith("LightGBM") and is_primary
+                          else f"{task}_candidate_{idx}",
             "algorithm": algo,
             "hyperparams_json": json.dumps(DEFAULT_HYPERPARAMS.get(algo, {})),
-            "ensemble_weight": weight,
-            "is_active": True,
-            "notes": f"Auto-staged by MLOps redesign ({datetime.now(UTC).date().isoformat()})",
+            "ensemble_weight": 1.0 if is_primary else 0.0,
+            "is_active": is_primary,
+            "notes": (
+                f"Auto-staged by MLOps redesign ({today}) - "
+                + ("primary (trained by Fabric design notebook)" if is_primary
+                   else "Spark MLlib benchmark candidate; flip is_active=True to promote")
+            ),
         })
     return rows
 
@@ -318,17 +359,32 @@ def _phase_model_selection(job: JobRecord) -> list[dict[str, Any]]:
 
 def _phase_ensemble_assembly(job: JobRecord, model_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     start_phase(job, "ensemble_assembly")
-    # Normalise weights per task so they sum to ~1.
+    # The Spark design notebook trains a single LightGBM model per task
+    # (single-active invariant). Enforce that: exactly one row per task
+    # has ensemble_weight=1.0 / is_active=True; everything else is
+    # ensemble_weight=0.0 / is_active=False (benchmark candidate).
     by_task: dict[str, list[dict[str, Any]]] = {}
     for r in model_rows:
         by_task.setdefault(r["task"], []).append(r)
     for task, rows in by_task.items():
-        total = sum(float(r.get("ensemble_weight") or 0) for r in rows) or 1.0
-        for r in rows:
-            r["ensemble_weight"] = round(float(r.get("ensemble_weight") or 0) / total, 4)
+        primary_idx = 0
+        for i, r in enumerate(rows):
+            if bool(r.get("is_active")) and float(r.get("ensemble_weight") or 0) > 0:
+                primary_idx = i
+                break
+        for i, r in enumerate(rows):
+            if i == primary_idx:
+                r["ensemble_weight"] = 1.0
+                r["is_active"] = True
+            else:
+                r["ensemble_weight"] = 0.0
+                r["is_active"] = False
     finish_phase(
         job, "ensemble_assembly",
-        detail=f"normalised weights across {len(by_task)} task ensemble(s)",
+        detail=(
+            f"enforced single-active invariant across {len(by_task)} task(s) "
+            "(Spark LightGBM primary + inactive benchmark candidates)"
+        ),
     )
     return model_rows
 
@@ -380,7 +436,7 @@ def _phase_stage_active_pointer(job: JobRecord) -> None:
     finish_phase(
         job, "stage_active_pointer",
         detail=(
-            f"new config_version={pointer!r} ready for ml_design_pipeline.ipynb; "
+            f"new config_version={pointer!r} ready for ml_design_pipeline.fabric.py; "
             "active model_version_id will be set after the design notebook runs"
         ),
     )
@@ -394,7 +450,7 @@ def _phase_done(job: JobRecord) -> None:
         "newConfigVersion": job.new_config_version,
         "parentModelVersionId": job.parent_model_version_id,
         "nextStep": (
-            "Run fabric/notebooks/ml_design_pipeline.ipynb "
+            "Run fabric/notebooks/ml_design_pipeline.fabric.py "
             "(triggers training + writes new model_version_id)."
         ),
     }

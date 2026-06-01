@@ -542,7 +542,10 @@ function Try-Ensure-SemanticModelItem {
     }
 }
 
-function Convert-IpynbToFabricNotebookPy {
+function Get-FabricNotebookPySource {
+    # The canonical Fabric notebook source format (`# CELL **** / # MARKDOWN ****
+    # / # METADATA ****` markers) is already what lives in `.fabric.py`. Read
+    # it as-is -- no conversion required. The .ipynb format was retired.
     param(
         [Parameter(Mandatory = $true)][string]$NotebookPath
     )
@@ -551,61 +554,7 @@ function Convert-IpynbToFabricNotebookPy {
         throw "Notebook source file not found: $NotebookPath"
     }
 
-    $ipynb = Get-Content -Path $NotebookPath -Raw | ConvertFrom-Json
-    if ($null -eq $ipynb.cells) {
-        throw "Notebook does not contain cells: $NotebookPath"
-    }
-
-    $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add("# Fabric notebook source")
-    $lines.Add("# METADATA ********************")
-    $lines.Add("# META {")
-    $lines.Add('# META   "kernel_info": {')
-    $lines.Add('# META     "name": "synapse_pyspark"')
-    $lines.Add("# META   },")
-    $lines.Add('# META   "dependencies": {}')
-    $lines.Add("# META }")
-    $lines.Add("")
-
-    foreach ($cell in $ipynb.cells) {
-        $lines.Add("# CELL ********************")
-        $cellType = [string]$cell.cell_type
-        $lines.Add("# METADATA ********************")
-        $lines.Add("# META {")
-        if ($cellType -eq "markdown") {
-            $lines.Add('# META   "language": "markdown",')
-            $lines.Add('# META   "language_group": "synapse_pyspark"')
-        } else {
-            $lines.Add('# META   "language": "python",')
-            $lines.Add('# META   "language_group": "synapse_pyspark"')
-        }
-        $lines.Add("# META }")
-        $sourceLines = @()
-        if ($cell.source) {
-            $sourceLines = @($cell.source)
-        }
-
-        if ($cellType -eq "markdown") {
-            foreach ($line in $sourceLines) {
-                $text = [string]$line
-                $text = $text.TrimEnd("`r", "`n")
-                if ([string]::IsNullOrWhiteSpace($text)) {
-                    $lines.Add("#")
-                } else {
-                    $lines.Add("# $text")
-                }
-            }
-        } else {
-            foreach ($line in $sourceLines) {
-                $text = [string]$line
-                $lines.Add($text.TrimEnd("`r", "`n"))
-            }
-        }
-
-        $lines.Add("")
-    }
-
-    return [string]::Join("`n", $lines)
+    return Get-Content -Path $NotebookPath -Raw
 }
 
 function Try-Ensure-NotebookItemFromIpynb {
@@ -619,7 +568,7 @@ function Try-Ensure-NotebookItemFromIpynb {
     )
 
     try {
-        $notebookPy = Convert-IpynbToFabricNotebookPy -NotebookPath $NotebookPath
+        $notebookPy = Get-FabricNotebookPySource -NotebookPath $NotebookPath
         $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($notebookPy))
         $parts = @(
             @{
@@ -1176,14 +1125,19 @@ if (-not $semanticDeployed) {
     $artifactItemDeploymentWarnings += "Semantic model item '$semanticModelName' was not created via Fabric API. The semantic model artifact file is still published to OneLake for downstream import."
 }
 
-$notebookFiles = Get-ChildItem -Path (Join-Path $artifactRoot "notebooks") -File -Filter "*.ipynb"
+$notebookFiles = Get-ChildItem -Path (Join-Path $artifactRoot "notebooks") -File -Filter "*.fabric.py"
 if (-not $notebookFiles -or $notebookFiles.Count -eq 0) {
-    throw "No notebook artifacts were found under fabric/notebooks. At least one .ipynb is required."
+    throw "No notebook artifacts were found under fabric/notebooks. At least one .fabric.py is required."
 }
 
 Write-Host "Deploying notebook items..." -ForegroundColor Cyan
 foreach ($notebookFile in $notebookFiles) {
+    # Strip both `.py` and the trailing `.fabric` so e.g. ml_design_pipeline.fabric.py
+    # publishes as `ml_design_pipeline` in Fabric.
     $notebookName = [System.IO.Path]::GetFileNameWithoutExtension($notebookFile.Name)
+    if ($notebookName.EndsWith('.fabric')) {
+        $notebookName = $notebookName.Substring(0, $notebookName.Length - '.fabric'.Length)
+    }
     $deployed = Try-Ensure-NotebookItemFromIpynb -WorkspaceId $target.workspaceId -NotebookName $notebookName -NotebookPath $notebookFile.FullName -Token $token -DryRun $dryRun
     if (-not $deployed) {
         $artifactItemDeploymentWarnings += "Notebook item '$notebookName' was not created via Fabric API. Notebook source is still published to OneLake deployment artifacts."

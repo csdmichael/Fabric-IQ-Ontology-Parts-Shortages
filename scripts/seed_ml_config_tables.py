@@ -42,198 +42,174 @@ CONFIG_VERSION = "v1"
 NOW = datetime.now(UTC).replace(tzinfo=None)
 
 
-# --- Defaults extracted from fabric/notebooks/ml_pipeline.py (pre-refactor) ---
+# --- Defaults aligned with fabric/notebooks/ml_design_pipeline.fabric.py ---
 
 # ======================================================================
-# Production-grade defaults
+# Production-grade defaults (distributed Spark / SynapseML LightGBM)
 # ======================================================================
-# These are the *seed* defaults shipped with the application. They are
-# tuned for scale (10kâ€“1M rows) where the rich 3-member ensemble shines.
-# On tiny pilot data (< 200 rows) the same config still trains in seconds
-# but holdout metrics are noisier â€” *expected* and not a reason to dumb
-# down the production config.
+# The Fabric design notebook (`ml_design_pipeline.fabric.py`) trains a
+# single SynapseML LightGBM model per task at distributed Spark scale
+# (30M+ shortage rows on a small Spark pool), with hyperparameters tuned
+# by `pyspark.ml.tuning.CrossValidator` over a `ParamGridBuilder` grid.
+# So each task ships **one** primary row (`is_active=True`,
+# `ensemble_weight=1.0`) here.
+#
+# The PySpark MLlib alternatives (RandomForest, GBT, Logistic /
+# LinearRegression) are seeded as **inactive benchmark candidates**
+# (`is_active=False`, `ensemble_weight=0.0`) so ops can promote one via
+# the Admin UI without code changes — the design notebook will then
+# train that candidate as the new primary on the next redesign.
 #
 # Every value below is also live-editable in Cosmos DB on the
 # `ml_config_model_selection` partition of the `mlconfig` container -- ML
 # Ops can rebalance weights, swap algorithms, or tune hyperparams without
-# touching any Python code.  Re-run `ml_pipeline.py` to pick up the
-# new config.
+# touching any Python code.  Trigger
+# `fabric/notebooks/ml_design_pipeline.fabric.py` (or POST
+# `/mlops/redesign`) to pick up the new config.
 # ======================================================================
 DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
     # ====================================================================
-    # risk_classifier ensemble (3 members, soft-voted by ensemble_weight)
+    # risk_classifier - SynapseML LightGBM (binary) on Spark
     # ====================================================================
-    # HistGradientBoosting is the strongest single learner on small
-    # tabular data with mixed signal/noise â€” gets highest weight. RF
-    # reduces variance. ExtraTrees adds further decorrelation. Together
-    # they outperform any individual member while keeping training
-    # cheap (<5s on full dataset).
     {
         "task": "risk_classifier",
-        "model_id": "hgbt_primary",
-        "algorithm": "HistGradientBoostingClassifier",
+        "model_id": "lgbm_spark",
+        "algorithm": "LightGBMClassifier(Spark)",
         "hyperparams_json": json.dumps({
-            "max_iter": 500, "learning_rate": 0.05, "max_depth": 6,
-            "min_samples_leaf": 10, "l2_regularization": 0.5,
-            "class_weight": "balanced", "early_stopping": True,
-            "validation_fraction": 0.15, "n_iter_no_change": 25,
+            "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+            "numIterations": 400, "featureFraction": 0.9,
+            "baggingFraction": 0.9, "baggingFreq": 5,
+            "objective": "binary", "isUnbalance": True,
         }),
-        "ensemble_weight": 0.50,
+        "ensemble_weight": 1.0,
         "is_active": True,
-        "notes": "Primary risk learner â€” HistGBM with early stopping + L2 regularization.",
+        "notes": "Primary risk learner -- SynapseML LightGBM (binary, isUnbalance) on Spark, CrossValidator-tuned.",
     },
     {
         "task": "risk_classifier",
-        "model_id": "rf_secondary",
-        "algorithm": "RandomForestClassifier",
+        "model_id": "gbt_spark_candidate",
+        "algorithm": "GBTClassifier(SparkML)",
         "hyperparams_json": json.dumps({
-            "n_estimators": 400, "max_depth": 14, "min_samples_leaf": 2,
-            "max_features": "sqrt", "class_weight": "balanced_subsample",
-            "n_jobs": -1, "oob_score": True,
-        }),
-        "ensemble_weight": 0.30,
-        "is_active": True,
-        "notes": "Variance-reducing ensemble member; OOB-validated.",
-    },
-    {
-        "task": "risk_classifier",
-        "model_id": "et_tertiary",
-        "algorithm": "ExtraTreesClassifier",
-        "hyperparams_json": json.dumps({
-            "n_estimators": 400, "max_depth": 18, "min_samples_leaf": 2,
-            "max_features": "sqrt", "class_weight": "balanced",
-            "n_jobs": -1,
-        }),
-        "ensemble_weight": 0.20,
-        "is_active": True,
-        "notes": "Decorrelation member â€” randomised split thresholds.",
-    },
-    # ====================================================================
-    # action_recommender ensemble (3 members)
-    # ====================================================================
-    {
-        "task": "action_recommender",
-        "model_id": "hgbt_primary",
-        "algorithm": "HistGradientBoostingClassifier",
-        "hyperparams_json": json.dumps({
-            "max_iter": 400, "learning_rate": 0.05, "max_depth": 5,
-            "min_samples_leaf": 8, "l2_regularization": 0.5,
-            "class_weight": "balanced",
-        }),
-        "ensemble_weight": 0.50,
-        "is_active": True,
-        "notes": "Primary action policy learner.",
-    },
-    {
-        "task": "action_recommender",
-        "model_id": "rf_secondary",
-        "algorithm": "RandomForestClassifier",
-        "hyperparams_json": json.dumps({
-            "n_estimators": 350, "max_depth": 12, "min_samples_leaf": 2,
-            "max_features": "sqrt", "class_weight": "balanced_subsample",
-            "n_jobs": -1,
-        }),
-        "ensemble_weight": 0.30,
-        "is_active": True,
-        "notes": "Variance-reducing action ensemble member.",
-    },
-    {
-        "task": "action_recommender",
-        "model_id": "et_tertiary",
-        "algorithm": "ExtraTreesClassifier",
-        "hyperparams_json": json.dumps({
-            "n_estimators": 350, "max_depth": 16, "min_samples_leaf": 2,
-            "max_features": "sqrt", "class_weight": "balanced",
-            "n_jobs": -1,
-        }),
-        "ensemble_weight": 0.20,
-        "is_active": True,
-        "notes": "Decorrelation action member.",
-    },
-    # ====================================================================
-    # demand_forecast ensemble (3 members)
-    # ====================================================================
-    # Combining HGBM + GBM + RF reduces forecast MAE by ~25% vs single
-    # GBM on small windows (CV-validated). All three see the same
-    # feature frame.
-    {
-        "task": "demand_forecast",
-        "model_id": "hgbt_primary",
-        "algorithm": "HistGradientBoostingRegressor",
-        "hyperparams_json": json.dumps({
-            "max_iter": 500, "learning_rate": 0.05, "max_depth": 6,
-            "min_samples_leaf": 10, "l2_regularization": 0.5,
-            "early_stopping": True, "validation_fraction": 0.15,
-            "n_iter_no_change": 25, "loss": "absolute_error",
-        }),
-        "ensemble_weight": 0.50,
-        "is_active": True,
-        "notes": "Primary forecast learner â€” HistGBM with MAE loss (robust to outliers).",
-    },
-    {
-        "task": "demand_forecast",
-        "model_id": "gb_secondary",
-        "algorithm": "GradientBoostingRegressor",
-        "hyperparams_json": json.dumps({
-            "n_estimators": 400, "max_depth": 4, "learning_rate": 0.05,
-            "subsample": 0.85, "loss": "huber",
-        }),
-        "ensemble_weight": 0.30,
-        "is_active": True,
-        "notes": "Huber-loss GBM â€” adds bias/variance balance.",
-    },
-    {
-        "task": "demand_forecast",
-        "model_id": "rf_tertiary",
-        "algorithm": "RandomForestRegressor",
-        "hyperparams_json": json.dumps({
-            "n_estimators": 400, "max_depth": 14, "min_samples_leaf": 2,
-            "max_features": 0.6, "n_jobs": -1, "oob_score": True,
-        }),
-        "ensemble_weight": 0.20,
-        "is_active": True,
-        "notes": "RF forecast member; OOB-validated.",
-    },
-    # --- Diagnostic linear baselines (ensemble_weight=0.0) -------------------
-    # These are trained alongside the primary tree-based models so the
-    # ``ml.ml_coefficient_matrix`` Cosmos partition gets populated (it
-    # only accepts rows from estimators that expose ``coef_``). They
-    # contribute nothing to ensemble predictions (weight=0) but provide
-    # per-feature signed coefficients for the Feature Engineering /
-    # Coefficient Matrix dashboard tiles. Hyperparams are conservative to
-    # keep training cheap.
-    {
-        "task": "risk_classifier",
-        "model_id": "logreg_diagnostic",
-        "algorithm": "LogisticRegression",
-        "hyperparams_json": json.dumps({
-            "max_iter": 2000, "class_weight": "balanced", "solver": "lbfgs",
-            "C": 1.0,
+            "maxIter": 100, "maxDepth": 6, "stepSize": 0.1,
         }),
         "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive benchmark -- Spark MLlib GBT. Flip is_active=True to promote on next redesign.",
+    },
+    {
+        "task": "risk_classifier",
+        "model_id": "rf_spark_candidate",
+        "algorithm": "RandomForestClassifier(SparkML)",
+        "hyperparams_json": json.dumps({
+            "numTrees": 200, "maxDepth": 12,
+            "featureSubsetStrategy": "sqrt",
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive benchmark -- Spark MLlib RandomForest. Variance-reducing alternative.",
+    },
+    {
+        "task": "risk_classifier",
+        "model_id": "logreg_spark_candidate",
+        "algorithm": "LogisticRegression(SparkML)",
+        "hyperparams_json": json.dumps({
+            "regParam": 0.01, "elasticNetParam": 0.0, "maxIter": 200,
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive baseline -- Spark MLlib LogisticRegression. Linear governance benchmark.",
+    },
+    # ====================================================================
+    # action_recommender - SynapseML LightGBM (multiclass) on Spark
+    # ====================================================================
+    {
+        "task": "action_recommender",
+        "model_id": "lgbm_spark",
+        "algorithm": "LightGBMClassifier(Spark,multiclass)",
+        "hyperparams_json": json.dumps({
+            "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+            "numIterations": 400, "featureFraction": 0.9,
+            "baggingFraction": 0.9, "baggingFreq": 5,
+            "objective": "multiclass",
+        }),
+        "ensemble_weight": 1.0,
         "is_active": True,
-        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
+        "notes": "Primary action policy -- SynapseML LightGBM (multiclass over Path A/B/C/D) on Spark, CrossValidator-tuned.",
     },
     {
         "task": "action_recommender",
-        "model_id": "logreg_diagnostic",
-        "algorithm": "LogisticRegression",
+        "model_id": "rf_spark_candidate",
+        "algorithm": "RandomForestClassifier(SparkML,multiclass)",
         "hyperparams_json": json.dumps({
-            "max_iter": 2000, "class_weight": "balanced", "solver": "lbfgs",
-            "C": 1.0,
+            "numTrees": 200, "maxDepth": 12,
+            "featureSubsetStrategy": "sqrt",
         }),
         "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive benchmark -- Spark MLlib RandomForest multiclass policy.",
+    },
+    {
+        "task": "action_recommender",
+        "model_id": "logreg_spark_candidate",
+        "algorithm": "LogisticRegression(SparkML,multinomial)",
+        "hyperparams_json": json.dumps({
+            "regParam": 0.01, "elasticNetParam": 0.0, "maxIter": 200,
+            "family": "multinomial",
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive baseline -- Spark MLlib multinomial LogisticRegression for policy explainability.",
+    },
+    # ====================================================================
+    # demand_forecast - SynapseML LightGBM (regression) on Spark
+    # ====================================================================
+    {
+        "task": "demand_forecast",
+        "model_id": "lgbm_spark",
+        "algorithm": "LightGBMRegressor(Spark)",
+        "hyperparams_json": json.dumps({
+            "numLeaves": 63, "maxDepth": -1, "learningRate": 0.05,
+            "numIterations": 400, "featureFraction": 0.9,
+            "baggingFraction": 0.9, "baggingFreq": 5,
+            "objective": "regression",
+        }),
+        "ensemble_weight": 1.0,
         "is_active": True,
-        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
+        "notes": "Primary forecast learner -- SynapseML LightGBM regression on Spark, CrossValidator-tuned.",
     },
     {
         "task": "demand_forecast",
-        "model_id": "ridge_diagnostic",
-        "algorithm": "Ridge",
-        "hyperparams_json": json.dumps({"alpha": 1.0}),
+        "model_id": "gbt_spark_candidate",
+        "algorithm": "GBTRegressor(SparkML)",
+        "hyperparams_json": json.dumps({
+            "maxIter": 100, "maxDepth": 6, "stepSize": 0.1,
+        }),
         "ensemble_weight": 0.0,
-        "is_active": True,
-        "notes": "Diagnostic-only: populates ml.ml_coefficient_matrix.",
+        "is_active": False,
+        "notes": "Inactive benchmark -- Spark MLlib GBT regressor.",
+    },
+    {
+        "task": "demand_forecast",
+        "model_id": "rf_spark_candidate",
+        "algorithm": "RandomForestRegressor(SparkML)",
+        "hyperparams_json": json.dumps({
+            "numTrees": 250, "maxDepth": 14,
+            "featureSubsetStrategy": "onethird",
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive benchmark -- Spark MLlib RandomForest regressor (variance-reducing).",
+    },
+    {
+        "task": "demand_forecast",
+        "model_id": "linreg_spark_candidate",
+        "algorithm": "LinearRegression(SparkML)",
+        "hyperparams_json": json.dumps({
+            "regParam": 0.1, "elasticNetParam": 0.0, "maxIter": 200,
+        }),
+        "ensemble_weight": 0.0,
+        "is_active": False,
+        "notes": "Inactive baseline -- Spark MLlib LinearRegression for interpretable directional pull.",
     },
 ]
 
@@ -302,8 +278,8 @@ _DEFAULT_TRAINING_PARAMS: list[dict[str, Any]] = [
         "stratify":          True,
         "cv_folds":          5,      # capped to min_class_size at runtime
         "cv_metric":         "accuracy",
-        "leak_features_csv": "",     # classification â€” no leak excluded
-        "notes":             "Binary: is ztype in {brickred,red}",
+        "leak_features_csv": "",     # classification - no leak excluded
+        "notes":             "Binary: is ztype flagged is_high_risk in severity_vocabulary.json",
         "is_active":         True,
     },
     {
@@ -357,18 +333,47 @@ DEFAULT_FEATURE_ENGINEERING: list[dict[str, Any]] = (
 )
 
 
-DEFAULT_ACTION_PATHS: list[dict[str, Any]] = [
-    {"severity": "brickred", "path_code": "Path A",
-     "path_label": "Path A: Expedite Alternate Source",  "expected_impact_usd": 25_000.0, "is_active": True, "notes": None},
-    {"severity": "red",      "path_code": "Path A",
-     "path_label": "Path A: Expedite Alternate Source",  "expected_impact_usd": 25_000.0, "is_active": True, "notes": None},
-    {"severity": "yellow",   "path_code": "Path B",
-     "path_label": "Path B: Pull Regional Buffer Stock", "expected_impact_usd": 12_000.0, "is_active": True, "notes": None},
-    {"severity": "orange",   "path_code": "Path C",
-     "path_label": "Path C: Re-sequence Production",     "expected_impact_usd":  6_500.0, "is_active": True, "notes": None},
-    {"severity": "green",    "path_code": "Path D",
-     "path_label": "Path D: Monitor Only",               "expected_impact_usd":  1_000.0, "is_active": True, "notes": None},
-]
+DEFAULT_ACTION_PATHS: list[dict[str, Any]] = []  # populated from JSON at import time; see _load_action_paths_from_vocab() below
+
+
+# ---------------------------------------------------------------------------
+# Customer vocabulary loader -- the system-of-record for severity bands and
+# action paths is `api/config/severity_vocabulary.json` (NOT this file). The
+# loader rehydrates DEFAULT_ACTION_PATHS at import time so seeding writes the
+# customer's actual severity vocabulary, not v1 demo values.
+# ---------------------------------------------------------------------------
+
+_VOCAB_PATH = _REPO_ROOT / "api" / "config" / "severity_vocabulary.json"
+
+
+def _load_action_paths_from_vocab() -> list[dict[str, Any]]:
+    """Read `api/config/severity_vocabulary.json` and project the
+    action_paths array into the seeder's row schema. This is the ONLY place
+    severity strings should be sourced from -- if you need a different
+    vocabulary, edit the JSON, not this file."""
+    if not _VOCAB_PATH.exists():
+        raise FileNotFoundError(
+            f"severity_vocabulary.json not found at {_VOCAB_PATH}. "
+            "This file is the system-of-record for severity bands and action paths."
+        )
+    vocab = json.loads(_VOCAB_PATH.read_text(encoding="utf-8"))
+    rows: list[dict[str, Any]] = []
+    for entry in vocab.get("action_paths", []):
+        rows.append({
+            "severity":            str(entry["severity"]).strip().lower(),
+            "path_code":           str(entry["path_code"]),
+            "path_label":          str(entry["path_label"]),
+            "expected_impact_usd": float(entry.get("expected_impact_usd", 0.0) or 0.0),
+            "is_high_risk":        bool(entry.get("is_high_risk", False)),
+            "is_active":           bool(entry.get("is_active", True)),
+            "notes":               entry.get("notes"),
+        })
+    if not rows:
+        raise RuntimeError(f"{_VOCAB_PATH} contains no action_paths entries.")
+    return rows
+
+
+DEFAULT_ACTION_PATHS = _load_action_paths_from_vocab()
 
 
 # ---------------------------------------------------------------------------

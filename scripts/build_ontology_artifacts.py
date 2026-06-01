@@ -1,4 +1,4 @@
-﻿"""
+"""
 Build the Fabric IQ business ontology artifacts from a single curated spec
 that is grounded in the 20 customer-provided CSV tables loaded into OneLake.
 
@@ -15,7 +15,7 @@ This script is the single source of truth for the ontology. It writes:
 
 Every entity binds to a real Lakehouse table (lowercase SAP-style name) and
 every property maps to a real CSV column. Every relationship key column is
-present in the bound source table â€” no synthetic identifiers are introduced.
+present in the bound source table — no synthetic identifiers are introduced.
 
 The ontology covers seven business sub-domains:
   * Procurement     : PurchaseOrderHeader, PurchaseOrderLine, Supplier, SupplierActionCode
@@ -480,7 +480,7 @@ ENTITIES: list[Entity] = [
     ),
     Entity(
         name="PartProblemReportLink",
-        label="Part â†” Problem Report",
+        label="Part ↔ Problem Report",
         description="Link table between a part and an engineering problem report (eng.zt_iplm_part_pr).",
         source_table="zt_iplm_part_pr",
         source_schema="eng",
@@ -494,7 +494,7 @@ ENTITIES: list[Entity] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # ML Predictions â€” written by fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb into
+    # ML Predictions — written by fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py into
     # the lh_part_shortages_v2 lakehouse (schema ml). Each table is fully
     # overwritten on every scoring run, so within a single run the
     # shortage_id / (part_number, forecast_week_starting) keys are
@@ -505,7 +505,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Shortage Risk",
         description=(
             "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the "
-            "risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb and refreshed on "
+            "risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py and refreshed on "
             "every scoring run."
         ),
         source_table="pred_shortage_risk",
@@ -519,7 +519,7 @@ ENTITIES: list[Entity] = [
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
             Prop("supplier_id", "String", "Supplier code (matches Supplier.supplier_code / SAP LIFNR)."),
-            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0â€“1.0)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
             Prop("risk_band", "String", "Bucketed risk label: low / medium / high."),
             Prop("days_until_need", "BigInt", "Days remaining until the part is required on the line."),
             Prop("gap_qty", "Double", "Quantity gap (required minus available) at scoring time."),
@@ -532,7 +532,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Action",
         description=(
             "ML recommended remediation path per open shortage (ml.pred_action_recommendation). "
-            "Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb."
+            "Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py."
         ),
         source_table="pred_action_recommendation",
         source_schema="ml",
@@ -544,7 +544,7 @@ ENTITIES: list[Entity] = [
             Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
-            Prop("recommended_path", "String", "Recommended remediation path (expedite, substitute, redesign, â€¦)."),
+            Prop("recommended_path", "String", "Recommended remediation path (expedite, substitute, redesign, …)."),
             Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
             Prop("rationale", "String", "Human-readable rationale for the recommendation."),
             Prop("scored_at", "DateTime", "UTC timestamp when the recommendation was produced."),
@@ -556,7 +556,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Demand Forecast",
         description=(
             "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). "
-            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.ipynb + ml_prediction_pipeline.ipynb for the "
+            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for the "
             "configured forecast horizon."
         ),
         source_table="pred_demand_forecast",
@@ -594,10 +594,10 @@ ENTITIES: list[Entity] = [
             Prop("shortage_id", "String", "Shortage identifier (matches ShortageEvent.zshortno)."),
             Prop("part_number", "String", "Material number (matches MaterialPlant.matnr)."),
             Prop("plant", "String", "Plant code (SAP werks)."),
-            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0â€“1.0)."),
-            Prop("supplier_health_score", "Double", "Supplier health composite score (0.0â€“1.0)."),
-            Prop("quality_risk_score", "Double", "Quality risk composite score (0.0â€“1.0)."),
-            Prop("logistics_risk_score", "Double", "Logistics / lead-time risk composite score (0.0â€“1.0)."),
+            Prop("risk_score", "Double", "Predicted probability of high-impact shortage (0.0–1.0)."),
+            Prop("supplier_health_score", "Double", "Supplier health composite score (0.0–1.0)."),
+            Prop("quality_risk_score", "Double", "Quality risk composite score (0.0–1.0)."),
+            Prop("logistics_risk_score", "Double", "Logistics / lead-time risk composite score (0.0–1.0)."),
             Prop("recommended_path", "String", "Recommended remediation path inherited from the action model."),
             Prop("expected_impact_usd", "Double", "Expected financial impact of acting on the recommendation."),
             Prop("scored_at", "DateTime", "UTC timestamp when the insight was produced."),
@@ -971,7 +971,7 @@ def write_ontology_root() -> None:
     payload = {
         "displayName": "on_part_shortages",
         "description": (
-            "Fabric IQ business ontology for part shortages â€” built directly from the 20 "
+            "Fabric IQ business ontology for part shortages — built directly from the 20 "
             "customer-provided lakehouse tables. Each entity binds to a real table in "
             "lh_part_shortages_v2 and each relationship is a verifiable join between real columns."
         ),
@@ -1279,11 +1279,11 @@ def write_docs() -> None:
     ontology_md.append("")
     ontology_md.append("## Relationships")
     ontology_md.append("")
-    ontology_md.append("| Relationship | From | To | Join (source â†’ target) | Materialised via |")
+    ontology_md.append("| Relationship | From | To | Join (source → target) | Materialised via |")
     ontology_md.append("| --- | --- | --- | --- | --- |")
     for rel in RELATIONSHIPS:
         join_text = ", ".join(
-            f"`{s}` â†’ `{t}`"
+            f"`{s}` → `{t}`"
             for (s, _), (_, t) in zip(rel.source_keys, rel.target_keys, strict=False)
         )
         ontology_md.append(
@@ -1294,7 +1294,7 @@ def write_docs() -> None:
 
     # erd-diagram.md (ER-style Mermaid diagram)
     erd_md: list[str] = []
-    erd_md.append("# Part Shortages â€” Entity Relationship Diagram")
+    erd_md.append("# Part Shortages — Entity Relationship Diagram")
     erd_md.append("")
     erd_md.append(
         "This ER diagram is generated from the same spec as the business ontology and "
@@ -1309,7 +1309,7 @@ def write_docs() -> None:
             marker = " PK" if prop.name in entity.id_properties else ""
             erd_md.append(f"    {prop.value_type} {prop.name}{marker}")
         if len(entity.properties) > 12:
-            erd_md.append(f"    string â€¦  +{len(entity.properties) - 12} more")
+            erd_md.append(f"    string …  +{len(entity.properties) - 12} more")
         erd_md.append("  }")
 
     for rel in RELATIONSHIPS:
@@ -1401,7 +1401,7 @@ def write_ui_catalog() -> None:
     lines.append("  ontologyName: \"on_part_shortages\",")
     lines.append(
         "  description: \"Fabric IQ business ontology built directly from the 20 customer-provided "
-        "lakehouse tables â€” every entity binds to a real table and every relationship is a "
+        "lakehouse tables — every entity binds to a real table and every relationship is a "
         "verifiable join.\","
     )
     lines.append("  namespace: \"usertypes (Custom)\",")

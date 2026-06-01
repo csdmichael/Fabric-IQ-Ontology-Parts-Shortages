@@ -283,8 +283,8 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, ColumnDescriptionMap>>
   'ml.ml_model_registry': {
     model_version_id: 'Unique version id for this trained model.',
     task: 'Task the model addresses — risk, recommendation, forecast.',
-    model_id: 'Family identifier (e.g. xgboost_risk_v3).',
-    algorithm: 'Algorithm class (xgboost, randomforest, prophet, etc.).',
+    model_id: 'Family identifier (e.g. lgbm_spark for the primary distributed LightGBM model).',
+    algorithm: 'Algorithm class string written by ml_design_pipeline.fabric.py (e.g. LightGBMClassifier(Spark), LightGBMClassifier(Spark,multiclass), LightGBMRegressor(Spark), GBTClassifier(SparkML), RandomForestClassifier(SparkML), LogisticRegression(SparkML)).',
     hyperparams_json: 'Serialized hyperparameter set used for training.',
     ensemble_weight: 'Weight in the live ensemble (0–1).',
     artifact_path: 'OneLake / blob path of the serialized model artifact.',

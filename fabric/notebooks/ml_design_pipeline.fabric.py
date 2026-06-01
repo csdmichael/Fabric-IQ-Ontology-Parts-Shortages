@@ -280,12 +280,41 @@ PATH_TO_IMPACT_USD: dict[str, float] = {
 }
 ACTION_PATH_LABELS = sorted(set(SEVERITY_TO_PATH.values()))
 
+# Binary at-risk vocabulary is DATA, not code: derived from the `is_high_risk`
+# flag on each ml_config_action_paths row in Cosmos. This lets a customer
+# add/rename severity bands by editing config -- without touching this
+# notebook. Falls back to top-half of polarity_order if no rows set the flag
+# (so the pipeline never silently labels every row as negative).
+AT_RISK_SEVERITIES_UPPER: set[str] = {
+    str(p["severity"]).strip().upper()
+    for p in ml_cfg["paths"]
+    if _truthy(p.get("is_high_risk"))
+}
+if not AT_RISK_SEVERITIES_UPPER:
+    _ordered = sorted(
+        ml_cfg["paths"],
+        key=lambda p: (
+            float(p.get("polarity_order", 999) or 999),
+            -float(p.get("expected_impact_usd", 0) or 0),
+        ),
+    )
+    _cutoff = max(1, len(_ordered) // 2)
+    AT_RISK_SEVERITIES_UPPER = {
+        str(p["severity"]).strip().upper() for p in _ordered[:_cutoff]
+    }
+    print(
+        "[design] WARN: no action_paths row sets is_high_risk=True; "
+        f"falling back to top-{_cutoff} by polarity_order: "
+        f"{sorted(AT_RISK_SEVERITIES_UPPER)}"
+    )
+
 print(f"Loaded mlconfig v={config_version}: "
       f"{len(ml_cfg['models'])} model rows, "
       f"{len(ml_cfg['features'])} feature rows, "
       f"{len(ml_cfg['paths'])} action paths, "
       f"{len(ml_cfg['params'])} training-param rows.")
 print(f"Action-path universe ({len(ACTION_PATH_LABELS)}): {ACTION_PATH_LABELS}")
+print(f"At-risk severities (binary target=1): {sorted(AT_RISK_SEVERITIES_UPPER)}")
 
 # METADATA ********************
 
@@ -344,13 +373,19 @@ zmmforecast = _read_with_date("zmmforecast")
 
 if aggregate_children:
     print("[design]   pre-aggregating rpt_purchase_orders + rpt_nci_legacy at Spark...")
+    # v2 rpt_purchase_orders has no matnr column - aggregate by the PO
+    # key pair (po_number, po_line) and join against the shortage's
+    # (ebeln, ebelp) downstream. The date column was renamed to
+    # po_final_create_date in v2 as well.
     po_agg = (_read_with_date("rpt_purchase_orders")
-              .groupBy("matnr")
+              .groupBy("po_number", "po_line")
               .agg(F.count(F.lit(1)).alias("open_po_count"),
-                   F.max("create_date").alias("po_latest_create_date"),
-                   F.min("create_date").alias("po_earliest_create_date")))
+                   F.max("po_final_create_date").alias("po_latest_create_date"),
+                   F.min("po_final_create_date").alias("po_earliest_create_date")))
+    # v2 rpt_nci_legacy renamed `matnr` -> `part_number`. Rename back at
+    # aggregation time so the downstream join key matches the shortage row.
     nci_agg = (_read_with_date("rpt_nci_legacy")
-               .groupBy("matnr")
+               .groupBy(F.col("part_number").alias("matnr"))
                .agg(F.count(F.lit(1)).alias("nci_count")))
 else:
     po_agg = _read_with_date("rpt_purchase_orders")
@@ -375,12 +410,17 @@ print(f"[design] source-load elapsed: {time.time()-t0:.1f}s")
 
 # CELL ********************
 
+# v2 lakehouse drops mbew.salk3 (stock_value) and marc.mtart/beskz
+# (material/procurement type). We replace them with marc.eisbe/minbe/mabst
+# (safety stock / reorder point / max stock - real v2 columns) and pull
+# categoricals from the shortage row itself (ekgrp, eknam) + the supplier
+# dim's commodity head text.
 NUMERIC_FEATS = [
     "shrt_qty", "gap_qty", "demand_qty", "supply_qty", "lead_time_days",
-    "stock_qty", "stock_value", "forecast_cons", "open_po_count", "nci_count",
-    "eindt_days", "po_avg_age_days",
+    "stock_qty", "forecast_cons", "safety_stock", "reorder_point", "max_stock",
+    "open_po_count", "nci_count", "eindt_days", "po_avg_age_days",
 ]
-CATEGORICAL_FEATS = ["material_type", "procurement_type", "supplier_country", "werks"]
+CATEGORICAL_FEATS = ["buyer_group", "buyer_group_name", "supplier_commodity", "werks"]
 
 
 def build_feature_frame() -> DataFrame:
@@ -392,7 +432,8 @@ def build_feature_frame() -> DataFrame:
     today_lit = F.lit(datetime.now(timezone.utc).date().strftime("%Y%m%d"))
 
     df = shortages.alias("s")
-    df = df.join(supplier_b.alias("sup"), F.col("s.lifnr") == F.col("sup.lifnr"), "left")
+    df = df.join(supplier_b.alias("sup"),
+                 F.col("s.lifnr") == F.col("sup.supplier_code"), "left")
     df = df.join(marc.alias("ma"),
                  (F.col("s.matnr") == F.col("ma.matnr")) & (F.col("s.werks") == F.col("ma.werks")),
                  "left")
@@ -402,7 +443,13 @@ def build_feature_frame() -> DataFrame:
     df = df.join(zmm_b.alias("zf"),
                  (F.col("s.matnr") == F.col("zf.matnr")) & (F.col("s.werks") == F.col("zf.werks")),
                  "left")
-    df = df.join(po_b.alias("po"), F.col("s.matnr") == F.col("po.matnr"), "left")
+    # v2 rpt_purchase_orders has no matnr - join on the PO key pair
+    # (ebeln=po_number, ebelp=po_line) the shortage carries.
+    df = df.join(po_b.alias("po"),
+                 (F.col("s.ebeln") == F.col("po.po_number")) &
+                 (F.col("s.ebelp") == F.col("po.po_line")),
+                 "left")
+    # nci_agg already renamed part_number -> matnr so the join key matches.
     df = df.join(nci_b.alias("nci"), F.col("s.matnr") == F.col("nci.matnr"), "left")
 
     feats = df.select(
@@ -419,12 +466,22 @@ def build_feature_frame() -> DataFrame:
         F.coalesce(F.col("s.menge").cast("double"),     F.lit(0.0)).alias("demand_qty"),
         F.coalesce(F.col("s.sup_qty").cast("double"),   F.lit(0.0)).alias("supply_qty"),
         F.coalesce(F.col("s.plifz").cast("double"),     F.lit(0.0)).alias("lead_time_days"),
-        F.coalesce(F.col("ma.mtart"), F.lit("UNK")).alias("material_type"),
-        F.coalesce(F.col("ma.beskz"), F.lit("UNK")).alias("procurement_type"),
         F.coalesce(F.col("mb.lbkum").cast("double"), F.lit(0.0)).alias("stock_qty"),
-        F.coalesce(F.col("mb.salk3").cast("double"), F.lit(0.0)).alias("stock_value"),
         F.coalesce(F.col("zf.cons").cast("double"),  F.lit(0.0)).alias("forecast_cons"),
-        F.coalesce(F.col("sup.land1"), F.lit("UNK")).alias("supplier_country"),
+        # v2 marc replacements - safety stock / reorder point / max stock
+        # are richer signals than the old material_type/procurement_type
+        # categoricals and they're true numerics so they go in NUMERIC_FEATS.
+        F.coalesce(F.col("ma.eisbe").cast("double"), F.lit(0.0)).alias("safety_stock"),
+        F.coalesce(F.col("ma.minbe").cast("double"), F.lit(0.0)).alias("reorder_point"),
+        F.coalesce(F.col("ma.mabst").cast("double"), F.lit(0.0)).alias("max_stock"),
+        # v2 supplier dim no longer carries land1 country - use the
+        # commodity head text (e.g. "Thermal Mgmt", "Sensors") as the
+        # supplier-grain categorical instead.
+        F.coalesce(F.col("sup.commodity_head_text"), F.lit("UNK")).alias("supplier_commodity"),
+        # Buyer group + name come straight from the shortage row in v2,
+        # so we no longer need marc.mtart/beskz for the categorical slot.
+        F.coalesce(F.col("s.ekgrp"), F.lit("UNK")).alias("buyer_group"),
+        F.coalesce(F.col("s.eknam"), F.lit("UNK")).alias("buyer_group_name"),
         F.coalesce(F.col("po.open_po_count").cast("double"), F.lit(0.0)).alias("open_po_count"),
         F.coalesce(F.col("po.po_latest_create_date"), F.lit(None).cast("string"))
             .alias("po_latest_create_date"),
@@ -448,10 +505,20 @@ def build_feature_frame() -> DataFrame:
             F.lit(0)
         ).cast("double"))
 
-    # Target columns
-    feats = feats.withColumn(
-        "is_at_risk",
-        F.when(F.col("ztype_raw").isin("RED", "BRICKRED", "ORANGE"), 1).otherwise(0).cast("int"))
+    # Target columns -- binary at-risk label is driven by the customer's
+    # ml_config_action_paths.is_high_risk flag (see config-cell above). NEVER
+    # hardcode severity strings here.
+    _at_risk_list = sorted(AT_RISK_SEVERITIES_UPPER)
+    if _at_risk_list:
+        feats = feats.withColumn(
+            "is_at_risk",
+            F.when(F.upper(F.col("ztype_raw")).isin(*_at_risk_list), 1)
+             .otherwise(0).cast("int"))
+    else:
+        # Defensive: zero positives would degenerate training; raise instead.
+        raise RuntimeError(
+            "AT_RISK_SEVERITIES_UPPER is empty -- check ml_config_action_paths "
+            "in Cosmos. Cannot train risk_classifier with no positive class.")
 
     # Multi-class action target via severity_to_path mapping
     severity_chain = None
@@ -660,9 +727,12 @@ if missing:
     # values. These rows are filtered back out before training by joining
     # on a sentinel matnr - but for now we just append them.
     print(f"[design]   action_recommender backfilling {len(missing)} missing labels: {missing}")
+    # 14 numeric zeros (matches NUMERIC_FEATS length) + 4 categorical UNKs
+    # (matches CATEGORICAL_FEATS length) + the label.
     fill_rows = [(
         0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0,
         "UNK", "UNK", "UNK", "UNK",
         lbl,
     ) for lbl in missing]

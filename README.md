@@ -1,4 +1,4 @@
-﻿# Fabric IQ Ontology | Part Shortages Intelligence
+# Fabric IQ Ontology | Part Shortages Intelligence
 
 Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
@@ -90,18 +90,18 @@ Status legend:
 
 | Req ID | Requirement / Goal | Implementation Evidence | Status | Notes / Gaps |
 |---|---|---|---|---|
-| R1 | Predict part shortages before line impact | [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [fabric/notebooks/ml_prediction_pipeline.ipynb](fabric/notebooks/ml_prediction_pipeline.ipynb) | Implemented | Fabric Spark notebooks train (design) and score (prediction) against the live `lh_part_shortages_v2` lakehouse. Outputs land in the `ml.pred_*` Delta tables and the Cosmos `mloutput` container. |
-| R2 | Classify severity and prescribe action | [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [fabric/notebooks/ml_prediction_pipeline.ipynb](fabric/notebooks/ml_prediction_pipeline.ipynb) | Implemented | Severity classifier and action recommender share the design + prediction notebook pair; results write into `ml.pred_action_recommendation` and `ml.pred_shortage_insights`. |
+| R1 | Predict part shortages before line impact | [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [fabric/notebooks/ml_prediction_pipeline.fabric.py](fabric/notebooks/ml_prediction_pipeline.fabric.py) | Implemented | Fabric Spark notebooks train (design) and score (prediction) against the live `lh_part_shortages_v2` lakehouse. Outputs land in the `ml.pred_*` Delta tables and the Cosmos `mloutput` container. |
+| R2 | Classify severity and prescribe action | [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [fabric/notebooks/ml_prediction_pipeline.fabric.py](fabric/notebooks/ml_prediction_pipeline.fabric.py) | Implemented | Severity classifier and action recommender share the design + prediction notebook pair; results write into `ml.pred_action_recommendation` and `ml.pred_shortage_insights`. |
 | R3 | Keep SPM in human approval loop | [docs/architecture/feedback-loop.md](docs/architecture/feedback-loop.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json), [scripts/generate_scaled_lakehouse_data.py](scripts/generate_scaled_lakehouse_data.py), [api/main.py](api/main.py) | Implemented | Live approval capture is available through `POST /shortages/feedback`, with retrieval via `GET /shortages/feedback`. |
 | R4 | Use ontology context for business-aware AI recommendations | [fabric/ontology/fabric_iq_ontology.ttl](fabric/ontology/fabric_iq_ontology.ttl), [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md), [fabric/semantic-model/fabric_iq_semantic_model.json](fabric/semantic-model/fabric_iq_semantic_model.json) | Implemented | Ontology + semantic model artifacts are versioned and referenced by architecture/runtime config. |
-| R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
-| R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb) | Implemented | Weight definitions and recommendation score computation are present. |
+| R5 | Prioritize high-persistence shortages and week-8 to week-1 transition logic | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [README.md](README.md) | Partial | Config and model framing exist; explicit persistence KPI gate/monitor implementation is still largely documentation/config driven. |
+| R6 | Use weighted recommendation scoring (success/time/cost) and clearing-event strategy | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md), [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py) | Implemented | Weight definitions and recommendation score computation are present. |
 | R7 | Private endpoint + private DNS for Foundry and data plane | [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/config/app-config.json](src/config/app-config.json) | Implemented | Workflow validates private endpoint and DNS resources before deployment promotion. |
 | R8 | Managed identity-based Foundry invocation | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml), [api/main.py](api/main.py) | Implemented | `POST /agents/chat` now performs runtime Foundry invocation with managed-identity token flow (and API-key fallback mode). |
 | R9 | UI remains public while data plane stays private | [src/config/app-config.json](src/config/app-config.json), [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/app/pages/ai-agents/ai-agents.page.ts](src/app/pages/ai-agents/ai-agents.page.ts) | Implemented | Public URL and private endpoint requirements are explicitly configured. |
 | R10 | Config-driven onboarding (no hardcoded tenant/runtime values) | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [src/config/app-config.json](src/config/app-config.json), [scripts/sync_fabric_ui_config.py](scripts/sync_fabric_ui_config.py) | Implemented | Runtime and environment values are externalized in config profiles and sync script. |
 | R11 | 730-day lookback synthetic/object generation fallback | [scripts/generate_scaled_lakehouse_data.py](scripts/generate_scaled_lakehouse_data.py), [fabric/config/runtime.config.json](fabric/config/runtime.config.json) | Implemented | Generator defaults to 730 days with data-quality and manifest outputs. |
-| R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [api/onelake_sql.py](api/onelake_sql.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | Workflow 02 invokes `ml_design_pipeline` via the Fabric Jobs API; the notebook reads training data from OneLake as Spark DataFrames, runs CV/grid search, and writes Delta predictions and registry rows in parallel. |
+| R12 | Scalable ML training best practices (pipeline, CV/grid search, caching, parallel jobs) | [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [api/onelake_sql.py](api/onelake_sql.py), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Implemented | Workflow 02 invokes `ml_design_pipeline` via the Fabric Jobs API; the notebook reads training data from OneLake as Spark DataFrames, runs CV/grid search, and writes Delta predictions and registry rows in parallel. |
 | R13 | CI/CD staged numbered workflows with validation and smoke checks | [.github/workflows/01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml), [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), [.github/workflows/03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml), [.github/workflows/04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml), [.github/workflows/06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml), [.github/workflows/07-dataflow-deploy-foundry-agents.yml](.github/workflows/07-dataflow-deploy-foundry-agents.yml) | Implemented | End-to-end sequence exists and is documented in deployment section. |
 | R14 | Integrate SAP, Kinaxis, MAST in phase 1 | [fabric/config/runtime.config.json](fabric/config/runtime.config.json), [docs/architecture/solution-architecture.md](docs/architecture/solution-architecture.md) | Partial | Sources are declared in config/docs; concrete ingestion connector implementation is not fully represented in this repository. |
 | R15 | Prompt lab and Foundry agent UX (load/edit/copy/execute/history) | [src/app/pages/prompts/prompts.page.ts](src/app/pages/prompts/prompts.page.ts), [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json), [api/main.py](api/main.py) | Implemented | Prompt execute route is wired to live Foundry runtime (`POST /agents/chat`) with session/trace metadata in responses. |
@@ -110,11 +110,11 @@ Status legend:
 | R18 | End-user authentication: OTP-by-email for external users, Microsoft Entra ID for internal users; unrecognized users get a one-click "Request access" mailto button on the login screen targeting the configured technical owner | [api/auth.py](api/auth.py), [api/main.py](api/main.py), [api/config/auth.config.json](api/config/auth.config.json), [src/app/services/auth.service.ts](src/app/services/auth.service.ts), [src/app/services/auth.interceptor.ts](src/app/services/auth.interceptor.ts), [src/app/guards/auth.guard.ts](src/app/guards/auth.guard.ts), [src/app/pages/login/login.page.ts](src/app/pages/login/login.page.ts), [src/app/pages/login/login.page.html](src/app/pages/login/login.page.html), [src/config/app-config.json](src/config/app-config.json), [scripts/bootstrap_entra_auth.ps1](scripts/bootstrap_entra_auth.ps1) | Implemented | All non-public API endpoints are guarded by `Depends(get_current_user)`; UI guards/interceptors enforce session; Entra app registrations + GitHub secrets are provisioned by the bootstrap script. The login page reads `branding.technicalOwner.supportEmail` from `src/config/app-config.json` and renders a "Request access" button that opens a pre-filled mailto with the user's entered email; the button silently hides when no `supportEmail` is configured. |
 | R19 | Role-based user directory (App Owner / Admin / Business User / IT User) backed by Cosmos DB, managed from the IT/Admin UI | [api/users_store.py](api/users_store.py), [api/users_api.py](api/users_api.py), [src/app/pages/admin-users/admin-users.page.ts](src/app/pages/admin-users/admin-users.page.ts), [src/app/services/user-management.service.ts](src/app/services/user-management.service.ts), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) | Implemented | Directory stored in Cosmos DB (file fallback for local dev); users maintenance at `/admin/users` is restricted to App Owner; Admin no longer has Users maintenance permission. |
 | R20 | API reachable only through the private VNet (UI proxies `/api/*` via App Service VNet Integration; Cosmos behind private endpoint) | [server.js](server.js), [scripts/setup_private_networking.ps1](scripts/setup_private_networking.ps1), [.github/workflows/05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Implemented | UI runs a Node Express host that serves the SPA and proxies `/api/*` to the API over Regional VNet Integration; networking script provisions VNet integration, private endpoints for API + Cosmos, DNS zones, and optional public-network lockdown. |
-| R21 | Customer-editable ML configuration (algorithm + hyperparameters per task, feature inclusion list, severity-to-action-path mapping) without code changes | [api/cosmos_tables.py](api/cosmos_tables.py), [scripts/seed_ml_config_tables.py](scripts/seed_ml_config_tables.py), [api/ml_config_store.py](api/ml_config_store.py), [api/main.py](api/main.py), [src/app/services/ml-config-admin.service.ts](src/app/services/ml-config-admin.service.ts), [src/app/pages/ml-config/ml-config.page.ts](src/app/pages/ml-config/ml-config.page.ts) | Implemented | Four config tables (`ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`, `ml_config_training_params`) live in the Cosmos `mlconfig` container (PK `/table`) and drive `ml_design_pipeline.ipynb` + `ml_prediction_pipeline.ipynb` at runtime. The `/admin/ml-config` page exposes the first three for direct edit; the notebook reads all four. |
+| R21 | Customer-editable ML configuration (algorithm + hyperparameters per task, feature inclusion list, severity-to-action-path mapping) without code changes | [api/cosmos_tables.py](api/cosmos_tables.py), [scripts/seed_ml_config_tables.py](scripts/seed_ml_config_tables.py), [api/ml_config_store.py](api/ml_config_store.py), [api/main.py](api/main.py), [src/app/services/ml-config-admin.service.ts](src/app/services/ml-config-admin.service.ts), [src/app/pages/ml-config/ml-config.page.ts](src/app/pages/ml-config/ml-config.page.ts) | Implemented | Four config tables (`ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`, `ml_config_training_params`) live in the Cosmos `mlconfig` container (PK `/table`) and drive `ml_design_pipeline.fabric.py` + `ml_prediction_pipeline.fabric.py` at runtime. The `/admin/ml-config` page exposes the first three for direct edit; the notebook reads all four. |
 | R22 | No hardcoded data fallbacks -- UI and API must always reflect live OneLake data and surface an explicit error banner when it is unavailable | [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/components/data-availability-banner/data-availability-banner.component.ts](src/app/components/data-availability-banner/data-availability-banner.component.ts), [src/app/services/data-availability.service.ts](src/app/services/data-availability.service.ts) | Implemented | API raises `503 ONELAKE_UNAVAILABLE` / `ONELAKE_TOPIC_UNAVAILABLE` instead of serving stale JSON. UI removed `getFallbackTopicData()`, the `powerBiAssets`/`feedbackLearning` mock catalogs, and the `FALLBACK_ONTOLOGY_ROWS` array. Pages now render the shared `<app-data-availability-banner>` with retry when a topic 503s. |
-| R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [api/cosmos_tables.py](api/cosmos_tables.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Seven `ml_*` registry tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`) plus four `pred_*` outputs all live in the Cosmos `mloutput` container (PK `/table`) and are partitioned by table name with per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with an Activate action. Joblib model binaries remain in OneLake at `Files/ml_artifacts/{model_version_id}/`. |
+| R23 | Versioned ML model registry with active-version pointer, feature importance, coefficient matrix, training metrics, rolling production performance, and inference efficiency | [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [api/cosmos_tables.py](api/cosmos_tables.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Seven `ml_*` registry tables (`ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`) plus four `pred_*` outputs all live in the Cosmos `mloutput` container (PK `/table`) and are partitioned by table name with per-`model_version_id` rows. The `/admin/ml-config` Model Registry tab surfaces every trained version with an Activate action. MLflow Spark `PipelineModel` directories remain in OneLake at `Files/ml_artifacts/{model_version_id}/{task}_lightgbm/`. |
 | R24 | Admin browsing of platform tables must distinguish customer CSV inputs (OneLake) from ML output / config / system tables (Cosmos DB) | [fabric/config/onelake-table-descriptions.json](fabric/config/onelake-table-descriptions.json), [api/main.py](api/main.py), [api/onelake_queries.py](api/onelake_queries.py), [src/app/services/integration-data.service.ts](src/app/services/integration-data.service.ts), [src/app/pages/data-sources/onelake-tables.page.ts](src/app/pages/data-sources/onelake-tables.page.ts), [src/app/pages/data-sources/cosmos-tables.page.ts](src/app/pages/data-sources/cosmos-tables.page.ts) | Implemented | `/admin/onelake-tables` lists only the 20 customer CSV input tables. `/admin/cosmos-tables` (visible to App Owner + Admin only) groups the five Cosmos containers (`users`, `audit`, `agentchat`, `mlconfig`, `mloutput`) and lists every table with row counts, PK, and a per-table CSV download. |
-| R25 | Separate ML **design** (drift-triggered re-training of feature engineering + algorithm selection + ensemble assembly) from ML **execution** (frequent prediction scoring against the active model version) | [api/mlops_store.py](api/mlops_store.py), [api/mlops_runner.py](api/mlops_runner.py), [api/main.py](api/main.py), [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb), [fabric/notebooks/ml_prediction_pipeline.ipynb](fabric/notebooks/ml_prediction_pipeline.ipynb), [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Design entrypoint runs 7 phases (snapshot_config -> feature_scan -> model_selection -> ensemble_assembly -> stage_new_version -> stage_active_pointer -> done) and stages a new `model_version_id` with `status='active'`. Prediction entrypoint resolves the active version, loads joblib artifacts from `Files/ml_artifacts/{version_id}/`, and writes only the `pred_*` rows back into Cosmos `mloutput` -- no re-training. The `/admin/mlops` Admin Operations page exposes a single-CTA progress bar with phase checklist. The `/admin/ml-performance` page shows a drift banner that deep-links to the MLOps page when accuracy degrades. |
+| R25 | Separate ML **design** (drift-triggered re-training of feature engineering + algorithm selection + ensemble assembly) from ML **execution** (frequent prediction scoring against the active model version) | [api/mlops_store.py](api/mlops_store.py), [api/mlops_runner.py](api/mlops_runner.py), [api/main.py](api/main.py), [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py), [fabric/notebooks/ml_prediction_pipeline.fabric.py](fabric/notebooks/ml_prediction_pipeline.fabric.py), [src/app/pages/mlops/mlops.page.ts](src/app/pages/mlops/mlops.page.ts), [src/app/pages/ml-performance/ml-performance.page.ts](src/app/pages/ml-performance/ml-performance.page.ts) | Implemented | Design entrypoint runs 7 phases (snapshot_config -> feature_scan -> model_selection -> ensemble_assembly -> stage_new_version -> stage_active_pointer -> done) and stages a new `model_version_id` with `status='active'`. Prediction entrypoint resolves the active version, loads the MLflow Spark `PipelineModel` from `Files/ml_artifacts/{version_id}/{task}_lightgbm/`, and writes only the `pred_*` rows back into Cosmos `mloutput` -- no re-training. The `/admin/mlops` Admin Operations page exposes a single-CTA progress bar with phase checklist. The `/admin/ml-performance` page shows a drift banner that deep-links to the MLOps page when accuracy degrades. |
 
 ## Architecture and Diagram Gallery
 Architecture source files:
@@ -375,11 +375,11 @@ Quality gates:
 ## Machine Learning Problems and Algorithms
 
 Implementation artifacts:
-- [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb) -- **design** entrypoint invoked when drift breaches the threshold. Runs feature scan + algorithm selection + ensemble assembly across all three tasks and stages a new `model_version_id` with `status='active'` in the `ml_model_registry` rows of the Cosmos `mloutput` container. **Does not score**. Backing API: `POST /mlops/redesign` (orchestrated by [api/mlops_runner.py](api/mlops_runner.py), state in [api/mlops_store.py](api/mlops_store.py)). UI driver: `/admin/mlops` page.
-- [fabric/notebooks/ml_prediction_pipeline.ipynb](fabric/notebooks/ml_prediction_pipeline.ipynb) -- **execution** entrypoint that runs on a frequent cadence. Resolves the active `model_version_id` from the registry, loads joblib artifacts from `Files/ml_artifacts/{version_id}/{task}__{model_id}.joblib` via `DataLakeFileSystemClient`, and writes only the `pred_*` rows back into Cosmos `mloutput`. **Does not re-train**.
+- [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py) -- **design** entrypoint invoked when drift breaches the threshold. Runs feature scan + algorithm selection + ensemble assembly across all three tasks and stages a new `model_version_id` with `status='active'` in the `ml_model_registry` rows of the Cosmos `mloutput` container. **Does not score**. Backing API: `POST /mlops/redesign` (orchestrated by [api/mlops_runner.py](api/mlops_runner.py), state in [api/mlops_store.py](api/mlops_store.py)). UI driver: `/admin/mlops` page.
+- [fabric/notebooks/ml_prediction_pipeline.fabric.py](fabric/notebooks/ml_prediction_pipeline.fabric.py) -- **execution** entrypoint that runs on a frequent cadence. Resolves the active `model_version_id` from the registry, loads the MLflow Spark `PipelineModel` from `Files/ml_artifacts/{version_id}/{task}_lightgbm/`, scores via Spark, and writes the `pred_*` rows back into Cosmos `mloutput` (top_n) + the full prediction set into Lakehouse Delta `ml.pred_*`. **Does not re-train**.
 - Both notebooks read input tables from the schema-qualified `ecc.*`, `mdm.*`, `scm.*`, `quality.*`, `eng.*` layout of the v2 lakehouse via the Fabric SQL endpoint and write every ML output row through [api/cosmos_tables.py](api/cosmos_tables.py) helpers into the Cosmos `mloutput` container (PK `/table`). Scheduled execution is owned by [.github/workflows/02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml), which invokes the Fabric Jobs REST API via [scripts/run_fabric_notebook.py](scripts/run_fabric_notebook.py).
 - [api/ml_config_store.py](api/ml_config_store.py) -- loads the customer-editable `ml_config_*` tables (model selection, feature inclusion, action paths, training params) from the Cosmos `mlconfig` container at the start of every pipeline run so retraining honors UI edits without code changes.
-- Output tables in Cosmos `mloutput` (4 predictions + 7 ML diagnostics): `pred_shortage_risk`, `pred_action_recommendation`, `pred_demand_forecast`, `pred_shortage_insights`, plus `ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`. Every row carries `model_version_id` so the registry's active version determines what the UI surfaces. Joblib model binaries remain in OneLake at `Files/ml_artifacts/{model_version_id}/`.
+- Output tables in Cosmos `mloutput` (4 predictions + 7 ML diagnostics): `pred_shortage_risk`, `pred_action_recommendation`, `pred_demand_forecast`, `pred_shortage_insights`, plus `ml_model_registry`, `ml_training_metrics`, `ml_feature_importance`, `ml_coefficient_matrix`, `ml_selected_features`, `ml_performance`, `ml_efficiency`. Every row carries `model_version_id` so the registry's active version determines what the UI surfaces. MLflow Spark `PipelineModel` directories remain in OneLake at `Files/ml_artifacts/{model_version_id}/{task}_lightgbm/`.
 - Customer-editable config tables in Cosmos `mlconfig`: `ml_config_model_selection`, `ml_config_feature_engineering`, `ml_config_action_paths`, `ml_config_training_params`. The Admin Zone **ML Configuration** page (`/admin/ml-config`) edits the first three directly through the API; the notebook reads all four on every run.
 - Input tables (customer CSV imports, 20 total) live in OneLake and are exposed at **Admin Operations -> OneLake Tables**. ML output / config / system tables are exposed at **Admin Operations -> Cosmos DB Tables** (visible to App Owner + Admin only).
 
@@ -388,11 +388,12 @@ Goal:
 - Predict $\hat{y}_{t+1}$, the next-period shortage rate, from plant-level lag, rolling, and operational features.
 
 Chosen approach:
-- Weighted ensemble of `GradientBoostingRegressor` + `RandomForestRegressor`.
+- Single distributed SynapseML `LightGBMRegressor` trained on Spark, CrossValidator-tuned over a `ParamGridBuilder` grid.
 
 Why this was chosen:
-- Tree ensembles capture non-linear effects and interactions common in supply-chain signals.
-- The two models have different bias-variance behavior; weighting by validation error improves robustness over a single model.
+- Histogram-binned LightGBM splits scale linearly to the full prod feature frame (30M+ shortage rows), unlike per-series classical models or single-machine sklearn estimators.
+- Native sparse + categorical handling, plus `featureFraction` / `baggingFraction` for variance reduction, removes the need for a hand-rolled blender.
+- Wrapped in a `pyspark.ml.Pipeline` (Imputer median + StringIndexer `handleInvalid="keep"` + VectorAssembler) so the same Pipeline object trains and scores — no train/serve skew.
 
 Core formulas:
 - Single-model error metrics:
@@ -400,44 +401,40 @@ $$
 MAE = \frac{1}{n}\sum_{i=1}^{n}|y_i - \hat{y}_i|,\qquad
 RMSE = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}
 $$
-- Ensemble weighting used in code:
+- LightGBM gradient boosting update (regression, MSE objective):
 $$
-w_m = \frac{1/MAE_m}{\sum_j 1/MAE_j},\qquad
-\hat{y}_{ens}(x)=\sum_m w_m\hat{y}_m(x)
+F_t(x) = F_{t-1}(x) + \eta \cdot h_t(x),\qquad
+h_t = \arg\min_h \sum_i \big(y_i - F_{t-1}(x_i) - h(x_i)\big)^2
 $$
 
-How ensembling is implemented:
-- Each regressor is tuned independently with `GridSearchCV` over time-aware CV folds (`TimeSeriesSplit`).
-- Best CV MAE for each model is converted to inverse-error weight.
-- `WeightedForecastEnsemble.predict()` computes weighted predictions and clips to $[0,1]$ for rate safety.
+How training is implemented:
+- `CrossValidator` (`pyspark.ml.tuning.CrossValidator`) with `RegressionEvaluator(metricName="rmse")` over a `ParamGridBuilder` grid (`numLeaves`, `learningRate`, `numIterations`).
+- Single learner per task (`ensemble_weight = 1.0`); LightGBM's internal bagging handles within-model variance reduction.
+- MLflow Spark logs the run; the trained `PipelineModel` is saved under `Files/ml_artifacts/{model_version_id}/demand_forecast_lightgbm/` and pointed at by the active row in `ml.ml_model_registry`.
 
 Algorithm comparison (forecasting):
 
 | Algorithm family | Use case fit | Pros | Cons | Selection note |
 |---|---|---|---|---|
-| **Chosen:** Weighted ensemble (`GradientBoostingRegressor` + `RandomForestRegressor`) | Tabular, multi-driver shortage forecasting with non-linear effects | High flexibility, robust blending of bias/variance profiles, strong with mixed engineered features | Lower native temporal interpretability than pure statistical models | Best fit for plant/material/supplier feature-rich forecasting |
-| `ARMA` | Stationary short-memory series | Simple and interpretable baseline | No direct seasonality; assumes stationarity | Good baseline, usually too limited for this use case |
-| `ARIMA` | Trend + autocorrelation after differencing | Mature diagnostics, strong classical benchmark | Needs order tuning $(p,d,q)$, mostly univariate | Useful benchmark for univariate plant-level slices |
-| `SARIMA` | Strong recurring seasonality | Explicit seasonal modeling via $(P,D,Q,s)$ | Sensitive to regime changes, expensive parameter search | Better when stable seasonality dominates drivers |
-| `SARIMAX` | Seasonal series with exogenous regressors | Adds external drivers to ARIMA family | Still less scalable for large heterogeneous panel data | Candidate for segmented low-cardinality deployments |
-| Decomposition (`classical`/`STL` + residual model) | Need trend/seasonality interpretability | Clear decomposition for planner explainability | Decomposition alone is not a full forecast model | Best used as preprocessing or diagnostics layer |
-| `Prophet` | Business calendar effects, missing-data tolerance | Quick setup, interpretable trend/seasonality components | Can underperform in highly non-linear multivariate settings | Fast benchmark model for business-facing reporting |
-| `Holt-Winters` / exponential smoothing | Smooth seasonal demand patterns | Fast, stable, interpretable smoothing behavior | Weak with rich external features and abrupt shifts | Good low-complexity baseline |
-| `XGBoost`/`LightGBM`/`CatBoost` | Large tabular datasets with complex interactions | Often top-tier tabular accuracy | Extra dependencies and tuning/governance complexity | Strong alternative if dependency policy allows |
-| `ElasticNet`/linear models | Mostly linear relationships, strong explainability need | Transparent and fast | Underfits non-linear operational dynamics | Use as audit baseline rather than primary model |
+| **Chosen:** `LightGBMRegressor` (SynapseML on Spark, CrossValidator-tuned) | Distributed tabular forecasting at 30M+ row scale with rich exogenous features | Histogram splits scale linearly; native sparse/categorical handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook | Lower native temporal interpretability than classical statistical models — mitigated by `ml_feature_importance` gain rankings | Chosen — currently trained by `ml_design_pipeline.fabric.py` |
+| `GBTRegressor` (Spark MLlib) | Spark-native gradient boosting benchmark on the same feature frame | Zero extra dependencies (pyspark.ml only); proven scalability | Slower per-iteration than LightGBM histogram splits; weaker on sparse categorical features | Seeded as inactive benchmark candidate in `ml_config_model_selection` |
+| `RandomForestRegressor` (Spark MLlib) | Variance-reducing tree ensemble baseline | Stable on noisy panels; explainable feature importance | Lower predictive lift than gradient boosting on this feature frame | Seeded as inactive benchmark candidate |
+| `LinearRegression` (Spark MLlib) | Linear governance baseline | Signed coefficients populate the `ml.ml_coefficient_matrix` view | Underfits non-linear operational dynamics | Inactive governance baseline |
+| `ARIMA` / `SARIMA` / `Prophet` (per-series) | Classical univariate or seasonal baselines | Interpretable trend / seasonality diagnostics | Per-series fitting does not scale to thousands of (plant, part) panels; ignores rich exogenous features | Benchmark families for segmented plants only |
+| `XGBoost on Spark` (xgboost4j-spark) | Alternative distributed gradient boosting | Strong predictive lift on tabular data | Extra cluster dependencies vs SynapseML LightGBM (pre-installed on every Fabric Spark pool) | Dropped due to dependency overhead vs LightGBM parity |
+| Single-machine `sklearn` / `XGBoost` | Small-data prototypes | Easy local iteration | Cannot scale to the 30M+ row prod feature frame; introduces train/serve skew vs the Spark prediction notebook | Not used in production |
 
-### Problem 2: Risk classification (binary shortage + severity)
+### Problem 2: Risk classification (binary `is_at_risk`)
 Goal:
-- Binary: predict shortage occurrence.
-- Multiclass: predict severity tier.
+- Binary: predict whether an open shortage will hit the at-risk band, with a calibrated probability that drives the cockpit + at-risk parts views.
 
 Chosen approach:
-- Two `RandomForestClassifier` models (binary and severity), each tuned with grid search.
+- Single distributed SynapseML `LightGBMClassifier` (`objective = "binary"`, `isUnbalance = true`) trained on Spark, CrossValidator-tuned.
 
 Why this was chosen:
-- Handles mixed feature types well after preprocessing.
-- Stable under noisy operational features and class imbalance with class weighting.
-- Good explainability through feature importance without heavy model assumptions.
+- `isUnbalance=true` handles class imbalance natively (no row-level resampling required).
+- Histogram splits scale to the full event volume; bagging controls variance.
+- Same `pyspark.ml.Pipeline` (Imputer + StringIndexer + VectorAssembler) serves training and scoring.
 
 Core formulas:
 - Binary probability decision:
@@ -457,72 +454,70 @@ Algorithm comparison (risk classification):
 
 | Algorithm family | Use case fit | Pros | Cons | Selection note |
 |---|---|---|---|---|
-| **Chosen:** Dual `RandomForestClassifier` (binary + severity) | Mixed-type tabular risk prediction with imbalance | Strong non-linear modeling, stable training, good feature importance, class-weight support | Larger models, can be slower than linear models | Balanced accuracy/interpretability for current data shape |
-| `LogisticRegression` / multinomial logistic | Linear-ish decision boundaries | Fast, transparent coefficients | Needs extensive feature engineering for non-linear effects | Recommended baseline for governance comparison |
-| `XGBoost`/`LightGBM`/`CatBoost` classifiers | Complex tabular interactions and large data | High accuracy potential, good handling of non-linearities | Added dependencies and broader hyperparameter surface | Strong upgrade path when maximizing predictive lift |
-| `SVM` | High-dimensional feature spaces | Effective margins for some datasets | Expensive at scale, weaker probability calibration by default | Better for smaller curated feature sets |
-| `ExtraTreesClassifier` | Noisy tabular features | Fast ensemble training, variance reduction | Less stable probability outputs than calibrated models | Useful robustness benchmark |
-| `Naive Bayes` | Sparse/independent feature assumptions | Very fast, simple baseline | Independence assumption often unrealistic | Baseline only for quick checks |
-| `MLPClassifier` | Non-linear relationships with dense numeric embeddings | Captures complex patterns | Harder to tune/interpret, calibration needed | Consider if richer feature engineering is added |
+| **Chosen:** `LightGBMClassifier` (SynapseML on Spark, binary, `isUnbalance=true`) | Distributed binary risk scoring at 30M+ row scale with imbalanced classes | Histogram splits scale linearly; native `isUnbalance` handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook | Less interpretable than linear baselines — mitigated by `ml_feature_importance` gain | Chosen — currently trained by `ml_design_pipeline.fabric.py` |
+| `GBTClassifier` (Spark MLlib) | Spark-native gradient boosting benchmark | Zero extra dependencies; proven scalability | No native `isUnbalance` equivalent; slower per-iteration than LightGBM histogram splits | Seeded as inactive benchmark candidate |
+| `RandomForestClassifier` (Spark MLlib) | Variance-reducing tree ensemble baseline | Stable on noisy panels; explainable feature importance | Lower predictive lift than gradient boosting on this feature frame | Seeded as inactive benchmark candidate |
+| `LogisticRegression` (Spark MLlib) | Linear governance baseline | Signed coefficients populate the `ml.ml_coefficient_matrix` view | Underfits without advanced non-linear feature engineering | Inactive governance baseline |
+| `XGBoost on Spark` (xgboost4j-spark) | Alternative distributed gradient boosting | Strong predictive lift | Extra cluster dependencies vs SynapseML LightGBM | Dropped due to dependency overhead |
+| Single-machine `sklearn` / `XGBoost` | Small-data prototypes | Easy local iteration | Cannot scale to 30M+ row feature frame | Not used in production |
 
-### Problem 3: Prescriptive recommendation ranking
+### Problem 3: Prescriptive recommendation ranking (4-class action policy)
 Goal:
-- Recommend top actions with a risk-adjusted success score.
+- Recommend one of 4 mitigation paths per open shortage (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) with per-class confidence.
 
 Chosen approach:
-- Two-model decomposition:
-  - Policy model: $P(action\mid context)$ using random forest classifier.
-  - Outcome model: calibrated $P(success\mid context, action)$ using `CalibratedClassifierCV` (sigmoid).
+- Single distributed SynapseML `LightGBMClassifier` with `objective = "multiclass"` over the 4-path label, trained on Spark and CrossValidator-tuned.
 
 Why this was chosen:
-- Separates action propensity from realized effectiveness.
-- Produces probabilities that are easier to govern and explain in approval workflows.
+- A single multiclass model emits per-class probabilities directly — no policy/outcome decomposition to maintain.
+- Same scaling and Pipeline story as Problem 2; `weightedF1` / `weightedPrecision` / `weightedRecall` are evaluated via `MulticlassClassificationEvaluator` and logged to MLflow + Cosmos `ml_training_metrics`.
+- SPM approvals / rejections from the AI Action Queue are written back via `/agent/feedback` and consumed by the next redesign as a continuous-retraining signal.
 
 Core formulas:
-- Composite action score used in code:
+- Per-class probability used for ranking:
 $$
-Score(action, x)=P(action\mid x)\cdot P(success\mid x, action)
+\hat{p}_c(x) = P(path = c \mid x),\qquad
+\text{recommended\_path}(x) = \arg\max_c \hat{p}_c(x)
 $$
-- Architectural decision score (business weighting):
+- Architectural decision score (business weighting layered over the model probability):
 $$
-score = 0.5 \times P(success) + 0.3 \times TimeFitness + 0.2 \times CostFitness
+score = 0.5 \times \hat{p}_c(x) + 0.3 \times TimeFitness + 0.2 \times CostFitness
 $$
 
 Algorithm comparison (prescriptive recommendation):
 
 | Algorithm family | Use case fit | Pros | Cons | Selection note |
 |---|---|---|---|---|
-| **Chosen:** Two-model decomposition (policy propensity + calibrated outcome success) | Action recommendation with explainable probability components | Separates action likelihood from effectiveness, supports calibration/governance | Two-model maintenance and calibration overhead | Best fit for human-in-loop approval and auditability |
-| Contextual bandits / reinforcement learning | Continuous online policy optimization | Improves long-run policy via exploration/exploitation | Exploration risk, safety controls, higher governance burden | Better for mature closed-loop environments |
-| Causal uplift / treatment-effect models | Estimate incremental impact of an action | Closer to causal action effect | Strong assumptions and counterfactual data requirements | High-value when intervention-effect estimation is critical |
+| **Chosen:** `LightGBMClassifier(Spark,multiclass)` over 4 mitigation paths | Distributed multiclass action policy at 30M+ row scale with human-in-loop feedback | Single model emits per-class probabilities; histogram splits scale linearly; SPM approvals flow back through `/agent/feedback` into retraining | Less interpretable than linear baselines — mitigated by `ml_feature_importance` gain rankings per class | Chosen — currently trained by `ml_design_pipeline.fabric.py` |
+| `RandomForestClassifier(SparkML,multiclass)` | Spark-native multiclass baseline | Zero extra dependencies; explainable feature importance | Lower predictive lift on imbalanced path classes | Seeded as inactive benchmark candidate |
+| `LogisticRegression(SparkML,multinomial)` | Linear multiclass governance baseline | Signed coefficients per class populate the `ml.ml_coefficient_matrix` view for explainability | Underfits non-linear interactions across operational features | Inactive governance baseline |
+| Contextual bandits / reinforcement learning | Continuous online policy optimization | Improves long-run policy via exploration / exploitation | Exploration risk, safety controls, higher governance burden | Future-state maturity path |
+| Causal uplift / treatment-effect models | Estimate incremental impact of an action | Closer to causal action effect | Strong assumptions and counterfactual data requirements | High-value when intervention-effect estimation matures |
 | Learning-to-rank (LambdaMART, pairwise ranking) | Directly optimize ranking quality | Good top-k ranking performance | Needs high-quality relevance labels and ranking pipelines | Strong option once ranking labels mature |
-| Discrete choice models (multinomial logit/nested logit) | Utility-based action selection | Interpretable coefficients and substitution behavior | Simpler functional assumptions can underfit | Useful explainable baseline for policy model |
-| Constrained optimization (OR layer over ML scores) | Recommendation must satisfy business constraints | Enforces capacity/cost/SLA constraints explicitly | Requires robust constraint modeling and solver ops | Ideal as a post-ranking decision layer |
 
 ### Scalability and ML engineering best practices in source code
-Current implementation includes the following scalable patterns:
+The pipeline targets Fabric Spark pools and is engineered for the full prod data volume (30M+ shortage rows). Patterns in `fabric/notebooks/ml_design_pipeline.fabric.py` and `fabric/notebooks/ml_prediction_pipeline.fabric.py`:
 
-- End-to-end sklearn `Pipeline` usage for all models to prevent train/serve skew.
-- `ColumnTransformer` preprocessing with:
-  - median imputation for numeric features,
-  - most-frequent imputation for categorical features,
-  - rare-category bucketing (`OneHotEncoder` with `handle_unknown='infrequent_if_exist'`, `min_frequency`, `max_categories`).
-- Parallelized training controls:
-  - configurable `--search-jobs` for `GridSearchCV`,
-  - configurable `--rf-jobs` for random-forest training.
-- Reusable preprocessing cache via `Pipeline(memory=...)` and CLI flags:
-  - `--cache-dir` to persist cached transformations,
-  - `--disable-cache` when cache is not desired.
-- Time-aware validation in forecasting (`TimeSeriesSplit`) to reduce leakage risk.
-- Stratified holdout validation in classification/recommendation tasks.
-- Probability calibration (`CalibratedClassifierCV`) for recommendation outcome reliability.
-- Feature-importance export for governance and explainability.
+- **End-to-end `pyspark.ml.Pipeline`** wraps every model so the exact same DAG (Imputer + StringIndexer + VectorAssembler + LightGBM estimator) is used for both training and scoring — no train/serve skew.
+- **Distributed gradient boosting via SynapseML** (`synapse.ml.lightgbm.LightGBMClassifier` / `LightGBMRegressor`) with `numIterations`, `numLeaves`, `learningRate`, `featureFraction`, `baggingFraction`, `baggingFreq`, and `isUnbalance` (binary) / `objective="multiclass"` (action policy) for native class handling — no row-level resampling.
+- **Preprocessing on Spark**:
+  - `Imputer(strategy="median")` for numeric features,
+  - `StringIndexer(handleInvalid="keep")` for categorical features (unseen labels at scoring time map to a dedicated index, never raise),
+  - `VectorAssembler` to materialise the feature vector.
+- **Hyperparameter tuning** via `pyspark.ml.tuning.CrossValidator` + `ParamGridBuilder`, parallelised across the Spark executors (notebook parameter: `parallelism = 4`, `cv_folds = 3` by default — bump folds for higher accuracy on bigger pools).
+- **Metrics** via `BinaryClassificationEvaluator` (AUC / AUPRC), `MulticlassClassificationEvaluator` (weighted F1 / precision / recall), and `RegressionEvaluator` (RMSE / MAE / R²).
+- **MLflow Spark tracking** (`mlflow.spark.log_model`) writes the trained `PipelineModel` to OneLake under `Files/ml_artifacts/{model_version_id}/{task}_lightgbm/` and the corresponding row in `ml.ml_model_registry` (Cosmos `mloutput`) carries the URI plus `ensemble_weight = 1.0` and `status = "active"` (single-active invariant).
+- **Date-column pushdown** on the source Delta reads (`zspm_shortages`, `marc`, `mbew`, `mdkp`, `zmmforecast`, `supplier`, `rpt_purchase_orders`, `rpt_nci_legacy`) so the feature frame is built from only the relevant window — no whole-table scans.
+- **Horizontal scaling**: a Fabric small Spark pool completes a full design run (3 tasks, CrossValidator-tuned) in ~15-25 minutes on 30M rows. Bump the pool size to shorten the CV; the notebooks contain no driver-side `collect()` of the feature frame.
+- **Driver-side Cosmos writes only**: the notebooks use the `azure-cosmos` Python SDK on the driver to upsert registry / metrics / feature-importance rows. Bulk prediction output is written to Delta via Spark (full volume) and only the riskiest `top_n_for_cosmos` rows are mirrored to Cosmos for sub-100ms UI reads.
 
-Useful training parameters:
-- `--cv-splits` controls cross-validation fold count.
-- `--search-jobs` controls hyperparameter search parallelism.
-- `--rf-jobs` controls forest-level parallelism.
-- `--cache-dir` and `--disable-cache` control pipeline preprocessing cache behavior.
+Useful notebook parameters (override at run time via the Fabric notebook parameter cell):
+- `cv_folds` — number of CrossValidator folds (default 3; raise to 5+ on bigger pools for accuracy).
+- `parallelism` — CrossValidator parallel model count.
+- `sample_fraction` — stratified-sample fraction for fast iterations (default 1.0 = full data).
+- `date_from` / `date_to` — restrict the feature window (`YYYYMMDD`).
+- `aggregate_children` — pre-aggregate PO + NCI tables at SQL pushdown time.
+- `dry_run` — skip MLflow + Cosmos writes (smoke-test mode).
 
 ## Semantic Model and Ontology
 
@@ -657,7 +652,7 @@ Persistence happens in two places:
 1. **Cosmos DB `agentchat` container (primary)** -- every `POST /api/agents/chat` call writes one document per turn into the [agent_chat_log](src/app/pages/data-sources/cosmos-tables.page.ts) logical table (PK `/tool`, one of `fabric-data-agent` / `foundry-orchestrator` / `chat-assistant`). The document captures `prompt`, `response`, `responseSource`, `submittedBy` (lowercased email of the calling user), `sessionId`, `traceId`, an API-computed `accuracyScore` (0.0-1.0) with its component `accuracyBreakdown` + `accuracyRationale`. When the user clicks thumbs up/down, `POST /api/agents/feedback` patches the matching document in-place with `feedbackRating`, `feedbackComments`, `feedbackBy`, and `feedbackAtUtc` -- preserving the full prompt -> response -> score -> feedback chain on a single Cosmos record. The Admin Operations -> Cosmos DB Tables -> **Agent Chat** view (App Owner + Admin only) renders every row with a CSV download.
 2. **Local JSON store (fallback)** -- `POST /api/agents/feedback` also appends a low-fidelity row to `api/data/agent-feedback-store.json` (capped at 2000 rows) so the API stays operable when Cosmos data-plane RBAC is incomplete. Operators can retrieve the latest 200 entries via `GET /api/agents/feedback?tool=<tool>&rating=<rating>`; the API serves from Cosmos when available, otherwise from the JSON fallback.
 
-The accuracy score is a deterministic heuristic (NOT an LLM judge): six equally-weighted components -- `hasContent`, `citesTables`, `noFabrication`, `inDomain`, `properFormat`, `sourceLive`. The score is shown as a colour-coded chip (green â‰¥ 0.75, amber 0.5-0.74, red < 0.5) next to each assistant response in both the inline console and the floating chat; hovering the chip reveals the rationale.
+The accuracy score is a deterministic heuristic (NOT an LLM judge): six equally-weighted components -- `hasContent`, `citesTables`, `noFabrication`, `inDomain`, `properFormat`, `sourceLive`. The score is shown as a colour-coded chip (green ≥ 0.75, amber 0.5-0.74, red < 0.5) next to each assistant response in both the inline console and the floating chat; hovering the chip reveals the rationale.
 
 ### API Contract
 
@@ -1128,8 +1123,8 @@ The pipeline is intentionally split into two entrypoints that run on very differ
 
 | Phase | Entrypoint | Cadence | What it does | What it does *not* do |
 |---|---|---|---|---|
-| **Design** | [fabric/notebooks/ml_design_pipeline.ipynb](fabric/notebooks/ml_design_pipeline.ipynb) | Drift-triggered (banner on `/admin/ml-performance` -> CTA on `/admin/mlops`) | Snapshot config -> feature scan -> algorithm selection -> ensemble assembly -> stage new `model_version_id` with `status='active'` into the `ml_model_registry` rows of Cosmos `mloutput` (and persist `.joblib` artifacts under OneLake `Files/ml_artifacts/{version_id}/`) | Score new rows. Touch `pred_*` rows in Cosmos. |
-| **Execution** | [fabric/notebooks/ml_prediction_pipeline.ipynb](fabric/notebooks/ml_prediction_pipeline.ipynb) | Frequent (scheduled / on-demand) | Resolve the active `model_version_id`, load joblib artifacts, rebuild ensembles, upsert `pred_shortage_risk`, `pred_demand_forecast`, `pred_action_recommendation`, `pred_shortage_insights` rows into Cosmos `mloutput` | Retrain. Rank algorithms. Re-scan features. Mutate the registry. |
+| **Design** | [fabric/notebooks/ml_design_pipeline.fabric.py](fabric/notebooks/ml_design_pipeline.fabric.py) | Drift-triggered (banner on `/admin/ml-performance` -> CTA on `/admin/mlops`) | Snapshot config -> feature scan -> algorithm selection -> single-active enforcement -> stage new `model_version_id` with `status='active'` into the `ml_model_registry` rows of Cosmos `mloutput` (and persist the MLflow Spark `PipelineModel` under OneLake `Files/ml_artifacts/{version_id}/{task}_lightgbm/`) | Score new rows. Touch `pred_*` rows in Cosmos. |
+| **Execution** | [fabric/notebooks/ml_prediction_pipeline.fabric.py](fabric/notebooks/ml_prediction_pipeline.fabric.py) | Frequent (scheduled / on-demand) | Resolve the active `model_version_id`, load the MLflow Spark `PipelineModel`, score on Spark, write the full prediction set to Lakehouse Delta `ml.pred_*`, and upsert the top-N riskiest rows into Cosmos `mloutput` (`pred_shortage_risk`, `pred_demand_forecast`, `pred_action_recommendation`, `pred_shortage_insights`) | Retrain. Rank algorithms. Re-scan features. Mutate the registry. |
 
 API contract (admin-only, gated by `Depends(require_admin)`):
 - `GET /mlops/drift-status` -- feeds the drift banner on `/admin/ml-performance` and the snapshot card on `/admin/mlops`.

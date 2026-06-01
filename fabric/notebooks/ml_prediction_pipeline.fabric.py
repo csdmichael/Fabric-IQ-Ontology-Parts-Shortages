@@ -303,7 +303,7 @@ active_rows = [r for r in registry_rows
 if not active_rows:
     raise RuntimeError(
         f"No active model rows in Cosmos ml_model_registry for "
-        f"config_version={config_version!r}. Run ml_design_pipeline.ipynb first.")
+        f"config_version={config_version!r}. Run ml_design_pipeline.fabric.py first.")
 
 # All 3 task rows should share the same model_version_id (a design run
 # writes them atomically). Pick the most recent if there's drift.
@@ -389,11 +389,16 @@ marc        = _read_with_date("marc")
 mbew        = _read_with_date("mbew")
 zmmforecast = _read_with_date("zmmforecast")
 
-po_agg = (_read_with_date("rpt_purchase_orders").groupBy("matnr").agg(
+# v2 rpt_purchase_orders has no matnr - aggregate by (po_number, po_line)
+# so the join on the shortage's (ebeln, ebelp) keys works. Date column was
+# renamed to po_final_create_date in v2.
+po_agg = (_read_with_date("rpt_purchase_orders").groupBy("po_number", "po_line").agg(
     F.count(F.lit(1)).alias("open_po_count"),
-    F.max("create_date").alias("po_latest_create_date"),
-    F.min("create_date").alias("po_earliest_create_date")))
-nci_agg = (_read_with_date("rpt_nci_legacy").groupBy("matnr")
+    F.max("po_final_create_date").alias("po_latest_create_date"),
+    F.min("po_final_create_date").alias("po_earliest_create_date")))
+# v2 rpt_nci_legacy renamed `matnr` -> `part_number`; rename back at agg
+# time so the downstream join key matches.
+nci_agg = (_read_with_date("rpt_nci_legacy").groupBy(F.col("part_number").alias("matnr"))
             .agg(F.count(F.lit(1)).alias("nci_count")))
 
 supplier_b = F.broadcast(supplier)
@@ -416,18 +421,24 @@ print(f"[predict]   source-load elapsed: {time.time()-t0:.1f}s")
 # ============================================================================
 # Build feature frame  -  IDENTICAL transformations to design notebook
 # ============================================================================
+# v2 lakehouse drops mbew.salk3 (stock_value) and marc.mtart/beskz
+# (material/procurement type). We replace them with marc.eisbe/minbe/mabst
+# (safety stock / reorder point / max stock - real v2 columns) and pull
+# categoricals from the shortage row itself (ekgrp, eknam) + the supplier
+# dim's commodity head text.
 NUMERIC_FEATS = [
     "shrt_qty", "gap_qty", "demand_qty", "supply_qty", "lead_time_days",
-    "stock_qty", "stock_value", "forecast_cons", "open_po_count", "nci_count",
-    "eindt_days", "po_avg_age_days",
+    "stock_qty", "forecast_cons", "safety_stock", "reorder_point", "max_stock",
+    "open_po_count", "nci_count", "eindt_days", "po_avg_age_days",
 ]
-CATEGORICAL_FEATS = ["material_type", "procurement_type", "supplier_country", "werks"]
+CATEGORICAL_FEATS = ["buyer_group", "buyer_group_name", "supplier_commodity", "werks"]
 
 
 def build_feature_frame() -> DataFrame:
     today_lit = F.lit(datetime.now(timezone.utc).date().strftime("%Y%m%d"))
     df = shortages.alias("s")
-    df = df.join(supplier_b.alias("sup"), F.col("s.lifnr") == F.col("sup.lifnr"), "left")
+    df = df.join(supplier_b.alias("sup"),
+                 F.col("s.lifnr") == F.col("sup.supplier_code"), "left")
     df = df.join(marc.alias("ma"),
                  (F.col("s.matnr") == F.col("ma.matnr")) & (F.col("s.werks") == F.col("ma.werks")),
                  "left")
@@ -437,7 +448,13 @@ def build_feature_frame() -> DataFrame:
     df = df.join(zmm_b.alias("zf"),
                  (F.col("s.matnr") == F.col("zf.matnr")) & (F.col("s.werks") == F.col("zf.werks")),
                  "left")
-    df = df.join(po_b.alias("po"), F.col("s.matnr") == F.col("po.matnr"), "left")
+    # v2 rpt_purchase_orders has no matnr - join on the PO key pair
+    # (ebeln=po_number, ebelp=po_line) the shortage carries.
+    df = df.join(po_b.alias("po"),
+                 (F.col("s.ebeln") == F.col("po.po_number")) &
+                 (F.col("s.ebelp") == F.col("po.po_line")),
+                 "left")
+    # nci_agg already renamed part_number -> matnr so the join key matches.
     df = df.join(nci_b.alias("nci"), F.col("s.matnr") == F.col("nci.matnr"), "left")
     feats = df.select(
         F.col("s.zshortno").alias("shortage_id"),
@@ -453,12 +470,22 @@ def build_feature_frame() -> DataFrame:
         F.coalesce(F.col("s.menge").cast("double"),     F.lit(0.0)).alias("demand_qty"),
         F.coalesce(F.col("s.sup_qty").cast("double"),   F.lit(0.0)).alias("supply_qty"),
         F.coalesce(F.col("s.plifz").cast("double"),     F.lit(0.0)).alias("lead_time_days"),
-        F.coalesce(F.col("ma.mtart"), F.lit("UNK")).alias("material_type"),
-        F.coalesce(F.col("ma.beskz"), F.lit("UNK")).alias("procurement_type"),
         F.coalesce(F.col("mb.lbkum").cast("double"), F.lit(0.0)).alias("stock_qty"),
-        F.coalesce(F.col("mb.salk3").cast("double"), F.lit(0.0)).alias("stock_value"),
         F.coalesce(F.col("zf.cons").cast("double"),  F.lit(0.0)).alias("forecast_cons"),
-        F.coalesce(F.col("sup.land1"), F.lit("UNK")).alias("supplier_country"),
+        # v2 marc replacements - safety stock / reorder point / max stock
+        # are richer signals than the old material_type/procurement_type
+        # categoricals and they're true numerics so they go in NUMERIC_FEATS.
+        F.coalesce(F.col("ma.eisbe").cast("double"), F.lit(0.0)).alias("safety_stock"),
+        F.coalesce(F.col("ma.minbe").cast("double"), F.lit(0.0)).alias("reorder_point"),
+        F.coalesce(F.col("ma.mabst").cast("double"), F.lit(0.0)).alias("max_stock"),
+        # v2 supplier dim no longer carries land1 country - use the
+        # commodity head text (e.g. "Thermal Mgmt", "Sensors") as the
+        # supplier-grain categorical instead.
+        F.coalesce(F.col("sup.commodity_head_text"), F.lit("UNK")).alias("supplier_commodity"),
+        # Buyer group + name come straight from the shortage row in v2,
+        # so we no longer need marc.mtart/beskz for the categorical slot.
+        F.coalesce(F.col("s.ekgrp"), F.lit("UNK")).alias("buyer_group"),
+        F.coalesce(F.col("s.eknam"), F.lit("UNK")).alias("buyer_group_name"),
         F.coalesce(F.col("po.open_po_count").cast("double"), F.lit(0.0)).alias("open_po_count"),
         F.coalesce(F.col("po.po_latest_create_date"), F.lit(None).cast("string"))
             .alias("po_latest_create_date"),

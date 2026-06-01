@@ -1449,7 +1449,7 @@ class AgentFeedbackEntry(BaseModel):
 OUTPUT_TABLE_NAMES: frozenset[str] = frozenset({
     # Operational shortage stream (re-published by the pipeline).
     "ecc.zspm_shortages",
-    # Prediction tables written by fabric/notebooks/ml_prediction_pipeline.ipynb.
+    # Prediction tables written by fabric/notebooks/ml_prediction_pipeline.fabric.py.
     "ml.pred_shortage_risk",
     "ml.pred_action_recommendation",
     "ml.pred_demand_forecast",
@@ -1917,7 +1917,7 @@ def list_onelake_tables(_user: AuthUser = Depends(get_current_user)) -> list[One
     """List every table that lives in the Fabric Lakehouse SQL endpoint.
 
     Returns input, output, and config tables. The dual-write pipeline
-    (``fabric/notebooks/ml_design_pipeline.ipynb`` + ``ml_prediction_pipeline.ipynb``)
+    (``fabric/notebooks/ml_design_pipeline.fabric.py`` + ``ml_prediction_pipeline.fabric.py``)
     now materialises every ML output
     and ML config table as a Delta table in the Lakehouse alongside the
     Cosmos DB system-of-record copy, so the Microsoft Fabric data agent

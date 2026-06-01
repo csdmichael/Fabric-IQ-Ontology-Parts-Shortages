@@ -139,154 +139,170 @@ export class HomePage implements OnInit {
     {
       id: 'forecasting',
       title: 'Problem 1: Forecasting next-period shortage rate (forecast_t_plus_1)',
-      recommendedAlgorithm: 'CV-weighted ensemble: GradientBoostingRegressor + RandomForestRegressor (sklearn)',
-      objective: 'Predict the next-period plant-level shortage rate (target = shortage_rate) from rolling demand, on-hand, lead-time, and lagged shortage signals to give SPMs a forward signal before material shortages impact production.',
+      recommendedAlgorithm: 'CrossValidator-tuned LightGBMRegressor (SynapseML on Spark, distributed)',
+      objective: 'Predict the next-period plant-level shortage rate (target = demand_qty / shortage_rate) from rolling demand, on-hand, lead-time, and lagged shortage signals to give SPMs a forward signal before material shortages impact production. Trained against the full prod data volume (30M+ shortage rows).',
       rationale: [
-        'Production pipeline (fabric/notebooks/ml_design_pipeline.ipynb) trains both a GradientBoostingRegressor and a RandomForestRegressor independently, then blends them using weights derived from each model’s holdout CV-MAE (so the better learner gets the higher weight).',
-        'GradientBoosting captures sequential lag interactions (lag_1_rate, lag_7_rate, rolling windows) while RandomForest stabilizes variance on noisy customer plants — the blend reduces overfit on the small 28/7 train/test window.',
-        'Validated against the loaded customer dataset (28 train / 7 test rows, 12 engineered features) — reported in fabric/output/model_artifacts/training_metrics.json after the latest OneLake refresh.'
+        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single SynapseML LightGBMRegressor on Spark, wrapped in a pyspark.ml.Pipeline with Imputer (median) + StringIndexer (handleInvalid="keep") + VectorAssembler, tuned by CrossValidator over a ParamGridBuilder grid (numLeaves, learningRate, numIterations).',
+        'LightGBM dominates Spark MLlib GBT / RF on this workload: histogram-binned splits scale linearly to the 30M-row feature frame; bagging + featureFraction control variance; native handling of sparse + categorical features keeps the feature engineering layer minimal.',
+        'Runs ~15-25 min on a small Fabric Spark pool and scales horizontally by increasing the pool size. Latest holdout metrics are persisted to the Cosmos ml_training_metrics partition and visible on /admin/ml-performance.'
       ],
       trainedMetrics: [
-        { label: 'MAE (holdout)', value: '0.175' },
-        { label: 'RMSE (holdout)', value: '0.282' },
-        { label: 'R² (holdout)', value: '0.350' },
-        { label: 'Ensemble weights', value: 'GB 0.48 / RF 0.52' },
-        { label: 'Top features', value: 'rolling_7_rate, mean_lead_time, rolling_14_rate, day_of_week' }
+        { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
+        { label: 'Tuning', value: 'CrossValidator over ParamGridBuilder (3-fold default; bump folds for higher accuracy)' },
+        { label: 'Headline metrics', value: 'RMSE / MAE / R² logged to MLflow + Cosmos ml_training_metrics (latest version is the live source of truth)' },
+        { label: 'Single learner per task', value: 'ensemble_weight = 1.0 (LightGBM bagging handles within-model variance reduction)' },
+        { label: 'Top features', value: 'rolling_demand_*, mean_lead_time, lag_*_rate, supplier_health_score (full list in ml_feature_importance)' }
       ],
       bestPracticesApplied: [
-        'time_series_cross_validation',
-        'ensemble_weighting_using_cv_error',
-        'grid_search_hyperparameter_tuning',
-        'holdout_validation_on_latest_window',
-        'pipeline_caching_for_reused_preprocessing',
-        'rare_category_bucketing',
-        'missing_value_imputation'
+        'spark_crossvalidator_kfold',
+        'lightgbm_distributed_training',
+        'pyspark_ml_pipeline_for_train_serve_consistency',
+        'imputer_median_strategy',
+        'stringindexer_with_handleinvalid',
+        'vectorassembler_feature_pipeline',
+        'mlflow_spark_run_tracking',
+        'horizontal_scaling_on_fabric_spark_pool'
       ],
       comparison: [
         {
-          algorithmFamily: 'CV-weighted ensemble (GradientBoostingRegressor + RandomForestRegressor)',
-          useCaseFit: 'Tabular plant-level forecasting with rolling + lag features',
-          pros: 'CV-weighted blend reduces variance on small windows; ensemble weights from training_metrics.json (GB 0.48 / RF 0.52)',
-          cons: 'Lower native temporal interpretability than pure statistical time-series models',
-          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
+          algorithmFamily: 'LightGBMRegressor (SynapseML on Spark, CrossValidator-tuned)',
+          useCaseFit: 'Distributed tabular regression with rolling + lag features at 30M+ row scale',
+          pros: 'Histogram splits scale linearly; native sparse/categorical handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
+          cons: 'Lower native temporal interpretability than classical univariate time-series models — we surface ml_feature_importance gain to compensate',
+          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
           chosen: true
         },
         {
-          algorithmFamily: 'ARIMA/SARIMA/SARIMAX',
+          algorithmFamily: 'Spark MLlib GBTRegressor / RandomForestRegressor',
+          useCaseFit: 'Spark-native benchmark on the same feature frame',
+          pros: 'Zero extra dependencies (pyspark.ml only); proven scalability',
+          cons: 'Slower per-iteration than LightGBM histogram splits; weaker on sparse categorical features',
+          selectionNote: 'Seeded as inactive benchmark candidates; ops can promote via /admin/ml-config'
+        },
+        {
+          algorithmFamily: 'ARIMA / SARIMA / Prophet (per-series)',
           useCaseFit: 'Classical univariate or seasonal forecasting baselines',
-          pros: 'Interpretable trend and seasonality diagnostics',
-          cons: 'Less scalable for heterogeneous panel data and rich exogenous feature sets',
-          selectionNote: 'Kept as benchmark families for segmented plants'
+          pros: 'Interpretable trend / seasonality diagnostics',
+          cons: 'Per-series fitting does not scale to thousands of (plant, part) panels; ignores rich exogenous features',
+          selectionNote: 'Kept as benchmark families for segmented plants only'
         },
         {
-          algorithmFamily: 'STL decomposition + residual model',
-          useCaseFit: 'Decomposition-first business interpretation',
-          pros: 'Clear separation of trend and seasonal components for planner explainability',
-          cons: 'Decomposition alone is not a complete predictive model',
-          selectionNote: 'Best used as diagnostics or preprocessing'
-        },
-        {
-          algorithmFamily: 'Prophet / Holt-Winters',
-          useCaseFit: 'Calendar-heavy business forecasting baselines',
-          pros: 'Fast setup and interpretable seasonal trend behavior',
-          cons: 'Can underfit complex non-linear multi-driver shortages',
-          selectionNote: 'Useful comparison baselines for reporting'
+          algorithmFamily: 'XGBoost on Spark (xgboost4j-spark)',
+          useCaseFit: 'Alternative distributed gradient boosting',
+          pros: 'Strong predictive lift on tabular data',
+          cons: 'Extra cluster dependencies vs SynapseML LightGBM (pre-installed on every Fabric Spark pool)',
+          selectionNote: 'Considered — dropped due to dependency overhead vs LightGBM parity'
         }
       ]
     },
     {
       id: 'classification',
-      title: 'Problem 2: Risk classification (risk_binary + risk_severity)',
-      recommendedAlgorithm: 'Dual class-weight-balanced RandomForestClassifier (binary + 4-class severity)',
-      objective: 'Score every open shortage with (a) a binary P(high-risk) probability and (b) a 4-class severity label (low/medium/high/critical). Outputs land in dbo.pred_shortage_risk and feed the cockpit + at-risk parts views.',
+      title: 'Problem 2: Risk classification (is_at_risk binary)',
+      recommendedAlgorithm: 'LightGBMClassifier (SynapseML on Spark) with isUnbalance=true; single distributed model trained on full event volume',
+      objective: 'Score every open shortage with a calibrated P(at-risk) probability that drives the cockpit, the at-risk parts view, and the severity bucket roll-ups. Output lands in ml.pred_shortage_risk (Lakehouse Delta) with the riskiest top_n rows mirrored into Cosmos for sub-100ms UI reads.',
       rationale: [
-        'Two separate RandomForestClassifier models are trained in fabric/notebooks/ml_design_pipeline.ipynb — the binary head produces calibrated P(critical-or-high), the severity head gives the operational class label.',
-        'Both heads use class_weight="balanced" and grid-searched hyperparameters (n_estimators 180–340, varied max_features/min_samples_leaf) to handle the imbalanced customer dataset (18 positive vs 2 negative in the binary holdout, 4-class severity skewed toward "high").',
-        'Brier score is reported alongside accuracy to monitor probability calibration; topFeatureImportance is persisted into training_metrics.json so the Feature Engineering page can surface drivers (event_day_of_week, lead_time_days, gap_qty).'
+        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single SynapseML LightGBMClassifier on Spark with objective="binary" and isUnbalance=true to handle class imbalance natively (no row-level resampling required).',
+        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator over a ParamGridBuilder grid. AUC + AUPRC + accuracy logged to MLflow Spark and to the Cosmos ml_training_metrics partition.',
+        'Single-active invariant: ensemble_weight = 1.0; Spark MLlib GBTClassifier / RandomForestClassifier / LogisticRegression alternatives are seeded as inactive benchmark candidates in ml_config_model_selection. ml_feature_importance carries gain values per feature.'
       ],
       trainedMetrics: [
-        { label: 'Binary accuracy / F1', value: '0.90 / 0.95' },
-        { label: 'Binary Brier score', value: '0.109' },
-        { label: 'Severity accuracy / F1-weighted', value: '0.55 / 0.40' },
-        { label: 'Train / test split', value: '80 / 20 rows (binary), 80 / 20 rows (severity)' },
-        { label: 'Top features', value: 'event_day_of_week, lead_time_days, event_week_of_year, gap_qty, demand_qty' }
+        { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
+        { label: 'Class balance', value: 'isUnbalance=true (native LightGBM handling)' },
+        { label: 'Headline metrics', value: 'test_auc / test_auprc / test_acc logged to MLflow + Cosmos ml_training_metrics' },
+        { label: 'Algorithm string in registry', value: 'LightGBMClassifier(Spark) | model_id = lgbm_spark | ensemble_weight = 1.0' },
+        { label: 'Top features', value: 'shortage_probability_inputs, lead_time_days, supplier_health_score, gap_qty, demand_qty (see ml_feature_importance for live ranking)' }
       ],
       bestPracticesApplied: [
-        'grid_search_hyperparameter_tuning',
-        'class_weight_balancing',
-        'holdout_validation',
-        'probability_calibration_check_via_brier_score',
-        'top_feature_importance_reporting',
-        'pipeline_caching_for_reused_preprocessing',
-        'rare_category_bucketing',
-        'missing_value_imputation'
+        'spark_crossvalidator_kfold',
+        'lightgbm_isunbalance_for_native_class_balancing',
+        'lightgbm_distributed_training',
+        'pyspark_ml_pipeline_for_train_serve_consistency',
+        'binary_classification_evaluator_auc_auprc',
+        'mlflow_spark_run_tracking',
+        'cosmos_ml_model_registry_with_active_invariant',
+        'feature_importance_via_gain'
       ],
       comparison: [
         {
-          algorithmFamily: 'Dual RandomForestClassifier (risk_binary + risk_severity)',
-          useCaseFit: 'Mixed-type risk prediction with class imbalance',
-          pros: 'Class-weight balancing + grid search produced 0.95 F1 on binary head; explainable feature importance for governance',
-          cons: 'Severity head currently 0.55 accuracy on the small loaded customer holdout — needs more rows to lift macro-F1',
-          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
+          algorithmFamily: 'LightGBMClassifier (SynapseML on Spark, binary, isUnbalance=true)',
+          useCaseFit: 'Distributed binary risk scoring at 30M+ row scale with imbalanced classes',
+          pros: 'Histogram splits scale linearly; native isUnbalance handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
+          cons: 'Less interpretable than linear baselines — mitigated by ml_feature_importance gain rankings + governance dashboards',
+          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
           chosen: true
         },
         {
-          algorithmFamily: 'Logistic regression / multinomial logistic',
-          useCaseFit: 'Linear decision surfaces and transparent baselines',
-          pros: 'Fast, compact, and highly interpretable coefficients',
+          algorithmFamily: 'Spark MLlib GBTClassifier',
+          useCaseFit: 'Spark-native gradient boosting benchmark',
+          pros: 'Zero extra dependencies; proven scalability',
+          cons: 'No native isUnbalance equivalent; slower per-iteration than LightGBM histogram splits',
+          selectionNote: 'Seeded as inactive benchmark candidate; ops can promote via /admin/ml-config'
+        },
+        {
+          algorithmFamily: 'Spark MLlib RandomForestClassifier',
+          useCaseFit: 'Variance-reducing tree ensemble baseline',
+          pros: 'Stable on noisy panels; explainable feature importance',
+          cons: 'Lower predictive lift than gradient boosting on this feature frame',
+          selectionNote: 'Seeded as inactive benchmark candidate'
+        },
+        {
+          algorithmFamily: 'Spark MLlib LogisticRegression',
+          useCaseFit: 'Linear governance baseline with signed coefficients',
+          pros: 'Fast, compact, highly interpretable coefficients populate the ml_coefficient_matrix view',
           cons: 'Underfits without advanced non-linear feature engineering',
-          selectionNote: 'Governance baseline model'
-        },
-        {
-          algorithmFamily: 'XGBoost / LightGBM / CatBoost',
-          useCaseFit: 'Large tabular datasets with complex interactions',
-          pros: 'Often high predictive lift for tabular workloads',
-          cons: 'Broader hyperparameter complexity and dependency governance overhead',
-          selectionNote: 'Upgrade path when optimizing for predictive lift'
-        },
-        {
-          algorithmFamily: 'SVM / MLP classifier',
-          useCaseFit: 'High-dimensional feature space experiments',
-          pros: 'Can capture non-linear boundaries under curated settings',
-          cons: 'More tuning effort and lower explainability for business review',
-          selectionNote: 'Targeted experimentation only'
+          selectionNote: 'Inactive governance baseline'
         }
       ]
     },
     {
       id: 'recommendation',
-      title: 'Problem 3: Prescriptive recommendation ranking (recommender_policy + recommender_outcome)',
-      recommendedAlgorithm: 'Two-model decomposition: RandomForestClassifier policy (4-class path) + RandomForestClassifier outcome (binary success)',
-      objective: 'Recommend one of 4 mitigation paths per open shortage and attach a calibrated success probability. Outputs land in dbo.pred_action_recommendation and drive the AI Action Queue.',
+      title: 'Problem 3: Prescriptive recommendation ranking (action_recommender, 4-class policy)',
+      recommendedAlgorithm: 'LightGBMClassifier (SynapseML on Spark, multiclass) over the 4 mitigation paths',
+      objective: 'Recommend one of 4 mitigation paths per open shortage (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) with per-class confidence and a USD impact estimate. Output lands in ml.pred_action_recommendation and drives the AI Action Queue.',
       rationale: [
-        'Policy model (fabric/notebooks/ml_design_pipeline.ipynb) is a 4-class RandomForestClassifier predicting the recommended Path (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) from severity, shortage_probability, and operational features.',
-        'Outcome model is a separate binary RandomForestClassifier estimating P(success) conditional on the recommended path; Brier score is monitored to keep the probability calibrated for SPM trust.',
-        'On the loaded customer dataset, the policy head distributes recommendations across 4 paths (A:57, C:19, B:13, D:11) — visible in the AI Action Queue — and SPM approvals/rejections are written back to feed continuous retraining.'
+        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single multiclass SynapseML LightGBMClassifier on Spark with objective="multiclass" over the 4-path label, replacing the prior two-model policy + outcome decomposition with one distributed model that emits per-class probabilities directly.',
+        'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator + ParamGridBuilder; weighted F1 / weighted precision / weighted recall are logged via MulticlassClassificationEvaluator and persisted to MLflow + Cosmos ml_training_metrics.',
+        'SPM approvals / rejections from the AI Action Queue are written back via /agent/feedback and consumed by the next redesign as a continuous-retraining signal.'
       ],
       trainedMetrics: [
-        { label: 'Policy accuracy / F1-weighted', value: '1.00 / 1.00 (small holdout, 20 rows)' },
-        { label: 'Outcome accuracy', value: '0.65' },
-        { label: 'Outcome Brier score', value: '0.243' },
+        { label: 'Training scale', value: '30M+ shortage rows; distributed Spark training' },
+        { label: 'Headline metrics', value: 'test_f1 / test_acc / test_weighted_precision / test_weighted_recall logged to MLflow + Cosmos ml_training_metrics' },
+        { label: 'Algorithm string in registry', value: 'LightGBMClassifier(Spark,multiclass) | model_id = lgbm_spark | ensemble_weight = 1.0' },
         { label: 'Path classes', value: 'Path A / Path B / Path C / Path D' },
-        { label: 'Top policy features', value: 'shortage_probability, severity_high, severity_medium, severity_critical, severity_low' }
+        { label: 'Top policy features', value: 'shortage_probability inputs, severity buckets, lead_time_days, supplier_health_score (see ml_feature_importance for live ranking)' }
       ],
       bestPracticesApplied: [
-        'two_model_decomposition_policy_plus_outcome',
-        'class_weight_balancing',
-        'grid_search_hyperparameter_tuning',
-        'holdout_validation',
-        'probability_calibration_check_via_brier_score',
-        'top_feature_importance_reporting',
+        'multiclass_lightgbm_over_action_paths',
+        'spark_crossvalidator_kfold',
+        'lightgbm_distributed_training',
+        'pyspark_ml_pipeline_for_train_serve_consistency',
+        'multiclass_classification_evaluator_weighted_metrics',
+        'mlflow_spark_run_tracking',
+        'cosmos_ml_model_registry_with_active_invariant',
         'feedback_loop_writeback_for_retraining'
       ],
       comparison: [
         {
-          algorithmFamily: 'Two-model decomposition (recommender_policy + recommender_outcome, both RandomForest)',
-          useCaseFit: 'Human-in-loop action recommendation with explainable components',
-          pros: 'Explicit action likelihood and success confidence; SPM approvals flow back into retraining',
-          cons: 'Outcome head still at 0.65 accuracy on the loaded customer holdout — will improve as feedback accumulates',
-          selectionNote: 'Chosen — currently deployed in ml_design_pipeline notebook',
+          algorithmFamily: 'LightGBMClassifier(Spark,multiclass) over 4 mitigation paths',
+          useCaseFit: 'Distributed multiclass action policy at 30M+ row scale with human-in-loop feedback',
+          pros: 'Single model emits per-class probabilities; histogram splits scale linearly; SPM approvals flow back through /agent/feedback into retraining',
+          cons: 'Less interpretable than linear baselines — mitigated by ml_feature_importance gain rankings per class',
+          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
           chosen: true
+        },
+        {
+          algorithmFamily: 'Spark MLlib RandomForestClassifier(multiclass)',
+          useCaseFit: 'Spark-native multiclass baseline',
+          pros: 'Zero extra dependencies; proven scalability; explainable feature importance',
+          cons: 'Lower predictive lift on imbalanced path classes; slower per-iteration',
+          selectionNote: 'Seeded as inactive benchmark candidate'
+        },
+        {
+          algorithmFamily: 'Spark MLlib LogisticRegression (multinomial)',
+          useCaseFit: 'Linear multiclass governance baseline',
+          pros: 'Signed coefficients per class populate the ml_coefficient_matrix view for explainability',
+          cons: 'Underfits non-linear interactions across operational features',
+          selectionNote: 'Inactive governance baseline'
         },
         {
           algorithmFamily: 'Contextual bandits / reinforcement learning',
@@ -294,20 +310,6 @@ export class HomePage implements OnInit {
           pros: 'Improves long-run performance through exploration and exploitation',
           cons: 'Higher safety and governance complexity due to exploration risk',
           selectionNote: 'Future-state maturity path'
-        },
-        {
-          algorithmFamily: 'Causal uplift / treatment effect modeling',
-          useCaseFit: 'Incremental impact estimation of interventions',
-          pros: 'Closer to causal action effectiveness estimates',
-          cons: 'Counterfactual data and assumptions increase implementation risk',
-          selectionNote: 'High-value when intervention science matures'
-        },
-        {
-          algorithmFamily: 'Learning-to-rank / OR constrained optimization',
-          useCaseFit: 'Top-k ranking with explicit business constraints',
-          pros: 'Optimizes ranking quality and enforces capacity or cost rules',
-          cons: 'Needs richer labels, solver orchestration, and additional governance',
-          selectionNote: 'Strong post-ranking enhancement layer'
         }
       ]
     }

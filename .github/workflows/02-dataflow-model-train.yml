@@ -35,8 +35,9 @@ on:
     branches:
       - main
     paths:
-      - fabric/notebooks/ml_design_pipeline.ipynb
-      - fabric/notebooks/ml_prediction_pipeline.ipynb
+      - fabric/notebooks/ml_design_pipeline.fabric.py
+      - fabric/notebooks/ml_prediction_pipeline.fabric.py
+      - api/config/severity_vocabulary.json
       - scripts/publish_fabric_notebooks.py
       - deployments/config/deployment.target.json
       - .github/workflows/02-dataflow-model-train.yml

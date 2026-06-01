@@ -3,12 +3,15 @@ Publish ML notebooks to Microsoft Fabric using the canonical Git-integration
 format (`notebook-content.py` + `.platform`).
 
 What this script does:
-  1) Reads `fabric/notebooks/ml_design_pipeline.ipynb` and
-     `fabric/notebooks/ml_prediction_pipeline.ipynb`.
-  2) Converts each .ipynb -> Fabric `notebook-content.py` source (with the
-     `# CELL ********************`, `# MARKDOWN ********************`, and
-     `# METADATA ********************` markers that Fabric's notebook
-     renderer relies on).
+  1) Reads `fabric/notebooks/ml_design_pipeline.fabric.py` and
+     `fabric/notebooks/ml_prediction_pipeline.fabric.py`. These files ARE
+     the canonical Fabric notebook source (`# CELL ********************`,
+     `# MARKDOWN ********************`, and `# METADATA ********************`
+     markers) -- the same format Fabric round-trips via Git integration.
+  2) Strips any pre-existing notebook-level lakehouse metadata header and
+     re-injects fresh `default_lakehouse{,_name,_workspace_id}` values from
+     `deployments/config/deployment.target.json` so the published notebook
+     always points at the deploy target.
   3) Builds a minimal `.platform` JSON descriptor.
   4) POSTs (create) or POSTs `/updateDefinition` (update) via Fabric REST,
      wrapped in `InlineBase64` parts.
@@ -16,12 +19,13 @@ What this script does:
      (01/02/03_*_pipeline + demo_load_mock_data_to_lakehouse_tables).
 
 Why this format:
-  The default `.ipynb` upload path is opaque to Fabric's renderer in some
-  workspace+capacity configurations - cells render blank in the browser even
-  though the JSON is valid. The `notebook-content.py` + `.platform` pair is
-  the canonical Git-integration format documented at
+  The `.fabric.py` source format renders correctly in Fabric's notebook
+  browser and is exactly what Fabric writes back under Git integration. The
+  legacy `.ipynb` upload path was opaque to Fabric's renderer in some
+  workspace+capacity configurations -- cells rendered blank even though the
+  JSON was valid. We dropped `.ipynb` as a source artifact entirely; the
+  canonical form is documented at
   https://learn.microsoft.com/fabric/cicd/git-integration/source-code-format
-  and always renders correctly.
 
 Auth:
   Uses `DefaultAzureCredential` for `https://api.fabric.microsoft.com/.default`.
@@ -46,8 +50,8 @@ TARGET_FILE = ROOT / "deployments" / "config" / "deployment.target.json"
 NB_DIR = ROOT / "fabric" / "notebooks"
 
 NOTEBOOKS_TO_PUBLISH = [
-    ("ml_design_pipeline", NB_DIR / "ml_design_pipeline.ipynb"),
-    ("ml_prediction_pipeline", NB_DIR / "ml_prediction_pipeline.ipynb"),
+    ("ml_design_pipeline",     NB_DIR / "ml_design_pipeline.fabric.py"),
+    ("ml_prediction_pipeline", NB_DIR / "ml_prediction_pipeline.fabric.py"),
 ]
 
 # Legacy notebooks superseded by ml_design_pipeline / ml_prediction_pipeline.
@@ -86,7 +90,7 @@ SESSION = _make_session()
 
 
 # ---------------------------------------------------------------------------
-# .ipynb -> notebook-content.py conversion
+# Canonical .fabric.py source loader (strip + re-inject lakehouse header)
 # ---------------------------------------------------------------------------
 
 def _platform_json(display_name: str) -> str:
@@ -106,77 +110,57 @@ def _platform_json(display_name: str) -> str:
     )
 
 
-def _meta_block(payload: dict) -> str:
-    """Render a `# META { ... }` block - Fabric's parser is strict about prefix."""
-    raw = json.dumps(payload, indent=2)
-    return "# META {}\n".format("") + "".join(
-        f"# META {line}\n" for line in raw.splitlines()
-    )
-
-
-# Actually the spec is: each line of the JSON is prefixed with `# META `.
-# The opening `# META {` line is the first JSON line. Re-write to match the
-# Fabric Git source format exactly.
 def _meta_block_v2(payload: dict) -> str:
+    """Render a `# META { ... }` block where each line of the JSON is
+    prefixed with `# META `. This is the Fabric Git-integration source
+    format -- the parser is strict about the prefix."""
     raw = json.dumps(payload, indent=2)
     return "".join(f"# META {line}\n" for line in raw.splitlines())
 
 
-def _comment_prefix(text: str, prefix: str = "# ") -> str:
-    """Prefix each line of `text` with `prefix`, preserving blank lines."""
-    out: list[str] = []
-    for line in text.splitlines():
-        if line:
-            out.append(prefix + line)
-        else:
-            out.append(prefix.rstrip())
-    return "\n".join(out) + "\n"
+def _load_fabric_py(src_path: Path, lakehouse_id: str,
+                    lakehouse_name: str, workspace_id: str) -> str:
+    """Read a canonical `.fabric.py` source file, strip any pre-existing
+    notebook-level lakehouse metadata header, and re-inject a fresh header
+    pointing at the current deploy target. The cell-level
+    `# METADATA ********************` blocks (one per cell) are preserved
+    untouched.
+    """
+    raw = src_path.read_text(encoding="utf-8")
 
+    # Find the first `# CELL ` or `# MARKDOWN ` marker -- everything before
+    # it is the notebook-level header (the leading `# Fabric notebook source`
+    # banner + the kernel/lakehouse `# METADATA` block). We discard it and
+    # rebuild from scratch so workspace/lakehouse IDs stay current.
+    body_start = len(raw)
+    for marker in ("# CELL ********************", "# MARKDOWN ********************"):
+        idx = raw.find(marker)
+        if idx != -1 and idx < body_start:
+            body_start = idx
+    if body_start == len(raw):
+        raise RuntimeError(
+            f"{src_path} has no `# CELL` or `# MARKDOWN` markers; "
+            "is this a valid Fabric notebook-content.py source?")
+    body = raw[body_start:]
 
-def _ipynb_to_fabric_py(ipynb_path: Path, lakehouse_id: str,
-                       lakehouse_name: str, workspace_id: str) -> str:
-    nb = json.loads(ipynb_path.read_text(encoding="utf-8"))
-    parts: list[str] = []
-    parts.append("# Fabric notebook source\n\n")
-
-    # Notebook-level METADATA block (kernel + default lakehouse).
+    # Build a fresh notebook-level header.
     nb_meta = {
         "kernel_info": {"name": "synapse_pyspark"},
         "dependencies": {
             "lakehouse": {
-                "default_lakehouse": lakehouse_id,
-                "default_lakehouse_name": lakehouse_name,
+                "default_lakehouse":              lakehouse_id,
+                "default_lakehouse_name":         lakehouse_name,
                 "default_lakehouse_workspace_id": workspace_id,
             }
         },
     }
-    parts.append("# METADATA ********************\n\n")
-    parts.append(_meta_block_v2(nb_meta))
-    parts.append("\n")
-
-    cell_meta_py = {"language": "python", "language_group": "synapse_pyspark"}
-
-    for cell in nb.get("cells", []):
-        ctype = cell.get("cell_type")
-        src = cell.get("source", [])
-        if isinstance(src, list):
-            src_text = "".join(src)
-        else:
-            src_text = str(src)
-        # Strip trailing newline so we can normalize.
-        src_text = src_text.rstrip("\n")
-        if ctype == "markdown":
-            parts.append("# MARKDOWN ********************\n\n")
-            parts.append(_comment_prefix(src_text, "# "))
-            parts.append("\n")
-        elif ctype == "code":
-            parts.append("# CELL ********************\n\n")
-            parts.append(src_text + "\n\n")
-            parts.append("# METADATA ********************\n\n")
-            parts.append(_meta_block_v2(cell_meta_py))
-            parts.append("\n")
-        # raw cells are ignored - Fabric notebooks don't have them
-    return "".join(parts)
+    header = (
+        "# Fabric notebook source\n\n"
+        "# METADATA ********************\n\n"
+        + _meta_block_v2(nb_meta)
+        + "\n"
+    )
+    return header + body
 
 
 def _b64(text: str) -> str:
@@ -314,7 +298,7 @@ def main() -> int:
     ap.add_argument("--skip-delete-legacy", action="store_true",
                     help="Don't delete the 4 superseded notebooks")
     ap.add_argument("--dry-run", action="store_true",
-                    help="Convert .ipynb -> Fabric source on disk only; no REST calls")
+                    help="Load + re-inject .fabric.py headers on disk only; no REST calls")
     args = ap.parse_args()
 
     tgt = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
@@ -325,16 +309,18 @@ def main() -> int:
     print(f"[publish-nb] workspace={workspace_id}")
     print(f"[publish-nb] lakehouse={lakehouse_name} ({lakehouse_id})")
 
-    # Convert both notebooks to Fabric source.
+    # Load both canonical .fabric.py files and re-inject fresh notebook-
+    # level lakehouse metadata pointing at the current deploy target.
     conversions: list[tuple[str, str]] = []
     for display, path in NOTEBOOKS_TO_PUBLISH:
         if not path.exists():
             raise FileNotFoundError(path)
-        py_src = _ipynb_to_fabric_py(path, lakehouse_id, lakehouse_name, workspace_id)
-        out_path = path.with_suffix(".fabric.py")
-        out_path.write_text(py_src, encoding="utf-8")
-        print(f"[publish-nb] converted {path.name} -> {out_path.name} "
-              f"({len(py_src):,} chars)")
+        py_src = _load_fabric_py(path, lakehouse_id, lakehouse_name, workspace_id)
+        if not args.dry_run:
+            # Persist the re-injected header back to disk so the on-disk
+            # source matches what was published (helps Git diffs stay clean).
+            path.write_text(py_src, encoding="utf-8")
+        print(f"[publish-nb] loaded {path.name} ({len(py_src):,} chars)")
         conversions.append((display, py_src))
 
     if args.dry_run:
