@@ -47,7 +47,12 @@
 config_version       = "v2"
 date_from            = None            # YYYYMMDD - scoring window start; None = today - scoring_window_days
 date_to              = None            # YYYYMMDD - scoring window end;  None = today
-scoring_window_days  = 30              # used only when date_from is None
+# Default window is intentionally wide (~100 years) so the first scoring
+# run after `ml_design_pipeline` lands picks up every open shortage
+# regardless of when the generator produced the rows. In production the
+# scheduler should pass scoring_window_days=30 (or use date_from/date_to)
+# to keep each hourly run cheap.
+scoring_window_days  = 36500
 random_seed          = 42
 # Schema-enabled lakehouse: each source table lives under a domain-specific
 # schema. Output pred_* tables write to the 'ml' schema (mirrors ontology).
@@ -107,6 +112,23 @@ from pyspark.sql import functions as F
 from pyspark.ml import PipelineModel
 from pyspark.ml.functions import vector_to_array
 
+# --- Diagnostic breadcrumbs (Fabric does not expose cell logs via REST) ---
+import json as _json
+import notebookutils as _nu
+_BREAD_PATH = "Files/_diagnostics/prediction.json"
+_progress = {"started_at": datetime.now(timezone.utc).isoformat(), "steps": []}
+def _bread(step: str, ok: bool = True, **extra):
+    _progress["steps"].append({
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "step": step, "ok": ok, **extra,
+    })
+    try:
+        _nu.fs.put(_BREAD_PATH, _json.dumps(_progress, indent=2), overwrite=True)
+    except Exception as e:
+        print(f"[bread] failed to write breadcrumb: {e}")
+_bread("00_imports_ok")
+print("breadcrumb path:", _BREAD_PATH)
+
 # METADATA ********************
 
 # META {
@@ -125,6 +147,7 @@ spark.conf.set("spark.sql.shuffle.partitions", "400")
 
 print(f"Spark version  : {spark.version}")
 print(f"config_version : {config_version}")
+_bread("10_spark_ready", spark_version=spark.version)
 
 # METADATA ********************
 
@@ -196,6 +219,7 @@ print(f"Loaded mlcfg v={config_version}: "
       f"{len(ml_cfg['paths'])} action paths, "
       f"{len(ml_cfg['params'])} training-param rows.")
 print(f"Action-path universe ({len(ACTION_PATH_LABELS)}): {ACTION_PATH_LABELS}")
+_bread("20_mlcfg_loaded", n_models=len(ml_cfg["models"]), n_paths=len(ACTION_PATH_LABELS))
 
 # METADATA ********************
 
@@ -212,13 +236,17 @@ print(f"Action-path universe ({len(ACTION_PATH_LABELS)}): {ACTION_PATH_LABELS}")
 # ============================================================================
 print(f"[predict] resolving active models for config_version={config_version!r}...")
 
+import traceback as _tb
 registry_qname = f"{OUTPUT_SCHEMA}.ml_model_registry"
 try:
     registry_rows = [
         r.asDict(recursive=True)
         for r in spark.read.table(registry_qname).collect()
     ]
+    _bread("21_registry_read", n_rows=len(registry_rows), table=registry_qname)
 except Exception as exc:
+    _bread("21_registry_read_FAILED", ok=False, table=registry_qname,
+           err=str(exc), tb=_tb.format_exc())
     raise RuntimeError(
         f"Cannot read {registry_qname}. Run ml_design_pipeline.fabric.py "
         f"first to populate the registry. Underlying error: {exc}")
@@ -226,6 +254,9 @@ except Exception as exc:
 active_rows = [r for r in registry_rows
                 if str(r.get("status", "")).lower() == "active"
                 and str(r.get("config_version", "")) == config_version]
+_bread("22_active_filtered", n_active=len(active_rows),
+       all_statuses=sorted({str(r.get("status", "")) for r in registry_rows}),
+       all_cvs=sorted({str(r.get("config_version", "")) for r in registry_rows}))
 if not active_rows:
     raise RuntimeError(
         f"No active model rows in {registry_qname} for "
@@ -244,12 +275,26 @@ if missing:
     raise RuntimeError(f"Active version {version_id!r} missing tasks: {missing}")
 
 print("[predict] loading models from lakehouse Files...")
-risk_model:   PipelineModel = PipelineModel.load(by_task["risk_classifier"]["artifact_path"])
-action_model: PipelineModel = PipelineModel.load(by_task["action_recommender"]["artifact_path"])
-fcst_model:   PipelineModel = PipelineModel.load(by_task["demand_forecast"]["artifact_path"])
+_bread("30_resolved_version", version_id=version_id, tasks=list(by_task.keys()),
+       paths={t: by_task[t]["artifact_path"] for t in required_tasks})
+
+for _task in required_tasks:
+    _p = by_task[_task]["artifact_path"]
+    print(f"[predict]   loading {_task} <- {_p}")
+    try:
+        _m = PipelineModel.load(_p)
+        _bread(f"30_loaded_{_task}", path=_p)
+        if _task == "risk_classifier":   risk_model = _m
+        elif _task == "action_recommender": action_model = _m
+        else: fcst_model = _m
+    except Exception as exc:
+        _bread(f"30_load_FAILED_{_task}", ok=False, path=_p,
+               err=str(exc), tb=_tb.format_exc())
+        raise
 print(f"[predict]   risk_classifier    : {by_task['risk_classifier']['artifact_path']}")
 print(f"[predict]   action_recommender : {by_task['action_recommender']['artifact_path']}")
 print(f"[predict]   demand_forecast    : {by_task['demand_forecast']['artifact_path']}")
+_bread("31_models_loaded")
 
 # METADATA ********************
 
@@ -297,6 +342,8 @@ shortages = (_read_with_date("zspm_shortages", date_col="shortdate",
 shortages = shortages.repartition(200).cache()
 n_shortages = shortages.count()
 print(f"[predict]   open shortages in window: {n_shortages:,}")
+_bread("40_shortages_loaded", n_shortages=n_shortages,
+       date_from=date_from_eff, date_to=date_to_eff)
 
 if n_shortages == 0:
     print("[predict] no open shortages in window - nothing to score. Exiting cleanly.")
@@ -328,6 +375,7 @@ po_b       = F.broadcast(po_agg)
 nci_b      = F.broadcast(nci_agg)
 
 print(f"[predict]   source-load elapsed: {time.time()-t0:.1f}s")
+_bread("41_source_loaded", elapsed_s=round(time.time()-t0, 1))
 
 # METADATA ********************
 
@@ -427,6 +475,7 @@ if not skip_scoring:
     features_df = features_df.repartition(200).cache()
     n_features = features_df.count()
     print(f"[predict]   feature frame: {n_features:,} rows  ({time.time()-t0:.1f}s)")
+    _bread("50_features_built", n_features=n_features, elapsed_s=round(time.time()-t0, 1))
 
 # METADATA ********************
 
@@ -514,6 +563,7 @@ if not skip_scoring:
     combined = combined.cache()
     n_scored = combined.count()
     print(f"[predict]   scored {n_scored:,} rows in {time.time()-t0:.1f}s")
+    _bread("60_scored", n_scored=n_scored, elapsed_s=round(time.time()-t0, 1))
 
 # METADATA ********************
 
@@ -595,5 +645,7 @@ if not skip_scoring and not dry_run:
        .saveAsTable(f"{OUTPUT_SCHEMA}.pred_shortage_insights"))
 
     print(f"[predict]   delta writes elapsed: {time.time()-t0:.1f}s")
+    _bread("70_delta_writes_done", elapsed_s=round(time.time()-t0, 1))
 
 print(f"[predict] DONE. model_version_id = {version_id}")
+_bread("99_done", version_id=version_id)
