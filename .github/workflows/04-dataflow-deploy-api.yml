@@ -149,18 +149,18 @@ jobs:
             cp deployments/config/deployment.target.json api-stage/deployments/config/deployment.target.json
           fi
 
-          # Always ship the api-owned azure.config.json (CORS origins, non-secret URLs).
-          if [ -f api/config/azure.config.json ]; then
-            mkdir -p api-stage/api/config
-            cp api/config/azure.config.json api-stage/api/config/azure.config.json
-          fi
-
-          # Always ship the canonical Entra/OTP runtime auth config so /auth/meta returns
-          # populated uiClientId / authority / redirectUris instead of relying on the
-          # env-var fallback which only knows tenantId / apiClientId / apiAppIdUri.
-          if [ -f api/config/auth.config.json ]; then
-            mkdir -p api-stage/api/config
-            cp api/config/auth.config.json api-stage/api/config/auth.config.json
+          # Ship the entire api/config/ folder to BOTH the flat (config/) and nested
+          # (api/config/) wwwroot locations so every module finds it regardless of
+          # which lookup path it prefers:
+          #   - onelake_queries.py expects Path(__file__).parent / "config" => wwwroot/config/
+          #     and HARD-FAILS at import time if severity_vocabulary.json is missing.
+          #   - auth.py prefers wwwroot/api/config/ and falls back to wwwroot/config/.
+          # Copying to both paths is cheap (3 tiny JSON files) and removes the foot-gun
+          # where a missing severity_vocabulary.json bricks the entire container.
+          if [ -d api/config ]; then
+            mkdir -p api-stage/config api-stage/api/config
+            cp api/config/*.json api-stage/config/
+            cp api/config/*.json api-stage/api/config/
           fi
 
           if [ "${INCLUDE_DATA:-no}" = "yes" ]; then
