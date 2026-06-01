@@ -1,74 +1,90 @@
 {
   "_meta": {
-    "description": "Customer-specific severity vocabulary + action-path catalog. Single source of truth for severity bands, expected impact, recommended paths, and at-risk classification. Loaded by: scripts/seed_ml_config_tables.py, api/onelake_queries.py, fabric/notebooks/ml_design_pipeline.* (via the publish script's inline-bootstrap injection). Edit this JSON to add / remove / rename severity bands or paths -- DO NOT hardcode severity names in Python.",
-    "config_version": "v1",
-    "schema_version": 1,
-    "source_field": "ecc.zspm_shortages.ztype"
+    "description": "Customer-specific severity vocabulary + action-path catalog. Single source of truth for severity bands, expected impact, recommended paths, and at-risk classification. The 5 severity bands (BRICKRED, BLACK, RED, YELLOW, GREEN) come directly from the customer's `ecc.zspm_shortages.ztype` column. Loaded by: scripts/seed_ml_config_tables.py, api/onelake_queries.py, fabric/notebooks/ml_design_pipeline.* (via the publish script's inline-bootstrap injection). Edit this JSON to add / remove / rename severity bands or paths -- DO NOT hardcode severity names in Python.",
+    "config_version": "v2",
+    "schema_version": 2,
+    "source_field": "ecc.zspm_shortages.ztype",
+    "severity_ordering_worst_to_best": ["BRICKRED", "BLACK", "RED", "YELLOW", "GREEN"]
   },
   "action_paths": [
     {
-      "severity": "critical",
-      "severity_upper": "CRITICAL",
+      "severity": "brickred",
+      "severity_upper": "BRICKRED",
       "is_high_risk": true,
       "path_code": "Path A",
       "path_label": "Path A: Expedite Alternate Source",
-      "expected_impact_usd": 25000.0,
+      "expected_impact_usd": 30000.0,
       "color": "#7d1f1c",
       "sla_hours": 2,
-      "weight": 1.10,
+      "weight": 1.20,
       "polarity_order": 0,
-      "severity_band_label": "Critical",
+      "severity_band_label": "Catastrophic",
       "is_active": true,
-      "notes": "Catastrophic / fab-down. Requires immediate expedite."
+      "notes": "Catastrophic / fab-down. Highest customer severity. Immediate expedite via alternate source mandatory."
     },
     {
-      "severity": "hard",
-      "severity_upper": "HARD",
+      "severity": "black",
+      "severity_upper": "BLACK",
+      "is_high_risk": true,
+      "path_code": "Path A",
+      "path_label": "Path A: Expedite Alternate Source",
+      "expected_impact_usd": 22000.0,
+      "color": "#222222",
+      "sla_hours": 4,
+      "weight": 1.00,
+      "polarity_order": 1,
+      "severity_band_label": "Line-Down",
+      "is_active": true,
+      "notes": "Line-down risk. Same expedite path as BRICKRED but slightly more lead time. Top tier of customer ztype hierarchy."
+    },
+    {
+      "severity": "red",
+      "severity_upper": "RED",
       "is_high_risk": true,
       "path_code": "Path B",
       "path_label": "Path B: Pull Regional Buffer Stock",
-      "expected_impact_usd": 15000.0,
+      "expected_impact_usd": 12000.0,
       "color": "#b6322e",
-      "sla_hours": 8,
-      "weight": 0.85,
-      "polarity_order": 1,
+      "sla_hours": 12,
+      "weight": 0.80,
+      "polarity_order": 2,
       "severity_band_label": "High",
       "is_active": true,
-      "notes": "Severe shortage. Pull regional buffer or expedite."
+      "notes": "Severe shortage. Pull regional buffer or local safety stock before escalating to expedite."
     },
     {
-      "severity": "standard",
-      "severity_upper": "STANDARD",
+      "severity": "yellow",
+      "severity_upper": "YELLOW",
       "is_high_risk": false,
       "path_code": "Path C",
       "path_label": "Path C: Re-sequence Production",
-      "expected_impact_usd": 6500.0,
+      "expected_impact_usd": 5000.0,
       "color": "#d6a824",
       "sla_hours": 48,
-      "weight": 0.50,
-      "polarity_order": 2,
-      "severity_band_label": "Medium",
+      "weight": 0.45,
+      "polarity_order": 3,
+      "severity_band_label": "Watch",
       "is_active": true,
-      "notes": "Manageable via production re-sequencing."
+      "notes": "Moderate. Production schedule can absorb a small slip via re-sequencing."
     },
     {
-      "severity": "soft",
-      "severity_upper": "SOFT",
+      "severity": "green",
+      "severity_upper": "GREEN",
       "is_high_risk": false,
       "path_code": "Path D",
       "path_label": "Path D: Monitor Only",
       "expected_impact_usd": 1000.0,
       "color": "#179a8c",
       "sla_hours": 120,
-      "weight": 0.25,
-      "polarity_order": 3,
-      "severity_band_label": "Low",
+      "weight": 0.20,
+      "polarity_order": 4,
+      "severity_band_label": "Healthy",
       "is_active": true,
-      "notes": "Watch list. No active intervention required."
+      "notes": "Watch list. Sub-tier issue noted but no active intervention required."
     }
   ],
   "defaults": {
-    "severity_upper": "STANDARD",
+    "severity_upper": "YELLOW",
     "path_label": "Path C: Re-sequence Production",
     "unit_cost_usd": 5000.0
   }

@@ -1,6 +1,19 @@
 """Generate scaled synthetic data for the Fabric IQ Parts Shortages
 schema-enabled lakehouse and write it directly to OneLake as Delta tables.
 
+Identity vocabulary, value formats and per-field distribution shape are
+lifted directly from the 100-row customer reference dataset under
+`docs/customer-requirements/stellaris_synthetic/`. The generator scales
+the customer dataset up (default 20K shortages on a 5K-row customer
+seed) while keeping the same column distribution shape, the same
+severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), the same 4 plant
+codes (USFR/USOR/MYJB/DEMU), the same 4 OEM customers, and the same 5
+commodity families (MTL/PMP/CHM/ELC/OPT). The 25 customer supplier
+codes and 41 customer materials are always included as a "hot subset"
+and appear in the majority of rows, with `--extra-suppliers` /
+`--extra-parts` adding scaled extras in the same naming convention so
+ML has wider cardinality to learn over without breaking agent prompts.
+
 Layout (matches `fabric/ontology/entities/entities/*.json` + the
 deployment.target.json schema list ecc / eng / mdm / quality / scm):
 
@@ -16,8 +29,8 @@ deployment.target.json schema list ecc / eng / mdm / quality / scm):
 Scale defaults (sized for an F2 / F4 Fabric SKU sandbox; mimics prod
 distribution shape without millions of rows):
 
-    --shortages 5000  --parts 2000  --suppliers 500  --pos 50000
-    --forecasts 50000
+    --shortages 20000  --extra-parts 200  --extra-suppliers 75
+    --pos 100000      --forecasts 100000
 
 Auth: DefaultAzureCredential (uses `az login`).
 """
@@ -76,31 +89,129 @@ def _storage_options(token: str) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Reference dimension generators (small)
+# Customer-derived vocabulary (single source of truth for identity values)
 # ---------------------------------------------------------------------------
+#
+# Every constant below mirrors the 100-row reference dataset under
+# `docs/customer-requirements/stellaris_synthetic/`. Probability weights
+# are taken from the empirical distribution of the customer CSVs. The
+# generator extends each axis (suppliers, parts) with synthetic extras
+# in the same naming convention so v2 has wider cardinality, but the
+# customer hot-set is always over-represented (~70 / 30 split by
+# default) so agent prompts that reference VOR-100 / MTL-1008 / etc.
+# still hit live rows.
 
-PLANTS = [f"P{1000 + i:04d}" for i in range(20)]
-BUYER_GROUPS = [f"BG{i:03d}" for i in range(40)]
-BUYER_GROUP_NAMES = [
-    "Mechanical", "Electrical", "Hydraulics", "Avionics", "Structures",
-    "Composites", "Fasteners", "Castings", "Forgings", "Machined",
-    "Subassemblies", "Wire Harness", "PCB Assembly", "Optics", "Sensors",
-    "Actuators", "Engines", "Power Systems", "Thermal Mgmt", "Test Equipment",
+# Plants -- customer has exactly 4. Empirical share (n=100):
+#   MYJB 33, USFR 30, USOR 20, DEMU 17.
+PLANTS = ["USFR", "USOR", "MYJB", "DEMU"]
+PLANT_WEIGHTS = [30, 20, 33, 17]
+
+# OEM customers -- customer has exactly 4. Empirical share (n=100):
+#   Andromeda Logic Corp 29, Helix Memory Systems 27,
+#   Orion Foundries 24, Cygnus Microsystems 20.
+CUSTOMERS = [
+    "Helix Memory Systems",
+    "Andromeda Logic Corp",
+    "Orion Foundries",
+    "Cygnus Microsystems",
 ]
-ACTION_PATHS = [
-    "EXPEDITE_PO", "FIND_ALTERNATE_SUPPLIER", "USE_SUBSTITUTE_PART",
-    "ESCALATE_TO_BUYER", "SPLIT_SHIPMENT", "RELEASE_FROM_INVENTORY",
-    "REOPEN_MRP", "WAIT_PER_FORECAST",
+CUSTOMER_WEIGHTS = [27, 29, 24, 20]
+
+# Commodity families -- 5 families covering both buyer groups and
+# material / supplier naming prefixes.
+#   ekgrp share (n=100): PG-ELC 29, PG-PMP 22, PG-CHM 22, PG-OPT 14, PG-MTL 13
+COMMODITY_FAMILIES: list[tuple[str, str, str, str, str]] = [
+    # (family_code, ekgrp,    eknam,                       material_label,        commodity_long)
+    ("MTL",          "PG-MTL", "Materials Buy Group",      "Specialty Material",  "Specialty Material"),
+    ("PMP",          "PG-PMP", "Pump Buy Group",           "Vacuum Pump",         "Vacuum Pump"),
+    ("CHM",          "PG-CHM", "Chamber Buy Group",        "Vacuum Chamber",      "Vacuum Chamber Assembly"),
+    ("ELC",          "PG-ELC", "Electronics Buy Group",    "Electronic Module",   "Electronic Module"),
+    ("OPT",          "PG-OPT", "Optics Buy Group",         "Optical Component",   "Optical Component"),
 ]
-SUPPLIER_NAMES_TEMPLATES = [
-    "Aero {city} Mfg", "{city} Precision", "{city} Industries",
-    "Northrop {city}", "{city} Components", "{city} Forge",
-    "{city} Machine Works", "Pacific {city}",
+FAMILY_WEIGHTS = [13, 22, 22, 29, 14]  # matches PG-MTL/PMP/CHM/ELC/OPT share
+FAMILY_BY_CODE: dict[str, tuple[str, str, str, str, str]] = {f[0]: f for f in COMMODITY_FAMILIES}
+
+# Buyer groups (ekgrp) follow the 1:1 family mapping above.
+BUYER_GROUPS = [f[1] for f in COMMODITY_FAMILIES]
+BUYER_GROUP_NAMES = [f[2] for f in COMMODITY_FAMILIES]
+
+# Customer-provided 25 supplier codes (verbatim from
+# `14_mdm_supplier.csv` / `03_ecc_zsupp_code_mstr.csv`). Format AAA-NNN.
+# Each supplier is permanently bound to one commodity family.
+CUSTOMER_SUPPLIERS: list[tuple[str, str, str]] = [
+    # (supplier_code, family, supplier_name)
+    ("VOR-100", "CHM", "Vortex Components Inc"),
+    ("KSP-220", "OPT", "Kepler Specialty Optics"),
+    ("AXM-450", "PMP", "Axiom Materials Ltd"),
+    ("HLS-310", "CHM", "Helios Chamber Systems"),
+    ("NBL-115", "OPT", "Nebula Optics Co"),
+    ("PRX-270", "ELC", "Praxis Electronics"),
+    ("CRT-185", "PMP", "Centaur Pumps SA"),
+    ("LMN-330", "OPT", "Lumen Optical Group"),
+    ("ZPH-220", "MTL", "Zephyr Metalworks"),
+    ("TRD-440", "CHM", "Triad Vacuum Assemblies"),
+    ("AMR-090", "ELC", "Amaranth Electronics"),
+    ("PRT-560", "MTL", "Portia Specialty Materials"),
+    ("AQL-205", "PMP", "Aqualis Pump Systems"),
+    ("BRY-318", "OPT", "Beryl Optics Group"),
+    ("CRN-471", "CHM", "Crown Vacuum Solutions"),
+    ("DLT-150", "ELC", "Delta Components SA"),
+    ("ETR-280", "MTL", "Etruria Specialty Alloys"),
+    ("FLG-621", "PMP", "Flagstaff Pump Manufacturing"),
+    ("GRV-370", "OPT", "Gravity Optics Ltd"),
+    ("HRM-103", "ELC", "Hermes Microelectronics"),
+    ("IRD-545", "CHM", "Iridium Chamber Tech"),
+    ("JNS-218", "MTL", "Janus Specialty Compounds"),
+    ("KLP-665", "OPT", "Kalliope Optics Inc"),
+    ("LXR-082", "PMP", "Lexor Pump Manufacturing"),
+    ("MTH-790", "ELC", "Methys Microelectronics"),
 ]
-CITIES = [
-    "Denver", "Boise", "Tucson", "Reno", "Spokane", "Fresno", "Mesa",
-    "Wichita", "Tulsa", "Mobile", "Omaha", "Tampa", "Akron", "Erie",
-    "Salem", "Boulder", "Plano", "Tempe", "Eugene", "Macon",
+
+# Per-family supplier weights observed in shortages (n=100, lifnr top hits):
+#   VOR-100 13, AXM-450 9, AMR-090 8, PRX-270 7, ZPH-220 7, CRT-185 6,
+#   DLT-150 6, PRT-560 4, HRM-103 4, BRY-318 3, ...  Mapped to a smooth
+#   exponential prior so customer-hot suppliers stay hot at scale.
+CUSTOMER_SUPPLIER_WEIGHTS: dict[str, float] = {
+    "VOR-100": 13, "AXM-450": 9, "AMR-090": 8, "PRX-270": 7, "ZPH-220": 7,
+    "CRT-185": 6, "DLT-150": 6, "PRT-560": 4, "HRM-103": 4, "BRY-318": 3,
+    "GRV-370": 3, "LXR-082": 3, "CRN-471": 2, "NBL-115": 2, "HLS-310": 2,
+    "KSP-220": 2, "FLG-621": 1, "JNS-218": 1, "KLP-665": 1, "MTH-790": 1,
+    "TRD-440": 1, "LMN-330": 1, "AQL-205": 1, "ETR-280": 1, "IRD-545": 1,
+}
+
+# Severity vocabulary (THE customer ztype values). Distribution from
+# `01_ecc_zspm_shortages.csv` n=100: RED 32, BLACK 23, BRICKRED 18,
+# YELLOW 15, GREEN 12.
+ZTYPE_VALUES = ["BRICKRED", "BLACK", "RED", "YELLOW", "GREEN"]
+ZTYPE_WEIGHTS = [18, 23, 32, 15, 12]
+
+# Categorical distributions from the customer dataset.
+ZSUPWAY_VALUES, ZSUPWAY_WEIGHTS = ["DIRECT", "TRANSFER"], [87, 13]
+ZSOFT_VALUES, ZSOFT_WEIGHTS     = ["H", "S"],            [58, 42]
+ZHTFG_VALUES, ZHTFG_WEIGHTS     = ["N", "Y"],            [77, 23]
+ZERFG_VALUES, ZERFG_WEIGHTS     = ["N", "Y"],            [54, 46]
+SOBSL_VALUES, SOBSL_WEIGHTS     = ["", "U"],             [87, 13]
+ZDONE_VALUES, ZDONE_WEIGHTS     = ["", "RESOLVED", "CANCELLED", "DEFERRED"], [88, 7, 3, 2]
+# delkz and seqrel are 100% saturated in the customer dataset.
+DELKZ_FIXED, SEQREL_FIXED       = "E", "1"
+
+SHORT_NOTES_TEMPLATES = [
+    "{ztype} shortage on {material}",
+    "{ztype} shortage on {material} affecting {plant}",
+    "Awaiting supplier {supplier} confirmation",
+    "Quality hold from {supplier} - inspection pending",
+    "Late shipment expected next week from {supplier}",
+    "Engineering review in progress for {material}",
+    "Expedite authorized by buyer for {material}",
+    "Alternate part being qualified at {plant}",
+    "",
+]
+SBM_COMMENTS_TEMPLATES = [
+    "Escalated to commodity manager",
+    "Risk to production line at {plant}",
+    "Customer {customer} notified",
+    "Pulling regional buffer stock from {plant}",
+    "",
 ]
 
 
@@ -113,262 +224,354 @@ def _rand_date(start: datetime, end: datetime) -> datetime:
     return start + timedelta(days=random.randint(0, max(delta, 1)))
 
 
+def _pick(values: list, weights: list[int] | list[float] | None = None):
+    """Weighted random choice (uniform if weights is None)."""
+    if weights is None:
+        return random.choice(values)
+    return random.choices(values, weights=weights, k=1)[0]
+
+
+def _family_of_part(matnr: str) -> str:
+    """Extract commodity family prefix (MTL/PMP/CHM/ELC/OPT) from matnr."""
+    prefix = matnr.split("-", 1)[0] if "-" in matnr else matnr[:3]
+    return prefix if prefix in FAMILY_BY_CODE else "MTL"
+
+
+def _family_of_supplier(supplier_code: str, supplier_family_map: dict[str, str]) -> str:
+    return supplier_family_map.get(supplier_code, "MTL")
+
+
 # ---------------------------------------------------------------------------
 # Table builders — return (pa.Table, schema_name)
 # ---------------------------------------------------------------------------
 
-def build_suppliers(n: int) -> pa.Table:
+def build_suppliers(
+    supplier_codes: list[str],
+    supplier_family_map: dict[str, str],
+    supplier_name_map: dict[str, str],
+) -> pa.Table:
+    """Mirror customer `mdm.supplier` layout (8 contact text columns).
+    Customer hot-set keeps its real name; synthetic extras get a
+    family-consistent placeholder so the join key is the only real
+    identity."""
     rows = []
-    for i in range(n):
-        city = random.choice(CITIES)
+    for code in supplier_codes:
+        family = supplier_family_map[code]
+        _, _, _, _, commodity_long = FAMILY_BY_CODE[family]
         rows.append({
-            "supplier_code": f"S{100000 + i:06d}",
+            "supplier_code": code,
             "supplier_business_mgr_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
             "sqad_grp_lead_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
-            "commodity_head_text": random.choice(BUYER_GROUP_NAMES),
-            "commodity_sub_head_text": random.choice(BUYER_GROUP_NAMES),
+            "commodity_head_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
+            "commodity_sub_head_text": commodity_long,
             "scm_lead_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
             "strat_commodity_mgr_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
             "supplier_engnr_text": f"{_rand_alpha(2)}. {_rand_alpha(6).title()}",
         })
+    # Replace hot-set rows with the customer's real names where known.
+    name_lookup = {code: name for code, name in supplier_name_map.items()}
+    for row in rows:
+        row.setdefault("_n", name_lookup.get(row["supplier_code"], ""))
+    # Note: mdm.supplier in the customer schema does NOT carry the
+    # display name (that lives in `zspm_shortages.name1`), so we drop
+    # the helper column before emitting the arrow table.
+    for r in rows:
+        r.pop("_n", None)
     return pa.Table.from_pylist(rows)
 
 
-def build_zsupp_code_mstr() -> pa.Table:
-    rows = [
-        {"zcode": "A01", "zdesc": "Active - Performing"},
-        {"zcode": "A02", "zdesc": "Active - At Risk"},
-        {"zcode": "A03", "zdesc": "Active - Watchlist"},
-        {"zcode": "H01", "zdesc": "Hold - Quality"},
-        {"zcode": "H02", "zdesc": "Hold - Delivery"},
-        {"zcode": "I01", "zdesc": "Inactive - Terminated"},
-        {"zcode": "I02", "zdesc": "Inactive - Suspended"},
-        {"zcode": "N01", "zdesc": "New - Onboarding"},
-    ]
+def build_zsupp_code_mstr(
+    supplier_codes: list[str],
+    supplier_family_map: dict[str, str],
+) -> pa.Table:
+    """Customer `ecc.zsupp_code_mstr` is a 25-row supplier-code dictionary,
+    NOT the SAP status code lookup. Each row maps a supplier code to its
+    commodity family description."""
+    rows = []
+    for code in supplier_codes:
+        family = supplier_family_map[code]
+        _, _, _, _, commodity_long = FAMILY_BY_CODE[family]
+        rows.append({"zcode": code, "zdesc": f"{commodity_long} Supplier"})
     return pa.Table.from_pylist(rows)
 
 
-def build_marc(parts: list[str]) -> pa.Table:
+def build_marc(parts: list[str], part_plant_map: dict[str, str]) -> pa.Table:
+    """Customer pattern: each material has ONE plant binding with small
+    safety / reorder / max-stock numbers (single-digit to low hundreds)."""
     rows = []
     for matnr in parts:
-        for werks in random.sample(PLANTS, k=random.randint(1, 3)):
-            rows.append({
-                "matnr": matnr,
-                "werks": werks,
-                "eisbe": float(random.randint(0, 500)),
-                "minbe": float(random.randint(0, 200)),
-                "mabst": float(random.randint(100, 5000)),
-                "ekgrp": random.choice(BUYER_GROUPS),
-            })
+        family = _family_of_part(matnr)
+        werks = part_plant_map[matnr]
+        rows.append({
+            "matnr": matnr,
+            "werks": werks,
+            "eisbe": float(random.randint(1, 8)),
+            "minbe": float(random.randint(1, 12)),
+            "mabst": float(random.randint(15, 50)),
+            "ekgrp": FAMILY_BY_CODE[family][1],
+        })
     return pa.Table.from_pylist(rows)
 
 
-def build_mbew(parts: list[str]) -> pa.Table:
+def build_mbew(parts: list[str], part_plant_map: dict[str, str]) -> pa.Table:
+    """Customer mbew has matching plant + small lbkum quantities."""
     rows = [{
         "matnr": matnr,
-        "bwkey": random.choice(PLANTS),
-        "lbkum": float(random.randint(0, 10000)),
+        "bwkey": part_plant_map[matnr],
+        "lbkum": float(random.randint(0, 6)),
     } for matnr in parts]
     return pa.Table.from_pylist(rows)
 
 
-def build_mdkp(n: int) -> pa.Table:
+def build_mdkp(n: int, parts: list[str], part_plant_map: dict[str, str]) -> pa.Table:
+    """MRP planning headers -- customer format `MDK-NNNN`, dtart ND/NB/VB."""
     rows = []
     start = datetime.now(timezone.utc) - timedelta(days=180)
     for i in range(n):
+        matnr = random.choice(parts)
         rows.append({
-            "dtart": random.choice(["NB", "ND", "VB"]),
-            "dtnum": f"MRP{i:08d}",
-            "matnr": f"M{100000 + random.randint(0, 1999):07d}",
-            "plwrk": random.choice(PLANTS),
+            "dtart": _pick(["ND", "NB", "VB"], [85, 10, 5]),
+            "dtnum": f"MDK-{7000 + i}",
+            "matnr": matnr,
+            "plwrk": part_plant_map[matnr],
             "dsdat": _rand_date(start, datetime.now(timezone.utc)),
         })
     return pa.Table.from_pylist(rows)
 
 
-def build_mdtb(n: int) -> pa.Table:
+def build_mdtb(n: int, n_headers: int, part_plant_map: dict[str, str]) -> pa.Table:
+    """MRP planning lines -- KD delkz (customer pattern), small mng01,
+    +/- plumi for receipt vs. demand lines."""
     rows = []
     start = datetime.now(timezone.utc) - timedelta(days=180)
     end = datetime.now(timezone.utc) + timedelta(days=90)
+    plants = list(part_plant_map.values())
     for i in range(n):
+        sign = _pick(["+", "-"], [55, 45])
         rows.append({
-            "dtnum": f"MRP{random.randint(0, n // 5):08d}",
-            "wrk02": random.choice(PLANTS),
-            "mng01": float(random.randint(1, 1000)),
+            "dtnum": f"MDK-{7000 + random.randint(0, max(n_headers - 1, 0))}",
+            "wrk02": random.choice(plants),
+            "mng01": float(random.randint(1, 8) * (1 if sign == "+" else -1)),
             "dat01": _rand_date(start, end),
-            "dtpos": f"{i:05d}",
-            "plumi": random.choice(["+", "-"]),
-            "delnr": f"D{random.randint(1000000, 9999999)}",
-            "delps": f"{random.randint(10, 990):03d}",
+            "dtpos": f"{i % 9999:04d}",
+            "plumi": sign,
+            "delnr": f"{4500001000 + random.randint(0, 9999):010d}" if sign == "+" else f"{30001000 + random.randint(0, 9999):08d}",
+            "delps": f"{random.choice([10, 20, 30, 40]) * 10:05d}",
             "delet": f"{random.randint(1, 9):04d}",
             "umdat": _rand_date(start, end),
-            "delkz": random.choice(["BA", "BE", "LA", "PA", ""]),
-            "baart": random.choice(["NB", "UB", "FO"]),
+            "delkz": _pick(["KD", "BE", ""], [80, 15, 5]),
+            "baart": _pick(["OR", "NB", "FO"], [70, 25, 5]),
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_ekko(n: int) -> pa.Table:
+    """Customer PO header format `4500NNNNNNN` (10 digits, '4500' prefix)."""
     return pa.Table.from_pylist([
-        {"ebeln": f"45{i:08d}"} for i in range(n)
+        {"ebeln": f"{4500001000 + i:010d}"} for i in range(n)
     ])
 
 
-def build_resb(n: int) -> pa.Table:
+def build_resb(n: int, parts: list[str], part_plant_map: dict[str, str]) -> pa.Table:
+    """Reservations -- customer format `RSN-NNNN`, aufnr 8-digit numeric,
+    plnum `PO-NNNNN`, lgort 1000/2000/3000."""
     rows = []
     for i in range(n):
+        matnr = random.choice(parts)
+        family = _family_of_part(matnr)
         rows.append({
-            "matnr": f"M{100000 + random.randint(0, 1999):07d}",
-            "aufnr": f"WO{random.randint(1000000, 9999999)}",
-            "plnum": f"PL{random.randint(100000, 999999)}",
-            "rsnum": f"{i:010d}",
-            "rspos": f"{random.randint(1, 999):04d}",
-            "lgort": random.choice(["0001", "0002", "0010", "0050"]),
-            "bdart": random.choice(["AR", "SB"]),
-            "wempf": _rand_alpha(8),
+            "matnr": matnr,
+            "aufnr": f"{10080000 + random.randint(0, 999999):08d}",
+            "plnum": f"PO-{70000 + random.randint(0, 9999)}",
+            "rsnum": f"RSN-{5000 + i:04d}",
+            "rspos": f"{random.choice([10, 20, 30, 40, 50]) * 10:05d}",
+            "lgort": _pick(["1000", "2000", "3000"], [55, 30, 15]),
+            "bdart": _pick(["KD", "AR"], [85, 15]),
+            "wempf": f"WC-{family}-{random.choice(['A', 'B', 'C'])}",
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_vbap(n: int) -> pa.Table:
+    """Sales order items -- customer format vbeln `300NNNNN` (8 digits,
+    '300' prefix), posnr `000NN` (5 digits with leading zero band)."""
     rows = []
     for i in range(n):
         rows.append({
-            "pstyv": random.choice(["TAN", "TAP", "TANN"]),
-            "vbeln": f"55{i:08d}",
-            "posnr": f"{(i % 10 + 1) * 10:06d}",
+            "pstyv": _pick(["TAN", "TAP", "TANN"], [85, 10, 5]),
+            "vbeln": f"{30001000 + i:08d}",
+            "posnr": f"{(i % 5 + 1) * 10:05d}",
         })
     return pa.Table.from_pylist(rows)
 
 
-def build_zmmforecast(parts: list[str], n: int) -> pa.Table:
+def build_zmmforecast(parts: list[str], n: int, part_plant_map: dict[str, str]) -> pa.Table:
+    """Customer forecast format is tiny numbers (single-digit cons / eisbe)."""
     rows = []
     for _ in range(n):
+        matnr = random.choice(parts)
         rows.append({
-            "matnr": random.choice(parts),
-            "werks": random.choice(PLANTS),
-            "cons": float(random.randint(0, 5000)),
-            "eisbe": float(random.randint(0, 500)),
+            "matnr": matnr,
+            "werks": part_plant_map[matnr],
+            "cons": float(random.randint(0, 10)),
+            "eisbe": float(random.randint(0, 8)),
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_zpp_lpr_mch_head(n: int) -> pa.Table:
+    """Tool-build config headers -- customer format `9000NNN` knum,
+    `FCID-NNN` fcid, `300NNNNN` vbeln_vauf, configtype dominated by
+    TOOL_BUILD."""
     rows = []
     for i in range(n):
         rows.append({
-            "knum": f"K{i:08d}",
-            "fcid": f"FC{random.randint(100000, 999999)}",
-            "vbeln_vauf": f"55{random.randint(0, n):08d}",
-            "configtype": random.choice(["BASE", "OPTION", "VARIANT"]),
+            "knum": f"{9000100 + i:07d}",
+            "fcid": f"FCID-{700 + (i % 300)}",
+            "vbeln_vauf": f"{30001000 + (i % max(n, 1)):08d}",
+            "configtype": _pick(["TOOL_BUILD", "OPTION", "VARIANT"], [80, 15, 5]),
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_zpp_lpr_mch_detl(n_head: int) -> pa.Table:
+    """Tool-build milestones -- customer values KICKOFF / PLANNED LAUNCH /
+    ASSEMBLY / TEST / SHIP, inactive flag mostly N."""
     rows = []
-    start = datetime.now(timezone.utc) - timedelta(days=90)
-    end = datetime.now(timezone.utc) + timedelta(days=60)
-    milestones = ["MS_KICKOFF", "MS_PARTS_AVAIL", "MS_ASSEMBLY", "MS_TEST", "MS_SHIP"]
+    start = datetime.now(timezone.utc) - timedelta(days=120)
+    end = datetime.now(timezone.utc) + timedelta(days=90)
+    milestones = ["KICKOFF", "PLANNED LAUNCH", "ASSEMBLY", "TEST", "SHIP"]
     for i in range(n_head * 3):
         rows.append({
-            "inactive": random.choice(["X", ""]),
-            "knum": f"K{random.randint(0, n_head - 1):08d}",
+            "inactive": _pick(["N", "X"], [92, 8]),
+            "knum": f"{9000100 + random.randint(0, max(n_head - 1, 0)):07d}",
             "milestone": random.choice(milestones),
             "milestone_date": _rand_date(start, end),
         })
     return pa.Table.from_pylist(rows)
 
 
-def build_zpp_lpr_mch_item(n_head: int) -> pa.Table:
+def build_zpp_lpr_mch_item(n_head: int, parts: list[str]) -> pa.Table:
+    """Tool-build items -- customer format `BLD-NNN-N` ben, `POM-AAA-NN`
+    pom (family-coupled), `PRD-AAANNN` product, `SN-NNNN` serial."""
     rows = []
     for i in range(n_head * 4):
-        knum = f"K{random.randint(0, n_head - 1):08d}"
+        knum = f"{9000100 + random.randint(0, max(n_head - 1, 0)):07d}"
+        matnr = random.choice(parts)
+        family = _family_of_part(matnr)
         rows.append({
             "knum": knum,
-            "parentknum": knum if random.random() > 0.3 else f"K{random.randint(0, n_head - 1):08d}",
-            "ben": _rand_alpha(4),
-            "pom": f"POM{random.randint(1000, 9999)}",
-            "product": f"PR{random.randint(100, 999)}",
-            "vbelp": f"{(i % 10 + 1) * 10:06d}",
-            "serialnum": f"SN{random.randint(10000000, 99999999)}",
-            "ship_compl": random.choice(["X", ""]),
-            "zposition": f"{random.randint(10, 990):04d}",
-            "inactive": random.choice(["X", ""]),
+            "parentknum": knum if random.random() > 0.3 else f"{9000100 + random.randint(0, max(n_head - 1, 0)):07d}",
+            "ben": f"BLD-{100 + (i % 999)}-{i % 10}",
+            "pom": f"POM-{family}-{random.randint(1, 12):02d}",
+            "product": f"PRD-{family[0]}{random.randint(100, 900)}",
+            "vbelp": f"{(i % 5 + 1) * 10:05d}",
+            "serialnum": f"SN-{random.randint(1000, 9999)}",
+            "ship_compl": _pick(["N", "X"], [90, 10]),
+            "zposition": f"{random.choice([10, 20, 30, 40, 50, 60, 70, 80, 90]):03d}",
+            "inactive": _pick(["N", "X"], [92, 8]),
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_zpp_lpr_pom() -> pa.Table:
-    rows = [{
-        "pom": f"POM{1000 + i:04d}",
-        "description": f"Production Operation Module {i + 1}",
-    } for i in range(40)]
+    """POM modules -- customer format `POM-AAA-NN` keyed on commodity family."""
+    rows = []
+    for family_code, *_ in COMMODITY_FAMILIES:
+        for n in range(1, 13):
+            rows.append({
+                "pom": f"POM-{family_code}-{n:02d}",
+                "description": f"POM-{family_code}-{n:02d} module",
+            })
     return pa.Table.from_pylist(rows)
 
 
 def build_zpp_lpr_product() -> pa.Table:
-    return pa.Table.from_pylist([
-        {"product": f"PR{100 + i:03d}"} for i in range(50)
-    ])
+    """Product master -- customer format `PRD-A###` (A = family first letter)."""
+    rows = []
+    for family_code, *_ in COMMODITY_FAMILIES:
+        letter = family_code[0]
+        for n in range(1, 11):
+            rows.append({"product": f"PRD-{letter}{n * 100 + random.randint(0, 99):03d}"})
+    return pa.Table.from_pylist(rows)
 
 
 def build_rpt_purchase_orders(n: int, suppliers: list[str]) -> pa.Table:
+    """PO lines -- customer format `4500NNNNNNN` po_number, `000NN` po_line,
+    buyer_group / buyer_group_name from the 5 commodity families, open_qty
+    single-digit."""
     rows = []
     start = datetime.now(timezone.utc) - timedelta(days=365)
     end = datetime.now(timezone.utc)
     for i in range(n):
-        bg_idx = random.randint(0, len(BUYER_GROUPS) - 1)
+        bg_idx = random.choices(range(len(BUYER_GROUPS)), weights=FAMILY_WEIGHTS, k=1)[0]
         rows.append({
-            "po_number": f"45{i:08d}",
-            "po_line": f"{(i % 10 + 1) * 10:06d}",
+            "po_number": f"{4500001000 + i:010d}",
+            "po_line": f"{random.choice([10, 20, 30, 40, 50]):05d}",
             "po_final_create_date": _rand_date(start, end),
             "po_line_creation_date": _rand_date(start, end),
             "buyer_group": BUYER_GROUPS[bg_idx],
-            "buyer_group_name": BUYER_GROUP_NAMES[bg_idx % len(BUYER_GROUP_NAMES)],
+            "buyer_group_name": BUYER_GROUP_NAMES[bg_idx],
             "loekz": "" if random.random() > 0.05 else "X",
-            "open_qty": float(random.randint(0, 500)),
+            "open_qty": float(random.randint(0, 8)),
         })
     return pa.Table.from_pylist(rows)
 
 
 def build_rpt_nci_legacy(n: int, parts: list[str]) -> pa.Table:
+    """NCI history -- customer format `NCI-NNNNNN` iqms_id, is_closed Y/N."""
     rows = []
     start = datetime.now(timezone.utc) - timedelta(days=365)
     end = datetime.now(timezone.utc)
     for i in range(n):
         rows.append({
-            "iqms_id": f"NCI{i:08d}",
+            "iqms_id": f"NCI-{700000 + i:06d}",
             "part_number": random.choice(parts),
             "date_opened": _rand_date(start, end),
-            "is_closed": random.random() > 0.4,
+            "is_closed": _pick(["Y", "N"], [62, 38]),
         })
     return pa.Table.from_pylist(rows)
 
 
-def build_zt_iplm_problem_report(n: int) -> pa.Table:
-    states = ["Open", "Under Review", "Resolved", "Closed", "Deferred"]
+def build_zt_iplm_problem_report(n: int, parts: list[str]) -> pa.Table:
+    """Engineering problem reports -- customer format `PR-EN-YYYY-NNNN`,
+    state mostly OPEN, priority skewed P1/P2, reason references specific
+    part numbers."""
+    states = ["OPEN", "UNDER REVIEW", "RESOLVED", "CLOSED", "DEFERRED"]
+    state_weights = [60, 18, 12, 8, 2]
     priorities = ["P1", "P2", "P3", "P4"]
-    reasons = [
-        "Quality Defect", "Late Delivery", "Wrong Part Shipped",
-        "Documentation Issue", "Engineering Change", "Supplier Capacity",
-        "Material Shortage Upstream", "Test Failure",
+    priority_weights = [55, 28, 12, 5]
+    reasons_templates = [
+        "Sub-tier defect on {part}",
+        "Late delivery from supplier on {part}",
+        "Wrong part shipped for {part}",
+        "Documentation issue against {part}",
+        "Engineering change pending on {part}",
+        "Supplier capacity constraint affecting {part}",
+        "Material shortage upstream of {part}",
+        "Test failure on {part}",
     ]
-    rows = [{
-        "name": f"PR{i:08d}",
-        "state": random.choice(states),
-        "priority": random.choice(priorities),
-        "reason": random.choice(reasons),
-    } for i in range(n)]
+    rows = []
+    for i in range(n):
+        part = random.choice(parts)
+        year = random.choice([2025, 2026])
+        rows.append({
+            "name": f"PR-EN-{year}-{1000 + i:04d}",
+            "state": _pick(states, state_weights),
+            "priority": _pick(priorities, priority_weights),
+            "reason": random.choice(reasons_templates).format(part=part),
+        })
     return pa.Table.from_pylist(rows)
 
 
 def build_zt_iplm_part_pr(n_pr: int, parts: list[str]) -> pa.Table:
+    """Bridge between parts and problem reports."""
     rows = []
-    for _ in range(n_pr * 2):
+    for i in range(n_pr * 2):
+        year = random.choice([2025, 2026])
         rows.append({
             "part_name": random.choice(parts),
-            "pr_name": f"PR{random.randint(0, n_pr - 1):08d}",
+            "pr_name": f"PR-EN-{year}-{1000 + random.randint(0, max(n_pr - 1, 0)):04d}",
         })
     return pa.Table.from_pylist(rows)
 
