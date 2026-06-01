@@ -88,6 +88,23 @@ LEGACY_NOTEBOOK_NAMES = (
 
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
 
+# Task -> (design notebook, prediction notebook). Used by --tasks for
+# multi-select deployment by ML problem.
+TASK_TO_NOTEBOOKS = {
+    "classification": (
+        "01_ml_design_risk_classifier",
+        "04_ml_prediction_risk_classifier",
+    ),
+    "recommender": (
+        "02_ml_design_action_recommender",
+        "05_ml_prediction_action_recommender",
+    ),
+    "forecast": (
+        "03_ml_design_demand_forecast",
+        "06_ml_prediction_demand_forecast",
+    ),
+}
+
 
 def _make_session() -> requests.Session:
     """Build a connection-pooled Session.
@@ -325,12 +342,29 @@ def main() -> int:
                     help="Comma-separated displayName(s) to publish (skip the rest). "
                          "Implies --skip-delete-legacy. Example: "
                          "--only 02_ml_design_action_recommender,05_ml_prediction_action_recommender")
+    ap.add_argument("--tasks", default="",
+                    help="Comma-separated ML task(s) to publish. Multi-select from "
+                         "{classification, recommender, forecast}. Each task publishes "
+                         "its 2 notebooks (design + prediction). Combinable with --only "
+                         "(union). Implies --skip-delete-legacy. Example: "
+                         "--tasks forecast,classification")
     ap.add_argument("--dry-run", action="store_true",
                     help="Load + re-inject .fabric.py headers on disk only; no REST calls")
     args = ap.parse_args()
     only_set = {s.strip() for s in args.only.split(",") if s.strip()}
+    task_set = {s.strip().lower() for s in args.tasks.split(",") if s.strip()}
+    if task_set:
+        unknown = task_set - set(TASK_TO_NOTEBOOKS)
+        if unknown:
+            raise SystemExit(
+                f"[publish-nb] unknown --tasks values: {sorted(unknown)}; "
+                f"choose from {sorted(TASK_TO_NOTEBOOKS)}"
+            )
+        for t in task_set:
+            only_set.update(TASK_TO_NOTEBOOKS[t])
     if only_set:
         args.skip_delete_legacy = True
+        print(f"[publish-nb] filter: {sorted(only_set)}")
 
     tgt = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
     workspace_id = args.workspace_id or tgt["workspaceId"]

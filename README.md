@@ -2,7 +2,7 @@
 
 Deployed UI: https://fabriciq-shortages-ui-b3.azurewebsites.net/
 
-> **Deploying into a customer tenant?** Follow [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) -- short, table-driven runbook. Manual steps = create RG + Fabric capacity + Foundry; everything else is automated by five idempotent scripts in [scripts/deploy/](scripts/deploy/). Total wall time ~= one half-day.
+> **Deploying into a customer tenant?** Follow [docs/deployment/README.md](docs/deployment/README.md) -- one focused runbook per component (10 components, each <= 2 pages). Manual steps = create RG + Fabric capacity + Foundry; everything else is automated by idempotent PowerShell scripts. Total wall time ~= one half-day.
 
 > **Executive briefing deck (PDF):** [docs/Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf](docs/Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf) -- solution overview, architecture, and AI intelligence narrative for stakeholder review.
 
@@ -1230,7 +1230,7 @@ MLOps application details:
 
 ## Deployment
 
-The full step-by-step procedure lives in **[docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)** -- a short, table-driven runbook. Manual prerequisites = 3 resources (RG, Fabric capacity, Foundry account + project + gpt-4.1). Everything else is provisioned, wired, and verified by five idempotent PowerShell scripts.
+The full step-by-step procedure lives in **[docs/deployment/README.md](docs/deployment/README.md)** -- one focused runbook per component (10 components, each <= 2 pages). Manual prerequisites = 3 resources (RG, Fabric capacity, Foundry account + project + gpt-4.1). Everything else is provisioned, wired, and verified by idempotent PowerShell scripts.
 
 ### Five-script deployment pipeline ([scripts/deploy/](scripts/deploy/))
 
