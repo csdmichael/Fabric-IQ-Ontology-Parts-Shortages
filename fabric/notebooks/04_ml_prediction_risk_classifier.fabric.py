@@ -454,13 +454,16 @@ if not skip_scoring:
     if not dry_run:
         print(f"[predict_{TASK_NAME}] writing ml.pred_shortage_risk...")
         t_write = time.time()
-        # Risk band thresholds match the UI's heat-map color cuts
+        # Risk band thresholds match the 4 dashboard KPI tiles and the
+        # severity vocabulary's 4 band rollups (BRICKRED+BLACK -> Critical,
+        # RED -> High, YELLOW -> Medium, GREEN -> Low). Keeping these aligned
+        # is what makes the Shortages-by-Severity tiles, the Action Mix queue,
+        # and the Foundry agents all agree on the same risk_band labels.
         risk_band_expr = (
-            F.when(F.col("risk_score") >= 0.80, F.lit("very_high"))
-             .when(F.col("risk_score") >= 0.60, F.lit("high"))
-             .when(F.col("risk_score") >= 0.40, F.lit("medium"))
-             .when(F.col("risk_score") >= 0.20, F.lit("low"))
-             .otherwise(F.lit("very_low"))
+            F.when(F.col("risk_score") >= 0.75, F.lit("Critical"))
+             .when(F.col("risk_score") >= 0.50, F.lit("High"))
+             .when(F.col("risk_score") >= 0.25, F.lit("Medium"))
+             .otherwise(F.lit("Low"))
         )
         try:
             (risk_scored.select(

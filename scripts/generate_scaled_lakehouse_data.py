@@ -588,9 +588,17 @@ def build_zspm_shortages(
     end = datetime.now(timezone.utc) + timedelta(days=60)
     earlier_start = datetime.now(timezone.utc) - timedelta(days=365)
     customers = ["CUST_A", "CUST_B", "CUST_C", "CUST_D", "CUST_E", "INTERNAL"]
-    ztypes = ["HARD", "SOFT", "CRITICAL", "STANDARD"]
-    zsupways = ["AIR", "OCEAN", "GROUND", "EXPEDITE"]
-    zdone_cds = ["", "", "", "", "RESOLVED", "CANCELLED", "DEFERRED"]
+    # Severity vocabulary = THE customer ztype values (BRICKRED/BLACK/RED/YELLOW/GREEN).
+    # Distribution mirrors the 100-row reference dataset; see ZTYPE_VALUES/ZTYPE_WEIGHTS
+    # near the top of this module and api/config/severity_vocabulary.json. Anything
+    # else here would silently default to YELLOW ("Medium") downstream and collapse
+    # the ML risk classifier (zero positive labels -> constant predictions).
+    ztype_values = ZTYPE_VALUES
+    ztype_weights = ZTYPE_WEIGHTS
+    zsupways = ZSUPWAY_VALUES
+    zsupway_weights = ZSUPWAY_WEIGHTS
+    zdone_values = ZDONE_VALUES
+    zdone_weights = ZDONE_WEIGHTS
     supkzs = ["", "X"]
     seqrels = ["", "REL", "FRZ"]
     delkzs = ["", "BE", "BA", "LA"]
@@ -635,9 +643,9 @@ def build_zspm_shortages(
             "zneed_dt": _rand_date(start, end),
             "zmudt": _rand_date(earlier_start, datetime.now(timezone.utc)),
             "eindt": _rand_date(start, end),
-            "zsupway": random.choice(zsupways),
+            "zsupway": _pick(zsupways, zsupway_weights),
             "gap": float(random.randint(0, 200)),
-            "zdone_cd": random.choice(zdone_cds),
+            "zdone_cd": _pick(zdone_values, zdone_weights),
             "supkz": random.choice(supkzs),
             "mfg_cmmt_dt": _rand_date(start, end),
             "werks": random.choice(PLANTS),
@@ -645,7 +653,7 @@ def build_zspm_shortages(
             "customer": random.choice(customers),
             "zerfg": random.choice(["X", ""]),
             "vbeln": f"55{random.randint(0, 99999999):08d}",
-            "ztype": random.choice(ztypes),
+            "ztype": _pick(ztype_values, ztype_weights),
             "lifnr": random.choice(suppliers),
             "posnr": f"{(i % 10 + 1) * 10:06d}",
             "vornr": f"{random.randint(10, 990):04d}",

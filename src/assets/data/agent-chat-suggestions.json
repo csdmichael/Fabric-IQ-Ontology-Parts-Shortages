@@ -2,47 +2,47 @@
   "chatSuggestions": {
     "fabric-data-agent": [
       "Return a markdown table with columns Plant | Open Shortages summarising currently open shortages, grouped by plant (USFR, USOR, MYJB, DEMU).",
-      "Return a markdown table with columns Severity | Count showing how many currently open shortages fall into each severity band.",
-      "Return a markdown table with columns Supplier | Open Shortages listing the 10 suppliers with the most currently open shortages.",
-      "Return a markdown table with columns Material | Open Shortages for the top 10 materials by current open shortage count.",
-      "Return a markdown table with columns Customer | Open Shortages for end customers Helix Memory Systems, Andromeda Logic Corp, Orion Foundries and Cygnus Microsystems.",
-      "Return a markdown table with columns Plant | BRICKRED | BLACK | RED | YELLOW | GREEN showing the current open shortage count per severity band per plant.",
-      "For supplier VOR-100 (Vortex Components Inc), return a markdown table (pipe-delimited, not a bullet list) with columns Material | Plant | Severity | Gap Quantity for every currently open shortage.",
-      "For material CHM-1000 (Vacuum Chamber Assembly), return a markdown table with columns Plant | Supplier Code | Severity | Gap Quantity for every currently open shortage.",
-      "List the top 10 currently open shortages ranked by gap quantity. Return a markdown table with columns Shortage Id | Material | Plant | Supplier Code | Severity | Gap Quantity."
+      "Return a markdown table with columns Severity Band | Count showing how many currently open shortages fall into each value of the operational severityBand column (BRICKRED, BLACK, RED, YELLOW, GREEN).",
+      "Return a markdown table with columns Supplier Code | Open Shortages listing the 10 suppliers (S100xxx codes) with the most currently open shortages.",
+      "Return a markdown table with columns Material | Open Shortages for the top 10 materials (M0100xxx codes) by current open shortage count.",
+      "Return a markdown table with columns Customer | Open Shortages for the customer values CUST_A, CUST_B, CUST_C, CUST_D, CUST_E and INTERNAL.",
+      "Return a markdown table with columns Plant | BRICKRED | BLACK | RED | YELLOW | GREEN showing the current open shortage count per severityBand per plant.",
+      "For supplier code S100115, return a markdown table (pipe-delimited, not a bullet list) with columns Material | Plant | Severity Band | Gap Quantity for every currently open shortage.",
+      "For material M0100930, return a markdown table with columns Plant | Supplier Code | Severity Band | Gap Quantity for every currently open shortage.",
+      "List the top 10 currently open shortages ranked by gap quantity. Return a markdown table with columns Shortage Id | Material | Plant | Supplier Code | Severity Band | Gap Quantity."
     ],
     "recommendation-copilot": [
-      "Return a markdown table with columns Risk Band | Shortage Count for the ML predicted risk band distribution across all 100 shortages (Critical, High, Medium, Low).",
-      "Return a markdown table with columns Recommended Path | Shortage Count for the ML clearing-path mix across all 100 shortages (Path A Expedite Alternate Source, Path B Pull Regional Buffer Stock, Path C Re-sequence Production, Path D Monitor Only).",
-      "Return a markdown table with columns Plant | Critical-Risk Shortages for plants USFR, USOR, MYJB and DEMU, counting shortages where the ML risk band is Critical.",
+      "Return a markdown table with columns Risk Band | Shortage Count for the ML predicted risk_band distribution across the current open shortage population (Critical, High, Medium, Low).",
+      "Return a markdown table with columns Recommended Path | Shortage Count for the ML clearing-path mix using the full labels (PATH A: EXPEDITE ALTERNATE SOURCE, PATH B: PULL REGIONAL BUFFER STOCK, PATH C: RE-SEQUENCE PRODUCTION, PATH D: MONITOR ONLY).",
+      "Return a markdown table with columns Plant | Critical-Risk Shortages for plants USFR, USOR, MYJB and DEMU, counting shortages where risk_band = Critical.",
       "List the top 10 shortages by ML predicted risk score. Return a markdown table with columns Shortage Id | Part Number | Plant | Risk Band | Risk Score | Recommended Path.",
       "List the top 10 shortages by expected USD impact. Return a markdown table with columns Shortage Id | Part | Plant | Recommended Path | Expected USD Impact.",
-      "For shortage SHRT-2026-0001, return the ML recommended clearing path along with severity, expected USD impact and rationale.",
-      "List every currently open shortage where the supplier short code is VOR-100. Return a markdown table with columns Shortage Id | Part | Plant | Recommended Path | Expected USD Impact.",
-      "For material CHM-1000, return a markdown table with columns Shortage Id | Plant | Risk Band | Risk Score | Recommended Path for every currently open shortage of that material."
+      "For shortage SH000004178, return the ML recommended clearing path along with severity band, expected USD impact and rationale.",
+      "List every currently open shortage where the supplier short code is S100115. Return a markdown table with columns Shortage Id | Part | Plant | Recommended Path | Expected USD Impact.",
+      "For material M0100930, return a markdown table with columns Shortage Id | Plant | Risk Band | Risk Score | Recommended Path for every currently open shortage of that material."
     ],
     "foundry-orchestrator": [
       "Return a markdown table with columns Plant | Open Shortages | Critical-Risk Shortages | Top Recommended Path summarising the current situation across plants USFR, USOR, MYJB and DEMU.",
-      "List the 5 currently open shortages where severity is BRICKRED, ranked by expected USD impact. Return a markdown table with columns Shortage Id | Part | Plant | Supplier | Recommended Path | Expected USD Impact, then add a one-paragraph daily ops briefing.",
-      "For shortage SHRT-2026-0001 on part MTL-1008 at plant DEMU, draft a Supplier Business Manager approval package: severity, gap quantity, recommended clearing path, expected USD impact and one next action.",
-      "For currently open shortages where the supplier short code is VOR-100 and severity is BRICKRED, compare Path A (Expedite Alternate Source) versus Path B (Pull Regional Buffer Stock) trade-offs based on the ML recommendations and recommend one path with rationale.",
-      "For currently open shortages where severity is BRICKRED or BLACK and the ML recommended path is Path A (Expedite Alternate Source), draft a 4-sentence escalation note to the supply chain VP summarising the count, top 3 affected parts and the recommended actions."
+      "List the 5 currently open shortages where severityBand is BRICKRED, ranked by expected USD impact. Return a markdown table with columns Shortage Id | Part | Plant | Supplier | Recommended Path | Expected USD Impact, then add a one-paragraph daily ops briefing.",
+      "For shortage SH000004178, draft a Supplier Business Manager approval package: severityBand, gap quantity, recommended clearing path, expected USD impact and one next action.",
+      "For currently open shortages where the supplier short code is S100115 and severityBand is BRICKRED, compare PATH A (Expedite Alternate Source) versus PATH B (Pull Regional Buffer Stock) trade-offs based on the ML recommendations and recommend one path with rationale.",
+      "For currently open shortages where severityBand is BRICKRED or BLACK and the ML recommended path is PATH A (Expedite Alternate Source), draft a 4-sentence escalation note to the supply chain VP summarising the count, top 3 affected parts and the recommended actions."
     ]
   },
   "packagingSamples": {
     "fabric-data-agent": [
       "Return a markdown table with columns Plant | Open Shortages summarising currently open shortages across USFR, USOR, MYJB and DEMU.",
-      "Return a markdown table with columns Severity | Count for the current open-shortage mix grouped by severity band.",
-      "Return a markdown table with columns Supplier Code | Open Shortages for the top 10 suppliers by current open shortage count."
+      "Return a markdown table with columns Severity Band | Count for the current open-shortage mix grouped by the severityBand column (BRICKRED, BLACK, RED, YELLOW, GREEN).",
+      "Return a markdown table with columns Supplier Code | Open Shortages for the top 10 suppliers (S100xxx codes) by current open shortage count."
     ],
     "recommendation-copilot": [
-      "Return a markdown table with columns Recommended Path | Shortage Count for the ML clearing-path mix.",
-      "Return a markdown table with columns Risk Band | Shortage Count for the ML predicted risk band distribution.",
+      "Return a markdown table with columns Recommended Path | Shortage Count for the ML clearing-path mix (PATH A / PATH B / PATH C / PATH D).",
+      "Return a markdown table with columns Risk Band | Shortage Count for the ML predicted risk_band distribution (Critical, High, Medium, Low).",
       "List the top 10 shortages by expected USD impact. Return a markdown table with columns Shortage Id | Part | Plant | Recommended Path | Expected USD Impact."
     ],
     "foundry-orchestrator": [
-      "Triage the top 5 currently open BRICKRED-severity shortages end-to-end and draft a daily ops briefing.",
-      "For shortage SHRT-2026-0001 on MTL-1008 at DEMU, draft an SBM approval package with severity, recommended path and expected USD impact.",
+      "Triage the top 5 currently open BRICKRED-severityBand shortages end-to-end and draft a daily ops briefing.",
+      "For shortage SH000004178, draft an SBM approval package with severityBand, recommended path and expected USD impact.",
       "Return a markdown table with columns Plant | Open Shortages | Critical-Risk Shortages | Top Recommended Path across all four plants."
     ]
   }

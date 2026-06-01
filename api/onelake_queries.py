@@ -991,8 +991,8 @@ def get_shortage_signals(
             ON m.matnr = s.matnr AND m.werks = s.werks
         {where_clause}
         ORDER BY
-            CASE UPPER(ISNULL(s.ztype, '')) WHEN 'RED' THEN 0 WHEN 'BRICKRED' THEN 0
-                WHEN 'ORANGE' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
+            CASE UPPER(ISNULL(s.ztype, '')) WHEN 'BRICKRED' THEN 0 WHEN 'BLACK' THEN 0
+                WHEN 'RED' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
             s.eindt
     """
     rows = client.query(sql, params=[safe_limit], ttl=60)
@@ -1099,7 +1099,7 @@ def get_shortage_kpis(
         SELECT
             COUNT_BIG(*) AS total_shortages,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_shortages,
-            SUM(CASE WHEN UPPER(ISNULL(ztype, '')) IN ('RED','BRICKRED') THEN 1 ELSE 0 END) AS critical_shortages,
+            SUM(CASE WHEN UPPER(ISNULL(ztype, '')) IN ('BRICKRED','BLACK') THEN 1 ELSE 0 END) AS critical_shortages,
             SUM(CASE WHEN TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) <= ? AND TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) IS NOT NULL THEN 1 ELSE 0 END) AS at_risk_24h,
             SUM(CASE WHEN TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) <= ? AND TRY_CONVERT(int, CONVERT(varchar(8), eindt, 112)) > ? THEN 1 ELSE 0 END) AS at_risk_prev,
             SUM(CASE WHEN ISNULL(zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_now,
@@ -1609,8 +1609,8 @@ def get_top_at_risk_parts(
             ON f.matnr = s.matnr AND f.werks = s.werks
         WHERE ISNULL(s.zdone_cd, '') = ''{extra_where}
         ORDER BY
-            CASE UPPER(ISNULL(s.ztype, '')) WHEN 'RED' THEN 0 WHEN 'BRICKRED' THEN 0
-                WHEN 'ORANGE' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
+            CASE UPPER(ISNULL(s.ztype, '')) WHEN 'BRICKRED' THEN 0 WHEN 'BLACK' THEN 0
+                WHEN 'RED' THEN 1 WHEN 'YELLOW' THEN 2 ELSE 3 END,
             s.eindt
         """,
         params=[safe_limit],
@@ -1697,7 +1697,7 @@ def get_supplier_health(
             MIN(ISNULL(s.lifnr, '')) AS sample_supplier_code,
             COUNT_BIG(*) AS total_count,
             SUM(CASE WHEN ISNULL(s.zdone_cd, '') = '' THEN 1 ELSE 0 END) AS open_count,
-            SUM(CASE WHEN UPPER(ISNULL(s.ztype, '')) IN ('RED','BRICKRED') THEN 1 ELSE 0 END) AS critical_count,
+            SUM(CASE WHEN UPPER(ISNULL(s.ztype, '')) IN ('BRICKRED','BLACK') THEN 1 ELSE 0 END) AS critical_count,
             AVG(CAST(NULLIF(s.plifz, 0) AS FLOAT)) AS avg_lead_time,
             MAX(ISNULL(s.ekgrp, '')) AS dominant_buyer_group
         FROM {_T['zspm_shortages']} AS s

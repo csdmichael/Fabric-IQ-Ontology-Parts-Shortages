@@ -18,9 +18,9 @@
       "sla_hours": 2,
       "weight": 1.20,
       "polarity_order": 0,
-      "severity_band_label": "Catastrophic",
+      "severity_band_label": "Critical",
       "is_active": true,
-      "notes": "Catastrophic / fab-down. Highest customer severity. Immediate expedite via alternate source mandatory."
+      "notes": "Catastrophic / fab-down. Highest customer severity. Immediate expedite via alternate source mandatory. Rolls up to the Critical KPI tile on the dashboard."
     },
     {
       "severity": "black",
@@ -33,9 +33,9 @@
       "sla_hours": 4,
       "weight": 1.00,
       "polarity_order": 1,
-      "severity_band_label": "Line-Down",
+      "severity_band_label": "Critical",
       "is_active": true,
-      "notes": "Line-down risk. Same expedite path as BRICKRED but slightly more lead time. Top tier of customer ztype hierarchy."
+      "notes": "Line-down risk. Same expedite path as BRICKRED but slightly more lead time. Rolls up to the Critical KPI tile on the dashboard (BRICKRED + BLACK -> Critical)."
     },
     {
       "severity": "red",
@@ -63,9 +63,10 @@
       "sla_hours": 48,
       "weight": 0.45,
       "polarity_order": 3,
-      "severity_band_label": "Watch",
+      "severity_band_label": "Medium",
       "is_active": true,
-      "notes": "Moderate. Production schedule can absorb a small slip via re-sequencing."
+      "notes": "Moderate. Production schedule can absorb a small slip via re-sequencing. Rolls up to the Medium KPI tile on the dashboard."
+
     },
     {
       "severity": "green",
@@ -78,9 +79,9 @@
       "sla_hours": 120,
       "weight": 0.20,
       "polarity_order": 4,
-      "severity_band_label": "Healthy",
+      "severity_band_label": "Low",
       "is_active": true,
-      "notes": "Watch list. Sub-tier issue noted but no active intervention required."
+      "notes": "Watch list. Sub-tier issue noted but no active intervention required. Rolls up to the Low KPI tile on the dashboard."
     }
   ],
   "defaults": {
