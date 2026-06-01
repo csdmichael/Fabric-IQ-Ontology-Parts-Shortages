@@ -25,19 +25,20 @@ Core flow: OneLake source data -> feature processing -> multi-model AI pipeline 
 8. [Semantic Model and Ontology](#semantic-model-and-ontology)
 9. [AI Agents Layer (Foundry)](#ai-agents-layer-foundry)
 10. [AI Agents in Business Operations](#ai-agents-in-business-operations)
-11. [Service URLs and Swagger](#service-urls-and-swagger)
-12. [OneLake Source Tables](#onelake-source-tables)
-13. [Data Contracts and Topic Model](#data-contracts-and-topic-model)
-14. [UI Pages and Navigation](#ui-pages-and-navigation)
-15. [Configuration Files](#configuration-files)
-16. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
-17. [Deployment](#deployment)
-18. [Authentication, Identity, and Roles](#authentication-identity-and-roles)
-19. [Observability, Reliability, and DR](#observability-reliability-and-dr)
-20. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
-21. [Repository Structure](#repository-structure)
-22. [Business Value and Cost Benefit Analysis](#business-value-and-cost-benefit-analysis)
-23. [License and Attribution](#license-and-attribution)
+11. [Operations Agent (Fabric Real-Time Intelligence)](#operations-agent-fabric-real-time-intelligence)
+12. [Service URLs and Swagger](#service-urls-and-swagger)
+13. [OneLake Source Tables](#onelake-source-tables)
+14. [Data Contracts and Topic Model](#data-contracts-and-topic-model)
+15. [UI Pages and Navigation](#ui-pages-and-navigation)
+16. [Configuration Files](#configuration-files)
+17. [MLOps and Continuous Learning Lifecycle](#mlops-and-continuous-learning-lifecycle)
+18. [Deployment](#deployment)
+19. [Authentication, Identity, and Roles](#authentication-identity-and-roles)
+20. [Observability, Reliability, and DR](#observability-reliability-and-dr)
+21. [Environment Strategy and Release Governance](#environment-strategy-and-release-governance)
+22. [Repository Structure](#repository-structure)
+23. [Business Value and Cost Benefit Analysis](#business-value-and-cost-benefit-analysis)
+24. [License and Attribution](#license-and-attribution)
 
 ## Overview
 Fabric IQ is an ontology-driven shortages intelligence platform on Microsoft Fabric with three ML problem tracks and an Azure AI Foundry agent layer. The implementation is fully config-driven for customer onboarding and deploys in numbered dataflow workflows.
@@ -800,6 +801,114 @@ Admin health/status endpoint:
   - model deployment configured status
   - auth mode validity and credential readiness
   - issue list and timestamp
+
+## Operations Agent (Fabric Real-Time Intelligence)
+
+While the three persistent Foundry agents above answer **when an operator asks**, the
+**`on_part_shortages` Operations Agent** is the *always-on* counterpart that watches the
+warehouse on a 5-minute cadence and pushes one-click Approve / Decline cards into
+Microsoft Teams the moment a Critical or High shortage appears — before the SLA window
+closes. It runs inside **Microsoft Fabric Real-Time Intelligence** (preview), bound to the
+same `lh_part_shortages_v2` lakehouse and the ontology that powers the rest of the platform.
+
+- **Portal config:** [`operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config`](https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi)
+- **Canonical spec (source of truth):** [`fabric/operations-agent/operations_agent_spec.json`](fabric/operations-agent/operations_agent_spec.json)
+- **Playbook:** [`fabric/operations-agent/PLAYBOOK.md`](fabric/operations-agent/PLAYBOOK.md)
+- **Provisioning script (overwrites if exists):** [`scripts/provision_operations_agent.ps1`](scripts/provision_operations_agent.ps1)
+- **Deployment runbook:** [`docs/deployment/11-operations-agent.md`](docs/deployment/11-operations-agent.md)
+
+### How it complements the Foundry agents
+
+```mermaid
+flowchart LR
+  subgraph Fabric_RTI [Microsoft Fabric — Real-Time Intelligence]
+    OPS["on_part_shortages\n(Operations Agent)\nautonomous, 5-min tick"]
+  end
+  subgraph Foundry [Azure AI Foundry]
+    FDA["fabric-data-agent"]
+    ORC["foundry-orchestrator"]
+    CHT["chat-assistant"]
+  end
+  LH[("lh_part_shortages_v2\n+ ml.pred_* tables")]
+  T[Microsoft Teams]
+  PA[Power Automate flows]
+  UI[Fabric IQ UI]
+
+  LH --> OPS
+  LH --> FDA
+  OPS --> T
+  OPS --> PA
+  UI  --> FDA
+  UI  --> ORC
+  UI  --> CHT
+  FDA --> LH
+```
+
+### Knowledge binding — `on_part_shortages`
+
+A single ontology binding gives the agent both the live operational tables **and** the ML
+prediction outputs:
+
+| Entity | Backing table | Used for |
+|---|---|---|
+| `ShortageEvent` | `ecc.zspm_shortages` | Live shortage queue (severity on column `ztype`). |
+| `Supplier` / `SupplierActionCode` | `mdm.supplier` / `ecc.zsupp_code_mstr` | Ownership and remediation short-codes. |
+| `MaterialPlant` | `ecc.marc` | Safety stock (`eisbe`) + reorder min (`minbe`). |
+| `PurchaseOrder` / `PurchaseOrderLine` | `ecc.ekko` / `scm.rpt_purchase_orders` | Open PO coverage. |
+| `DemandForecast` | `ecc.zmmforecast` | Operator-supplied baseline forecast. |
+| **`PredictedShortageRisk`** | `ml.pred_shortage_risk` | Risk classifier: `risk_band`, `risk_score`, `days_until_need`. |
+| **`PredictedAction`** | `ml.pred_action_recommendation` | Action recommender: `recommended_path` (PATH A..D), `expected_impact_usd`. |
+| **`PredictedDemand`** | `ml.pred_demand_forecast` | Demand forecaster: `forecast_qty`, prediction interval, horizon. |
+| **`PredictedInsight`** | `ml.pred_shortage_insights` | Composite per-shortage insight (preferred for one-row summaries). |
+
+### Business goals
+
+1. Identify every open shortage at risk of slipping a launch inside the 1-8 week horizon and surface it to the SBM before the SLA window closes.
+2. Continuously score the open queue against the ML risk classifier and action recommender; escalate on any risk-band change.
+3. For every Critical or High shortage, recommend exactly one of the four clearing paths (PATH A..D) with the expected USD impact so the SBM can approve or decline in Teams.
+4. Detect supplier-health regressions early (rolling OTD below the configured floor).
+5. Detect demand spikes early (`forecast_qty` > on-hand cover + open PO coverage).
+6. Close the human-in-the-loop — every approve / decline / comment feeds the next ML retraining cycle.
+
+### Operational rules (single-condition, ordered by priority)
+
+| ID | Trigger | Action |
+|---|---|---|
+| **R1** | `ml.pred_shortage_risk.risk_band` ∈ {Critical, High} without an approved action | `ApproveClearingPath` |
+| **R2** | `ShortageEvent.ztype` ∈ {BRICKRED, BLACK} **and** `days_until_need < launchWindowDays` | `ApproveClearingPath` |
+| **R3** | `recommended_path` changed vs. the prior scoring run for the same `shortage_id` | `ApproveClearingPath` (rationale = path-swap) |
+| **R4** | Supplier rolling OTD < `otdFloorPct` **and** ≥ 1 open Critical-or-High shortage at that supplier | `EscalateToProcurement` |
+| **R5** | `forecast_qty > on_hand_cover + open_po_coverage` within `forecastHorizonWeeks` | `FlagDemandSpike` |
+| **R6** | Once per business day at `dailyDigestHourUtc` | `PostDailyDigest` |
+
+### Custom actions
+
+| Action | Connector | Parameters (summary) |
+|---|---|---|
+| `ApproveClearingPath` | Power Automate | `shortage_id`, `recommended_path`, `risk_band`, `expected_impact_usd`, `owner_role`, `rationale` |
+| `EscalateToProcurement` | Power Automate | `supplier_code`, `otd_pct`, `open_critical_count` |
+| `FlagDemandSpike` | Power Automate | `part_number`, `plant`, `forecast_qty`, `available_cover`, `horizon_weeks` |
+| `PostDailyDigest` | Teams message | `open_critical_count`, `open_high_count`, `path_swap_count_24h` |
+
+Every recommendation requires explicit human approval in Teams before any downstream
+connector executes. The agent never writes back into the warehouse.
+
+### Provision / overwrite
+
+```powershell
+# Validate the spec, no REST mutation
+powershell -NoProfile -File scripts\provision_operations_agent.ps1 -WhatIfOnly
+
+# Real upsert (overwrites the existing agent at the configured itemId)
+powershell -NoProfile -File scripts\provision_operations_agent.ps1
+```
+
+The script is idempotent. If the Fabric REST surface for OperationalAgent items is not
+yet exposed in your tenant (the type is preview), the script gracefully falls back to a
+**Manual portal completion** mode that prints copy/paste-ready blocks for Business
+Goals, Operational Instructions, Knowledge Source, and Custom Actions — so the operator
+can finish the wire-up from the portal config screen in under two minutes. The canonical
+spec JSON is the source of truth either way.
 
 ## Service URLs and Swagger
 Current service endpoints (from runtime config):

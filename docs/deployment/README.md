@@ -36,6 +36,7 @@ nothing else needs to change.
 | 8 | Foundry agents | [08-foundry-agents.md](08-foundry-agents.md) | The 3 persistent Foundry agents, each wired to the Fabric data agent tool |
 | 9 | API app (FastAPI) | [09-api-app.md](09-api-app.md) | `api/` → `fabriciq-shortages-api-b3` (or your override) |
 | 10 | UI app (Angular + Ionic + Express host) | [10-ui-app.md](10-ui-app.md) | `src/` → `fabriciq-shortages-ui-b3` (or your override) |
+| 11 | Operations Agent (Fabric Real-Time Intelligence) | [11-operations-agent.md](11-operations-agent.md) | The always-on `on_part_shortages` agent that monitors the ML pred tables every 5 min and pushes Approve / Decline cards to Teams |
 
 ## Tenant prerequisites (manual, one-time)
 

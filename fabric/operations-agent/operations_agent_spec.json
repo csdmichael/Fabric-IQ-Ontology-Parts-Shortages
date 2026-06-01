@@ -1,0 +1,144 @@
+{
+  "$schema": "https://schemas.microsoft.com/fabric/operationsagents/v1.json",
+  "_comment": "Source-of-truth spec for the Fabric Real-Time Intelligence Operations Agent that monitors the parts-shortages program. Push to a Fabric workspace via scripts/provision_operations_agent.ps1. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked into business goals, instructions, knowledge, or actions. Severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), ML risk bands (Critical/High/Medium/Low), and clearing-path labels (PATH A..D) are part of the data model and therefore allowed.",
+  "displayName": "on_part_shortages",
+  "description": "Continuous monitoring agent for the Fabric IQ parts-shortages program. Watches the live ontology (lh_part_shortages_v2) plus the ml.pred_* prediction tables every 5 minutes, evaluates the operator playbook, and recommends targeted clearing actions (PATH A..D) before a launch slips. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
+  "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+  "itemId": "19b27ae5-6c88-4a9d-9833-8cbf82f9f041",
+  "portalConfigUrl": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi",
+  "businessGoals": [
+    "Identify every open parts shortage that is at material risk of slipping a customer launch inside the 1-8 week horizon, and surface it to the Supplier Business Manager (SBM) before the SLA window closes.",
+    "Continuously score the open shortage queue against the ML risk classifier and the ML action recommender, and escalate any shortage whose risk band has just changed (Low -> Medium -> High -> Critical).",
+    "For every Critical or High shortage, recommend exactly one of the four clearing paths (PATH A Expedite Alternate Source, PATH B Pull Regional Buffer Stock, PATH C Re-sequence Production, PATH D Monitor Only) with the expected USD impact from ml.pred_shortage_insights so the SBM can approve or decline in Microsoft Teams.",
+    "Detect supplier-health regressions early: any open shortage at a supplier whose on-time-delivery has dropped below the configured floor should be flagged so Procurement can intervene before the supplier becomes the bottleneck.",
+    "Detect demand spikes early: any part-plant whose latest ml.pred_demand_forecast exceeds the published on-hand cover plus open PO coverage for the forecast horizon should be flagged so planning can pull-in or split orders.",
+    "Close the human-in-the-loop: every recommendation the agent sends to Teams is captured (approve / decline / comment) so the feedback feeds the next ML retraining cycle."
+  ],
+  "operationalInstructions": [
+    "*** Operational Rules ***",
+    "1. Alert me when the ml.pred_shortage_risk table reports a new shortage in the 'Critical' or 'High' risk band (column risk_band) that does not yet have an approved clearing action.",
+    "2. Alert me when an open shortage's severity band (column ztype on the Shortage Event entity) is BRICKRED or BLACK and the days_until_need from ml.pred_shortage_risk is less than the configured launch window.",
+    "3. Alert me when the recommended_path in ml.pred_shortage_insights changes between two consecutive scoring runs for the same shortage_id (path swap is a strong signal that conditions on the ground moved).",
+    "4. Alert me when a supplier's rolling on-time-delivery (joining the Supplier entity to its recent Purchase Order Lines) drops below the configured OTD floor while the supplier still has open shortages.",
+    "5. Alert me when ml.pred_demand_forecast for any part-plant in the next forecast horizon exceeds the sum of current on-hand cover plus open PO coverage for the same part-plant.",
+    "6. Recommend the clearing path from ml.pred_shortage_insights.recommended_path. Always include the expected_impact_usd, the risk_score, and the scored_at timestamp in the message so the SBM can rank the queue.",
+    "",
+    "*** Semantic Instructions ***",
+    "1. The 'live shortage queue' is the Shortage Event entity backed by ecc.zspm_shortages. Each open shortage has a shortage_id and a severity band (column ztype with values BRICKRED, BLACK, RED, YELLOW, GREEN).",
+    "2. ML risk scores live in ml.pred_shortage_risk, keyed by shortage_id. The column risk_band has values Critical, High, Medium, Low (title-case). The column risk_score is a 0-1 probability and column days_until_need is the operator-facing time-to-impact.",
+    "3. ML clearing-path recommendations live in ml.pred_action_recommendation, keyed by shortage_id. The column recommended_path has exactly four values: PATH A: EXPEDITE ALTERNATE SOURCE, PATH B: PULL REGIONAL BUFFER STOCK, PATH C: RE-SEQUENCE PRODUCTION, PATH D: MONITOR ONLY. The column expected_impact_usd is the dollar impact of NOT acting.",
+    "4. The composite insight per shortage lives in ml.pred_shortage_insights, blending the risk classifier, supplier health, quality risk, logistics risk, and the recommended action. Prefer this table when one row per shortage is enough.",
+    "5. ML demand forecasts live in ml.pred_demand_forecast, keyed by part_number + plant + forecast_week_starting. The column forecast_qty is the point forecast, forecast_low / forecast_high are the prediction interval.",
+    "6. Supplier metadata lives in the Supplier entity (mdm.supplier). Operational supplier short codes live on the Supplier Action Code entity (ecc.zsupp_code_mstr).",
+    "7. On-hand cover and safety stock for a part-plant live on the Material@Plant entity (ecc.marc), columns eisbe (safety stock) and minbe (minimum reorder). Open PO coverage lives on the Purchase Order Line entity (scm.rpt_purchase_orders) filtered to open status.",
+    "8. Severity worst-to-best order is BRICKRED, BLACK, RED, YELLOW, GREEN. Dashboard rollups: Critical = BRICKRED or BLACK; High = RED; Medium = YELLOW; Low = GREEN. Never use AMBER, ORANGE, Watch, or Healthy -- those values do not exist in the warehouse.",
+    "9. Owner roles for clearing paths: PATH A -> SBM (Supplier Business Manager); PATH B -> SCSP / Procurement; PATH C -> MFG / PMO; PATH D -> PMO."
+  ],
+  "knowledgeSources": [
+    {
+      "kind": "ontology",
+      "displayName": "Fabric IQ Parts Shortages Ontology",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "lakehouseId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "lakehouseName": "lh_part_shortages_v2",
+      "sqlEndpointId": "12c47d8c-d0c6-4cae-8599-760f7c18b048",
+      "ontologyTtl": "fabric/ontology/fabric_iq_ontology.ttl",
+      "entities": [
+        { "name": "ShortageEvent",          "table": "ecc.zspm_shortages",        "identifierColumn": "shortage_id",   "purpose": "Live operational shortage queue. Severity band lives on column ztype." },
+        { "name": "Supplier",               "table": "mdm.supplier",              "identifierColumn": "supplier_code", "purpose": "Supplier master data including ownership (SBM, SCSP, SCM lead)." },
+        { "name": "SupplierActionCode",     "table": "ecc.zsupp_code_mstr",       "identifierColumn": "zcode",         "purpose": "Operational short-code lookup for supplier remediation actions." },
+        { "name": "MaterialPlant",          "table": "ecc.marc",                  "identifierColumn": "matnr_werks",   "purpose": "Per-plant material master. Safety stock (eisbe) and reorder minimum (minbe) live here." },
+        { "name": "PurchaseOrder",          "table": "ecc.ekko",                  "identifierColumn": "ebeln",         "purpose": "Purchase order header." },
+        { "name": "PurchaseOrderLine",      "table": "scm.rpt_purchase_orders",   "identifierColumn": "po_line_id",    "purpose": "Open PO coverage signal for a part-plant." },
+        { "name": "DemandForecast",         "table": "ecc.zmmforecast",           "identifierColumn": "matnr_werks",   "purpose": "Operator-supplied baseline demand forecast." },
+        { "name": "PredictedShortageRisk",  "table": "ml.pred_shortage_risk",     "identifierColumn": "shortage_id",   "purpose": "ML risk classifier output. Columns risk_score, risk_band (Critical/High/Medium/Low), days_until_need, gap_qty, scored_at, model_version_id." },
+        { "name": "PredictedAction",        "table": "ml.pred_action_recommendation", "identifierColumn": "shortage_id", "purpose": "ML action recommender output. Columns recommended_path (PATH A..D), expected_impact_usd, rationale, scored_at, model_version_id." },
+        { "name": "PredictedDemand",        "table": "ml.pred_demand_forecast",   "identifierColumn": "matnr_werks_week", "purpose": "ML demand forecaster output. Columns forecast_qty, forecast_low, forecast_high, forecast_horizon_weeks, scored_at, model_version_id." },
+        { "name": "PredictedInsight",       "table": "ml.pred_shortage_insights", "identifierColumn": "shortage_id",   "purpose": "Blended composite insight per open shortage. Columns risk_score, supplier_health_score, quality_risk_score, logistics_risk_score, recommended_path, expected_impact_usd, scored_at." }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "ApproveClearingPath",
+      "description": "Send the recommended clearing path (PATH A..D) to the SBM in Microsoft Teams with one-click Approve / Decline. On approve, fires the connected Power Automate flow that opens the SBM ticket and posts the rationale back into the agent feedback log.",
+      "parameters": [
+        { "name": "shortage_id",         "type": "string", "required": true,  "description": "Identifier of the open shortage from ecc.zspm_shortages." },
+        { "name": "recommended_path",    "type": "string", "required": true,  "description": "One of PATH A: EXPEDITE ALTERNATE SOURCE, PATH B: PULL REGIONAL BUFFER STOCK, PATH C: RE-SEQUENCE PRODUCTION, PATH D: MONITOR ONLY." },
+        { "name": "risk_band",           "type": "string", "required": true,  "description": "Critical, High, Medium, or Low (from ml.pred_shortage_risk.risk_band)." },
+        { "name": "expected_impact_usd", "type": "number", "required": true,  "description": "Dollar impact of not acting, from ml.pred_action_recommendation.expected_impact_usd." },
+        { "name": "owner_role",          "type": "string", "required": true,  "description": "SBM, SCSP, MFG, or PMO depending on the recommended path." },
+        { "name": "rationale",           "type": "string", "required": false, "description": "One-line rationale from ml.pred_action_recommendation.rationale." }
+      ],
+      "downstreamConnector": "powerAutomate",
+      "downstreamHint": "Configure the Power Automate flow in the same workspace and paste the connection string back into this action's connector field during the in-portal step."
+    },
+    {
+      "name": "EscalateToProcurement",
+      "description": "Page Procurement when a supplier's on-time-delivery drops below the configured OTD floor while the supplier still has open Critical or High shortages. Includes the impacted supplier_code and the joined open-shortage list.",
+      "parameters": [
+        { "name": "supplier_code",       "type": "string", "required": true, "description": "Supplier code from mdm.supplier.supplier_code." },
+        { "name": "otd_pct",             "type": "number", "required": true, "description": "Latest rolling on-time-delivery percentage for the supplier (0-100)." },
+        { "name": "open_critical_count", "type": "number", "required": true, "description": "Count of currently-open Critical-or-High shortages tied to the supplier." }
+      ],
+      "downstreamConnector": "powerAutomate"
+    },
+    {
+      "name": "FlagDemandSpike",
+      "description": "Raise a planning ticket when ml.pred_demand_forecast for a part-plant in the next forecast horizon exceeds on-hand cover + open PO coverage. Includes the gap quantity and the forecast horizon.",
+      "parameters": [
+        { "name": "part_number",      "type": "string", "required": true, "description": "Material number (column matnr)." },
+        { "name": "plant",            "type": "string", "required": true, "description": "Plant code (column werks)." },
+        { "name": "forecast_qty",     "type": "number", "required": true, "description": "Point forecast from ml.pred_demand_forecast.forecast_qty." },
+        { "name": "available_cover",  "type": "number", "required": true, "description": "On-hand cover plus open PO coverage for the part-plant." },
+        { "name": "horizon_weeks",    "type": "number", "required": true, "description": "Forecast horizon in weeks." }
+      ],
+      "downstreamConnector": "powerAutomate"
+    },
+    {
+      "name": "PostDailyDigest",
+      "description": "Post a one-line daily digest to the Teams channel: 'X open Critical, Y open High, Z recommended path swaps in the last 24h.' Lets operators stay grounded without opening the cockpit.",
+      "parameters": [
+        { "name": "open_critical_count", "type": "number", "required": true },
+        { "name": "open_high_count",     "type": "number", "required": true },
+        { "name": "path_swap_count_24h", "type": "number", "required": true }
+      ],
+      "downstreamConnector": "teamsMessage"
+    }
+  ],
+  "playbook": {
+    "monitoringIntervalMinutes": 5,
+    "languages": ["en"],
+    "outputs": ["microsoftTeams"],
+    "humanInLoop": true,
+    "responsibleAi": "Every recommendation requires explicit human approval in Teams before any downstream connector executes. The agent never auto-acts on the warehouse.",
+    "rules": [
+      { "id": "R1-critical-or-high",   "ruleText": "If ml.pred_shortage_risk.risk_band in ('Critical','High') for any shortage_id without an approved clearing action, invoke ApproveClearingPath." },
+      { "id": "R2-severity-window",    "ruleText": "If ShortageEvent.ztype in ('BRICKRED','BLACK') AND ml.pred_shortage_risk.days_until_need < launchWindowDays, invoke ApproveClearingPath." },
+      { "id": "R3-path-swap",          "ruleText": "If ml.pred_shortage_insights.recommended_path differs from the previous scoring run for the same shortage_id, invoke ApproveClearingPath with rationale='path-swap'." },
+      { "id": "R4-supplier-otd-drop",  "ruleText": "If supplier rolling OTD < otdFloorPct AND supplier has at least one open Critical-or-High shortage, invoke EscalateToProcurement." },
+      { "id": "R5-demand-spike",       "ruleText": "If ml.pred_demand_forecast.forecast_qty > on_hand_cover + open_po_coverage for the same part-plant within forecastHorizonWeeks, invoke FlagDemandSpike." },
+      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke PostDailyDigest with the open Critical / High counts and the 24h path-swap count." }
+    ],
+    "thresholds": {
+      "launchWindowDays": 56,
+      "otdFloorPct": 85.0,
+      "forecastHorizonWeeks": 8,
+      "criticalRiskScoreFloor": 0.80,
+      "highRiskScoreFloor": 0.60,
+      "dailyDigestHourUtc": 14
+    }
+  },
+  "permissions": {
+    "creatorRunAs": true,
+    "minimumWorkspaceRole": "Member",
+    "notes": "The agent runs queries and executes actions using the delegated identity of its creator. Grant the creator (or a service principal acting on behalf of the agent) Member on workspace 2b2c447d-86e1-4982-a5b6-09d2e0f3482d and reader on lh_part_shortages_v2."
+  },
+  "metadata": {
+    "owner": "Supply Chain Engineering",
+    "version": "1.0.0",
+    "lastUpdatedUtc": "2026-06-01T00:00:00Z",
+    "sourceOfTruth": "fabric/operations-agent/operations_agent_spec.json",
+    "provisionedBy": "scripts/provision_operations_agent.ps1"
+  }
+}
