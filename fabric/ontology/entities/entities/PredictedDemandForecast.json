@@ -1,6 +1,6 @@
 {
   "name": "PredictedDemandForecast",
-  "description": "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for the configured forecast horizon.",
+  "description": "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast model in fabric/notebooks/03_ml_design_demand_forecast.fabric.py (training) and 06_ml_prediction_demand_forecast.fabric.py (scoring) for the configured forecast horizon.",
   "displayNameProperty": "part_number",
   "idProperties": [
     "part_number",

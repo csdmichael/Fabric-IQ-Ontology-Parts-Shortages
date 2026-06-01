@@ -1,7 +1,12 @@
-"""Quick check: trigger smoke notebook via the documented
+"""Quick check: trigger a Fabric notebook via the documented
 `/notebooks/{nbId}/jobs/execute/instances?jobType=RunNotebook` endpoint
 (not the generic `/items/{id}/jobs/instances`) and fetch its exitValue
 via the `?beta=true` GET form.
+
+Update NBID below to a real notebook id from your workspace (e.g. the
+id of `01_ml_design_risk_classifier` or any other published notebook).
+The previous value pointed at the now-archived `ml_smoke_test` notebook
+and will return 404.
 """
 from __future__ import annotations
 import json, sys, time
@@ -9,7 +14,7 @@ import requests
 from azure.identity import DefaultAzureCredential
 
 WS  = "2b2c447d-86e1-4982-a5b6-09d2e0f3482d"
-NBID = "2ac6ee43-2e1e-4676-9480-d58e3c1fb7bb"  # ml_smoke_test
+NBID = ""  # paste a real notebook id, e.g. for 01_ml_design_risk_classifier
 
 cred = DefaultAzureCredential(exclude_interactive_browser_credential=False)
 tok = cred.get_token("https://api.fabric.microsoft.com/.default").token

@@ -767,7 +767,9 @@ Backend (api/):
   'ensemble_assembly', 'stage_new_version', 'stage_active_pointer',
   'done'). Single-flight: returns the in-flight jobId if one is running.
 - api/mlops_runner.py -- background orchestrator that walks the 7
-  phases, persists status, and shells out to ml_design_pipeline.py.
+  phases, persists status, and shells out to the 01-03 design notebooks
+  (01_ml_design_risk_classifier, 02_ml_design_action_recommender,
+  03_ml_design_demand_forecast).
 - api/main.py -- new admin-gated routes (require_admin):
     GET    /mlops/drift-status   -> {driftDetected, warningOnly, tasks[]}
     POST   /mlops/redesign       -> {jobId, status: 'started' |
@@ -776,27 +778,30 @@ Backend (api/):
     GET    /mlops/jobs?limit=N   -> recent history (wrapped {jobs:[]})
     GET    /mlops/latest         -> last job ({status:'none'} when empty)
 
-Notebooks (fabric/notebooks/):
-- ml_design_pipeline.py -- DESIGN entrypoint. Reads mlcfg.*, runs
-  feature_scan + model_selection + ensemble_assembly across all three
-  tasks (forecasting, risk classification, action recommendation),
-  persists joblib artifacts under
+Notebooks (fabric/notebooks/, numbered 01-06 = run order):
+- 01_ml_design_risk_classifier.fabric.py -- DESIGN, binary at-risk
+  (SynapseML LightGBMClassifier, isUnbalance=true). Reads mlcfg.*,
+  trains, persists MLflow Spark PipelineModel under
   abfss://{workspace_id}@onelake.dfs.fabric.microsoft.com/{item}/Files/
-  ml_artifacts/{version_id}/{task}__{model_id}.joblib, writes
-  ml_model_registry / ml_training_metrics / ml_feature_importance /
+  ml_artifacts/{version_id}/risk_classifier_lightgbm/, upserts its row
+  in ml_model_registry with status='active'. Does NOT score.
+- 02_ml_design_action_recommender.fabric.py -- DESIGN, 4-class action
+  policy (SynapseML LightGBMClassifier, objective="multiclass").
+- 03_ml_design_demand_forecast.fabric.py -- DESIGN, demand regression
+  (SynapseML LightGBMRegressor). Each design notebook writes its own
+  rows into ml_training_metrics / ml_feature_importance /
   ml_coefficient_matrix / ml_selected_features / ml_performance /
-  ml_efficiency, and flips ml_model_registry.status='active'. Does NOT
-  score. Emits design report at fabric/output/ml_design/design_report_
-  <version_id>.json. CLI: --dry-run, --config-version (default 'v1');
-  forecast_weeks=0; exit 2 on validation failure, exit 3 on runtime.
-- ml_prediction_pipeline.py -- EXECUTION entrypoint. Resolves the active
-  model_version_id from registry, loads joblibs via
-  DataLakeFileSystemClient + DefaultAzureCredential, rebuilds per-task
-  Ensemble objects, and writes ONLY mlout.pred_shortage_risk,
-  mlout.pred_demand_forecast, mlout.pred_action_recommendation,
-  mlout.pred_shortage_insights. Never touches the registry. CLI:
-  --dry-run, --predictions-dir, --forecast-weeks=4,
-  --model-version-id (override).
+  ml_efficiency and emits a design report under
+  fabric/output/ml_design/.
+- 04_ml_prediction_risk_classifier.fabric.py -- EXECUTION. Resolves
+  the active model_version_id from registry, loads the MLflow Spark
+  PipelineModel, and overwrites ml.pred_shortage_risk. Never touches
+  the registry.
+- 05_ml_prediction_action_recommender.fabric.py -- EXECUTION.
+  Overwrites ml.pred_action_recommendation.
+- 06_ml_prediction_demand_forecast.fabric.py -- EXECUTION; MUST run
+  LAST. Overwrites ml.pred_demand_forecast and rebuilds
+  ml.pred_shortage_insights by joining the other two pred_* tables.
 
 UI (src/app/):
 - New page /admin/mlops -- single-CTA progress bar (no input forms).

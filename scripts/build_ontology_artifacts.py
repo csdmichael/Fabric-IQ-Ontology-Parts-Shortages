@@ -494,7 +494,7 @@ ENTITIES: list[Entity] = [
         ],
     ),
     # ------------------------------------------------------------------
-    # ML Predictions — written by fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py into
+    # ML Predictions — written by the 01-03 design + 04-06 prediction notebooks under fabric/notebooks/ into
     # the lh_part_shortages_v2 lakehouse (schema ml). Each table is fully
     # overwritten on every scoring run, so within a single run the
     # shortage_id / (part_number, forecast_week_starting) keys are
@@ -505,7 +505,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Shortage Risk",
         description=(
             "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the "
-            "risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py and refreshed on "
+            "risk_classifier model in fabric/notebooks/01_ml_design_risk_classifier.fabric.py (training) and 04_ml_prediction_risk_classifier.fabric.py (scoring) and refreshed on "
             "every scoring run."
         ),
         source_table="pred_shortage_risk",
@@ -532,7 +532,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Action",
         description=(
             "ML recommended remediation path per open shortage (ml.pred_action_recommendation). "
-            "Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py."
+            "Produced by the action_recommender model in fabric/notebooks/02_ml_design_action_recommender.fabric.py (training) and 05_ml_prediction_action_recommender.fabric.py (scoring)."
         ),
         source_table="pred_action_recommendation",
         source_schema="ml",
@@ -556,7 +556,7 @@ ENTITIES: list[Entity] = [
         label="Predicted Demand Forecast",
         description=(
             "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). "
-            "Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for the "
+            "Produced by the demand_forecast model in fabric/notebooks/03_ml_design_demand_forecast.fabric.py (training) and 06_ml_prediction_demand_forecast.fabric.py (scoring) for the "
             "configured forecast horizon."
         ),
         source_table="pred_demand_forecast",

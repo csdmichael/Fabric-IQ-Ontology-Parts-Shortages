@@ -5,6 +5,6 @@
   "namespaceType": "Custom",
   "lakehouse": {
     "name": "lh_part_shortages_v2",
-    "schema": "ecc"
+    "schemaEnabled": true
   }
 }

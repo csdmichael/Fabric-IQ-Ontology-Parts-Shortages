@@ -62,8 +62,8 @@ PHYSICAL_TO_LOGICAL: dict[str, str] = {
     "supplier": "mdm.supplier",
     "rpt_nci_legacy": "quality.rpt_nci_legacy",
     "rpt_purchase_orders": "scm.rpt_purchase_orders",
-    # ML output tables -- written by fabric/notebooks/ml_design_pipeline.fabric.py +
-    # ml_prediction_pipeline.fabric.py via the
+    # ML output tables -- written by the 01-03 design + 04-06 prediction notebooks
+    # under fabric/notebooks/ via the
     # Option A dual-write (Cosmos DB remains the system of record for low-
     # latency UI reads; the Lakehouse Delta copy is what the Microsoft Fabric
     # data agent tool (attached to the Foundry agents) grounds its answers in).

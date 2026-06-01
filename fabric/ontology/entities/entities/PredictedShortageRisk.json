@@ -1,6 +1,6 @@
 {
   "name": "PredictedShortageRisk",
-  "description": "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py and refreshed on every scoring run.",
+  "description": "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier model in fabric/notebooks/01_ml_design_risk_classifier.fabric.py (training) and 04_ml_prediction_risk_classifier.fabric.py (scoring) and refreshed on every scoring run.",
   "displayNameProperty": "shortage_id",
   "idProperties": [
     "shortage_id"

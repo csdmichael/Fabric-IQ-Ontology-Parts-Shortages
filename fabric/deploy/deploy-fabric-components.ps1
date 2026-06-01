@@ -1132,8 +1132,8 @@ if (-not $notebookFiles -or $notebookFiles.Count -eq 0) {
 
 Write-Host "Deploying notebook items..." -ForegroundColor Cyan
 foreach ($notebookFile in $notebookFiles) {
-    # Strip both `.py` and the trailing `.fabric` so e.g. ml_design_pipeline.fabric.py
-    # publishes as `ml_design_pipeline` in Fabric.
+    # Strip both `.py` and the trailing `.fabric` so e.g. 01_ml_design_risk_classifier.fabric.py
+    # publishes as `01_ml_design_risk_classifier` in Fabric.
     $notebookName = [System.IO.Path]::GetFileNameWithoutExtension($notebookFile.Name)
     if ($notebookName.EndsWith('.fabric')) {
         $notebookName = $notebookName.Substring(0, $notebookName.Length - '.fabric'.Length)

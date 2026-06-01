@@ -3,20 +3,25 @@
 Walks a ``JobRecord`` through the design phases. Reads the current
 configuration from OneLake, derives the next ``config_version`` from
 heuristics over the model registry + recent performance, and stages the
-new row sets into ``api/data/ml-config-pending.json`` so the
-``fabric/notebooks/ml_design_pipeline.fabric.py`` notebook commits them
-back into the Cosmos ``mlconfig`` container on its next scheduled run.
+new row sets into ``api/data/ml-config-pending.json`` so the 01-03
+design notebooks under ``fabric/notebooks/`` commit them
+back into the Cosmos ``mlconfig`` container on their next scheduled run.
 
 Design vs. execution split:
     * This module is **design**: it picks model algorithms, feature flags,
       and stages them as ``config_version = v<N+1>``.
-    * The **prediction-only** pipeline (``fabric/notebooks/ml_prediction_pipeline.fabric.py``)
-      loads the current active model_version_id from the registry and only
-      scores into ``pred_*`` tables — no training. It runs on a frequent
-      schedule.
-    * The **design pipeline** (``fabric/notebooks/ml_design_pipeline.fabric.py``)
-      runs when this redesign job stages a new config_version (or on demand
-      via the MLOps UI) and produces the new model_version_id artifacts.
+    * The **prediction-only** notebooks (04_ml_prediction_risk_classifier,
+      05_ml_prediction_action_recommender, 06_ml_prediction_demand_forecast
+      under ``fabric/notebooks/``) load the current active model_version_id
+      from the registry and only score into ``pred_*`` tables -- no
+      training. They run on a frequent schedule (06 MUST run last because
+      it rebuilds ``ml.pred_shortage_insights`` by joining the other two
+      ``pred_*`` tables).
+    * The **design notebooks** (01_ml_design_risk_classifier,
+      02_ml_design_action_recommender, 03_ml_design_demand_forecast under
+      ``fabric/notebooks/``) run when this redesign job stages a new
+      config_version (or on demand via the MLOps UI) and produce the new
+      model_version_id artifacts.
 
 We deliberately avoid running any ML training in the API container; the
 container should not pin Spark / SynapseML / MLflow. The MLOps backend's
@@ -47,17 +52,19 @@ from mlops_store import (
 from onelake_sql import OneLakeUnavailable, get_client
 
 
-# Algorithm catalogue per task. The design notebook
-# ``fabric/notebooks/ml_design_pipeline.fabric.py`` trains a single
-# SynapseML LightGBM model per task at distributed Spark scale (30M+
-# shortage rows), CrossValidator-tuned over a ParamGridBuilder grid. The
-# alternatives listed here are PySpark MLlib / SynapseML learners ranked
-# by historical performance; the redesign loop picks the top one as the
-# primary and stages the rest as `is_active=False` benchmark candidates
-# the design notebook can promote if CV proves them better.
+# Algorithm catalogue per task. Each design notebook under
+# ``fabric/notebooks/`` (01_ml_design_risk_classifier,
+# 02_ml_design_action_recommender, 03_ml_design_demand_forecast)
+# trains a single SynapseML LightGBM model for its task at distributed
+# Spark scale (30M+ shortage rows), CrossValidator-tuned over a
+# ParamGridBuilder grid. The alternatives listed here are PySpark MLlib /
+# SynapseML learners ranked by historical performance; the redesign loop
+# picks the top one as the primary and stages the rest as `is_active=False`
+# benchmark candidates the design notebooks can promote if CV proves them
+# better.
 #
 # Keep this catalogue in sync with the algorithm strings written into
-# ``ml_model_registry`` by the design notebook
+# ``ml_model_registry`` by the design notebooks
 # (e.g. ``LightGBMClassifier(Spark)``, ``LightGBMRegressor(Spark)``).
 ALGORITHM_CATALOGUE: dict[str, list[str]] = {
     "risk_classifier": [
@@ -436,8 +443,8 @@ def _phase_stage_active_pointer(job: JobRecord) -> None:
     finish_phase(
         job, "stage_active_pointer",
         detail=(
-            f"new config_version={pointer!r} ready for ml_design_pipeline.fabric.py; "
-            "active model_version_id will be set after the design notebook runs"
+            f"new config_version={pointer!r} ready for the 01-03 design notebooks; "
+            "active model_version_id will be set after the design notebooks run"
         ),
     )
 
@@ -450,7 +457,7 @@ def _phase_done(job: JobRecord) -> None:
         "newConfigVersion": job.new_config_version,
         "parentModelVersionId": job.parent_model_version_id,
         "nextStep": (
-            "Run fabric/notebooks/ml_design_pipeline.fabric.py "
+            "Run the 01-03 design notebooks under fabric/notebooks/ "
             "(triggers training + writes new model_version_id)."
         ),
     }

@@ -142,7 +142,7 @@ export class HomePage implements OnInit {
       recommendedAlgorithm: 'CrossValidator-tuned LightGBMRegressor (SynapseML on Spark, distributed)',
       objective: 'Predict the next-period plant-level shortage rate (target = demand_qty / shortage_rate) from rolling demand, on-hand, lead-time, and lagged shortage signals to give SPMs a forward signal before material shortages impact production. Trained against the full prod data volume (30M+ shortage rows).',
       rationale: [
-        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single SynapseML LightGBMRegressor on Spark, wrapped in a pyspark.ml.Pipeline with Imputer (median) + StringIndexer (handleInvalid="keep") + VectorAssembler, tuned by CrossValidator over a ParamGridBuilder grid (numLeaves, learningRate, numIterations).',
+        'Production pipeline (fabric/notebooks/03_ml_design_demand_forecast.fabric.py) trains a single SynapseML LightGBMRegressor on Spark, wrapped in a pyspark.ml.Pipeline with Imputer (median) + StringIndexer (handleInvalid="keep") + VectorAssembler, tuned by CrossValidator over a ParamGridBuilder grid (numLeaves, learningRate, numIterations).',
         'LightGBM dominates Spark MLlib GBT / RF on this workload: histogram-binned splits scale linearly to the 30M-row feature frame; bagging + featureFraction control variance; native handling of sparse + categorical features keeps the feature engineering layer minimal.',
         'Runs ~15-25 min on a small Fabric Spark pool and scales horizontally by increasing the pool size. Latest holdout metrics are persisted to the Cosmos ml_training_metrics partition and visible on /admin/ml-performance.'
       ],
@@ -169,11 +169,7 @@ export class HomePage implements OnInit {
           useCaseFit: 'Distributed tabular regression with rolling + lag features at 30M+ row scale',
           pros: 'Histogram splits scale linearly; native sparse/categorical handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
           cons: 'Lower native temporal interpretability than classical univariate time-series models — we surface ml_feature_importance gain to compensate',
-          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
-          chosen: true
-        },
-        {
-          algorithmFamily: 'Spark MLlib GBTRegressor / RandomForestRegressor',
+          selectionNote: 'Chosen — currently trained by 03_ml_design_demand_forecast.fabric.py',
           useCaseFit: 'Spark-native benchmark on the same feature frame',
           pros: 'Zero extra dependencies (pyspark.ml only); proven scalability',
           cons: 'Slower per-iteration than LightGBM histogram splits; weaker on sparse categorical features',
@@ -201,7 +197,7 @@ export class HomePage implements OnInit {
       recommendedAlgorithm: 'LightGBMClassifier (SynapseML on Spark) with isUnbalance=true; single distributed model trained on full event volume',
       objective: 'Score every open shortage with a calibrated P(at-risk) probability that drives the cockpit, the at-risk parts view, and the severity bucket roll-ups. Output lands in ml.pred_shortage_risk (Lakehouse Delta) with the riskiest top_n rows mirrored into Cosmos for sub-100ms UI reads.',
       rationale: [
-        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single SynapseML LightGBMClassifier on Spark with objective="binary" and isUnbalance=true to handle class imbalance natively (no row-level resampling required).',
+        'Production pipeline (fabric/notebooks/01_ml_design_risk_classifier.fabric.py) trains a single SynapseML LightGBMClassifier on Spark with objective="binary" and isUnbalance=true to handle class imbalance natively (no row-level resampling required).',
         'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator over a ParamGridBuilder grid. AUC + AUPRC + accuracy logged to MLflow Spark and to the Cosmos ml_training_metrics partition.',
         'Single-active invariant: ensemble_weight = 1.0; Spark MLlib GBTClassifier / RandomForestClassifier / LogisticRegression alternatives are seeded as inactive benchmark candidates in ml_config_model_selection. ml_feature_importance carries gain values per feature.'
       ],
@@ -228,11 +224,7 @@ export class HomePage implements OnInit {
           useCaseFit: 'Distributed binary risk scoring at 30M+ row scale with imbalanced classes',
           pros: 'Histogram splits scale linearly; native isUnbalance handling; bagging + featureFraction reduce variance; single MLflow Spark model serves the prediction notebook',
           cons: 'Less interpretable than linear baselines — mitigated by ml_feature_importance gain rankings + governance dashboards',
-          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
-          chosen: true
-        },
-        {
-          algorithmFamily: 'Spark MLlib GBTClassifier',
+          selectionNote: 'Chosen — currently trained by 01_ml_design_risk_classifier.fabric.py',
           useCaseFit: 'Spark-native gradient boosting benchmark',
           pros: 'Zero extra dependencies; proven scalability',
           cons: 'No native isUnbalance equivalent; slower per-iteration than LightGBM histogram splits',
@@ -260,7 +252,7 @@ export class HomePage implements OnInit {
       recommendedAlgorithm: 'LightGBMClassifier (SynapseML on Spark, multiclass) over the 4 mitigation paths',
       objective: 'Recommend one of 4 mitigation paths per open shortage (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) with per-class confidence and a USD impact estimate. Output lands in ml.pred_action_recommendation and drives the AI Action Queue.',
       rationale: [
-        'Production pipeline (fabric/notebooks/ml_design_pipeline.fabric.py) trains a single multiclass SynapseML LightGBMClassifier on Spark with objective="multiclass" over the 4-path label, replacing the prior two-model policy + outcome decomposition with one distributed model that emits per-class probabilities directly.',
+        'Production pipeline (fabric/notebooks/02_ml_design_action_recommender.fabric.py) trains a single multiclass SynapseML LightGBMClassifier on Spark with objective="multiclass" over the 4-path label, replacing the prior two-model policy + outcome decomposition with one distributed model that emits per-class probabilities directly.',
         'Wrapped in a pyspark.ml.Pipeline (Imputer + StringIndexer + VectorAssembler) and tuned by CrossValidator + ParamGridBuilder; weighted F1 / weighted precision / weighted recall are logged via MulticlassClassificationEvaluator and persisted to MLflow + Cosmos ml_training_metrics.',
         'SPM approvals / rejections from the AI Action Queue are written back via /agent/feedback and consumed by the next redesign as a continuous-retraining signal.'
       ],
@@ -287,7 +279,7 @@ export class HomePage implements OnInit {
           useCaseFit: 'Distributed multiclass action policy at 30M+ row scale with human-in-loop feedback',
           pros: 'Single model emits per-class probabilities; histogram splits scale linearly; SPM approvals flow back through /agent/feedback into retraining',
           cons: 'Less interpretable than linear baselines — mitigated by ml_feature_importance gain rankings per class',
-          selectionNote: 'Chosen — currently trained by ml_design_pipeline.fabric.py',
+          selectionNote: 'Chosen — currently trained by 02_ml_design_action_recommender.fabric.py',
           chosen: true
         },
         {

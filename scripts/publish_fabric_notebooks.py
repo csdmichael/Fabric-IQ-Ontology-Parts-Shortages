@@ -3,9 +3,10 @@ Publish ML notebooks to Microsoft Fabric using the canonical Git-integration
 format (`notebook-content.py` + `.platform`).
 
 What this script does:
-  1) Reads `fabric/notebooks/ml_design_pipeline.fabric.py` and
-     `fabric/notebooks/ml_prediction_pipeline.fabric.py`. These files ARE
-     the canonical Fabric notebook source (`# CELL ********************`,
+  1) Reads the 6 task-split `.fabric.py` notebooks under `fabric/notebooks/`
+     (01_*_design_*, 02_*_design_*, 03_*_design_*, 04_*_prediction_*,
+     05_*_prediction_*, 06_*_prediction_*). These files ARE the canonical
+     Fabric notebook source (`# CELL ********************`,
      `# MARKDOWN ********************`, and `# METADATA ********************`
      markers) -- the same format Fabric round-trips via Git integration.
   2) Strips any pre-existing notebook-level lakehouse metadata header and
@@ -15,8 +16,9 @@ What this script does:
   3) Builds a minimal `.platform` JSON descriptor.
   4) POSTs (create) or POSTs `/updateDefinition` (update) via Fabric REST,
      wrapped in `InlineBase64` parts.
-  5) Deletes the 4 legacy ML notebooks
-     (01/02/03_*_pipeline + demo_load_mock_data_to_lakehouse_tables).
+  5) Deletes legacy notebooks superseded by this 6-notebook layout (the
+     two prior monoliths `ml_design_pipeline` + `ml_prediction_pipeline`
+     and the original 4 per-task notebooks).
 
 Why this format:
   The `.fabric.py` source format renders correctly in Fabric's notebook
@@ -50,17 +52,39 @@ TARGET_FILE = ROOT / "deployments" / "config" / "deployment.target.json"
 NB_DIR = ROOT / "fabric" / "notebooks"
 
 NOTEBOOKS_TO_PUBLISH = [
-    ("ml_design_pipeline",     NB_DIR / "ml_design_pipeline.fabric.py"),
-    ("ml_prediction_pipeline", NB_DIR / "ml_prediction_pipeline.fabric.py"),
+    # Numeric prefix = run order across all 6 notebooks.
+    # 01-03: design (training) -- each task is independent at train time, but
+    #        the conceptual narrative is risk -> action -> forecast.
+    # 04-06: prediction (scoring) -- 06 MUST run last because the demand-
+    #        forecast prediction notebook joins the other two pred_* tables
+    #        to rebuild `ml.pred_shortage_insights`.
+    ("01_ml_design_risk_classifier",       NB_DIR / "01_ml_design_risk_classifier.fabric.py"),
+    ("02_ml_design_action_recommender",    NB_DIR / "02_ml_design_action_recommender.fabric.py"),
+    ("03_ml_design_demand_forecast",       NB_DIR / "03_ml_design_demand_forecast.fabric.py"),
+    ("04_ml_prediction_risk_classifier",   NB_DIR / "04_ml_prediction_risk_classifier.fabric.py"),
+    ("05_ml_prediction_action_recommender", NB_DIR / "05_ml_prediction_action_recommender.fabric.py"),
+    ("06_ml_prediction_demand_forecast",   NB_DIR / "06_ml_prediction_demand_forecast.fabric.py"),
 ]
 
-# Legacy notebooks superseded by ml_design_pipeline / ml_prediction_pipeline.
+# Legacy notebooks superseded by the 01-06 task-split layout.
+# These are deleted by hardcoded GUID (oldest generation) or by display
+# name (recent `ml_design_pipeline` + `ml_prediction_pipeline` monoliths
+# whose GUIDs vary per workspace).
 LEGACY_NOTEBOOK_IDS = {
     "01_forecasting_pipeline": "8597aa3b-eb9b-4d25-b2cd-7cc092a93390",
     "02_risk_classification_pipeline": "727503c1-2f53-4fb7-8e50-20fe41b1a3fb",
     "03_action_recommender_pipeline": "6cd824d3-1f12-4106-a9eb-616bafb903f9",
     "demo_load_mock_data_to_lakehouse_tables": "6c8b1580-0d1e-4166-bd78-008e85ba8543",
 }
+
+# Legacy display names to delete (resolved by name lookup at publish time).
+LEGACY_NOTEBOOK_NAMES = (
+    "ml_design_pipeline",
+    "ml_prediction_pipeline",
+    # Old smoke notebooks now archived under fabric/notebooks/archive/.
+    "ml_design_smoke",
+    "ml_smoke_test",
+)
 
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
 
@@ -351,6 +375,19 @@ def main() -> int:
     if not args.skip_delete_legacy:
         for name, legacy_id in LEGACY_NOTEBOOK_IDS.items():
             print(f"[publish-nb] DELETE legacy {name}  (id={legacy_id})")
+            try:
+                gone = _delete_notebook(workspace_id, legacy_id, token)
+                print(f"[publish-nb]   -> {'deleted' if gone else 'already absent'}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"[publish-nb]   -> WARN {exc}")
+        # Resolve legacy display names against the live workspace (GUIDs
+        # vary by environment, so look them up before deleting).
+        for legacy_name in LEGACY_NOTEBOOK_NAMES:
+            legacy_id = by_name.get(legacy_name)
+            if not legacy_id:
+                print(f"[publish-nb] DELETE legacy {legacy_name}  -> not in workspace")
+                continue
+            print(f"[publish-nb] DELETE legacy {legacy_name}  (id={legacy_id})")
             try:
                 gone = _delete_notebook(workspace_id, legacy_id, token)
                 print(f"[publish-nb]   -> {'deleted' if gone else 'already absent'}")

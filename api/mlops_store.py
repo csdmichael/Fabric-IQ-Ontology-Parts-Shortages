@@ -15,7 +15,7 @@ admin clicks "Run MLOps Redesign" on the UI). It is **design-time** work:
 
 We deliberately keep the actual modelling logic minimal here — the heavy
 training (joblib artifacts, ensemble fitting, drift-evaluation cross-folds)
-is still performed by ``fabric/notebooks/ml_design_pipeline.fabric.py`` triggered
+is still performed by the 01-03 design notebooks under ``fabric/notebooks/`` triggered
 out of this job. From the UI's perspective the redesign feels like a single
 progress-tracked button — there is no form to fill in.
 

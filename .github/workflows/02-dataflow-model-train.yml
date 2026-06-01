@@ -1,16 +1,20 @@
 name: 02 - Dataflow Model Train
 
-# Run the ML training + prediction notebooks that live INSIDE the Fabric
-# workspace (ml_design_pipeline + ml_prediction_pipeline) via the Fabric
-# Jobs REST API. Local Python training (the old fabric/notebooks/ml_pipeline.py
-# pre-refactor flow) is no longer supported - the notebooks run distributed
-# Spark + Cosmos writes inside Fabric itself.
+# Run the 6 ML training + prediction notebooks that live INSIDE the Fabric
+# workspace (01-03 = design / training; 04-06 = prediction / scoring) via
+# the Fabric Jobs REST API. Local Python training (the old
+# fabric/notebooks/ml_pipeline.py pre-refactor flow) is no longer supported
+# - the notebooks run distributed Spark + Cosmos writes inside Fabric itself.
+#
+# Ordering: 01->02->03 then (if run_prediction=true) 04->05->06. Notebook 06
+# (demand-forecast prediction) MUST run last because it joins the other two
+# pred_* tables to rebuild ml.pred_shortage_insights.
 
 on:
   workflow_call:
     inputs:
       run_prediction:
-        description: Also run the ml_prediction_pipeline after design completes
+        description: Also run the 04-06 prediction notebooks after design completes
         required: false
         type: boolean
         default: true
@@ -22,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       run_prediction:
-        description: Also run the ml_prediction_pipeline after design completes
+        description: Also run the 04-06 prediction notebooks after design completes
         required: false
         type: boolean
         default: true
@@ -35,8 +39,7 @@ on:
     branches:
       - main
     paths:
-      - fabric/notebooks/ml_design_pipeline.fabric.py
-      - fabric/notebooks/ml_prediction_pipeline.fabric.py
+      - fabric/notebooks/0[1-6]_ml_*.fabric.py
       - api/config/severity_vocabulary.json
       - scripts/publish_fabric_notebooks.py
       - deployments/config/deployment.target.json
@@ -111,44 +114,89 @@ jobs:
               headers=H, timeout=60)
           r.raise_for_status()
           by_name = {it["displayName"]: it["id"] for it in r.json().get("value", [])}
-          design_id  = by_name.get("ml_design_pipeline", "")
-          predict_id = by_name.get("ml_prediction_pipeline", "")
-          print(f"workspace_id={ws}")
-          print(f"design_notebook_id={design_id}")
-          print(f"predict_notebook_id={predict_id}")
-          if not design_id:
-              print("::error::ml_design_pipeline not found in workspace - run scripts/publish_fabric_notebooks.py first", file=sys.stderr)
+          # 6 task-split notebooks (numeric prefix = run order).
+          DESIGN_NOTEBOOKS = [
+              "01_ml_design_risk_classifier",
+              "02_ml_design_action_recommender",
+              "03_ml_design_demand_forecast",
+          ]
+          PREDICT_NOTEBOOKS = [
+              "04_ml_prediction_risk_classifier",
+              "05_ml_prediction_action_recommender",
+              "06_ml_prediction_demand_forecast",
+          ]
+          missing_design = [n for n in DESIGN_NOTEBOOKS if not by_name.get(n)]
+          if missing_design:
+              print(
+                  "::error::missing design notebook(s) in workspace: "
+                  + ", ".join(missing_design)
+                  + " - run scripts/publish_fabric_notebooks.py first",
+                  file=sys.stderr,
+              )
               sys.exit(1)
+          missing_predict = [n for n in PREDICT_NOTEBOOKS if not by_name.get(n)]
+          design_ids  = ",".join(by_name[n] for n in DESIGN_NOTEBOOKS)
+          design_names = ",".join(DESIGN_NOTEBOOKS)
+          predict_ids = ",".join(by_name.get(n, "") for n in PREDICT_NOTEBOOKS)
+          predict_names = ",".join(PREDICT_NOTEBOOKS)
+          print(f"workspace_id={ws}")
+          print(f"design_notebook_ids={design_ids}")
+          print(f"design_notebook_names={design_names}")
+          print(f"predict_notebook_ids={predict_ids}")
+          print(f"predict_notebook_names={predict_names}")
+          print(f"predict_missing={','.join(missing_predict)}")
           PY
 
-      - name: Run ml_design_pipeline (Fabric on-demand job)
+      - name: Run design notebooks 01-03 (Fabric on-demand jobs, sequential)
         if: ${{ steps.az-check.outputs.ready == 'true' }}
         shell: bash
         env:
-          WORKSPACE_ID: ${{ steps.resolve.outputs.workspace_id }}
-          NOTEBOOK_ID:  ${{ steps.resolve.outputs.design_notebook_id }}
-          WAIT_MIN:     ${{ inputs.wait_minutes || 60 }}
+          WORKSPACE_ID:   ${{ steps.resolve.outputs.workspace_id }}
+          NOTEBOOK_IDS:   ${{ steps.resolve.outputs.design_notebook_ids }}
+          NOTEBOOK_NAMES: ${{ steps.resolve.outputs.design_notebook_names }}
+          WAIT_MIN:       ${{ inputs.wait_minutes || 60 }}
         run: |
           set -euo pipefail
-          python scripts/run_fabric_notebook.py \
-            --workspace-id "$WORKSPACE_ID" \
-            --notebook-id  "$NOTEBOOK_ID" \
-            --wait-minutes "$WAIT_MIN"
+          IFS=',' read -ra ids   <<< "$NOTEBOOK_IDS"
+          IFS=',' read -ra names <<< "$NOTEBOOK_NAMES"
+          for i in "${!ids[@]}"; do
+            echo "::group::Run ${names[$i]}"
+            python scripts/run_fabric_notebook.py \
+              --workspace-id "$WORKSPACE_ID" \
+              --notebook-id  "${ids[$i]}" \
+              --wait-minutes "$WAIT_MIN"
+            echo "::endgroup::"
+          done
 
-      - name: Run ml_prediction_pipeline (Fabric on-demand job)
+      - name: Run prediction notebooks 04-06 (Fabric on-demand jobs, sequential)
         if: ${{ steps.az-check.outputs.ready == 'true' && (inputs.run_prediction == true || inputs.run_prediction == 'true') }}
         shell: bash
         env:
-          WORKSPACE_ID: ${{ steps.resolve.outputs.workspace_id }}
-          NOTEBOOK_ID:  ${{ steps.resolve.outputs.predict_notebook_id }}
-          WAIT_MIN:     ${{ inputs.wait_minutes || 60 }}
+          WORKSPACE_ID:    ${{ steps.resolve.outputs.workspace_id }}
+          NOTEBOOK_IDS:    ${{ steps.resolve.outputs.predict_notebook_ids }}
+          NOTEBOOK_NAMES:  ${{ steps.resolve.outputs.predict_notebook_names }}
+          PREDICT_MISSING: ${{ steps.resolve.outputs.predict_missing }}
+          WAIT_MIN:        ${{ inputs.wait_minutes || 60 }}
         run: |
           set -euo pipefail
-          if [ -z "$NOTEBOOK_ID" ]; then
-            echo "::warning::ml_prediction_pipeline not in workspace - skipping"
+          if [ -n "$PREDICT_MISSING" ]; then
+            echo "::warning::prediction notebook(s) not in workspace - skipping: $PREDICT_MISSING"
             exit 0
           fi
-          python scripts/run_fabric_notebook.py \
-            --workspace-id "$WORKSPACE_ID" \
-            --notebook-id  "$NOTEBOOK_ID" \
-            --wait-minutes "$WAIT_MIN"
+          IFS=',' read -ra ids   <<< "$NOTEBOOK_IDS"
+          IFS=',' read -ra names <<< "$NOTEBOOK_NAMES"
+          # Order matters: 06_ml_prediction_demand_forecast rebuilds
+          # ml.pred_shortage_insights by joining the other two pred_* tables.
+          for i in "${!ids[@]}"; do
+            id="${ids[$i]}"
+            if [ -z "$id" ]; then
+              echo "::warning::${names[$i]} not in workspace - skipping"
+              continue
+            fi
+            echo "::group::Run ${names[$i]}"
+            python scripts/run_fabric_notebook.py \
+              --workspace-id "$WORKSPACE_ID" \
+              --notebook-id  "$id" \
+              --wait-minutes "$WAIT_MIN"
+            echo "::endgroup::"
+          done

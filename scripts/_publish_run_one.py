@@ -1,12 +1,12 @@
 """Publish (create or update) one .fabric.py notebook + run it + fetch
-the JSON exit value. Single script so we can iterate fast on smoke tests
-without touching the production publisher.
+the JSON exit value. Single script so we can iterate fast on a single
+notebook without touching the production publisher.
 
 Usage:
     python scripts/_publish_run_one.py \
-        --src fabric/notebooks/ml_smoke_test.fabric.py \
-        --display ml_smoke_test \
-        --wait-minutes 8
+        --src fabric/notebooks/01_ml_design_risk_classifier.fabric.py \
+        --display 01_ml_design_risk_classifier \
+        --wait-minutes 60
 """
 from __future__ import annotations
 import argparse, base64, json, sys, time

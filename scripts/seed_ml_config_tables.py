@@ -42,30 +42,30 @@ CONFIG_VERSION = "v1"
 NOW = datetime.now(UTC).replace(tzinfo=None)
 
 
-# --- Defaults aligned with fabric/notebooks/ml_design_pipeline.fabric.py ---
+# --- Defaults aligned with the 01-03 design notebooks under fabric/notebooks/ ---
 
 # ======================================================================
 # Production-grade defaults (distributed Spark / SynapseML LightGBM)
 # ======================================================================
-# The Fabric design notebook (`ml_design_pipeline.fabric.py`) trains a
-# single SynapseML LightGBM model per task at distributed Spark scale
-# (30M+ shortage rows on a small Spark pool), with hyperparameters tuned
-# by `pyspark.ml.tuning.CrossValidator` over a `ParamGridBuilder` grid.
-# So each task ships **one** primary row (`is_active=True`,
-# `ensemble_weight=1.0`) here.
+# Each Fabric design notebook (01_ml_design_risk_classifier,
+# 02_ml_design_action_recommender, 03_ml_design_demand_forecast under
+# fabric/notebooks/) trains a single SynapseML LightGBM model for its
+# task at distributed Spark scale (30M+ shortage rows on a small Spark
+# pool), with hyperparameters tuned by `pyspark.ml.tuning.CrossValidator`
+# over a `ParamGridBuilder` grid. So each task ships **one** primary row
+# (`is_active=True`, `ensemble_weight=1.0`) here.
 #
 # The PySpark MLlib alternatives (RandomForest, GBT, Logistic /
 # LinearRegression) are seeded as **inactive benchmark candidates**
 # (`is_active=False`, `ensemble_weight=0.0`) so ops can promote one via
-# the Admin UI without code changes — the design notebook will then
+# the Admin UI without code changes — the design notebooks will then
 # train that candidate as the new primary on the next redesign.
 #
 # Every value below is also live-editable in Cosmos DB on the
 # `ml_config_model_selection` partition of the `mlconfig` container -- ML
 # Ops can rebalance weights, swap algorithms, or tune hyperparams without
-# touching any Python code.  Trigger
-# `fabric/notebooks/ml_design_pipeline.fabric.py` (or POST
-# `/mlops/redesign`) to pick up the new config.
+# touching any Python code.  Trigger the 01-03 design notebooks under
+# `fabric/notebooks/` (or POST `/mlops/redesign`) to pick up the new config.
 # ======================================================================
 DEFAULT_MODEL_SELECTION: list[dict[str, Any]] = [
     # ====================================================================

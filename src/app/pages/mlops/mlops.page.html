@@ -174,10 +174,12 @@
           </div>
           <p class="muted small">
             Review staged changes in
-            <a routerLink="/admin/ml-config">ML Configuration</a>, then run the Fabric design notebook
-            <code>fabric/notebooks/ml_design_pipeline.py</code> to train + register the new model. Frequent
-            prediction runs (<code>ml_prediction_pipeline.py</code>) will pick up the new active model
-            automatically.
+            <a routerLink="/admin/ml-config">ML Configuration</a>, then run the Fabric design notebooks
+            (<code>fabric/notebooks/01_ml_design_risk_classifier.fabric.py</code>,
+            <code>02_ml_design_action_recommender.fabric.py</code>,
+            <code>03_ml_design_demand_forecast.fabric.py</code>) to train + register the new model.
+            Frequent prediction runs (<code>04-06 prediction notebooks</code>, with 06 last) will pick up
+            the new active model automatically.
           </p>
         </div>
       </ion-card-content>

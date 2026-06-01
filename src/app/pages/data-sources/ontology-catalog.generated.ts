@@ -421,7 +421,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedShortageRisk",
       label: "Predicted Shortage Risk",
-      description: "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py and refreshed on every scoring run.",
+      description: "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier model in fabric/notebooks/01_ml_design_risk_classifier.fabric.py (training) and 04_ml_prediction_risk_classifier.fabric.py (scoring) and refreshed on every scoring run.",
       sourceTable: "pred_shortage_risk",
       domain: "ML Predictions",
       color: "#5c2d91",
@@ -441,7 +441,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedActionRecommendation",
       label: "Predicted Action",
-      description: "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py.",
+      description: "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender model in fabric/notebooks/02_ml_design_action_recommender.fabric.py (training) and 05_ml_prediction_action_recommender.fabric.py (scoring).",
       sourceTable: "pred_action_recommendation",
       domain: "ML Predictions",
       color: "#5c2d91",
@@ -459,7 +459,7 @@ export const ONTOLOGY_CATALOG: OntologyCatalogMeta = {
     {
       name: "PredictedDemandForecast",
       label: "Predicted Demand Forecast",
-      description: "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py for the configured forecast horizon.",
+      description: "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast model in fabric/notebooks/03_ml_design_demand_forecast.fabric.py (training) and 06_ml_prediction_demand_forecast.fabric.py (scoring) for the configured forecast horizon.",
       sourceTable: "pred_demand_forecast",
       domain: "ML Predictions",
       color: "#5c2d91",

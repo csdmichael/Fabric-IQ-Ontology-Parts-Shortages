@@ -1,6 +1,6 @@
 {
   "name": "PredictedActionRecommendation",
-  "description": "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_design_pipeline.fabric.py + ml_prediction_pipeline.fabric.py.",
+  "description": "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender model in fabric/notebooks/02_ml_design_action_recommender.fabric.py (training) and 05_ml_prediction_action_recommender.fabric.py (scoring).",
   "displayNameProperty": "shortage_id",
   "idProperties": [
     "shortage_id"

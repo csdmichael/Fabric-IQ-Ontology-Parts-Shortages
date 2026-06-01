@@ -113,17 +113,17 @@ fiq:PartProblemReportLink a owl:Class ;
 fiq:PredictedShortageRisk a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Shortage Risk" ;
-  rdfs:comment "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier ensemble in fabric/notebooks/ml_pipeline.py and refreshed on every scoring run." .
+  rdfs:comment "ML risk score per open shortage (ml.pred_shortage_risk). Produced by the risk_classifier model in fabric/notebooks/01_ml_design_risk_classifier.fabric.py (training) and 04_ml_prediction_risk_classifier.fabric.py (scoring) and refreshed on every scoring run." .
 
 fiq:PredictedActionRecommendation a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Action" ;
-  rdfs:comment "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender ensemble in fabric/notebooks/ml_pipeline.py." .
+  rdfs:comment "ML recommended remediation path per open shortage (ml.pred_action_recommendation). Produced by the action_recommender model in fabric/notebooks/02_ml_design_action_recommender.fabric.py (training) and 05_ml_prediction_action_recommender.fabric.py (scoring)." .
 
 fiq:PredictedDemandForecast a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
   rdfs:label "Predicted Demand Forecast" ;
-  rdfs:comment "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast ensemble in fabric/notebooks/ml_pipeline.py for the configured forecast horizon." .
+  rdfs:comment "Forward-looking per-week demand forecast per part-plant (ml.pred_demand_forecast). Produced by the demand_forecast model in fabric/notebooks/03_ml_design_demand_forecast.fabric.py (training) and 06_ml_prediction_demand_forecast.fabric.py (scoring) for the configured forecast horizon." .
 
 fiq:PredictedShortageInsight a owl:Class ;
   rdfs:subClassOf fiq:Entity ;
