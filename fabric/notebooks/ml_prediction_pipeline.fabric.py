@@ -112,6 +112,18 @@ from pyspark.sql import functions as F
 from pyspark.ml import PipelineModel
 from pyspark.ml.functions import vector_to_array
 
+# SynapseML LightGBM model classes MUST be imported before PipelineModel.load
+# even though we never instantiate them directly here. PySpark's
+# JavaParams._from_java() walks the saved metadata, sees stages with JVM
+# class `com.microsoft.azure.synapse.ml.lightgbm.LightGBMClassificationModel`,
+# and tries to import that path as a Python module. Without these imports
+# it raises `ModuleNotFoundError: No module named 'com.microsoft.azure'`
+# and crashes the whole notebook session.
+from synapse.ml.lightgbm import (  # noqa: F401  (registers Py<->JVM mapping)
+    LightGBMClassifier, LightGBMClassificationModel,
+    LightGBMRegressor, LightGBMRegressionModel,
+)
+
 # --- Diagnostic breadcrumbs (Fabric does not expose cell logs via REST) ---
 import json as _json
 import notebookutils as _nu
