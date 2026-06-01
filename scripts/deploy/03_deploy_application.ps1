@@ -116,7 +116,8 @@ try {
 
         # ---- API ----
         Write-Section 'Local: API zipdeploy'
-        & pwsh -NoProfile -Command "Remove-Item -Recurse -Force api-stage,api-dist -ErrorAction SilentlyContinue; New-Item -ItemType Directory api-stage,api-dist | Out-Null"
+        Remove-Item -Recurse -Force api-stage, api-dist -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force api-stage, api-dist | Out-Null
         Copy-Item -Recurse -Force api\* api-stage\
         Copy-Item -Force api\startup.sh api-stage\startup.sh -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force api-stage\deployments\config | Out-Null
@@ -134,16 +135,9 @@ try {
             -r api-stage\requirements.txt
         if ($LASTEXITCODE -ne 0) { throw 'pip install failed.' }
 
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $stage = (Resolve-Path .\api-stage).Path
-        $fs = [System.IO.File]::Create('api-dist\api-package.zip')
-        $zip = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create)
-        Get-ChildItem $stage -Recurse -File | ForEach-Object {
-            $rel = $_.FullName.Substring($stage.Length + 1) -replace '\\', '/'
-            $e = $zip.CreateEntry($rel, [System.IO.Compression.CompressionLevel]::Fastest)
-            $es = $e.Open(); $fr = [System.IO.File]::OpenRead($_.FullName); $fr.CopyTo($es); $fr.Dispose(); $es.Dispose()
-        }
-        $zip.Dispose(); $fs.Dispose()
+        # Fast zip via Python (10-20x faster than PS 5.1 ForEach-Object loop on 50k+ small files).
+        & python scripts\_fast_zip.py api-stage api-dist\api-package.zip
+        if ($LASTEXITCODE -ne 0) { throw '_fast_zip.py (API) failed.' }
         Write-Host "API package: api-dist\api-package.zip ($([math]::Round((Get-Item api-dist\api-package.zip).Length / 1MB,1)) MB)"
 
         $token = & az account get-access-token --resource https://management.azure.com --query accessToken -o tsv
@@ -163,27 +157,32 @@ try {
 
         if (Test-Path 'ui-dist\staging') { Remove-Item -Recurse -Force 'ui-dist\staging' }
         New-Item -ItemType Directory -Force 'ui-dist\staging' | Out-Null
-        Copy-Item -Recurse -Force dist\fabriciq\* ui-dist\staging\
+        Copy-Item -Recurse -Force dist\fabric-iq-ontology-parts-shortages\* ui-dist\staging\
         Copy-Item -Force server.js ui-dist\staging\
         Copy-Item -Force package.json ui-dist\staging\
         Copy-Item -Recurse -Force node_modules ui-dist\staging\
 
-        $uiStage = (Resolve-Path .\ui-dist\staging).Path
-        $fs2 = [System.IO.File]::Create('ui-dist\ui-package.zip')
-        $zip2 = New-Object System.IO.Compression.ZipArchive($fs2, [System.IO.Compression.ZipArchiveMode]::Create)
-        Get-ChildItem $uiStage -Recurse -File | ForEach-Object {
-            $rel = $_.FullName.Substring($uiStage.Length + 1) -replace '\\', '/'
-            $e = $zip2.CreateEntry($rel, [System.IO.Compression.CompressionLevel]::Fastest)
-            $es = $e.Open(); $fr = [System.IO.File]::OpenRead($_.FullName); $fr.CopyTo($es); $fr.Dispose(); $es.Dispose()
-        }
-        $zip2.Dispose(); $fs2.Dispose()
-        Write-Host "UI package: ui-dist\ui-package.zip ($([math]::Round((Get-Item ui-dist\ui-package.zip).Length / 1MB,1)) MB)"
+        # Fast zip via Python.
+        & python scripts\_fast_zip.py ui-dist\staging ui-dist\ui-package.zip
+        if ($LASTEXITCODE -ne 0) { throw '_fast_zip.py (UI) failed.' }
+        $uiZipMB = [math]::Round((Get-Item ui-dist\ui-package.zip).Length / 1MB, 1)
+        Write-Host "UI package: ui-dist\ui-package.zip ($uiZipMB MB)"
 
         $uiHost = $cfg.apps.ui.scmHost
-        Write-Host "Posting to $uiHost ..."
-        & curl.exe -sS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/zip" `
-            --data-binary "@ui-dist/ui-package.zip" --max-time 600 `
-            "https://$uiHost/api/zipdeploy?isAsync=true&clean=true" -w "HTTP %{http_code}`n"
+        # Kudu /api/zipdeploy caps at ~100 MB (IIS/ARR 400.0). UI bundles with node_modules
+        # routinely exceed that, so use OneDeploy /api/publish (Kestrel, ~1 GB cap).
+        # HTTP/1.1 + `Expect:` blank header avoids "connection reset" on the 100-continue handshake.
+        if ($uiZipMB -gt 95) {
+            Write-Host "Posting to $uiHost via OneDeploy (zip > 95 MB) ..."
+            & curl.exe -sS -X POST --http1.1 -H "Authorization: Bearer $token" -H "Content-Type: application/zip" -H "Expect:" `
+                --data-binary "@ui-dist/ui-package.zip" --max-time 1200 --connect-timeout 60 `
+                "https://$uiHost/api/publish?type=zip&async=true&clean=true&restart=true" -w "HTTP %{http_code}`n"
+        } else {
+            Write-Host "Posting to $uiHost via zipdeploy ..."
+            & curl.exe -sS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/zip" `
+                --data-binary "@ui-dist/ui-package.zip" --max-time 600 `
+                "https://$uiHost/api/zipdeploy?isAsync=true&clean=true" -w "HTTP %{http_code}`n"
+        }
         Pop-Location
     }
 
