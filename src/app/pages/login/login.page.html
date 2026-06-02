@@ -36,6 +36,22 @@
           ></ion-input>
         </ion-item>
 
+        @if (emailDomainHelpers().length > 0) {
+          <div class="login-card__domain-helpers">
+            @for (domain of emailDomainHelpers(); track domain) {
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                [disabled]="busy()"
+                (click)="applyEmailDomain(domain)"
+              >
+                @{{ domain }}
+              </ion-button>
+            }
+          </div>
+        }
+
         @if (internalDomainHints().length > 0) {
           <ion-note class="login-card__hint">
             Users at {{ internalDomainHints().join(', ') }} will be redirected to Entra ID for

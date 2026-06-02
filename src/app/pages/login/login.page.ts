@@ -68,6 +68,21 @@ export class LoginPageComponent {
   readonly internalDomainHints = computed<string[]>(() =>
     this.internalDomains().map((domain) => `@${domain.toLowerCase()}`)
   );
+  readonly emailDomainHelpers = computed<string[]>(() => {
+    const helpers = new Set<string>();
+    const primary = this.primaryDomainHint().replace(/^@/, '').trim().toLowerCase();
+    if (primary) {
+      helpers.add(primary);
+    }
+    for (const domain of this.internalDomains()) {
+      const normalized = domain.trim().toLowerCase();
+      if (normalized) {
+        helpers.add(normalized);
+      }
+    }
+    helpers.add('microsoft.com');
+    return [...helpers];
+  });
   /** System name shown in the page title and header (config-driven). */
   readonly systemName = computed<string>(() => {
     const name = this.safeBranding()?.systemName?.trim();
@@ -194,6 +209,25 @@ export class LoginPageComponent {
     this.errorMessage.set(null);
     this.infoMessage.set(null);
     this.devChannelMessage.set(null);
+  }
+
+  applyEmailDomain(domain: string): void {
+    const normalizedDomain = domain.replace(/^@/, '').trim().toLowerCase();
+    if (!normalizedDomain) {
+      return;
+    }
+    const value = this.email().trim().toLowerCase();
+    if (!value) {
+      this.email.set(`@${normalizedDomain}`);
+      return;
+    }
+    const atIndex = value.indexOf('@');
+    if (atIndex < 0) {
+      this.email.set(`${value}@${normalizedDomain}`);
+      return;
+    }
+    const localPart = value.slice(0, atIndex);
+    this.email.set(localPart ? `${localPart}@${normalizedDomain}` : `@${normalizedDomain}`);
   }
 
   private toMessage(err: unknown): string {
