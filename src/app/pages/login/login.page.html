@@ -46,7 +46,7 @@
                 [disabled]="busy()"
                 (click)="applyEmailDomain(domain)"
               >
-                @{{ domain }}
+                {{ '@' + domain }}
               </ion-button>
             }
           </div>
