@@ -34,6 +34,13 @@ import {
   IntegrationDataService
 } from '../../services/integration-data.service';
 
+/**
+ * Glyph drawn into both the 192x192 color icon and the 32x32 outline icon.
+ * Each variant is a tiny dedicated function so the canvas paths stay crisp
+ * at both sizes — Teams Dev Portal validates the exact pixel dimensions.
+ */
+type GlyphKind = 'layers' | 'sparkles' | 'cube';
+
 interface AgentPackageDefinition {
   readonly id: AgentChatSuggestionKey;
   readonly name: string;
@@ -44,6 +51,17 @@ interface AgentPackageDefinition {
   readonly capabilities: ReadonlyArray<string>;
   /** Sample prompts. Loaded at runtime from agent-chat-suggestions.json. */
   readonly samplePrompts: ReadonlyArray<string>;
+  /**
+   * Stable Teams app GUID. Teams Developer Portal rejects packages whose
+   * manifest `id` is not a plain v4 GUID and treats a changed id as a new
+   * app on re-import, so these MUST stay stable per agent. Regenerate only
+   * if the agent is permanently retired.
+   */
+  readonly teamsAppId: string;
+  /** Accent colour used both in the manifest and the color icon background. */
+  readonly accentColor: string;
+  /** Which glyph to draw on the icons. */
+  readonly glyph: GlyphKind;
 }
 
 /**
@@ -66,7 +84,10 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Ontology-grounded answers (entities + relationships)',
       'Direct launch link to the Power BI AI Skill workspace'
     ],
-    samplePrompts: []
+    samplePrompts: [],
+    teamsAppId: 'b6f1d2a3-4c5e-4a1b-9d7e-1f2a3b4c5d6e',
+    accentColor: '#117865',
+    glyph: 'layers'
   },
   {
     id: 'recommendation-copilot',
@@ -81,7 +102,10 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'SPM approve / reject with reason capture',
       'Feedback writeback to OneLake for retraining'
     ],
-    samplePrompts: []
+    samplePrompts: [],
+    teamsAppId: 'c7a2e3b4-5d6f-4b2c-8e9f-2a3b4c5d6e7f',
+    accentColor: '#5B2D8F',
+    glyph: 'sparkles'
   },
   {
     id: 'foundry-orchestrator',
@@ -96,7 +120,10 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Escalation email/Teams message drafting',
       'Cross-agent context handoff (Fabric Data Agent + Copilot)'
     ],
-    samplePrompts: []
+    samplePrompts: [],
+    teamsAppId: 'd8b3f4c5-6e7a-4c3d-9fa1-3b4c5d6e7f8a',
+    accentColor: '#0078D4',
+    glyph: 'cube'
   }
 ];
 
@@ -130,19 +157,19 @@ export class PackagingPage implements OnInit {
   private readonly integrationDataService = inject(IntegrationDataService);
 
   protected readonly packageSteps: ReadonlyArray<string> = [
-    'Build the web app: npm install then npm run build.',
-    'Create agent package folder under dist and include manifest, icons, and prompt catalog.',
-    'Zip package using PowerShell: tar.exe -acf fabric-iq-agent.zip .',
-    'Open Teams Developer Portal, choose Apps, then Import app package.',
-    'Validate bot and messaging extensions, then publish to your tenant catalog.'
+    'Click Download zip on the agent card below. The browser builds a Teams-compliant package with a v1.17 manifest, a 192x192 color icon, and a 32x32 outline icon — no extra tooling required.',
+    'Open Teams Developer Portal (dev.teams.microsoft.com), choose Apps, then Import app package and select the downloaded zip.',
+    'Confirm the auto-imported manifest id (GUID), name, description, and accent color. The id is stable per agent so re-imports overwrite the existing app.',
+    'Add or update any tenant-specific settings (bot framework, distribution scope), then click Publish to your org.',
+    'Optional: install the same zip into Microsoft 365 Copilot via Copilot Studio → Import to surface the agent as a Declarative Agent.'
   ];
 
   protected readonly packageFiles: ReadonlyArray<string> = [
-    'manifest.json',
-    'color.png',
-    'outline.png',
-    'prompts-catalog.json',
-    'readme-agent-package.md'
+    'manifest.json (Teams app manifest v1.17, plain-GUID id)',
+    'color.png (192x192 color icon)',
+    'outline.png (32x32 transparent outline icon)',
+    'prompts-catalog.json (sample prompt catalog)',
+    'readme-agent-package.md (operator notes)'
   ];
 
   /**
@@ -180,23 +207,84 @@ export class PackagingPage implements OnInit {
       const uiBaseUrl = cfg?.network?.uiPublicBaseUrl ?? '';
       const foundryEndpoint = cfg?.aiAgent?.foundryProjectEndpoint ?? '';
       const generatedAtUtc = new Date().toISOString();
+      // Teams package version must be semver — embed a date-derived patch so
+      // each re-export bumps the version cleanly and the Dev Portal "Update"
+      // flow accepts the new zip without a manual edit.
+      const versionStamp = generatedAtUtc.slice(0, 10).replace(/-/g, ''); // YYYYMMDD
+      const teamsVersion = `1.0.${parseInt(versionStamp, 10) % 100000}`;
 
-      const manifest = {
+      // ---------------------------------------------------------------------
+      // Teams app manifest (schema v1.17). This is the file Teams Developer
+      // Portal validates on import — every required key must be present and
+      // `id` MUST be a plain v4 GUID, not a slug. Previous versions emitted
+      // a custom `schemaVersion`/`packageId` shape which triggered the
+      // "manifest product ID could not be parsed" + missing "manifestVersion"
+      // import errors.
+      // ---------------------------------------------------------------------
+      const websiteUrl = uiBaseUrl || 'https://example.com';
+      const teamsManifest: Record<string, unknown> = {
+        $schema:
+          'https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json',
+        manifestVersion: '1.17',
+        version: teamsVersion,
+        id: agent.teamsAppId,
+        packageName: `com.fabriciq.agents.${agent.id}`,
+        developer: {
+          name: 'Fabric IQ',
+          websiteUrl,
+          privacyUrl: `${websiteUrl.replace(/\/+$/, '')}/privacy`,
+          termsOfUseUrl: `${websiteUrl.replace(/\/+$/, '')}/terms`
+        },
+        name: {
+          short: agent.name.length <= 30 ? agent.name : agent.name.slice(0, 30),
+          full: `Fabric IQ — ${agent.name}`
+        },
+        description: {
+          short:
+            agent.description.length <= 80
+              ? agent.description
+              : `${agent.description.slice(0, 77)}...`,
+          full: agent.description
+        },
+        icons: {
+          color: 'color.png',
+          outline: 'outline.png'
+        },
+        accentColor: agent.accentColor,
+        // Static tab pointing at the matching agent console in the SPA.
+        // Personal scope so the agent shows up in the user's Teams sidebar
+        // without requiring a team/channel install.
+        staticTabs: uiBaseUrl
+          ? [
+              {
+                entityId: `fabric-iq-${agent.id}`,
+                name: agent.name,
+                contentUrl: `${uiBaseUrl.replace(/\/+$/, '')}${agent.uiPath}`,
+                websiteUrl: `${uiBaseUrl.replace(/\/+$/, '')}${agent.uiPath}`,
+                scopes: ['personal']
+              }
+            ]
+          : [],
+        permissions: ['identity', 'messageTeamMembers'],
+        validDomains: this.collectValidDomains(uiBaseUrl, apiBaseUrl, foundryEndpoint)
+      };
+
+      // Non-Teams metadata kept side-car so operators still have the runtime
+      // endpoints / tool key in one place when wiring the M365 Copilot side.
+      const fabricIqMetadata = {
         schemaVersion: '1.0',
         packageId: `fabric-iq-${agent.id}`,
-        packageName: agent.name,
         toolKey: agent.toolKey,
         foundryAgentName: agent.toolKey,
-        description: agent.description,
-        uiPath: agent.uiPath,
         endpoints: {
           api: apiBaseUrl,
           ui: uiBaseUrl,
           foundryProject: foundryEndpoint,
-          // Same Foundry persistent agent backs the UI consoles AND any Teams
-          // / M365 Copilot package built from this manifest — the API routes
-          // `/agents/chat` through the threads/runs API for the agent named
-          // by `tool`, so behaviour is identical across surfaces.
+          // Same Foundry persistent agent backs the UI consoles AND any
+          // Teams / M365 Copilot package built from this manifest — the
+          // API routes `/agents/chat` through the threads/runs API for the
+          // agent named by `tool`, so behaviour is identical across
+          // surfaces.
           agentChat: apiBaseUrl ? `${apiBaseUrl}/agents/chat` : '',
           agentChatRequest: {
             method: 'POST',
@@ -222,11 +310,23 @@ export class PackagingPage implements OnInit {
         generatedAtUtc
       };
 
-      const readme = this.buildReadme(agent, manifest);
+      const readme = this.buildReadme(agent, teamsManifest, fabricIqMetadata);
+
+      // Render the two PNG icons in the browser. Teams Dev Portal hard-checks
+      // pixel dimensions (192x192 color, 32x32 outline) and rejects anything
+      // that isn't a valid PNG, so we ship real raster bytes — not SVG and
+      // not placeholder transparent files.
+      const [colorIcon, outlineIcon] = await Promise.all([
+        this.renderColorIcon(agent.accentColor, agent.glyph),
+        this.renderOutlineIcon(agent.glyph)
+      ]);
 
       const zip = new JSZip();
-      zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+      zip.file('manifest.json', JSON.stringify(teamsManifest, null, 2));
+      zip.file('color.png', colorIcon);
+      zip.file('outline.png', outlineIcon);
       zip.file('prompts-catalog.json', JSON.stringify(promptsCatalog, null, 2));
+      zip.file('fabric-iq-metadata.json', JSON.stringify(fabricIqMetadata, null, 2));
       zip.file('readme-agent-package.md', readme);
 
       const blob = await zip.generateAsync({ type: 'blob' });
@@ -240,9 +340,251 @@ export class PackagingPage implements OnInit {
     }
   }
 
-  private buildReadme(agent: AgentPackageDefinition, manifest: Record<string, unknown>): string {
+  /**
+   * Collect unique HTTPS hostnames from the runtime URLs so the Teams
+   * manifest `validDomains` block lets the static tab actually load the
+   * agent console without the Teams iframe blocking it.
+   */
+  private collectValidDomains(...urls: ReadonlyArray<string>): ReadonlyArray<string> {
+    const hosts = new Set<string>();
+    for (const url of urls) {
+      if (!url) {
+        continue;
+      }
+      try {
+        const parsed = new URL(url);
+        if (parsed.hostname && parsed.protocol === 'https:') {
+          hosts.add(parsed.hostname);
+        }
+      } catch {
+        // Ignore non-URL config values.
+      }
+    }
+    return Array.from(hosts);
+  }
+
+  /** Render the 192x192 color icon to a PNG Blob. */
+  private async renderColorIcon(accentHex: string, glyph: GlyphKind): Promise<Blob> {
+    const size = 192;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas 2D context unavailable in this browser.');
+    }
+
+    // Rounded-square brand tile, no transparency. Teams renders color.png
+    // against a chrome background so a solid fill reads cleaner than a
+    // gradient.
+    const radius = 32;
+    ctx.fillStyle = accentHex;
+    this.roundedRectPath(ctx, 0, 0, size, size, radius);
+    ctx.fill();
+
+    // Subtle inner highlight so the tile doesn't look flat on dark themes.
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    this.roundedRectPath(ctx, 6, 6, size - 12, (size - 12) / 2, radius - 4);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    this.drawGlyph(ctx, glyph, size, /*outlineOnly*/ false);
+
+    return await this.canvasToPng(canvas);
+  }
+
+  /** Render the 32x32 transparent outline icon to a PNG Blob. */
+  private async renderOutlineIcon(glyph: GlyphKind): Promise<Blob> {
+    const size = 32;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas 2D context unavailable in this browser.');
+    }
+
+    // Outline icons must be white-on-transparent per Teams spec — Teams
+    // re-tints them based on theme.
+    ctx.clearRect(0, 0, size, size);
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    this.drawGlyph(ctx, glyph, size, /*outlineOnly*/ true);
+
+    return await this.canvasToPng(canvas);
+  }
+
+  /**
+   * Render the agent-specific glyph centered in a `size x size` square. The
+   * three glyphs map 1:1 to the same Ionicons used on the agent cards so
+   * the Teams icons feel visually consistent with the in-app UI.
+   */
+  private drawGlyph(
+    ctx: CanvasRenderingContext2D,
+    glyph: GlyphKind,
+    size: number,
+    outlineOnly: boolean
+  ): void {
+    const cx = size / 2;
+    const cy = size / 2;
+    // Scale the glyph relative to canvas size so the same primitives work
+    // for both 192px and 32px icons.
+    const unit = size / 12;
+
+    switch (glyph) {
+      case 'layers': {
+        // Three stacked parallelograms suggesting Lakehouse layers.
+        const w = unit * 6;
+        const h = unit * 1.3;
+        const gap = unit * 0.9;
+        for (let i = -1; i <= 1; i += 1) {
+          const yTop = cy + i * (h + gap) - h / 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - w / 2 + unit, yTop);
+          ctx.lineTo(cx + w / 2, yTop + h / 2);
+          ctx.lineTo(cx + w / 2 - unit, yTop + h);
+          ctx.lineTo(cx - w / 2, yTop + h / 2);
+          ctx.closePath();
+          if (outlineOnly) {
+            ctx.stroke();
+          } else {
+            ctx.fill();
+          }
+        }
+        return;
+      }
+
+      case 'sparkles': {
+        // One large 4-point star with two small accent stars — same idea as
+        // the Ionic sparkles glyph.
+        this.drawStar(ctx, cx, cy, unit * 4.2, unit * 1.4, outlineOnly);
+        this.drawStar(ctx, cx + unit * 3.5, cy - unit * 3.0, unit * 1.6, unit * 0.55, outlineOnly);
+        this.drawStar(ctx, cx - unit * 3.2, cy + unit * 3.0, unit * 1.4, unit * 0.5, outlineOnly);
+        return;
+      }
+
+      case 'cube': {
+        // Isometric cube — front, top, right faces.
+        const s = unit * 4;
+        const dx = s * 0.55;
+        const dy = s * 0.32;
+        const x = cx - s / 2;
+        const y = cy - s / 2 + dy / 2;
+        // Front face
+        ctx.beginPath();
+        ctx.rect(x, y, s, s);
+        if (outlineOnly) {
+          ctx.stroke();
+        } else {
+          ctx.fill();
+        }
+        // Top face (parallelogram)
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx, y - dy);
+        ctx.lineTo(x + s + dx, y - dy);
+        ctx.lineTo(x + s, y);
+        ctx.closePath();
+        if (outlineOnly) {
+          ctx.stroke();
+        } else {
+          ctx.fill();
+        }
+        // Right face (parallelogram)
+        ctx.beginPath();
+        ctx.moveTo(x + s, y);
+        ctx.lineTo(x + s + dx, y - dy);
+        ctx.lineTo(x + s + dx, y + s - dy);
+        ctx.lineTo(x + s, y + s);
+        ctx.closePath();
+        if (outlineOnly) {
+          ctx.stroke();
+        } else {
+          ctx.fill();
+        }
+        return;
+      }
+    }
+  }
+
+  private drawStar(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    outerRadius: number,
+    innerRadius: number,
+    outlineOnly: boolean
+  ): void {
+    const points = 4;
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i += 1) {
+      const r = i % 2 === 0 ? outerRadius : innerRadius;
+      const angle = (Math.PI / points) * i - Math.PI / 2;
+      const px = cx + Math.cos(angle) * r;
+      const py = cy + Math.sin(angle) * r;
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.closePath();
+    if (outlineOnly) {
+      ctx.stroke();
+    } else {
+      ctx.fill();
+    }
+  }
+
+  private roundedRectPath(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ): void {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  private canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Canvas toBlob returned null — PNG encoding failed.'));
+        }
+      }, 'image/png');
+    });
+  }
+
+  private buildReadme(
+    agent: AgentPackageDefinition,
+    teamsManifest: Record<string, unknown>,
+    metadata: Record<string, unknown>
+  ): string {
     const capabilities = agent.capabilities.map((c) => `- ${c}`).join('\n');
     const samples = agent.samplePrompts.map((p, idx) => `${idx + 1}. ${p}`).join('\n');
+    const endpoints = (metadata['endpoints'] as Record<string, unknown> | undefined) ?? {};
     return [
       `# ${agent.name} — Fabric IQ Agent Package`,
       '',
@@ -250,10 +592,12 @@ export class PackagingPage implements OnInit {
       '',
       '## Identity',
       '',
-      `- Package ID: \`fabric-iq-${agent.id}\``,
+      `- Teams app id (GUID): \`${teamsManifest['id']}\``,
+      `- Teams manifest version: \`${teamsManifest['manifestVersion']}\``,
+      `- Teams package version: \`${teamsManifest['version']}\``,
       `- Tool key: \`${agent.toolKey}\``,
       `- UI path: \`${agent.uiPath}\``,
-      `- Generated: ${manifest['generatedAtUtc']}`,
+      `- Generated: ${metadata['generatedAtUtc']}`,
       '',
       '## Capabilities',
       '',
@@ -265,16 +609,19 @@ export class PackagingPage implements OnInit {
       '',
       '## Package Contents',
       '',
-      '- `manifest.json` — agent identity, endpoints, capabilities',
+      '- `manifest.json` — Teams app manifest (schema v1.17, plain-GUID id)',
+      '- `color.png` — 192x192 color icon',
+      '- `outline.png` — 32x32 transparent outline icon',
       '- `prompts-catalog.json` — sample prompt catalog',
+      '- `fabric-iq-metadata.json` — Foundry endpoints + tool key (operator side-car)',
       '- `readme-agent-package.md` — this document',
       '',
-      '## Next Steps',
+      '## How to import into Teams',
       '',
-      '1. Review the manifest and confirm the endpoints match your tenant.',
-      '2. Add Teams `color.png` (192x192) and `outline.png` (32x32) icons if publishing to Microsoft Teams.',
-      '3. Re-zip and import the package via Teams Developer Portal -> Apps -> Import app package.',
-      '4. Validate bot, messaging extension, and tenant distribution settings before publishing.',
+      '1. Open https://dev.teams.microsoft.com (Teams Developer Portal).',
+      '2. Apps → Import app package → select this zip.',
+      '3. Confirm name, description, accent color, and static tab URL.',
+      '4. Publish to your tenant org catalog.',
       '',
       '## Agent Parity (UI / Teams / M365 Copilot)',
       '',
@@ -289,7 +636,9 @@ export class PackagingPage implements OnInit {
       '',
       '```json',
       JSON.stringify({ tool: agent.toolKey, prompt: '<user prompt>', authMode: 'managed-identity' }, null, 2),
-      '```'
+      '```',
+      '',
+      `Wire your bot/connector to call \`${endpoints['agentChat'] ?? '<api>/agents/chat'}\` with that body.`
     ].join('\n');
   }
 }
