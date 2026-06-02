@@ -724,7 +724,10 @@ _NO_DATA_PHRASES = re.compile(
     r"|did\s+not\s+find|didn't\s+find|i\s+(?:was\s+)?unable\s+to\s+(?:find|retrieve|locate)"
     r"|not\s+found\b|nothing\s+(?:was\s+)?found|empty\s+result"
     r"|no\s+(?:relevant\s+|available\s+)?information"
-    r"|i\s+don't\s+have\s+(?:any\s+)?(?:data|information|records)"
+    r"|i\s+don't\s+have\s+(?:any\s+)?(?:data|information|records|access|row)"
+    r"|i\s+do\s+not\s+have\s+(?:any\s+)?(?:data|information|records|access|row)"
+    r"|narrow\s+your\s+request|provide\s+(?:the\s+)?relevant"
+    r"|please\s+narrow\s+by|try\s+narrowing\s+by"
     r")",
     re.IGNORECASE,
 )
