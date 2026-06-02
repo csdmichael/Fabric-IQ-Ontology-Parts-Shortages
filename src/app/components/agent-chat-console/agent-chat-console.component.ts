@@ -204,7 +204,110 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
       }
       return '';
     }).trim();
-    return { prose: prose || text || '', sqlBlocks };
+    return { prose: this.normalizePlainTextTables(prose || text || ''), sqlBlocks };
+  }
+
+  /**
+   * Some agent responses contain fixed-width text tables (space-separated
+   * columns) instead of GFM markdown tables. Convert these blocks to markdown
+   * so they render as <table> with borders/padding in the chat UI.
+   */
+  private normalizePlainTextTables(text: string): string {
+    if (!text.trim()) {
+      return text;
+    }
+
+    const lines = text.split(/\r?\n/);
+    const out: string[] = [];
+
+    let i = 0;
+    while (i < lines.length) {
+      const current = lines[i] ?? '';
+      if (!this.isFixedWidthTableLine(current) || !this.isFixedWidthTableLine(lines[i + 1] ?? '')) {
+        out.push(current);
+        i += 1;
+        continue;
+      }
+
+      const block: string[] = [];
+      let j = i;
+      while (j < lines.length) {
+        const candidate = lines[j] ?? '';
+        if (!candidate.trim()) {
+          break;
+        }
+        if (!this.isFixedWidthTableLine(candidate)) {
+          break;
+        }
+        block.push(candidate);
+        j += 1;
+      }
+
+      const markdown = this.fixedWidthBlockToMarkdown(block);
+      if (markdown) {
+        out.push(markdown);
+      } else {
+        out.push(...block);
+      }
+
+      i = j;
+      if (i < lines.length && !lines[i].trim()) {
+        out.push(lines[i]);
+        i += 1;
+      }
+    }
+
+    return out.join('\n');
+  }
+
+  private isFixedWidthTableLine(line: string): boolean {
+    const trimmed = (line ?? '').trim();
+    if (!trimmed) {
+      return false;
+    }
+    // Already markdown or list/prose rows should be left unchanged.
+    if (trimmed.includes('|') || /^[-*]\s/.test(trimmed) || /^\d+\.\s/.test(trimmed)) {
+      return false;
+    }
+    const cols = this.splitFixedWidthColumns(trimmed);
+    return cols.length >= 3;
+  }
+
+  private splitFixedWidthColumns(line: string): string[] {
+    return line
+      .trim()
+      .split(/\t+|\s{2,}/)
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+  }
+
+  private fixedWidthBlockToMarkdown(lines: ReadonlyArray<string>): string | null {
+    if (!lines.length || lines.length < 2) {
+      return null;
+    }
+
+    const rows = lines.map((line) => this.splitFixedWidthColumns(line));
+    const maxCols = rows.reduce((acc, row) => Math.max(acc, row.length), 0);
+    if (maxCols < 3) {
+      return null;
+    }
+
+    const paddedRows = rows.map((row) => {
+      const next = row.slice(0, maxCols);
+      while (next.length < maxCols) {
+        next.push('');
+      }
+      return next;
+    });
+
+    const escapeCell = (value: string): string => value.replace(/\|/g, '\\|');
+    const header = `| ${paddedRows[0].map(escapeCell).join(' | ')} |`;
+    const separator = `| ${new Array(maxCols).fill('---').join(' | ')} |`;
+    const body = paddedRows
+      .slice(1)
+      .map((row) => `| ${row.map(escapeCell).join(' | ')} |`)
+      .join('\n');
+    return body ? `${header}\n${separator}\n${body}` : null;
   }
 
   /**
