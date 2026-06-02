@@ -56,6 +56,8 @@ param(
   [string]$WorkspaceId,
   [string]$AgentId,
   [string]$AgentConfigUrl,
+  [string]$TeamsChannelId,
+  [string]$TeamsChannelUrl,
   [string]$SpecPath,
   [switch]$WhatIfOnly,
   [switch]$FailOnError
@@ -133,6 +135,64 @@ function Resolve-AgentContextFromPortalUrl {
   }
 
   return [ordered]@{ WorkspaceId = $workspace; AgentId = $agent }
+}
+
+function Resolve-TeamsChannelIdFromUrl {
+  param([string]$Url)
+  if ([string]::IsNullOrWhiteSpace($Url)) {
+    return ""
+  }
+  # Expected format: https://teams.microsoft.com/l/chat/<channelId>/conversations?... 
+  if ($Url -match "/l/chat/([^/]+)/") {
+    return [System.Uri]::UnescapeDataString($Matches[1])
+  }
+  return ""
+}
+
+function Upsert-KnowledgeSourceFromLiveDataSource {
+  param(
+    [object]$Spec,
+    [string]$Alias,
+    [object]$LiveDataSource
+  )
+  if ($null -eq $Spec -or $null -eq $LiveDataSource) {
+    return
+  }
+  if (-not ($Spec.PSObject.Properties.Name -contains 'knowledgeSources')) {
+    return
+  }
+
+  $existing = $null
+  foreach ($ks in @($Spec.knowledgeSources)) {
+    if ($ks -and ($ks.PSObject.Properties.Name -contains 'resolvedItemId') -and $ks.resolvedItemId -eq $LiveDataSource.id) {
+      $existing = $ks
+      break
+    }
+    if ($ks -and ($ks.PSObject.Properties.Name -contains 'alias') -and $ks.alias -eq $Alias) {
+      $existing = $ks
+      break
+    }
+  }
+
+  if ($null -eq $existing) {
+    $entry = [ordered]@{
+      kind           = "live-data-source"
+      alias          = $Alias
+      itemKind       = $LiveDataSource.type
+      workspaceId    = $LiveDataSource.workspaceId
+      resolvedItemId = $LiveDataSource.id
+      displayName    = $Alias
+    }
+    $Spec.knowledgeSources += [pscustomobject]$entry
+    return
+  }
+
+  # Backfill resolved coordinates onto existing entries so manual fallback
+  # output includes the currently-deployed knowledge binding.
+  $existing | Add-Member -NotePropertyName alias -NotePropertyValue $Alias -Force
+  $existing | Add-Member -NotePropertyName itemKind -NotePropertyValue $LiveDataSource.type -Force
+  $existing | Add-Member -NotePropertyName workspaceId -NotePropertyValue $LiveDataSource.workspaceId -Force
+  $existing | Add-Member -NotePropertyName resolvedItemId -NotePropertyValue $LiveDataSource.id -Force
 }
 
 function Get-FabricToken() {
@@ -216,11 +276,29 @@ function Print-ManualPortalSteps {
   Write-Host "-- KNOWLEDGE SOURCE ---------------------------------------------------" -ForegroundColor Green
   foreach ($ks in $spec.knowledgeSources) {
     Write-Host ("Kind: {0}" -f $ks.kind)
-    Write-Host ("Ontology TTL: {0}" -f $ks.ontologyTtl)
-    Write-Host ("Lakehouse: {0} ({1})" -f $ks.lakehouseName, $ks.lakehouseId)
-    Write-Host "Entities to expose:"
-    foreach ($e in $ks.entities) {
-      Write-Host ("  - {0,-22} table={1,-32} id={2}" -f $e.name, $e.table, $e.identifierColumn)
+    if ($ks.alias) {
+      Write-Host ("Alias: {0}" -f $ks.alias)
+    }
+    if ($ks.itemKind -or $ks.itemName) {
+      Write-Host ("Item: {0} '{1}'" -f $ks.itemKind, $ks.itemName)
+    }
+    if ($ks.resolvedItemId) {
+      Write-Host ("Resolved Item Id: {0}" -f $ks.resolvedItemId)
+    }
+    if ($ks.workspaceId) {
+      Write-Host ("Workspace Id: {0}" -f $ks.workspaceId)
+    }
+    if ($ks.ontologyTtl) {
+      Write-Host ("Ontology TTL: {0}" -f $ks.ontologyTtl)
+    }
+    if ($ks.lakehouseName -or $ks.lakehouseId) {
+      Write-Host ("Lakehouse: {0} ({1})" -f $ks.lakehouseName, $ks.lakehouseId)
+    }
+    if ($ks.entities) {
+      Write-Host "Entities to expose:"
+      foreach ($e in $ks.entities) {
+        Write-Host ("  - {0,-22} table={1,-32} id={2}" -f $e.name, $e.table, $e.identifierColumn)
+      }
     }
   }
 
@@ -263,6 +341,28 @@ if (-not [string]::IsNullOrWhiteSpace($AgentConfigUrl)) {
   Write-Host "Agent context resolved from AgentConfigUrl." -ForegroundColor Green
 }
 
+if ([string]::IsNullOrWhiteSpace($TeamsChannelUrl) -and ($spec.PSObject.Properties.Name -contains 'teamsChannelUrl')) {
+  $TeamsChannelUrl = [string]$spec.teamsChannelUrl
+}
+if ([string]::IsNullOrWhiteSpace($TeamsChannelId) -and ($spec.PSObject.Properties.Name -contains 'teamsChannelId')) {
+  $TeamsChannelId = [string]$spec.teamsChannelId
+}
+if ([string]::IsNullOrWhiteSpace($TeamsChannelId) -and -not [string]::IsNullOrWhiteSpace($TeamsChannelUrl)) {
+  $TeamsChannelId = Resolve-TeamsChannelIdFromUrl -Url $TeamsChannelUrl
+}
+if ([string]::IsNullOrWhiteSpace($TeamsChannelId)) {
+  $envChannelId = [Environment]::GetEnvironmentVariable("FABRIC_OPS_TEAMS_CHANNEL_ID")
+  if (-not [string]::IsNullOrWhiteSpace($envChannelId)) {
+    $TeamsChannelId = $envChannelId
+  }
+}
+if ([string]::IsNullOrWhiteSpace($TeamsChannelUrl)) {
+  $envChannelUrl = [Environment]::GetEnvironmentVariable("FABRIC_OPS_TEAMS_CHANNEL_URL")
+  if (-not [string]::IsNullOrWhiteSpace($envChannelUrl)) {
+    $TeamsChannelUrl = $envChannelUrl
+  }
+}
+
 # --- Resolve WorkspaceId from runtime config (generic, never hard-coded) ----
 # Priority: 1) -WorkspaceId param, 2) runtime.config.json, 3) spec (legacy).
 if ([string]::IsNullOrWhiteSpace($WorkspaceId)) {
@@ -301,6 +401,12 @@ Write-Host "WorkspaceId : $WorkspaceId"
 Write-Host "AgentId     : $AgentId"
 Write-Host "DisplayName : $($spec.displayName)"
 Write-Host "Portal URL  : $portalUrl"
+if (-not [string]::IsNullOrWhiteSpace($TeamsChannelId)) {
+  Write-Host "TeamsChannelId : $TeamsChannelId"
+}
+if (-not [string]::IsNullOrWhiteSpace($TeamsChannelUrl)) {
+  Write-Host "TeamsChannelUrl: $TeamsChannelUrl"
+}
 
 # Basic shape validation
 foreach ($field in @("businessGoals","operationalInstructions","knowledgeSources","actions","playbook")) {
@@ -376,6 +482,9 @@ try {
 }
 if ($preservedDS.Count -gt 0) {
   Write-Host ("Preserved {0} dataSource(s) from live definition: {1}" -f $preservedDS.Count, (($preservedDS.Keys) -join ", ")) -ForegroundColor Green
+  foreach ($alias in $preservedDS.Keys) {
+    Upsert-KnowledgeSourceFromLiveDataSource -Spec $spec -Alias $alias -LiveDataSource $preservedDS[$alias]
+  }
 }
 if ($preservedActions.Count -gt 0) {
   Write-Host ("Preserved {0} action ID(s) from live definition: {1}" -f $preservedActions.Count, (($preservedActions.Keys) -join ", ")) -ForegroundColor Green
@@ -450,12 +559,29 @@ foreach ($a in @($spec.actions)) {
   $actionDef['description'] = $a.description
   $actionDef['kind'] = "PowerAutomateAction"
   $actionDef['parameters'] = $params
+  if ($a.downstreamConnector) {
+    $actionDef['downstreamConnector'] = $a.downstreamConnector
+  }
 
   # Optional passthrough for connector metadata (flow ids, references, etc.)
   # when provided in spec.actions[].connectorBinding.
   if (($a.PSObject.Properties.Name -contains 'connectorBinding') -and $null -ne $a.connectorBinding) {
     foreach ($bindingKey in $a.connectorBinding.PSObject.Properties.Name) {
       $actionDef[$bindingKey] = $a.connectorBinding.$bindingKey
+    }
+  }
+
+  # Auto-wire Teams routing coordinates when this is a Teams-oriented action.
+  # Values come from parameters, spec top-level fields, parsed URL, or env vars.
+  if ($a.downstreamConnector -eq 'teamsMessage') {
+    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelId) -and -not $actionDef.ContainsKey('teamsChannelId')) {
+      $actionDef['teamsChannelId'] = $TeamsChannelId
+    }
+    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelUrl) -and -not $actionDef.ContainsKey('teamsChannelUrl')) {
+      $actionDef['teamsChannelUrl'] = $TeamsChannelUrl
+    }
+    if (-not $actionDef.ContainsKey('deliveryMode')) {
+      $actionDef['deliveryMode'] = 'teamsChat'
     }
   }
 

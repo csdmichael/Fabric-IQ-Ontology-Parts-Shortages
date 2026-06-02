@@ -3,6 +3,9 @@
   "_comment": "Source-of-truth spec for the Fabric Real-Time Intelligence Operations Agent that monitors the parts-shortages program. Push to a Fabric workspace via scripts/provision_operations_agent.ps1. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked into business goals, instructions, knowledge, or actions. Severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), ML risk bands (Critical/High/Medium/Low), and clearing-path labels (PATH A..D) are part of the data model and therefore allowed.",
   "displayName": "opsAgent_part_shortages",
   "description": "Continuous monitoring agent for the Fabric IQ parts-shortages program. Watches the live ontology (lh_part_shortages_v2) plus the ml.pred_* prediction tables every 5 minutes, evaluates the operator playbook, and recommends targeted clearing actions (PATH A..D) before a launch slips. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
+  "teamsChannelId": "19:93f2111f-a592-4dfb-91de-5ff6341a9f88_d7dd3481-96e9-44df-8cc3-fd1f43ce7c61@unq.gbl.spaces",
+  "teamsChannelUrl": "https://teams.microsoft.com/l/chat/19:93f2111f-a592-4dfb-91de-5ff6341a9f88_d7dd3481-96e9-44df-8cc3-fd1f43ce7c61@unq.gbl.spaces/conversations?context=%7B%22contextType%22%3A%22chat%22%7D",
+  "_teams_channel_comment": "Override with scripts/provision_operations_agent.ps1 -TeamsChannelId/-TeamsChannelUrl or env vars FABRIC_OPS_TEAMS_CHANNEL_ID/FABRIC_OPS_TEAMS_CHANNEL_URL.",
   "itemId": "19b27ae5-6c88-4a9d-9833-8cbf82f9f041",
   "portalConfigUrl": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi",
   "_workspaceId_comment": "Resolved at provision time from fabric/config/runtime.config.json -> workspace.fabricWorkspaceId. Never hard-code a GUID here.",
@@ -104,7 +107,26 @@
         { "name": "open_high_count",     "type": "number", "required": true },
         { "name": "path_swap_count_24h", "type": "number", "required": true }
       ],
-      "downstreamConnector": "teamsMessage"
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      }
+    },
+    {
+      "name": "PostCriticalWarRoomAlert",
+      "description": "Immediately post a focused war-room alert to Teams when a BRICKRED/BLACK shortage appears or when a shortage enters Critical risk band. Includes shortage id, recommended path, expected impact, and owner role.",
+      "parameters": [
+        { "name": "shortage_id",         "type": "string", "required": true,  "description": "Open shortage identifier from ecc.zspm_shortages." },
+        { "name": "severity_band",       "type": "string", "required": true,  "description": "Severity band from ShortageEvent.ztype." },
+        { "name": "risk_band",           "type": "string", "required": true,  "description": "ML risk band from ml.pred_shortage_risk.risk_band." },
+        { "name": "recommended_path",    "type": "string", "required": true,  "description": "Current recommended clearing path (PATH A..D)." },
+        { "name": "expected_impact_usd", "type": "number", "required": true,  "description": "Expected impact in USD from ml.pred_shortage_insights." },
+        { "name": "owner_role",          "type": "string", "required": true,  "description": "Primary owner role (SBM, SCSP, MFG, PMO)." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      }
     }
   ],
   "playbook": {
@@ -119,7 +141,8 @@
       { "id": "R3-path-swap",          "ruleText": "If ml.pred_shortage_insights.recommended_path differs from the previous scoring run for the same shortage_id, invoke ApproveClearingPath with rationale='path-swap'." },
       { "id": "R4-supplier-otd-drop",  "ruleText": "If supplier rolling OTD < otdFloorPct AND supplier has at least one open Critical-or-High shortage, invoke EscalateToProcurement." },
       { "id": "R5-demand-spike",       "ruleText": "If ml.pred_demand_forecast.forecast_qty > on_hand_cover + open_po_coverage for the same part-plant within forecastHorizonWeeks, invoke FlagDemandSpike." },
-      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke PostDailyDigest with the open Critical / High counts and the 24h path-swap count." }
+      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke PostDailyDigest with the open Critical / High counts and the 24h path-swap count." },
+      { "id": "R7-critical-war-room",  "ruleText": "If ShortageEvent.ztype in ('BRICKRED','BLACK') OR ml.pred_shortage_risk.risk_band = 'Critical', invoke PostCriticalWarRoomAlert." }
     ],
     "thresholds": {
       "launchWindowDays": 56,
