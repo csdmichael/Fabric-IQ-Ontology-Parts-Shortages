@@ -52,3 +52,5 @@ Thumbs.db
 api-package.zip
 ui-package.zip
 *.zip
+# Pre-built Teams agent packages are deployed with the UI as static assets.
+!src/assets/agent-packages/*.zip
