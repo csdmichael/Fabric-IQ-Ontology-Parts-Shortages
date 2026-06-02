@@ -55,6 +55,7 @@
 param(
   [string]$WorkspaceId,
   [string]$AgentId,
+  [string]$AgentConfigUrl,
   [string]$SpecPath,
   [switch]$WhatIfOnly,
   [switch]$FailOnError
@@ -87,6 +88,51 @@ function Resolve-SpecPath([string]$path) {
     throw "Spec file not found: $path"
   }
   return (Resolve-Path -LiteralPath $path).Path
+}
+
+function Convert-ToOrderedHashtable {
+  param([object]$InputObject)
+  $out = [ordered]@{}
+  if ($null -eq $InputObject) { return $out }
+  foreach ($name in $InputObject.PSObject.Properties.Name) {
+    $out[$name] = $InputObject.$name
+  }
+  return $out
+}
+
+function Resolve-AgentContextFromPortalUrl {
+  param([string]$Url)
+  if ([string]::IsNullOrWhiteSpace($Url)) {
+    return $null
+  }
+
+  try {
+    $uri = [System.Uri]$Url
+  } catch {
+    throw "Invalid AgentConfigUrl: $Url"
+  }
+
+  $segments = $uri.AbsolutePath.Trim('/') -split '/'
+  if ($segments.Count -lt 4) {
+    throw "AgentConfigUrl does not contain expected segments '/groups/{workspaceId}/operationalagents/{agentId}/...'"
+  }
+
+  $workspace = $null
+  $agent = $null
+  for ($i = 0; $i -lt $segments.Count; $i++) {
+    if ($segments[$i].ToLowerInvariant() -eq 'groups' -and ($i + 1) -lt $segments.Count) {
+      $workspace = $segments[$i + 1]
+    }
+    if ($segments[$i].ToLowerInvariant() -eq 'operationalagents' -and ($i + 1) -lt $segments.Count) {
+      $agent = $segments[$i + 1]
+    }
+  }
+
+  if ([string]::IsNullOrWhiteSpace($workspace) -or [string]::IsNullOrWhiteSpace($agent)) {
+    throw "AgentConfigUrl did not contain both workspace id and operational agent id."
+  }
+
+  return [ordered]@{ WorkspaceId = $workspace; AgentId = $agent }
 }
 
 function Get-FabricToken() {
@@ -206,6 +252,17 @@ Write-Host "Spec: $specPathResolved"
 $specText = Get-Content -LiteralPath $specPathResolved -Raw
 $spec     = $specText | ConvertFrom-Json
 
+if ([string]::IsNullOrWhiteSpace($AgentConfigUrl) -and ($spec.PSObject.Properties.Name -contains 'portalConfigUrl')) {
+  $AgentConfigUrl = [string]$spec.portalConfigUrl
+}
+
+if (-not [string]::IsNullOrWhiteSpace($AgentConfigUrl)) {
+  $ctx = Resolve-AgentContextFromPortalUrl -Url $AgentConfigUrl
+  if ([string]::IsNullOrWhiteSpace($WorkspaceId)) { $WorkspaceId = $ctx.WorkspaceId }
+  if ([string]::IsNullOrWhiteSpace($AgentId)) { $AgentId = $ctx.AgentId }
+  Write-Host "Agent context resolved from AgentConfigUrl." -ForegroundColor Green
+}
+
 # --- Resolve WorkspaceId from runtime config (generic, never hard-coded) ----
 # Priority: 1) -WorkspaceId param, 2) runtime.config.json, 3) spec (legacy).
 if ([string]::IsNullOrWhiteSpace($WorkspaceId)) {
@@ -291,6 +348,7 @@ if ($probeStatus -eq 200) {
 $getUrl = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/getDefinition"
 $preservedDS      = [ordered]@{}
 $preservedActions = @{}          # displayName -> existing GUID (preserves portal flow bindings)
+$preservedActionDefs = @{}       # displayName -> full existing action payload (preserves connector fields)
 try {
   $g = Invoke-WebRequest -Method POST -Uri $getUrl -Headers $headers -UseBasicParsing -ErrorAction Stop
   $gd = $g.Content | ConvertFrom-Json
@@ -307,6 +365,7 @@ try {
           $act = $curCfg.configuration.actions.$pn
           if ($act.displayName -and $act.id) {
             $preservedActions[$act.displayName] = $act.id
+            $preservedActionDefs[$act.displayName] = $act
           }
         }
       }
@@ -382,13 +441,25 @@ foreach ($a in @($spec.actions)) {
       $params += [ordered]@{ name = $p.name; description = $pdesc }
     }
   }
-  $actions[$aid] = [ordered]@{
-    id          = $aid
-    displayName = $a.name
-    description = $a.description
-    kind        = "PowerAutomateAction"
-    parameters  = $params
+  $actionDef = [ordered]@{}
+  if ($preservedActionDefs.ContainsKey($a.name)) {
+    $actionDef = Convert-ToOrderedHashtable -InputObject $preservedActionDefs[$a.name]
   }
+  $actionDef['id'] = $aid
+  $actionDef['displayName'] = $a.name
+  $actionDef['description'] = $a.description
+  $actionDef['kind'] = "PowerAutomateAction"
+  $actionDef['parameters'] = $params
+
+  # Optional passthrough for connector metadata (flow ids, references, etc.)
+  # when provided in spec.actions[].connectorBinding.
+  if (($a.PSObject.Properties.Name -contains 'connectorBinding') -and $null -ne $a.connectorBinding) {
+    foreach ($bindingKey in $a.connectorBinding.PSObject.Properties.Name) {
+      $actionDef[$bindingKey] = $a.connectorBinding.$bindingKey
+    }
+  }
+
+  $actions[$aid] = $actionDef
   Write-Host ("  + action[{0}] = {1} ({2} params)" -f $a.name, "PowerAutomateAction", $params.Count) -ForegroundColor Green
 }
 

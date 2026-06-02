@@ -1388,6 +1388,59 @@ if (Test-Path -Path $ontologyScript) {
     Write-Warning "scripts/deploy_fabric_ontology.py not found; skipping Fabric Ontology item deployment."
 }
 
+# Deploy/overwrite the Fabric Operations Agent definition after ontology deployment.
+# The operations-agent spec binds knowledge by ontology item displayName (itemName),
+# so the provisioner resolves ontology id at runtime inside the current workspace.
+$opsProvisionScript = Join-Path (Resolve-Path ".").Path "scripts/provision_operations_agent.ps1"
+$opsSpecPath = Join-Path (Resolve-Path ".").Path "fabric/operations-agent/operations_agent_spec.json"
+if ((Test-Path -Path $opsProvisionScript) -and (Test-Path -Path $opsSpecPath)) {
+    Write-Host "Deploying Operations Agent (opsAgent_part_shortages)..." -ForegroundColor Cyan
+
+    $opsSpec = Get-Content -Path $opsSpecPath -Raw | ConvertFrom-Json
+    $opsAgentId = ""
+    if ($opsSpec.PSObject.Properties.Name -contains "itemId") {
+        $opsAgentId = [string]$opsSpec.itemId
+    }
+    if ([string]::IsNullOrWhiteSpace($opsAgentId) -and ($opsSpec.PSObject.Properties.Name -contains "portalConfigUrl")) {
+        $portalUrl = [string]$opsSpec.portalConfigUrl
+        if ($portalUrl -match "/operationalagents/([0-9a-fA-F-]{36})/") {
+            $opsAgentId = $Matches[1]
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($opsAgentId)) {
+        # Current production agent from the known Power BI config URL.
+        $opsAgentId = "19b27ae5-6c88-4a9d-9833-8cbf82f9f041"
+    }
+
+    $psHost = $null
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        $psHost = (Get-Process -Id $PID).Path
+    } elseif (Get-Command -Name "powershell.exe" -ErrorAction SilentlyContinue) {
+        $psHost = "powershell.exe"
+    } else {
+        $psHost = (Get-Process -Id $PID).Path
+    }
+
+    $opsArgs = @(
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-File", $opsProvisionScript,
+        "-WorkspaceId", [string]$target.workspaceId,
+        "-AgentId", $opsAgentId,
+        "-SpecPath", $opsSpecPath
+    )
+    if ($dryRun) {
+        $opsArgs += "-WhatIfOnly"
+    }
+
+    & $psHost @opsArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Operations Agent provision script exited with code $LASTEXITCODE."
+    }
+} else {
+    Write-Warning "Operations Agent provision script or spec not found; skipping Operations Agent deployment."
+}
+
 Write-Host "Fabric deployment complete: core items plus OneLake artifact/data publication succeeded." -ForegroundColor Green
 if ($artifactItemDeploymentWarnings.Count -gt 0) {
     Write-Host "Deployment completed with warnings for item-definition imports:" -ForegroundColor Yellow

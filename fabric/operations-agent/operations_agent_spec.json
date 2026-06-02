@@ -3,8 +3,10 @@
   "_comment": "Source-of-truth spec for the Fabric Real-Time Intelligence Operations Agent that monitors the parts-shortages program. Push to a Fabric workspace via scripts/provision_operations_agent.ps1. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked into business goals, instructions, knowledge, or actions. Severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), ML risk bands (Critical/High/Medium/Low), and clearing-path labels (PATH A..D) are part of the data model and therefore allowed.",
   "displayName": "opsAgent_part_shortages",
   "description": "Continuous monitoring agent for the Fabric IQ parts-shortages program. Watches the live ontology (lh_part_shortages_v2) plus the ml.pred_* prediction tables every 5 minutes, evaluates the operator playbook, and recommends targeted clearing actions (PATH A..D) before a launch slips. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
+  "itemId": "19b27ae5-6c88-4a9d-9833-8cbf82f9f041",
+  "portalConfigUrl": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi",
   "_workspaceId_comment": "Resolved at provision time from fabric/config/runtime.config.json -> workspace.fabricWorkspaceId. Never hard-code a GUID here.",
-  "_itemId_comment": "Resolved at provision time by displayName lookup in the target workspace. Never hard-code a GUID here.",
+  "_itemId_comment": "Current production Operations Agent id from the Power BI operationalagents URL. Provisioner still supports displayName lookup and AgentConfigUrl parsing when this value is absent.",
   "businessGoals": [
     "Identify every open parts shortage that is at material risk of slipping a customer launch inside the 1-8 week horizon, and surface it to the Supplier Business Manager (SBM) before the SLA window closes.",
     "Continuously score the open shortage queue against the ML risk classifier and the ML action recommender, and escalate any shortage whose risk band has just changed (Low -> Medium -> High -> Critical).",
