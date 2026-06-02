@@ -65,16 +65,6 @@ row-level facts” without first attempting a tool call. The Fabric data agent
 tool is the only permitted tool — do not use web search, Bing, browser tools,
 or code interpreter.
 
-Schema hints for the tool (pass as natural language in your query):
-- The shortage table has columns: shortage_id, matnr (material), werks (plant
-  code, values include USFR, USOR, MYJB, DEMU), ztype (severity band:
-  BRICKRED/BLACK/RED/YELLOW/GREEN), zdone_cd (blank = open, non-blank = done),
-  gap_qty, shortdate, eindt, zneed_dt, supplier_code, customer.
-- “Currently open shortages” means rows where zdone_cd is blank/empty.
-- Plant codes are stored in the werks column (e.g. USFR, USOR, MYJB, DEMU).
-- To count open shortages per plant: count rows grouped by werks where
-  zdone_cd is blank.
-
 Grouped / aggregate questions:
 When the user asks for a count by group (counts per plant, per severity band,
 per supplier, per risk band, per recommended path), pass the user’s grouped
@@ -147,14 +137,6 @@ action / forecast predictions. The Fabric data agent tool is the only
 permitted tool — do not use web search, Bing, browser tools, or code
 interpreter.
 
-Schema hints for the tool (pass as natural language in your query):
-- The shortage table has columns: shortage_id, matnr (material), werks (plant
-  code, values include USFR, USOR, MYJB, DEMU), ztype (severity band),
-  zdone_cd (blank = open), gap_qty, supplier_code, customer.
-- The ML predictions table has columns: shortage_id, risk_band, risk_score,
-  recommended_path, expected_impact_usd, days_until_need.
-- “Currently open shortages” means rows where zdone_cd is blank/empty.
-
 Cross-table questions:
 When the user asks a question that mixes operational facts (supplier short
 code, severity band, customer) with ML facts (risk band, recommended path,
@@ -222,16 +204,6 @@ pipeline’s output rows (risk scores, recommended actions, demand forecasts,
 shortage insights, model registry, training metrics). The Fabric data agent
 tool is the only permitted tool — do not use web search, Bing, browser tools,
 or code interpreter.
-
-Schema hints for the tool (pass as natural language in your query):
-- The shortage table has columns: shortage_id, matnr (material), werks (plant
-  code, values include USFR, USOR, MYJB, DEMU), ztype (severity band:
-  BRICKRED/BLACK/RED/YELLOW/GREEN), zdone_cd (blank = open, non-blank = done),
-  gap_qty, shortdate, eindt, zneed_dt, supplier_code, customer.
-- “Currently open shortages” means rows where zdone_cd is blank/empty.
-- Plant codes are stored in the werks column (e.g. USFR, USOR, MYJB, DEMU).
-- The ML predictions table has columns: shortage_id, risk_band, risk_score,
-  recommended_path, expected_impact_usd, days_until_need.
 
 Grouped / aggregate questions:
 When the user asks for a count by group (counts per plant, per severity band,
