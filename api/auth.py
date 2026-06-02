@@ -57,7 +57,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 
 import audit_store
-from users_store import SEED_USERS, get_user_by_email
+from users_store import SEED_USERS, ensure_seed_users, get_user_by_email
 
 logger = logging.getLogger("fabriciq.auth")
 logger.setLevel(logging.INFO)
@@ -765,6 +765,24 @@ def _allow_list_contact_email() -> str:
     return "myaacoub@microsoft.com"
 
 
+def _guest_account_email() -> str:
+    value = os.getenv("AUTH_GUEST_EMAIL", "guest@fabriciq.local").strip().lower()
+    return value or "guest@fabriciq.local"
+
+
+def _resolve_guest_directory_record() -> dict[str, Any] | None:
+    """Return the shared guest directory row, creating seed users if needed."""
+    guest_email = _guest_account_email()
+    record = get_user_by_email(guest_email)
+    if record is not None:
+        return record
+    try:
+        ensure_seed_users()
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("Failed to ensure seed users before guest login: %s", exc)
+    return get_user_by_email(guest_email)
+
+
 def _seed_user_emails() -> set[str]:
     emails: set[str] = set()
     for u in SEED_USERS:
@@ -1159,6 +1177,48 @@ def otp_verify(body: OtpVerifyBody, request: Request) -> AuthResponse:
         provider="email-otp",
         success=True,
         message="OTP verified.",
+        request=request,
+    )
+    return AuthResponse(accessToken=token, expiresIn=session_ttl, user=user)
+
+
+@router.post("/guest", response_model=AuthResponse)
+def guest_login(request: Request) -> AuthResponse:
+    """Issue a shared read-only guest token for demo and walkthrough access."""
+    cfg = load_auth_config()
+    jwt_cfg = cfg.get("jwt", {}) or {}
+    session_ttl = int(jwt_cfg.get("accessTokenTtlSeconds", 28800))
+
+    record = _resolve_guest_directory_record()
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Guest account is not available in the users directory. "
+                "Run /users/seed as an app owner to create the shared guest account."
+            ),
+        )
+
+    email = str(record.get("email") or _guest_account_email()).strip().lower()
+    role = str(record.get("role") or "read_only").strip().lower().replace("-", "_")
+    if role != "read_only":
+        logger.warning("Guest directory role is %s (expected read_only); proceeding.", role)
+
+    user = AuthUser(
+        sub=f"guest:{email}",
+        email=email,
+        name=str(record.get("name") or "Guest User"),
+        provider="guest",
+        isInternal=False,
+        roles=[role],
+    )
+    token = _issue_app_jwt(user, session_ttl)
+    audit_store.record_login_event(
+        event_type=audit_store.EVENT_OTP_VERIFIED,
+        email=email,
+        provider="guest",
+        success=True,
+        message="Shared guest sign-in token issued.",
         request=request,
     )
     return AuthResponse(accessToken=token, expiresIn=session_ttl, user=user)

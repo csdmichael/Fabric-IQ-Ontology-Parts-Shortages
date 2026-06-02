@@ -203,6 +203,22 @@ export class LoginPageComponent {
     await this.onSubmitEmail();
   }
 
+  async onGuestAccess(): Promise<void> {
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.devChannelMessage.set(null);
+    this.busy.set(true);
+    try {
+      await this.auth.loginAsGuest();
+      const returnUrl = this.auth.consumePostLoginReturnUrl();
+      await this.router.navigateByUrl(returnUrl || '/');
+    } catch (err) {
+      this.errorMessage.set(this.toMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   resetFlow(): void {
     this.step.set('email');
     this.code.set('');

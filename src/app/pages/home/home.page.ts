@@ -50,6 +50,14 @@ interface MlAlgorithmComparisonRow {
   readonly chosen?: boolean;
 }
 
+interface MlAlgorithmSummaryRow {
+  readonly algorithmDescription: string;
+  readonly keyFeaturesAndSources: string;
+  readonly outputTableName: string;
+  readonly sampleOutput: string;
+  readonly outputFormat: string;
+}
+
 interface HomeMlProblem {
   readonly id: string;
   readonly title: string;
@@ -59,6 +67,7 @@ interface HomeMlProblem {
   readonly comparison: ReadonlyArray<MlAlgorithmComparisonRow>;
   readonly trainedMetrics: ReadonlyArray<{ readonly label: string; readonly value: string }>;
   readonly bestPracticesApplied: ReadonlyArray<string>;
+  readonly algorithmSummary: ReadonlyArray<MlAlgorithmSummaryRow>;
 }
 
 @Component({
@@ -163,6 +172,15 @@ export class HomePage implements OnInit {
         'mlflow_spark_run_tracking',
         'horizontal_scaling_on_fabric_spark_pool'
       ],
+      algorithmSummary: [
+        {
+          algorithmDescription: 'SynapseML LightGBMRegressor on Spark predicts next-period shortage pressure from historical demand, supply, and lag features.',
+          keyFeaturesAndSources: 'ml.ml_feature_importance.feature_name (rolling_demand_*, mean_lead_time, lag_*_rate, supplier_health_score) derived from ecc.zspm_shortages, ecc.zmmforecast, mdm.supplier.',
+          outputTableName: 'ml.pred_demand_forecast',
+          sampleOutput: '{ partNumber: M0100930, plant: USFR, forecastWeek: 2026-W24, forecastQty: 1840, forecastLow: 1705, forecastHigh: 1968 }',
+          outputFormat: 'Delta table in OneLake SQL endpoint (row-per part/plant/week forecast).'
+        }
+      ],
       comparison: [
         {
           algorithmFamily: 'LightGBMRegressor (SynapseML on Spark, CrossValidator-tuned)',
@@ -222,6 +240,15 @@ export class HomePage implements OnInit {
         'lakehouse_ml_model_registry_with_active_invariant',
         'feature_importance_via_gain'
       ],
+      algorithmSummary: [
+        {
+          algorithmDescription: 'SynapseML LightGBMClassifier (binary, isUnbalance=true) scores probability that an open shortage remains at risk.',
+          keyFeaturesAndSources: 'ml.ml_feature_importance.feature_name (lead_time_days, supplier_health_score, gap_qty, demand_qty, shortage_probability_inputs) from ecc.zspm_shortages, mdm.supplier, scm.rpt_purchase_orders.',
+          outputTableName: 'ml.pred_shortage_risk',
+          sampleOutput: '{ shortageId: SH000004178, partNumber: M0100930, plant: MYJB, riskBand: Critical, riskScore: 0.91 }',
+          outputFormat: 'Delta table in OneLake SQL endpoint (row-per shortage event with calibrated risk score).'
+        }
+      ],
       comparison: [
         {
           algorithmFamily: 'LightGBMClassifier (SynapseML on Spark, binary, isUnbalance=true)',
@@ -280,6 +307,15 @@ export class HomePage implements OnInit {
         'mlflow_spark_run_tracking',
         'lakehouse_ml_model_registry_with_active_invariant',
         'feedback_loop_writeback_for_retraining'
+      ],
+      algorithmSummary: [
+        {
+          algorithmDescription: 'SynapseML LightGBMClassifier (multiclass) ranks mitigation paths A/B/C/D per shortage with confidence and business impact context.',
+          keyFeaturesAndSources: 'ml.ml_feature_importance.feature_name (severity buckets, lead_time_days, supplier_health_score, shortage_probability inputs) from ecc.zspm_shortages + ml.pred_shortage_risk.',
+          outputTableName: 'ml.pred_action_recommendation and ml.pred_shortage_insights',
+          sampleOutput: '{ shortageId: SH000004178, recommendedPath: PATH A, confidence: 0.82, expectedUsdImpact: 124000, rationale: Expedite alternate source }',
+          outputFormat: 'Delta tables in OneLake SQL endpoint (row-per shortage recommendation and enriched insight record).'
+        }
       ],
       comparison: [
         {

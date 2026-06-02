@@ -18,6 +18,7 @@ Role assignment rules
 - ``admin``         — full access to every section except Users maintenance.
 - ``business_user`` — business operations (cockpit, BI, agents) only.
 - ``it_user``       — documentation + IT/admin operations (no business pages).
+- ``read_only``     — guest read-only access across business/docs/admin views.
 
 When the caller's email is NOT in the directory:
 - internal users (Entra ID) get a derived ``business_user`` role.
@@ -76,7 +77,7 @@ class UserResponse(BaseModel):
 class UserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     email: EmailStr
-    role: str = Field(..., description="One of: app_owner, admin, business_user, it_user")
+    role: str = Field(..., description="One of: app_owner, admin, business_user, it_user, read_only")
     provider: str = Field(default="entra-id")
 
 
@@ -156,6 +157,7 @@ SECTIONS_BY_ROLE: dict[str, list[str]] = {
     "admin": ["business", "docs", "admin", "cosmos_admin"],
     "business_user": ["business"],
     "it_user": ["docs", "admin"],
+    "read_only": ["business", "docs", "admin", "cosmos_admin"],
 }
 
 
@@ -217,7 +219,7 @@ def _require_admin(user: AuthUser = Depends(get_current_user)) -> AuthUser:
 
     record = get_user_by_email(user.email)
     role = (record or {}).get("role", "")
-    if role in ("admin", "app_owner"):
+    if role in ("admin", "app_owner", "read_only"):
         return user
 
     raise HTTPException(

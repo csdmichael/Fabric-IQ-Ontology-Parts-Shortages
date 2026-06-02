@@ -111,7 +111,8 @@ export class AdminUsersPage implements OnInit {
     'app_owner',
     'admin',
     'business_user',
-    'it_user'
+    'it_user',
+    'read_only'
   ];
   protected readonly providerOptions: ReadonlyArray<string> = ['entra-id', 'email-otp'];
 
@@ -170,6 +171,8 @@ export class AdminUsersPage implements OnInit {
         return 'tertiary';
       case 'business_user':
         return 'primary';
+      case 'read_only':
+        return 'medium';
       default:
         return 'medium';
     }

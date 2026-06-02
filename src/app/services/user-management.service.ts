@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AppConfigService } from './app-config.service';
 import { AuthService } from './auth.service';
 
-export type UserRole = 'app_owner' | 'admin' | 'business_user' | 'it_user';
+export type UserRole = 'app_owner' | 'admin' | 'business_user' | 'it_user' | 'read_only';
 
 export type SiteSection = 'business' | 'docs' | 'admin' | 'users_admin' | 'cosmos_admin';
 
@@ -135,7 +135,8 @@ const ROLE_LABELS: Record<UserRole, string> = {
   app_owner: 'App Owner',
   admin: 'Admin',
   business_user: 'Business User',
-  it_user: 'IT User'
+  it_user: 'IT User',
+  read_only: 'Read-Only Guest'
 };
 
 const SECTION_LABELS: Record<SiteSection, string> = {
@@ -165,6 +166,7 @@ export class UserManagementService {
     () => this.currentRoleSignal()?.role === 'business_user'
   );
   readonly isItUser = computed<boolean>(() => this.currentRoleSignal()?.role === 'it_user');
+  readonly isReadOnly = computed<boolean>(() => this.currentRoleSignal()?.role === 'read_only');
   readonly isLoading = computed<boolean>(() => this.currentRoleLoading());
   readonly lastError = computed<string | null>(() => this.currentRoleError());
 

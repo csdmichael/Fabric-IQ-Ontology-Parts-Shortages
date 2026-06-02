@@ -245,6 +245,22 @@ Acceptance criteria:
 - Main README.md gains a new top-level section 'Operations Agent (Fabric Real-Time Intelligence)' between 'AI Agents in Business Operations' and 'Service URLs and Swagger'. The section explains how the Operations Agent complements the 3 Foundry agents (always-on monitor vs on-demand chat), includes a Mermaid diagram of the agent layer split, lists the knowledge binding (entities → tables), the 6 business goals, the 6 single-condition operational rules (R1..R6), the 4 custom actions and their connectors, and the provisioning command. The Table of Contents is updated to include the new section.
 - Prompts.txt records this prompt (PROMPT 35) for reproducibility."
 
+PROMPT 36 - GUEST READ-ONLY ACCESS + AGENT TABLE UX + ML CONTRACT TABLES
+"Add guest access from login with a dedicated **Continue as Guest (read-only)** action. Create and seed a shared guest user in the Cosmos users directory with a new `read_only` role. Guest users can browse the same system pages as admin for demo/read-only visibility but cannot manage users and cannot run ML Ops actions.
+
+Ensure role model, role APIs, and user-management labels include `read_only`, and expose a public `POST /auth/guest` endpoint that issues standard JWT sessions for the seeded guest account.
+
+Improve AI agent response rendering so markdown tables always use small cell padding plus visible borders. Update prompt datasets in src/assets/data/fabric-agent-prompts.json and src/assets/data/agent-chat-suggestions.json so table-oriented prompts broaden filter scope when exact matches are empty and still provide data-backed outputs.
+
+In System Design -> Machine Learning Algos, add a structured table for each ML problem with these columns:
+1) Algorithm description
+2) Most important features used and table names / column names
+3) Output table name
+4) Sample output
+5) Output format
+
+Update README and Prompts.txt with the new guest role flow, read-only constraints, agent no-data fallback behavior, and ML algorithm output-contract table details."
+
 AGENT PROMPT DATASET (50)
 Category: Source Data
 1. Show latest shortage-prone materials from ecc.zspm_shortages for plant US01.

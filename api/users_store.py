@@ -10,6 +10,7 @@ Roles
 - admin         : full access to all sections except users maintenance.
 - business_user : access to business operations only.
 - it_user       : access to documentation + IT/admin operations (not business).
+- read_only     : broad read-only visibility for guest/demo access.
 
 Storage layout
 --------------
@@ -43,8 +44,8 @@ from uuid import uuid4
 
 logger = logging.getLogger("fabriciq.users")
 
-UserRole = Literal["app_owner", "admin", "business_user", "it_user"]
-ALLOWED_ROLES: tuple[UserRole, ...] = ("app_owner", "admin", "business_user", "it_user")
+UserRole = Literal["app_owner", "admin", "business_user", "it_user", "read_only"]
+ALLOWED_ROLES: tuple[UserRole, ...] = ("app_owner", "admin", "business_user", "it_user", "read_only")
 
 DEFAULT_DATABASE = "fabriciq"
 DEFAULT_CONTAINER = "users"
@@ -80,6 +81,12 @@ SEED_USERS: tuple[dict[str, str], ...] = (
         "email": "Kenny.Bhatia@lamresearch.com",
         "role": "admin",
         "provider": "email-otp",
+    },
+    {
+        "name": "Fabric IQ Guest",
+        "email": "guest@fabriciq.local",
+        "role": "read_only",
+        "provider": "guest",
     },
 )
 

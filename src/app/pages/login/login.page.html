@@ -75,6 +75,21 @@
           Continue
         </ion-button>
 
+        <ion-button
+          type="button"
+          expand="block"
+          fill="outline"
+          [disabled]="busy()"
+          class="login-card__guest"
+          (click)="onGuestAccess()"
+        >
+          Continue as Guest (read-only)
+        </ion-button>
+        <ion-note class="login-card__hint">
+          Guest access can explore business, documentation, admin read views, and AI agents.
+          It cannot manage users or run ML operations.
+        </ion-note>
+
         @if (supportEmail()) {
           <ion-button
             type="button"

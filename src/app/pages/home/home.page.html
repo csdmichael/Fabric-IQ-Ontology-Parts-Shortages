@@ -202,6 +202,30 @@
                         }
                       </div>
 
+                      <h4>Algorithm output contract</h4>
+                      <table class="ml-summary-table">
+                        <thead>
+                          <tr>
+                            <th>Algorithm description</th>
+                            <th>Most important features (table/column names)</th>
+                            <th>Output table name</th>
+                            <th>Sample output</th>
+                            <th>Output format</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (row of problem.algorithmSummary; track row.outputTableName) {
+                            <tr>
+                              <td data-label="Algorithm description">{{ row.algorithmDescription }}</td>
+                              <td data-label="Most important features (table/column names)">{{ row.keyFeaturesAndSources }}</td>
+                              <td data-label="Output table name">{{ row.outputTableName }}</td>
+                              <td data-label="Sample output">{{ row.sampleOutput }}</td>
+                              <td data-label="Output format">{{ row.outputFormat }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+
                       <h4>Comparison with possible algorithms</h4>
                       <table class="ml-table">
                         <thead>

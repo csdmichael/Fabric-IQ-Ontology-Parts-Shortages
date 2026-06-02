@@ -1381,6 +1381,7 @@ End users sign in through two parallel flows that resolve to a single `AuthUser`
 
 - **Internal users (Microsoft):** Microsoft Entra ID -- Authorization Code Flow + PKCE on the SPA. Internal email domains are listed in [src/config/auth-domain.json](src/config/auth-domain.json).
 - **External users:** Six-digit one-time passcode emailed via SMTP. The API mints a short-lived HS256 application JWT on successful verification.
+- **Guest users (demo/read-only):** shared guest sign-in via `POST /auth/guest`, backed by a seeded directory account (`guest@fabriciq.local`).
 
 ### Token model
 
@@ -1397,8 +1398,14 @@ The API's `get_current_user` dependency inspects the `alg` claim, validates thro
 3. UI posts `{ email, code }` to `POST /auth/otp/verify` (max 5 attempts per code; max 5 codes per email per hour).
 4. UI persists session under `fabriciq.auth.session` and attaches `Authorization: Bearer <token>` on every subsequent call.
 
+### Guest flow
+1. Login page exposes **Continue as Guest (read-only)**.
+2. UI calls `POST /auth/guest` and receives a standard `AuthResponse` JWT payload.
+3. API signs the token as provider `guest` and enforces directory allow-list on subsequent requests.
+4. Seed policy guarantees a shared guest directory row with role `read_only`.
+
 ### Endpoint protection
-- Public: `/health`, `/auth/meta`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/logout`.
+- Public: `/health`, `/auth/meta`, `/auth/otp/request`, `/auth/otp/verify`, `/auth/guest`, `/auth/logout`.
 - Authenticated: every other endpoint (`/shortages/*`, `/onelake/*`, `/lakehouse/query`, `/agents/chat`, `/users/*`, etc.).
 
 ### User directory and role-based access
@@ -1410,8 +1417,22 @@ The directory of authorized users lives in Cosmos DB (container `users` in datab
 | `admin` | Business + Documentation + IT/Admin | Full access except user management |
 | `business_user` | Business only | Shortages Cockpit, Power BI Reports, AI agent chat |
 | `it_user` | Documentation + IT/Admin | Operational + design pages only |
+| `read_only` | Business + Documentation + IT/Admin | Guest/demo role. Read-only access, no user management, no ML operations execution |
 
 Role enforcement runs at three layers: API `_require_app_owner` dependency on `/users` routes, [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) on every Angular route, and navigation chrome filtering in [src/app/app.component.ts](src/app/app.component.ts).
+
+### Demo reliability improvements
+- Agent prompt catalogs in [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json) and [src/assets/data/agent-chat-suggestions.json](src/assets/data/agent-chat-suggestions.json) now instruct every markdown-table prompt to broaden filters when exact matches are empty and still return a populated table.
+- `POST /agents/chat` now performs a data-backed fallback when the agent returns a no-data refusal: it automatically fetches live OneLake summary topics and returns a populated markdown snapshot table instead of an empty answer.
+- Agent response table rendering in [src/app/components/agent-chat-console/agent-chat-console.component.scss](src/app/components/agent-chat-console/agent-chat-console.component.scss) now uses compact cell padding with explicit borders for cleaner demo readability.
+
+### System Design ML algorithms table
+- **System Design & Documentation -> Machine Learning Algos** now includes a structured **Algorithm output contract** table per ML problem with:
+  - algorithm description,
+  - most important features and table/column references,
+  - output table name,
+  - sample output row,
+  - output format.
 
 One-click promote/demote between `admin` and `app_owner` is available at `/admin/users` (`POST /users/{email}/migrate-role`); audit rows land in [api/data/users-role-audit-log.json](api/data/users-role-audit-log.json). The last remaining `app_owner` is protected from demotion server-side.
 

@@ -7,7 +7,7 @@ export interface AuthUser {
   readonly sub: string;
   readonly email: string;
   readonly name: string;
-  readonly provider: 'entra-id' | 'email-otp' | 'anonymous';
+  readonly provider: 'entra-id' | 'email-otp' | 'guest' | 'anonymous';
   readonly isInternal: boolean;
   readonly tenantId?: string | null;
   readonly roles?: ReadonlyArray<string>;
@@ -30,6 +30,13 @@ interface OtpRequestResult {
 }
 
 interface OtpVerifyResponse {
+  readonly accessToken: string;
+  readonly tokenType: string;
+  readonly expiresIn: number;
+  readonly user: AuthUser;
+}
+
+interface GuestAuthResponse {
   readonly accessToken: string;
   readonly tokenType: string;
   readonly expiresIn: number;
@@ -159,6 +166,26 @@ export class AuthService {
       throw await this.buildAuthError(response);
     }
     const payload = (await response.json()) as OtpVerifyResponse;
+    const session: PersistedSession = {
+      accessToken: payload.accessToken,
+      expiresAt: this.nowSeconds() + (payload.expiresIn || 28800),
+      user: payload.user,
+      tokenSource: 'app-jwt'
+    };
+    this.persistSession(session);
+    return session.user;
+  }
+
+  async loginAsGuest(): Promise<AuthUser> {
+    const apiBase = this.requireApiBase();
+    const response = await fetch(`${apiBase}/auth/guest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    if (!response.ok) {
+      throw await this.buildAuthError(response);
+    }
+    const payload = (await response.json()) as GuestAuthResponse;
     const session: PersistedSession = {
       accessToken: payload.accessToken,
       expiresAt: this.nowSeconds() + (payload.expiresIn || 28800),
