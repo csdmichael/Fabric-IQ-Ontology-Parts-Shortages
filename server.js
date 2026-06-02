@@ -291,8 +291,23 @@ if (API_TARGET) {
 
 const app = express();
 
+function applyNoStoreHeaders(res) {
+  // Some mobile browsers/proxies are more aggressive unless legacy headers
+  // are sent with explicit max-age/expires values.
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0, s-maxage=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
+
 // Disable etag on dynamic responses so the proxy doesn't cache 401s/etc.
 app.set('etag', false);
+
+// Force fresh responses for login entrypoints to prevent stale page shells on
+// mobile browsers after UI redeploys.
+app.use(['/login', '/login/*'], (_req, res, next) => {
+  applyNoStoreHeaders(res);
+  next();
+});
 
 // Health probe used by App Service for warmup/liveness.
 app.get('/healthz', (_req, res) => {
@@ -345,7 +360,7 @@ app.use(
       const isImmutableHashedAsset = hashedAssetPattern.test(normalized);
 
       if (isHtml || isRuntimeConfig || !isImmutableHashedAsset) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        applyNoStoreHeaders(res);
       } else {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
@@ -356,7 +371,7 @@ app.use(
 // SPA fallback — every unknown GET returns index.html so the Angular router
 // can handle it client-side. Excludes /api which is matched above.
 app.get('*', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  applyNoStoreHeaders(res);
   res.sendFile(path.join(staticDir, 'index.html'));
 });
 
