@@ -31,6 +31,13 @@
     color: var(--ion-color-medium, #92949c);
   }
 
+  &__domain-helpers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.75rem 0 0.25rem;
+  }
+
   &__info {
     display: block;
     margin: 1rem 0;
