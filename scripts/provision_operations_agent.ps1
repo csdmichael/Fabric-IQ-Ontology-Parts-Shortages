@@ -574,13 +574,13 @@ foreach ($a in @($spec.actions)) {
   # Auto-wire Teams routing coordinates when this is a Teams-oriented action.
   # Values come from parameters, spec top-level fields, parsed URL, or env vars.
   if ($a.downstreamConnector -eq 'teamsMessage') {
-    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelId) -and -not $actionDef.ContainsKey('teamsChannelId')) {
+    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelId) -and -not $actionDef.Contains('teamsChannelId')) {
       $actionDef['teamsChannelId'] = $TeamsChannelId
     }
-    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelUrl) -and -not $actionDef.ContainsKey('teamsChannelUrl')) {
+    if (-not [string]::IsNullOrWhiteSpace($TeamsChannelUrl) -and -not $actionDef.Contains('teamsChannelUrl')) {
       $actionDef['teamsChannelUrl'] = $TeamsChannelUrl
     }
-    if (-not $actionDef.ContainsKey('deliveryMode')) {
+    if (-not $actionDef.Contains('deliveryMode')) {
       $actionDef['deliveryMode'] = 'teamsChat'
     }
   }
