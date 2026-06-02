@@ -41,7 +41,16 @@ elif _HERE.parent.name == "api":
     ROOT = _HERE.parents[1]
 else:
     ROOT = _HERE.parent
-PROMPTS_FILE = ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
+
+# Prompt catalog ships with the API (api/data/) so the deployed Linux App Service
+# can find it without a co-deployed src/ tree. Local-dev layout falls back to
+# the UI source asset so a developer editing src/ sees changes immediately.
+_PROMPTS_CANDIDATES = [
+    ROOT / "api" / "data" / "fabric-agent-prompts.json",   # local dev with api/ folder
+    ROOT / "data" / "fabric-agent-prompts.json",            # App Service flattened layout
+    ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json",  # legacy local dev path
+]
+PROMPTS_FILE = next((p for p in _PROMPTS_CANDIDATES if p.exists()), _PROMPTS_CANDIDATES[0])
 FEEDBACK_STORE = ROOT / "api" / "data" / "feedback-store.json"
 AGENT_FEEDBACK_STORE = ROOT / "api" / "data" / "agent-feedback-store.json"
 ONELAKE_DESCRIPTIONS_CONFIG = ROOT / "fabric" / "config" / "onelake-table-descriptions.json"
