@@ -23,8 +23,7 @@ import {
   cubeOutline,
   documentTextOutline,
   layersOutline,
-  sparklesOutline
-} from 'ionicons/icons';
+  sparklesOutline, archiveOutline } from 'ionicons/icons';
 import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
 
@@ -85,7 +84,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Direct launch link to the Power BI AI Skill workspace'
     ],
     samplePrompts: [],
-    teamsAppId: 'b6f1d2a3-4c5e-4a1b-9d7e-1f2a3b4c5d6e',
+    teamsAppId: '22d4efa5-fd9f-47ad-860e-67cc1254c852',
     accentColor: '#117865',
     glyph: 'layers'
   },
@@ -103,7 +102,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Feedback writeback to OneLake for retraining'
     ],
     samplePrompts: [],
-    teamsAppId: 'c7a2e3b4-5d6f-4b2c-8e9f-2a3b4c5d6e7f',
+    teamsAppId: '22143d40-269d-4fba-b7e9-39397a546f1c',
     accentColor: '#5B2D8F',
     glyph: 'sparkles'
   },
@@ -121,7 +120,7 @@ const AGENT_PACKAGES: ReadonlyArray<AgentPackageDefinition> = [
       'Cross-agent context handoff (Fabric Data Agent + Copilot)'
     ],
     samplePrompts: [],
-    teamsAppId: 'd8b3f4c5-6e7a-4c3d-9fa1-3b4c5d6e7f8a',
+    teamsAppId: '2b489310-da29-4b53-a5a6-32347d6e78ce',
     accentColor: '#0078D4',
     glyph: 'cube'
   }
@@ -182,7 +181,7 @@ export class PackagingPage implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
-    addIcons({ cloudDownloadOutline, cubeOutline, documentTextOutline, layersOutline, sparklesOutline });
+    addIcons({cloudDownloadOutline,archiveOutline,cubeOutline,documentTextOutline,layersOutline,sparklesOutline});
   }
 
   async ngOnInit(): Promise<void> {
@@ -228,7 +227,6 @@ export class PackagingPage implements OnInit {
         manifestVersion: '1.17',
         version: teamsVersion,
         id: agent.teamsAppId,
-        packageName: `com.fabriciq.agents.${agent.id}`,
         developer: {
           name: 'Fabric IQ',
           websiteUrl,

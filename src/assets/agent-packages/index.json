@@ -5,23 +5,23 @@
     {
       "id": "fabric-data-agent",
       "name": "Fabric Data Agent",
-      "teamsAppId": "b6f1d2a3-4c5e-4a1b-9d7e-1f2a3b4c5d6e",
+      "teamsAppId": "22d4efa5-fd9f-47ad-860e-67cc1254c852",
       "file": "fabric-data-agent.zip",
-      "sizeBytes": 4067
+      "sizeBytes": 4054
     },
     {
       "id": "recommendation-copilot",
       "name": "Recommendation Copilot",
-      "teamsAppId": "c7a2e3b4-5d6f-4b2c-8e9f-2a3b4c5d6e7f",
+      "teamsAppId": "22143d40-269d-4fba-b7e9-39397a546f1c",
       "file": "recommendation-copilot.zip",
-      "sizeBytes": 4546
+      "sizeBytes": 4535
     },
     {
       "id": "foundry-orchestrator",
       "name": "Foundry Orchestration Agent",
-      "teamsAppId": "d8b3f4c5-6e7a-4c3d-9fa1-3b4c5d6e7f8a",
+      "teamsAppId": "2b489310-da29-4b53-a5a6-32347d6e78ce",
       "file": "foundry-orchestrator.zip",
-      "sizeBytes": 3891
+      "sizeBytes": 3879
     }
   ]
 }
