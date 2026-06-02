@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.microsoft.com/fabric/operationsagents/v1.json",
   "_comment": "Source-of-truth spec for the Fabric Real-Time Intelligence Operations Agent that monitors the parts-shortages program. Push to a Fabric workspace via scripts/provision_operations_agent.ps1. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked into business goals, instructions, knowledge, or actions. Severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), ML risk bands (Critical/High/Medium/Low), and clearing-path labels (PATH A..D) are part of the data model and therefore allowed.",
-  "displayName": "on_part_shortages",
+  "displayName": "opsAgent_part_shortages",
   "description": "Continuous monitoring agent for the Fabric IQ parts-shortages program. Watches the live ontology (lh_part_shortages_v2) plus the ml.pred_* prediction tables every 5 minutes, evaluates the operator playbook, and recommends targeted clearing actions (PATH A..D) before a launch slips. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
   "_workspaceId_comment": "Resolved at provision time from fabric/config/runtime.config.json -> workspace.fabricWorkspaceId. Never hard-code a GUID here.",
   "_itemId_comment": "Resolved at provision time by displayName lookup in the target workspace. Never hard-code a GUID here.",
