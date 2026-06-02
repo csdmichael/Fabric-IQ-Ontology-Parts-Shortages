@@ -286,6 +286,42 @@ if ($probeStatus -eq 200) {
   Write-Host "Probe returned an unexpected status. Continuing anyway."
 }
 
+# Read back the live definition so we can preserve dataSources added in the portal and
+# reuse existing action GUIDs (preserves Power Automate flow bindings).
+$getUrl = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/getDefinition"
+$preservedDS      = [ordered]@{}
+$preservedActions = @{}          # displayName -> existing GUID (preserves portal flow bindings)
+try {
+  $g = Invoke-WebRequest -Method POST -Uri $getUrl -Headers $headers -UseBasicParsing -ErrorAction Stop
+  $gd = $g.Content | ConvertFrom-Json
+  foreach ($pt in $gd.definition.parts) {
+    if ($pt.path -eq "Configurations.json") {
+      $curCfg = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pt.payload)) | ConvertFrom-Json
+      if ($curCfg.configuration -and $curCfg.configuration.dataSources) {
+        foreach ($pn in $curCfg.configuration.dataSources.PSObject.Properties.Name) {
+          $preservedDS[$pn] = $curCfg.configuration.dataSources.$pn
+        }
+      }
+      if ($curCfg.configuration -and $curCfg.configuration.actions) {
+        foreach ($pn in $curCfg.configuration.actions.PSObject.Properties.Name) {
+          $act = $curCfg.configuration.actions.$pn
+          if ($act.displayName -and $act.id) {
+            $preservedActions[$act.displayName] = $act.id
+          }
+        }
+      }
+    }
+  }
+} catch {
+  Write-Host "  (no current definition readback; starting fresh)" -ForegroundColor DarkGray
+}
+if ($preservedDS.Count -gt 0) {
+  Write-Host ("Preserved {0} dataSource(s) from live definition: {1}" -f $preservedDS.Count, (($preservedDS.Keys) -join ", ")) -ForegroundColor Green
+}
+if ($preservedActions.Count -gt 0) {
+  Write-Host ("Preserved {0} action ID(s) from live definition: {1}" -f $preservedActions.Count, (($preservedActions.Keys) -join ", ")) -ForegroundColor Green
+}
+
 # --------------------------------------------------------------------------------------
 # 3) Build the parts payload (Configurations.json + .platform, per the live
 #    OperationsAgentV1 schema discovered via getDefinition on an existing agent)
@@ -326,14 +362,19 @@ foreach ($ks in @($spec.knowledgeSources)) {
 }
 
 # --- Build actions block (PowerAutomateAction stubs, name-based aliases) ---------------
-# Each spec.actions[] entry becomes a PowerAutomateAction stub keyed by a fresh GUID. The
-# in-portal connector binding (Power Automate flow / Teams channel) is finished by the
-# operator on first run -- the action shows up under "Actions" with the correct name,
-# description, and parameter list ready to wire.
+# Reuses existing action GUIDs when the displayName matches an action already in the live
+# definition. This preserves any Power Automate flow connector bindings the operator wired
+# in the portal. Only truly new actions get a fresh GUID.
 Write-Host "Building actions from spec.actions ..." -ForegroundColor DarkGray
 $actions = [ordered]@{}
 foreach ($a in @($spec.actions)) {
-  $aid = [Guid]::NewGuid().ToString()
+  if ($preservedActions.ContainsKey($a.name)) {
+    $aid = $preservedActions[$a.name]
+    Write-Host ("  * reusing existing id {0} for '{1}'" -f $aid, $a.name) -ForegroundColor DarkGray
+  } else {
+    $aid = [Guid]::NewGuid().ToString()
+    Write-Host ("  * new id {0} for '{1}'" -f $aid, $a.name) -ForegroundColor DarkGray
+  }
   $params = @()
   if ($a.parameters) {
     foreach ($p in $a.parameters) {
@@ -385,33 +426,6 @@ Write-Section "POST updateDefinition (operationsAgents)"
 try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 } catch { }
 
 $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/updateDefinition?updateMetadata=False"
-$getUrl = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/getDefinition"
-
-# Read back the live definition first so we can preserve any dataSources that were added
-# in the portal (e.g. ontology knowledge bindings). The public REST surface for
-# OperationsAgentV1 documents the Ontology dataSource shape but the backend currently
-# rejects it with 500 InternalError on POST, so manual portal additions are the only way
-# in today; we must not blow them away on every re-run.
-$preservedDS = [ordered]@{}
-try {
-  $g = Invoke-WebRequest -Method POST -Uri $getUrl -Headers $headers -UseBasicParsing -ErrorAction Stop
-  $gd = $g.Content | ConvertFrom-Json
-  foreach ($pt in $gd.definition.parts) {
-    if ($pt.path -eq "Configurations.json") {
-      $curCfg = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pt.payload)) | ConvertFrom-Json
-      if ($curCfg.configuration -and $curCfg.configuration.dataSources) {
-        foreach ($pn in $curCfg.configuration.dataSources.PSObject.Properties.Name) {
-          $preservedDS[$pn] = $curCfg.configuration.dataSources.$pn
-        }
-      }
-    }
-  }
-} catch {
-  Write-Host "  (no current definition readback; starting from empty dataSources)" -ForegroundColor DarkGray
-}
-if ($preservedDS.Count -gt 0) {
-  Write-Host ("Preserved {0} dataSource(s) from live definition: {1}" -f $preservedDS.Count, (($preservedDS.Keys) -join ", ")) -ForegroundColor Green
-}
 
 function Send-Definition {
   # POST a configuration to updateDefinition. Returns @{ Succeeded; Code; Error } so the
