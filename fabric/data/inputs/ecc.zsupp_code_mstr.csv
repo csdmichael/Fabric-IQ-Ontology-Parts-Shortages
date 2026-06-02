@@ -1,0 +1,9 @@
+zcode,zdesc
+A01,Active - Performing
+A02,Active - At Risk
+A03,Active - Watchlist
+H01,Hold - Quality
+H02,Hold - Delivery
+I01,Inactive - Terminated
+I02,Inactive - Suspended
+N01,New - Onboarding

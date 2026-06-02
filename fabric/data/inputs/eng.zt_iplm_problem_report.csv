@@ -1,0 +1,401 @@
+name,state,priority,reason
+PR00000000,Resolved,P2,Supplier Capacity
+PR00000001,Deferred,P3,Test Failure
+PR00000002,Open,P3,Material Shortage Upstream
+PR00000003,Open,P1,Documentation Issue
+PR00000004,Closed,P4,Material Shortage Upstream
+PR00000005,Closed,P3,Test Failure
+PR00000006,Deferred,P2,Wrong Part Shipped
+PR00000007,Resolved,P1,Engineering Change
+PR00000008,Closed,P2,Documentation Issue
+PR00000009,Under Review,P4,Material Shortage Upstream
+PR00000010,Under Review,P4,Test Failure
+PR00000011,Deferred,P4,Engineering Change
+PR00000012,Closed,P2,Documentation Issue
+PR00000013,Under Review,P3,Material Shortage Upstream
+PR00000014,Resolved,P2,Documentation Issue
+PR00000015,Closed,P1,Late Delivery
+PR00000016,Deferred,P4,Wrong Part Shipped
+PR00000017,Open,P2,Documentation Issue
+PR00000018,Open,P4,Quality Defect
+PR00000019,Resolved,P4,Wrong Part Shipped
+PR00000020,Under Review,P4,Engineering Change
+PR00000021,Open,P4,Supplier Capacity
+PR00000022,Under Review,P3,Wrong Part Shipped
+PR00000023,Resolved,P1,Late Delivery
+PR00000024,Open,P1,Quality Defect
+PR00000025,Closed,P4,Engineering Change
+PR00000026,Open,P1,Documentation Issue
+PR00000027,Open,P1,Engineering Change
+PR00000028,Under Review,P1,Quality Defect
+PR00000029,Open,P1,Quality Defect
+PR00000030,Resolved,P3,Wrong Part Shipped
+PR00000031,Open,P3,Supplier Capacity
+PR00000032,Open,P2,Engineering Change
+PR00000033,Resolved,P2,Quality Defect
+PR00000034,Under Review,P1,Material Shortage Upstream
+PR00000035,Resolved,P2,Supplier Capacity
+PR00000036,Resolved,P1,Test Failure
+PR00000037,Deferred,P4,Quality Defect
+PR00000038,Under Review,P2,Engineering Change
+PR00000039,Under Review,P4,Engineering Change
+PR00000040,Open,P1,Supplier Capacity
+PR00000041,Resolved,P2,Documentation Issue
+PR00000042,Under Review,P2,Late Delivery
+PR00000043,Under Review,P1,Test Failure
+PR00000044,Closed,P3,Engineering Change
+PR00000045,Resolved,P1,Supplier Capacity
+PR00000046,Open,P3,Supplier Capacity
+PR00000047,Open,P3,Quality Defect
+PR00000048,Closed,P3,Late Delivery
+PR00000049,Closed,P3,Documentation Issue
+PR00000050,Under Review,P2,Wrong Part Shipped
+PR00000051,Closed,P2,Wrong Part Shipped
+PR00000052,Under Review,P2,Quality Defect
+PR00000053,Under Review,P3,Engineering Change
+PR00000054,Resolved,P2,Supplier Capacity
+PR00000055,Deferred,P3,Wrong Part Shipped
+PR00000056,Deferred,P3,Quality Defect
+PR00000057,Under Review,P3,Late Delivery
+PR00000058,Under Review,P1,Material Shortage Upstream
+PR00000059,Open,P2,Late Delivery
+PR00000060,Resolved,P1,Material Shortage Upstream
+PR00000061,Open,P3,Material Shortage Upstream
+PR00000062,Closed,P1,Documentation Issue
+PR00000063,Resolved,P3,Material Shortage Upstream
+PR00000064,Open,P3,Quality Defect
+PR00000065,Open,P1,Supplier Capacity
+PR00000066,Open,P3,Quality Defect
+PR00000067,Deferred,P1,Supplier Capacity
+PR00000068,Open,P4,Supplier Capacity
+PR00000069,Resolved,P4,Engineering Change
+PR00000070,Resolved,P3,Documentation Issue
+PR00000071,Open,P2,Engineering Change
+PR00000072,Under Review,P1,Wrong Part Shipped
+PR00000073,Resolved,P2,Wrong Part Shipped
+PR00000074,Open,P1,Late Delivery
+PR00000075,Under Review,P1,Engineering Change
+PR00000076,Resolved,P2,Supplier Capacity
+PR00000077,Open,P4,Test Failure
+PR00000078,Deferred,P2,Wrong Part Shipped
+PR00000079,Closed,P3,Supplier Capacity
+PR00000080,Deferred,P4,Engineering Change
+PR00000081,Deferred,P3,Documentation Issue
+PR00000082,Resolved,P4,Wrong Part Shipped
+PR00000083,Closed,P1,Engineering Change
+PR00000084,Under Review,P3,Test Failure
+PR00000085,Resolved,P2,Documentation Issue
+PR00000086,Closed,P2,Material Shortage Upstream
+PR00000087,Open,P3,Documentation Issue
+PR00000088,Open,P3,Wrong Part Shipped
+PR00000089,Under Review,P1,Documentation Issue
+PR00000090,Open,P2,Documentation Issue
+PR00000091,Under Review,P1,Quality Defect
+PR00000092,Resolved,P4,Quality Defect
+PR00000093,Resolved,P3,Test Failure
+PR00000094,Under Review,P1,Late Delivery
+PR00000095,Closed,P1,Supplier Capacity
+PR00000096,Closed,P4,Late Delivery
+PR00000097,Closed,P1,Engineering Change
+PR00000098,Resolved,P3,Late Delivery
+PR00000099,Open,P1,Test Failure
+PR00000100,Closed,P1,Late Delivery
+PR00000101,Open,P2,Test Failure
+PR00000102,Closed,P3,Quality Defect
+PR00000103,Closed,P2,Wrong Part Shipped
+PR00000104,Closed,P3,Material Shortage Upstream
+PR00000105,Closed,P2,Documentation Issue
+PR00000106,Under Review,P3,Late Delivery
+PR00000107,Open,P1,Supplier Capacity
+PR00000108,Closed,P1,Test Failure
+PR00000109,Closed,P3,Supplier Capacity
+PR00000110,Closed,P1,Engineering Change
+PR00000111,Under Review,P4,Supplier Capacity
+PR00000112,Resolved,P2,Late Delivery
+PR00000113,Under Review,P1,Test Failure
+PR00000114,Open,P1,Test Failure
+PR00000115,Open,P4,Late Delivery
+PR00000116,Resolved,P2,Supplier Capacity
+PR00000117,Resolved,P3,Test Failure
+PR00000118,Deferred,P1,Quality Defect
+PR00000119,Resolved,P1,Supplier Capacity
+PR00000120,Open,P2,Late Delivery
+PR00000121,Closed,P3,Engineering Change
+PR00000122,Deferred,P2,Quality Defect
+PR00000123,Closed,P2,Test Failure
+PR00000124,Under Review,P3,Material Shortage Upstream
+PR00000125,Under Review,P3,Wrong Part Shipped
+PR00000126,Deferred,P3,Documentation Issue
+PR00000127,Resolved,P3,Test Failure
+PR00000128,Resolved,P1,Wrong Part Shipped
+PR00000129,Open,P3,Quality Defect
+PR00000130,Closed,P1,Late Delivery
+PR00000131,Open,P1,Late Delivery
+PR00000132,Deferred,P1,Wrong Part Shipped
+PR00000133,Closed,P3,Quality Defect
+PR00000134,Open,P2,Test Failure
+PR00000135,Deferred,P3,Quality Defect
+PR00000136,Resolved,P1,Material Shortage Upstream
+PR00000137,Resolved,P2,Material Shortage Upstream
+PR00000138,Under Review,P4,Quality Defect
+PR00000139,Open,P2,Quality Defect
+PR00000140,Open,P2,Supplier Capacity
+PR00000141,Open,P4,Quality Defect
+PR00000142,Under Review,P3,Engineering Change
+PR00000143,Under Review,P1,Quality Defect
+PR00000144,Resolved,P1,Wrong Part Shipped
+PR00000145,Deferred,P2,Engineering Change
+PR00000146,Deferred,P1,Engineering Change
+PR00000147,Resolved,P2,Engineering Change
+PR00000148,Open,P2,Material Shortage Upstream
+PR00000149,Closed,P3,Wrong Part Shipped
+PR00000150,Open,P1,Material Shortage Upstream
+PR00000151,Deferred,P2,Quality Defect
+PR00000152,Open,P2,Documentation Issue
+PR00000153,Open,P3,Documentation Issue
+PR00000154,Open,P4,Test Failure
+PR00000155,Under Review,P3,Quality Defect
+PR00000156,Resolved,P3,Wrong Part Shipped
+PR00000157,Resolved,P4,Late Delivery
+PR00000158,Closed,P2,Documentation Issue
+PR00000159,Closed,P2,Material Shortage Upstream
+PR00000160,Resolved,P3,Supplier Capacity
+PR00000161,Closed,P1,Late Delivery
+PR00000162,Deferred,P1,Supplier Capacity
+PR00000163,Open,P4,Documentation Issue
+PR00000164,Under Review,P4,Test Failure
+PR00000165,Under Review,P1,Test Failure
+PR00000166,Under Review,P3,Wrong Part Shipped
+PR00000167,Under Review,P2,Engineering Change
+PR00000168,Under Review,P1,Documentation Issue
+PR00000169,Resolved,P3,Test Failure
+PR00000170,Under Review,P1,Engineering Change
+PR00000171,Open,P1,Material Shortage Upstream
+PR00000172,Open,P2,Late Delivery
+PR00000173,Deferred,P1,Late Delivery
+PR00000174,Closed,P1,Supplier Capacity
+PR00000175,Under Review,P3,Documentation Issue
+PR00000176,Under Review,P2,Supplier Capacity
+PR00000177,Closed,P2,Supplier Capacity
+PR00000178,Resolved,P4,Supplier Capacity
+PR00000179,Resolved,P4,Documentation Issue
+PR00000180,Resolved,P2,Engineering Change
+PR00000181,Open,P4,Test Failure
+PR00000182,Deferred,P2,Wrong Part Shipped
+PR00000183,Open,P1,Material Shortage Upstream
+PR00000184,Closed,P1,Test Failure
+PR00000185,Under Review,P2,Quality Defect
+PR00000186,Open,P1,Late Delivery
+PR00000187,Under Review,P1,Late Delivery
+PR00000188,Under Review,P4,Documentation Issue
+PR00000189,Open,P3,Engineering Change
+PR00000190,Resolved,P3,Engineering Change
+PR00000191,Closed,P3,Documentation Issue
+PR00000192,Resolved,P3,Material Shortage Upstream
+PR00000193,Closed,P3,Documentation Issue
+PR00000194,Deferred,P2,Supplier Capacity
+PR00000195,Open,P4,Wrong Part Shipped
+PR00000196,Resolved,P1,Wrong Part Shipped
+PR00000197,Closed,P4,Engineering Change
+PR00000198,Under Review,P2,Supplier Capacity
+PR00000199,Closed,P3,Test Failure
+PR00000200,Resolved,P3,Wrong Part Shipped
+PR00000201,Resolved,P4,Wrong Part Shipped
+PR00000202,Resolved,P1,Quality Defect
+PR00000203,Open,P4,Quality Defect
+PR00000204,Closed,P3,Quality Defect
+PR00000205,Under Review,P4,Engineering Change
+PR00000206,Open,P4,Wrong Part Shipped
+PR00000207,Resolved,P4,Supplier Capacity
+PR00000208,Deferred,P2,Supplier Capacity
+PR00000209,Resolved,P4,Documentation Issue
+PR00000210,Open,P2,Wrong Part Shipped
+PR00000211,Open,P3,Engineering Change
+PR00000212,Open,P3,Documentation Issue
+PR00000213,Closed,P4,Supplier Capacity
+PR00000214,Deferred,P2,Supplier Capacity
+PR00000215,Resolved,P2,Quality Defect
+PR00000216,Open,P3,Documentation Issue
+PR00000217,Closed,P1,Wrong Part Shipped
+PR00000218,Closed,P2,Supplier Capacity
+PR00000219,Under Review,P2,Test Failure
+PR00000220,Resolved,P4,Late Delivery
+PR00000221,Deferred,P4,Wrong Part Shipped
+PR00000222,Resolved,P1,Quality Defect
+PR00000223,Deferred,P4,Documentation Issue
+PR00000224,Open,P4,Documentation Issue
+PR00000225,Closed,P2,Wrong Part Shipped
+PR00000226,Closed,P3,Supplier Capacity
+PR00000227,Under Review,P4,Documentation Issue
+PR00000228,Open,P4,Supplier Capacity
+PR00000229,Closed,P3,Wrong Part Shipped
+PR00000230,Under Review,P4,Supplier Capacity
+PR00000231,Deferred,P1,Test Failure
+PR00000232,Resolved,P1,Supplier Capacity
+PR00000233,Open,P4,Engineering Change
+PR00000234,Open,P1,Quality Defect
+PR00000235,Closed,P3,Quality Defect
+PR00000236,Deferred,P4,Supplier Capacity
+PR00000237,Closed,P2,Wrong Part Shipped
+PR00000238,Under Review,P1,Engineering Change
+PR00000239,Under Review,P1,Supplier Capacity
+PR00000240,Closed,P3,Wrong Part Shipped
+PR00000241,Open,P4,Test Failure
+PR00000242,Under Review,P4,Wrong Part Shipped
+PR00000243,Deferred,P4,Quality Defect
+PR00000244,Closed,P1,Supplier Capacity
+PR00000245,Resolved,P4,Engineering Change
+PR00000246,Under Review,P1,Material Shortage Upstream
+PR00000247,Under Review,P2,Material Shortage Upstream
+PR00000248,Under Review,P1,Quality Defect
+PR00000249,Under Review,P3,Engineering Change
+PR00000250,Under Review,P3,Engineering Change
+PR00000251,Deferred,P3,Supplier Capacity
+PR00000252,Closed,P3,Material Shortage Upstream
+PR00000253,Closed,P3,Documentation Issue
+PR00000254,Closed,P1,Quality Defect
+PR00000255,Resolved,P3,Test Failure
+PR00000256,Under Review,P2,Quality Defect
+PR00000257,Closed,P1,Wrong Part Shipped
+PR00000258,Closed,P1,Documentation Issue
+PR00000259,Under Review,P1,Documentation Issue
+PR00000260,Open,P3,Test Failure
+PR00000261,Deferred,P1,Late Delivery
+PR00000262,Open,P4,Test Failure
+PR00000263,Closed,P3,Quality Defect
+PR00000264,Deferred,P2,Test Failure
+PR00000265,Deferred,P3,Material Shortage Upstream
+PR00000266,Open,P3,Engineering Change
+PR00000267,Resolved,P4,Documentation Issue
+PR00000268,Closed,P3,Late Delivery
+PR00000269,Under Review,P2,Wrong Part Shipped
+PR00000270,Open,P2,Material Shortage Upstream
+PR00000271,Open,P3,Wrong Part Shipped
+PR00000272,Under Review,P4,Wrong Part Shipped
+PR00000273,Resolved,P1,Material Shortage Upstream
+PR00000274,Open,P3,Material Shortage Upstream
+PR00000275,Resolved,P1,Late Delivery
+PR00000276,Open,P2,Test Failure
+PR00000277,Resolved,P3,Documentation Issue
+PR00000278,Resolved,P2,Material Shortage Upstream
+PR00000279,Under Review,P3,Late Delivery
+PR00000280,Deferred,P1,Test Failure
+PR00000281,Resolved,P3,Test Failure
+PR00000282,Closed,P3,Test Failure
+PR00000283,Closed,P3,Quality Defect
+PR00000284,Under Review,P2,Quality Defect
+PR00000285,Closed,P3,Quality Defect
+PR00000286,Resolved,P2,Supplier Capacity
+PR00000287,Under Review,P2,Supplier Capacity
+PR00000288,Resolved,P1,Quality Defect
+PR00000289,Resolved,P2,Supplier Capacity
+PR00000290,Resolved,P3,Wrong Part Shipped
+PR00000291,Closed,P3,Supplier Capacity
+PR00000292,Deferred,P2,Material Shortage Upstream
+PR00000293,Resolved,P4,Late Delivery
+PR00000294,Under Review,P4,Material Shortage Upstream
+PR00000295,Closed,P3,Late Delivery
+PR00000296,Under Review,P1,Late Delivery
+PR00000297,Closed,P4,Material Shortage Upstream
+PR00000298,Closed,P3,Engineering Change
+PR00000299,Closed,P4,Wrong Part Shipped
+PR00000300,Under Review,P2,Late Delivery
+PR00000301,Under Review,P4,Wrong Part Shipped
+PR00000302,Under Review,P2,Late Delivery
+PR00000303,Under Review,P4,Wrong Part Shipped
+PR00000304,Deferred,P2,Test Failure
+PR00000305,Under Review,P1,Supplier Capacity
+PR00000306,Under Review,P1,Documentation Issue
+PR00000307,Deferred,P4,Supplier Capacity
+PR00000308,Resolved,P4,Wrong Part Shipped
+PR00000309,Open,P3,Material Shortage Upstream
+PR00000310,Under Review,P2,Late Delivery
+PR00000311,Under Review,P1,Late Delivery
+PR00000312,Open,P2,Supplier Capacity
+PR00000313,Under Review,P4,Quality Defect
+PR00000314,Resolved,P2,Documentation Issue
+PR00000315,Deferred,P3,Quality Defect
+PR00000316,Deferred,P2,Wrong Part Shipped
+PR00000317,Under Review,P2,Test Failure
+PR00000318,Open,P2,Material Shortage Upstream
+PR00000319,Closed,P2,Material Shortage Upstream
+PR00000320,Deferred,P2,Supplier Capacity
+PR00000321,Deferred,P1,Material Shortage Upstream
+PR00000322,Under Review,P2,Quality Defect
+PR00000323,Closed,P4,Test Failure
+PR00000324,Deferred,P1,Late Delivery
+PR00000325,Under Review,P2,Supplier Capacity
+PR00000326,Deferred,P4,Supplier Capacity
+PR00000327,Under Review,P1,Supplier Capacity
+PR00000328,Open,P4,Documentation Issue
+PR00000329,Under Review,P2,Wrong Part Shipped
+PR00000330,Under Review,P2,Wrong Part Shipped
+PR00000331,Open,P1,Engineering Change
+PR00000332,Deferred,P1,Late Delivery
+PR00000333,Resolved,P2,Supplier Capacity
+PR00000334,Deferred,P3,Late Delivery
+PR00000335,Under Review,P1,Quality Defect
+PR00000336,Under Review,P3,Quality Defect
+PR00000337,Under Review,P4,Documentation Issue
+PR00000338,Under Review,P4,Material Shortage Upstream
+PR00000339,Under Review,P4,Quality Defect
+PR00000340,Open,P4,Late Delivery
+PR00000341,Open,P3,Late Delivery
+PR00000342,Resolved,P2,Test Failure
+PR00000343,Resolved,P3,Late Delivery
+PR00000344,Deferred,P3,Engineering Change
+PR00000345,Deferred,P2,Supplier Capacity
+PR00000346,Open,P1,Wrong Part Shipped
+PR00000347,Open,P2,Wrong Part Shipped
+PR00000348,Deferred,P4,Documentation Issue
+PR00000349,Open,P1,Documentation Issue
+PR00000350,Open,P4,Quality Defect
+PR00000351,Under Review,P1,Supplier Capacity
+PR00000352,Deferred,P1,Late Delivery
+PR00000353,Under Review,P1,Supplier Capacity
+PR00000354,Resolved,P1,Quality Defect
+PR00000355,Open,P4,Supplier Capacity
+PR00000356,Closed,P3,Documentation Issue
+PR00000357,Under Review,P4,Test Failure
+PR00000358,Open,P1,Late Delivery
+PR00000359,Under Review,P4,Documentation Issue
+PR00000360,Deferred,P4,Test Failure
+PR00000361,Resolved,P1,Engineering Change
+PR00000362,Resolved,P1,Engineering Change
+PR00000363,Deferred,P3,Wrong Part Shipped
+PR00000364,Deferred,P1,Test Failure
+PR00000365,Resolved,P4,Documentation Issue
+PR00000366,Under Review,P2,Late Delivery
+PR00000367,Under Review,P2,Material Shortage Upstream
+PR00000368,Deferred,P2,Supplier Capacity
+PR00000369,Open,P4,Quality Defect
+PR00000370,Closed,P3,Engineering Change
+PR00000371,Closed,P1,Test Failure
+PR00000372,Deferred,P3,Wrong Part Shipped
+PR00000373,Open,P1,Test Failure
+PR00000374,Open,P4,Wrong Part Shipped
+PR00000375,Resolved,P4,Late Delivery
+PR00000376,Closed,P2,Wrong Part Shipped
+PR00000377,Under Review,P4,Quality Defect
+PR00000378,Closed,P1,Late Delivery
+PR00000379,Open,P2,Material Shortage Upstream
+PR00000380,Resolved,P4,Late Delivery
+PR00000381,Open,P1,Quality Defect
+PR00000382,Deferred,P1,Quality Defect
+PR00000383,Deferred,P2,Material Shortage Upstream
+PR00000384,Under Review,P3,Wrong Part Shipped
+PR00000385,Deferred,P4,Test Failure
+PR00000386,Closed,P1,Supplier Capacity
+PR00000387,Open,P4,Supplier Capacity
+PR00000388,Deferred,P4,Late Delivery
+PR00000389,Deferred,P4,Documentation Issue
+PR00000390,Open,P2,Documentation Issue
+PR00000391,Deferred,P4,Engineering Change
+PR00000392,Open,P3,Documentation Issue
+PR00000393,Deferred,P3,Quality Defect
+PR00000394,Resolved,P1,Test Failure
+PR00000395,Closed,P1,Engineering Change
+PR00000396,Open,P1,Late Delivery
+PR00000397,Open,P1,Late Delivery
+PR00000398,Open,P3,Documentation Issue
+PR00000399,Resolved,P1,Quality Defect
