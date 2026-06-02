@@ -71,6 +71,17 @@
                         <span>Download zip</span>
                       }
                     </ion-button>
+                    <ion-button
+                      expand="block"
+                      fill="outline"
+                      color="medium"
+                      [href]="'assets/agent-packages/' + agent.id + '.zip'"
+                      download
+                      [attr.aria-label]="'Download pre-built ' + agent.name + ' package zip'"
+                    >
+                      <ion-icon slot="start" name="archive-outline" aria-hidden="true"></ion-icon>
+                      <span>Pre-built zip</span>
+                    </ion-button>
                   </div>
                 </article>
               }

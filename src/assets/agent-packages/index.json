@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAtUtc": "2026-06-02T00:00:00Z",
+  "packages": [
+    {
+      "id": "fabric-data-agent",
+      "name": "Fabric Data Agent",
+      "teamsAppId": "b6f1d2a3-4c5e-4a1b-9d7e-1f2a3b4c5d6e",
+      "file": "fabric-data-agent.zip",
+      "sizeBytes": 4067
+    },
+    {
+      "id": "recommendation-copilot",
+      "name": "Recommendation Copilot",
+      "teamsAppId": "c7a2e3b4-5d6f-4b2c-8e9f-2a3b4c5d6e7f",
+      "file": "recommendation-copilot.zip",
+      "sizeBytes": 4546
+    },
+    {
+      "id": "foundry-orchestrator",
+      "name": "Foundry Orchestration Agent",
+      "teamsAppId": "d8b3f4c5-6e7a-4c3d-9fa1-3b4c5d6e7f8a",
+      "file": "foundry-orchestrator.zip",
+      "sizeBytes": 3891
+    }
+  ]
+}
