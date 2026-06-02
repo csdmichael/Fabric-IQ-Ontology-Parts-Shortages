@@ -3,9 +3,8 @@
   "_comment": "Source-of-truth spec for the Fabric Real-Time Intelligence Operations Agent that monitors the parts-shortages program. Push to a Fabric workspace via scripts/provision_operations_agent.ps1. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked into business goals, instructions, knowledge, or actions. Severity vocabulary (BRICKRED/BLACK/RED/YELLOW/GREEN), ML risk bands (Critical/High/Medium/Low), and clearing-path labels (PATH A..D) are part of the data model and therefore allowed.",
   "displayName": "on_part_shortages",
   "description": "Continuous monitoring agent for the Fabric IQ parts-shortages program. Watches the live ontology (lh_part_shortages_v2) plus the ml.pred_* prediction tables every 5 minutes, evaluates the operator playbook, and recommends targeted clearing actions (PATH A..D) before a launch slips. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
-  "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-  "itemId": "19b27ae5-6c88-4a9d-9833-8cbf82f9f041",
-  "portalConfigUrl": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi",
+  "_workspaceId_comment": "Resolved at provision time from fabric/config/runtime.config.json -> workspace.fabricWorkspaceId. Never hard-code a GUID here.",
+  "_itemId_comment": "Resolved at provision time by displayName lookup in the target workspace. Never hard-code a GUID here.",
   "businessGoals": [
     "Identify every open parts shortage that is at material risk of slipping a customer launch inside the 1-8 week horizon, and surface it to the Supplier Business Manager (SBM) before the SLA window closes.",
     "Continuously score the open shortage queue against the ML risk classifier and the ML action recommender, and escalate any shortage whose risk band has just changed (Low -> Medium -> High -> Critical).",
@@ -38,10 +37,10 @@
     {
       "kind": "ontology",
       "displayName": "Fabric IQ Parts Shortages Ontology",
-      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
-      "lakehouseId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "_comment": "The Fabric Ontology item is resolved at provision time by displayName (itemName) -- no GUID is baked in. The provisioner looks the item up under itemKind in the target workspace and stamps the resolved id into the agent's dataSources block. lakehouseName / ontologyTtl / entities are documentation: the Ontology item itself owns the lakehouse + TTL binding.",
+      "itemKind": "Ontology",
+      "itemName": "on_part_shortages",
       "lakehouseName": "lh_part_shortages_v2",
-      "sqlEndpointId": "12c47d8c-d0c6-4cae-8599-760f7c18b048",
       "ontologyTtl": "fabric/ontology/fabric_iq_ontology.ttl",
       "entities": [
         { "name": "ShortageEvent",          "table": "ecc.zspm_shortages",        "identifierColumn": "shortage_id",   "purpose": "Live operational shortage queue. Severity band lives on column ztype." },
@@ -132,7 +131,7 @@
   "permissions": {
     "creatorRunAs": true,
     "minimumWorkspaceRole": "Member",
-    "notes": "The agent runs queries and executes actions using the delegated identity of its creator. Grant the creator (or a service principal acting on behalf of the agent) Member on workspace 2b2c447d-86e1-4982-a5b6-09d2e0f3482d and reader on lh_part_shortages_v2."
+    "notes": "The agent runs queries and executes actions using the delegated identity of its creator. Grant the creator (or a service principal acting on behalf of the agent) Member on the target workspace and reader on lh_part_shortages_v2."
   },
   "metadata": {
     "owner": "Supply Chain Engineering",

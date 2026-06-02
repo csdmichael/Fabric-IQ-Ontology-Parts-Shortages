@@ -1,0 +1,128 @@
+﻿STATUS: 200 len: 3285
+{
+  "started_at": "2026-06-01T04:27:42.742880+00:00",
+  "steps": [
+    {
+      "ts": "2026-06-01T04:27:42.743287+00:00",
+      "step": "00_imports_ok",
+      "ok": true
+    },
+    {
+      "ts": "2026-06-01T04:27:43.961988+00:00",
+      "step": "10_spark_ready",
+      "ok": true,
+      "spark_version": "3.5.5.5.4.20260403.6",
+      "config_version": "v2",
+      "do_tuning": false,
+      "sample_fraction": 1.0
+    },
+    {
+      "ts": "2026-06-01T04:28:10.831789+00:00",
+      "step": "20_mlcfg_loaded",
+      "ok": true,
+      "n_models": 3,
+      "n_features": 45,
+      "n_paths": 5,
+      "n_params": 3,
+      "action_path_labels": [
+        "Path A: Expedite Alternate Source",
+        "Path B: Pull Regional Buffer Stock",
+        "Path C: Re-sequence Production",
+        "Path D: Monitor Only"
+      ],
+      "at_risk_severities": [
+        "BLACK",
+        "BRICKRED"
+      ]
+    },
+    {
+      "ts": "2026-06-01T04:28:16.718655+00:00",
+      "step": "30_shortages_loaded",
+      "ok": true,
+      "n_rows": 5000,
+      "partitions": 8
+    },
+    {
+      "ts": "2026-06-01T04:28:22.217579+00:00",
+      "step": "31_sources_loaded",
+      "ok": true,
+      "elapsed_s": 10.2,
+      "aggregate_children": true
+    },
+    {
+      "ts": "2026-06-01T04:28:39.293843+00:00",
+      "step": "40_features_built",
+      "ok": true,
+      "n_rows": 7684,
+      "n_cols": 29,
+      "partitions": 8,
+      "elapsed_s": 16.4
+    },
+    {
+      "ts": "2026-06-01T04:29:06.619589+00:00",
+      "step": "50_risk_trained",
+      "ok": true,
+      "auc": 0.0,
+      "auprc": 0.0,
+      "acc": 1.0,
+      "n_train": 3526,
+      "n_test": 874,
+      "elapsed_s": 26.4
+    },
+    {
+      "ts": "2026-06-01T04:29:29.481187+00:00",
+      "step": "60_action_trained",
+      "ok": true,
+      "f1": 0.9988571428571429,
+      "acc": 0.9988571428571429,
+      "wp": 0.9988571428571429,
+      "wr": 0.9988571428571429,
+      "n_train": 3529,
+      "n_test": 875,
+      "n_classes": 4,
+      "elapsed_s": 21.7
+    },
+    {
+      "ts": "2026-06-01T04:29:47.875556+00:00",
+      "step": "70_fcst_trained",
+      "ok": true,
+      "rmse": 4.0647975190408525,
+      "mae": 2.82436229630025,
+      "r2": 0.9998106705671859,
+      "n_train": 6177,
+      "n_test": 1507,
+      "elapsed_s": 16.6
+    },
+    {
+      "ts": "2026-06-01T04:29:50.361715+00:00",
+      "step": "80_save_starting",
+      "ok": true,
+      "version_id": "v20260601-042950",
+      "risk_path": "Files/models/risk_classifier/v20260601-042950",
+      "action_path": "Files/models/action_recommender/v20260601-042950",
+      "fcst_path": "Files/models/demand_forecast/v20260601-042950",
+      "dry_run": false
+    },
+    {
+      "ts": "2026-06-01T04:30:06.843667+00:00",
+      "step": "81_risk_saved",
+      "ok": true,
+      "path": "Files/models/risk_classifier/v20260601-042950",
+      "exists_after_save": true
+    },
+    {
+      "ts": "2026-06-01T04:30:22.343282+00:00",
+      "step": "82_action_saved",
+      "ok": true,
+      "path": "Files/models/action_recommender/v20260601-042950",
+      "exists_after_save": true
+    },
+    {
+      "ts": "2026-06-01T04:30:36.135300+00:00",
+      "step": "83_fcst_saved",
+      "ok": true,
+      "path": "Files/models/demand_forecast/v20260601-042950",
+      "exists_after_save": true
+    }
+  ]
+}

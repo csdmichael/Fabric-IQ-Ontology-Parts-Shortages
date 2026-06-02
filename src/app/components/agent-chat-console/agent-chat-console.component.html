@@ -64,12 +64,6 @@
               @if (turn.source === 'fallback') {
                 <ion-badge color="warning">fallback</ion-badge>
               }
-              @if (turn.retried) {
-                <ion-badge
-                  color="medium"
-                  title="The first agent run returned a no-data refusal. The API retried once because the Fabric Data Agent query planner is non-deterministic."
-                >retried</ion-badge>
-              }
             </div>
             <div class="acc-markdown" [innerHTML]="turn.proseHtml"></div>
             @if (turn.charts.length > 0) {
@@ -249,7 +243,7 @@
                 </ul>
               </aside>
             }
-            @if (turn.sqlBlocks.length > 0) {
+            @if (turn.sqlBlocks.length > 0 && !turn.traceId) {
               <div class="acc-trace">
                 <ion-button size="small" fill="outline" (click)="toggleTrace(turn)">
                   <ion-icon name="code-slash-outline" slot="start" aria-hidden="true"></ion-icon>

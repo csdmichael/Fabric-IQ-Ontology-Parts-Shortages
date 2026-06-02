@@ -2637,6 +2637,16 @@ def execute_prompt(
                 response_text = ""
                 citations = []
 
+        # When every agent retry still looks like a no-data refusal, replace
+        # the raw refusal with a cleaner message that works better in demos
+        # and steers the operator toward a narrower follow-up prompt.
+        if response_text and _looks_like_no_data_refusal(response_text, citations):
+            response_text = (
+                "I couldn't find rows in the parts-shortages warehouse for that question. "
+                "Try narrowing by material, plant, or supplier — or ask for the latest "
+                "shortage list, open POs, or model predictions to see what's currently tracked."
+            )
+
         if not response_text:
             try:
                 runtime_payload = _invoke_foundry_chat(

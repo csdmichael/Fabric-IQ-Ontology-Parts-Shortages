@@ -98,6 +98,29 @@ function Get-FabricToken() {
   return $tok.Trim()
 }
 
+function Resolve-ItemIdByName {
+  # Resolve a Fabric workspace item id by display name + type. Returns $null on miss so the
+  # caller can decide whether to warn or fall back. Lets the spec stay generic (name-based)
+  # while the provisioner stamps the live GUID into the agent definition at publish time.
+  param(
+    [string]$WorkspaceId,
+    [string]$ItemType,
+    [string]$DisplayName,
+    [string]$Token
+  )
+  $h = @{ Authorization = "Bearer $Token" }
+  $u = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items?type=$ItemType"
+  try {
+    $r = Invoke-WebRequest -Method GET -Uri $u -Headers $h -UseBasicParsing -ErrorAction Stop
+    $items = ($r.Content | ConvertFrom-Json).value
+    $hit = $items | Where-Object { $_.displayName -eq $DisplayName } | Select-Object -First 1
+    if ($hit) { return $hit.id }
+  } catch {
+    Write-Host ("  Resolve-ItemIdByName({0},{1}): {2}" -f $ItemType, $DisplayName, $_.Exception.Message) -ForegroundColor Yellow
+  }
+  return $null
+}
+
 function Invoke-FabricRest {
   param(
     [string]$Method,
@@ -183,16 +206,39 @@ Write-Host "Spec: $specPathResolved"
 $specText = Get-Content -LiteralPath $specPathResolved -Raw
 $spec     = $specText | ConvertFrom-Json
 
-if (-not $WorkspaceId) { $WorkspaceId = $spec.workspaceId }
-if (-not $AgentId)     { $AgentId     = $spec.itemId }
-
-if ([string]::IsNullOrWhiteSpace($WorkspaceId)) { throw "WorkspaceId is required (param or spec.workspaceId)." }
-if ([string]::IsNullOrWhiteSpace($AgentId))     { throw "AgentId is required (param or spec.itemId)." }
-
-$portalUrl = $spec.portalConfigUrl
-if ([string]::IsNullOrWhiteSpace($portalUrl)) {
-  $portalUrl = "https://app.powerbi.com/groups/$WorkspaceId/operationalagents/$AgentId/config"
+# --- Resolve WorkspaceId from runtime config (generic, never hard-coded) ----
+# Priority: 1) -WorkspaceId param, 2) runtime.config.json, 3) spec (legacy).
+if ([string]::IsNullOrWhiteSpace($WorkspaceId)) {
+  $runtimeCfgPath = Join-Path (Split-Path $specPathResolved -Parent) "..\config\runtime.config.json"
+  if (Test-Path -LiteralPath $runtimeCfgPath) {
+    $runtimeCfg = Get-Content -LiteralPath $runtimeCfgPath -Raw | ConvertFrom-Json
+    $cfgWsId = $runtimeCfg.workspace.fabricWorkspaceId
+    if (-not [string]::IsNullOrWhiteSpace($cfgWsId)) {
+      $WorkspaceId = $cfgWsId
+      Write-Host "WorkspaceId resolved from runtime.config.json: $WorkspaceId" -ForegroundColor Green
+    }
+  }
 }
+if ([string]::IsNullOrWhiteSpace($WorkspaceId)) { $WorkspaceId = $spec.workspaceId }
+
+if ([string]::IsNullOrWhiteSpace($WorkspaceId)) { throw "WorkspaceId is required (param, runtime.config.json, or spec.workspaceId)." }
+
+# --- Resolve AgentId by displayName lookup (generic, never hard-coded) ------
+# Priority: 1) -AgentId param, 2) lookup by spec.displayName in workspace, 3) spec (legacy).
+if ([string]::IsNullOrWhiteSpace($AgentId)) {
+  Write-Host "Resolving agent item by displayName '$($spec.displayName)' ..." -ForegroundColor DarkGray
+  $tmpToken = Get-FabricToken
+  $resolvedAgentId = Resolve-ItemIdByName -WorkspaceId $WorkspaceId -ItemType "OperationsAgent" -DisplayName $spec.displayName -Token $tmpToken
+  if (-not [string]::IsNullOrWhiteSpace($resolvedAgentId)) {
+    $AgentId = $resolvedAgentId
+    Write-Host "AgentId resolved by displayName: $AgentId" -ForegroundColor Green
+  }
+}
+if ([string]::IsNullOrWhiteSpace($AgentId)) { $AgentId = $spec.itemId }
+
+if ([string]::IsNullOrWhiteSpace($AgentId)) { throw "AgentId is required (param, displayName lookup, or spec.itemId)." }
+
+$portalUrl = "https://app.powerbi.com/groups/$WorkspaceId/operationalagents/$AgentId/config"
 
 Write-Host "WorkspaceId : $WorkspaceId"
 Write-Host "AgentId     : $AgentId"
@@ -241,80 +287,221 @@ if ($probeStatus -eq 200) {
 }
 
 # --------------------------------------------------------------------------------------
-# 3) Build the parts payload (definition.json with the full spec base64-encoded)
+# 3) Build the parts payload (Configurations.json + .platform, per the live
+#    OperationsAgentV1 schema discovered via getDefinition on an existing agent)
 # --------------------------------------------------------------------------------------
 
 Write-Section "Build payload"
-$bytes   = [Text.Encoding]::UTF8.GetBytes($specText)
-$payload = [Convert]::ToBase64String($bytes)
-$parts   = @(
-  @{ path = "definition.json"; payload = $payload; payloadType = "InlineBase64" }
-)
-$body = @{ definition = @{ parts = $parts } } | ConvertTo-Json -Depth 30 -Compress
-Write-Host "Payload size (bytes): $($bytes.Length)"
-Write-Host "Parts: definition.json"
+
+# Flatten the spec arrays into the two string fields the live schema expects.
+$goalsText = ($spec.businessGoals | ForEach-Object { "- $_" }) -join "`r`n"
+$instrText = ($spec.operationalInstructions) -join "`r`n"
+
+# --- Resolve spec knowledgeSources -> dataSources block (name-based, not id-based) -----
+# The spec stores knowledge bindings by item displayName (e.g. itemName="on_part_shortages",
+# itemKind="Ontology"). The provisioner resolves each to its live workspace GUID and emits
+# the {id, type, workspaceId} shape the OperationsAgentV1 schema expects.
+Write-Host "Resolving knowledgeSources by item displayName..." -ForegroundColor DarkGray
+$dataSources = [ordered]@{}
+foreach ($ks in @($spec.knowledgeSources)) {
+  $ksName = $ks.itemName
+  if ([string]::IsNullOrWhiteSpace($ksName)) {
+    Write-Host "  - skipping knowledgeSource without itemName (legacy / documentation-only entry)" -ForegroundColor DarkYellow
+    continue
+  }
+  $ksKind = if ($ks.itemKind) { $ks.itemKind } else { "Ontology" }
+  $ksWs   = if ($ks.workspaceId) { $ks.workspaceId } else { $WorkspaceId }
+  $rid    = Resolve-ItemIdByName -WorkspaceId $ksWs -ItemType $ksKind -DisplayName $ksName -Token $token
+  if ([string]::IsNullOrWhiteSpace($rid)) {
+    Write-Host ("  - WARNING: {0} '{1}' not found in workspace {2}; skipping" -f $ksKind, $ksName, $ksWs) -ForegroundColor Yellow
+    continue
+  }
+  $alias = if ($ks.alias) { $ks.alias } else { $ksName }
+  $dataSources[$alias] = [ordered]@{
+    id          = $rid
+    type        = $ksKind
+    workspaceId = $ksWs
+  }
+  Write-Host ("  + dataSource[{0}] -> {1} {2}" -f $alias, $ksKind, $rid) -ForegroundColor Green
+}
+
+# --- Build actions block (PowerAutomateAction stubs, name-based aliases) ---------------
+# Each spec.actions[] entry becomes a PowerAutomateAction stub keyed by a fresh GUID. The
+# in-portal connector binding (Power Automate flow / Teams channel) is finished by the
+# operator on first run -- the action shows up under "Actions" with the correct name,
+# description, and parameter list ready to wire.
+Write-Host "Building actions from spec.actions ..." -ForegroundColor DarkGray
+$actions = [ordered]@{}
+foreach ($a in @($spec.actions)) {
+  $aid = [Guid]::NewGuid().ToString()
+  $params = @()
+  if ($a.parameters) {
+    foreach ($p in $a.parameters) {
+      $pdesc = if ($p.description) { $p.description } else { "" }
+      $params += [ordered]@{ name = $p.name; description = $pdesc }
+    }
+  }
+  $actions[$aid] = [ordered]@{
+    id          = $aid
+    displayName = $a.name
+    description = $a.description
+    kind        = "PowerAutomateAction"
+    parameters  = $params
+  }
+  Write-Host ("  + action[{0}] = {1} ({2} params)" -f $a.name, "PowerAutomateAction", $params.Count) -ForegroundColor Green
+}
+
+$configurations = [ordered]@{
+  '$schema'      = "https://developer.microsoft.com/json-schemas/fabric/item/operationsAgents/definition/1.0.0/schema.json"
+  configuration  = [ordered]@{
+    goals        = $goalsText
+    instructions = $instrText
+    dataSources  = $dataSources
+    actions      = $actions
+  }
+  shouldRun      = $false
+}
+
+$displayName = if ([string]::IsNullOrWhiteSpace($spec.displayName)) { "opsAgent_part_shortages" } else { $spec.displayName }
+$platform = [ordered]@{
+  '$schema'  = "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json"
+  metadata   = [ordered]@{
+    type        = "OperationsAgent"
+    displayName = $displayName
+  }
+  config     = [ordered]@{
+    version   = "2.0"
+    logicalId = "00000000-0000-0000-0000-000000000000"
+  }
+}
 
 # --------------------------------------------------------------------------------------
-# 4) Try every plausible updateDefinition URL variant
+# 4) Push to the OperationsAgents updateDefinition endpoint
 # --------------------------------------------------------------------------------------
 
-Write-Section "Attempt updateDefinition (best-effort)"
-$variants = @(
-  "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationalAgents/$AgentId/updateDefinition?updateMetadata=False",
-  "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/OperationalAgent/$AgentId/updateDefinition?updateMetadata=False",
-  "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/updateDefinition?updateMetadata=False",
-  "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items/$AgentId/updateDefinition?updateMetadata=False"
-)
+Write-Section "POST updateDefinition (operationsAgents)"
+
+# Force TLS 1.2 (some PS 5.1 hosts still default to 1.0/1.1, which Fabric will reject).
+try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 } catch { }
+
+$url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/updateDefinition?updateMetadata=False"
+$getUrl = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/getDefinition"
+
+# Read back the live definition first so we can preserve any dataSources that were added
+# in the portal (e.g. ontology knowledge bindings). The public REST surface for
+# OperationsAgentV1 documents the Ontology dataSource shape but the backend currently
+# rejects it with 500 InternalError on POST, so manual portal additions are the only way
+# in today; we must not blow them away on every re-run.
+$preservedDS = [ordered]@{}
+try {
+  $g = Invoke-WebRequest -Method POST -Uri $getUrl -Headers $headers -UseBasicParsing -ErrorAction Stop
+  $gd = $g.Content | ConvertFrom-Json
+  foreach ($pt in $gd.definition.parts) {
+    if ($pt.path -eq "Configurations.json") {
+      $curCfg = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pt.payload)) | ConvertFrom-Json
+      if ($curCfg.configuration -and $curCfg.configuration.dataSources) {
+        foreach ($pn in $curCfg.configuration.dataSources.PSObject.Properties.Name) {
+          $preservedDS[$pn] = $curCfg.configuration.dataSources.$pn
+        }
+      }
+    }
+  }
+} catch {
+  Write-Host "  (no current definition readback; starting from empty dataSources)" -ForegroundColor DarkGray
+}
+if ($preservedDS.Count -gt 0) {
+  Write-Host ("Preserved {0} dataSource(s) from live definition: {1}" -f $preservedDS.Count, (($preservedDS.Keys) -join ", ")) -ForegroundColor Green
+}
+
+function Send-Definition {
+  # POST a configuration to updateDefinition. Returns @{ Succeeded; Code; Error } so the
+  # caller can decide whether to retry with a stripped payload.
+  param([object]$Config)
+  $cfgJson  = $Config   | ConvertTo-Json -Depth 50
+  $pltJson  = $platform | ConvertTo-Json -Depth 50
+  $cfgBytes = [System.Text.Encoding]::UTF8.GetBytes($cfgJson)
+  $pltBytes = [System.Text.Encoding]::UTF8.GetBytes($pltJson)
+  $body = [ordered]@{
+    definition = [ordered]@{
+      format = "OperationsAgentV1"
+      parts  = @(
+        [ordered]@{ path = "Configurations.json"; payload = [Convert]::ToBase64String($cfgBytes); payloadType = "InlineBase64" },
+        [ordered]@{ path = ".platform";           payload = [Convert]::ToBase64String($pltBytes); payloadType = "InlineBase64" }
+      )
+    }
+  } | ConvertTo-Json -Depth 50 -Compress
+  Write-Host ("POST {0} (cfg={1} bytes)" -f $url, $cfgBytes.Length)
+  try {
+    $r = Invoke-WebRequest -Method POST -Uri $url -Headers $headers -Body $body -UseBasicParsing -ErrorAction Stop
+    return @{ Succeeded = $true; Code = [int]$r.StatusCode; Error = $null }
+  } catch {
+    $code = 0; $eb = ""
+    try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+    try {
+      $s  = $_.Exception.Response.GetResponseStream()
+      $rd = New-Object System.IO.StreamReader($s)
+      $eb = $rd.ReadToEnd()
+    } catch {}
+    return @{ Succeeded = $false; Code = $code; Error = $eb }
+  }
+}
+
+# Attempt #1: full payload -- resolved dataSources (preserved from live + resolved from spec)
+# merged with the spec's actions. If the backend rejects the dataSources block (as the live
+# REST surface currently does for Ontology), Attempt #2 retries with dataSources stripped
+# back to whatever was already in the live definition (so portal-added knowledge survives).
+$resolvedDS = [ordered]@{}
+foreach ($k in $preservedDS.Keys) { $resolvedDS[$k] = $preservedDS[$k] }
+foreach ($k in $dataSources.Keys) { $resolvedDS[$k] = $dataSources[$k] }
+
+$cfg1 = [ordered]@{
+  '$schema'      = "https://developer.microsoft.com/json-schemas/fabric/item/operationsAgents/definition/1.0.0/schema.json"
+  configuration  = [ordered]@{
+    goals        = $goalsText
+    instructions = $instrText
+    dataSources  = $resolvedDS
+    actions      = $actions
+  }
+  shouldRun      = $false
+}
 
 $succeeded = $false
 $lastError = $null
+$publishedDsCount = $resolvedDS.Count
 
-foreach ($url in $variants) {
+Write-Host ("Attempt 1: goals + instructions + dataSources ({0}) + actions ({1})" -f $resolvedDS.Count, $actions.Count) -ForegroundColor Cyan
+$res = Send-Definition -Config $cfg1
+if ($res.Succeeded) {
+  Write-Host ("  {0} OK -- full definition accepted." -f $res.Code) -ForegroundColor Green
+  $succeeded = $true
+} else {
+  Write-Host ("  http={0} -- {1}" -f $res.Code, $res.Error) -ForegroundColor Yellow
+  $lastError = "http=$($res.Code) body=$($res.Error)"
+
+  # Attempt #2: strip the spec-resolved dataSources additions, keep only what was already
+  # live (so we don't wipe manual portal additions), and retry. This is the path taken
+  # while the OperationsAgentV1 backend still rejects Ontology dataSources via REST.
   Write-Host ""
-  Write-Host "POST $url"
-  $resp = Invoke-FabricRest -Method POST -Uri $url -Headers $headers -Body $body
-  $code = Get-StatusCode $resp
-
-  if ($code -eq 200) {
-    Write-Host "200 OK -- definition accepted." -ForegroundColor Green
+  Write-Host "Attempt 2: same payload but dataSources reduced to currently-live entries only" -ForegroundColor Cyan
+  $cfg2 = [ordered]@{
+    '$schema'      = "https://developer.microsoft.com/json-schemas/fabric/item/operationsAgents/definition/1.0.0/schema.json"
+    configuration  = [ordered]@{
+      goals        = $goalsText
+      instructions = $instrText
+      dataSources  = $preservedDS
+      actions      = $actions
+    }
+    shouldRun      = $false
+  }
+  $res2 = Send-Definition -Config $cfg2
+  if ($res2.Succeeded) {
+    Write-Host ("  {0} OK -- fallback (live dataSources only) accepted." -f $res2.Code) -ForegroundColor Green
     $succeeded = $true
-    break
-  } elseif ($code -eq 202) {
-    Write-Host "202 Accepted -- polling Location header..." -ForegroundColor Green
-    $loc = $null
-    try { $loc = $resp.Headers["Location"] } catch { }
-    if (-not $loc) {
-      Write-Host "No Location header on 202; treating as succeeded." -ForegroundColor Yellow
-      $succeeded = $true
-      break
-    }
-    $attempt = 0
-    do {
-      Start-Sleep -Seconds 4
-      $attempt++
-      $pollResp = Invoke-FabricRest -Method GET -Uri $loc -Headers $headers
-      $pollCode = Get-StatusCode $pollResp
-      $pollBody = $null
-      try { $pollBody = ($pollResp.Content | ConvertFrom-Json) } catch { }
-      $st = if ($pollBody -and $pollBody.status) { $pollBody.status } else { "Unknown" }
-      Write-Host ("  attempt {0}: http={1} status={2}" -f $attempt, $pollCode, $st)
-      if ($attempt -ge 60) {
-        Write-Host "  Polling timeout after 60 attempts; abandoning this variant." -ForegroundColor Yellow
-        break
-      }
-    } while ($st -in @("Running","NotStarted","InProgress"))
-
-    if ($st -eq "Succeeded") {
-      Write-Host "Async operation Succeeded." -ForegroundColor Green
-      $succeeded = $true
-      break
-    } else {
-      Write-Host "Async operation did not succeed (status=$st). Trying next variant." -ForegroundColor Yellow
-      $lastError = "Async status=$st"
-    }
+    $publishedDsCount = $preservedDS.Count
+    $lastError = "spec-resolved dataSources rejected by backend; published with live-only dataSources"
   } else {
-    Write-Host ("Variant returned http={0}. Trying next." -f $code) -ForegroundColor Yellow
-    $lastError = "http=$code"
+    Write-Host ("  http={0} -- {1}" -f $res2.Code, $res2.Error) -ForegroundColor Yellow
+    $lastError = "Attempt 1 http=$($res.Code); Attempt 2 http=$($res2.Code) body=$($res2.Error)"
   }
 }
 
@@ -324,13 +511,29 @@ foreach ($url in $variants) {
 
 Write-Section "Result"
 if ($succeeded) {
-  Write-Host "Operations Agent definition pushed successfully." -ForegroundColor Green
-  Write-Host "Open the agent in the portal to verify and click Start:"
-  Write-Host "  $portalUrl" -ForegroundColor Cyan
+  Write-Host "Operations Agent definition published successfully via REST." -ForegroundColor Green
+  Write-Host ""
+  Write-Host ("Published: goals ({0} bullets) + instructions ({1} lines) + dataSources ({2}) + actions ({3})" -f `
+    $spec.businessGoals.Count, $spec.operationalInstructions.Count, $publishedDsCount, $actions.Count)
+  if ($publishedDsCount -lt $resolvedDS.Count) {
+    Write-Host ""
+    Write-Host "NOTE: the spec resolved $($resolvedDS.Count - $publishedDsCount) additional dataSource(s) (e.g. Ontology) that" -ForegroundColor Yellow
+    Write-Host "the live REST surface does not yet accept (preview backend rejects Ontology with 500)." -ForegroundColor Yellow
+    Write-Host "Add knowledge in the portal once; future re-runs will preserve it via readback:" -ForegroundColor Yellow
+    Write-Host "  $portalUrl" -ForegroundColor Cyan
+  }
+  Write-Host ""
+  if ($actions.Count -gt 0) {
+    Write-Host "Each action is published as a PowerAutomateAction stub. On first run, the operator"
+    Write-Host "finishes the connector binding (Power Automate flow / Teams channel) in the portal:"
+    Write-Host "  $portalUrl" -ForegroundColor Cyan
+  }
+  Write-Host ""
+  Write-Host "Re-run this script with -WhatIfOnly any time to re-print the spec contents." -ForegroundColor DarkGray
   exit 0
 }
 
-Write-Host "REST upsert did not succeed via any tried variant (last error: $lastError)." -ForegroundColor Yellow
+Write-Host "REST upsert did not succeed (last error: $lastError)." -ForegroundColor Yellow
 Print-ManualPortalSteps -spec $spec -portalUrl $portalUrl
 
 if ($FailOnError) {

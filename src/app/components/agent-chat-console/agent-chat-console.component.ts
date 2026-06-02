@@ -355,9 +355,10 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         feedbackOpen: false,
         feedbackSubmitted: false,
         traceOpen: false,
-        // Default trace panel OPEN so demos always show the SQL/OneLake calls
-        // the agent ran — operators expect the "HIDE QUERY TRACE" pattern.
-        traceDetailsOpen: true
+        // Default trace details CLOSED so the demo stays clean. Operators
+        // can expand the trace panel via the trace id chip to inspect the
+        // Fabric Data Agent SQL / OneLake queries when needed.
+        traceDetailsOpen: false
       };
       this.turns.set([turn, ...this.turns()].slice(0, 25));
       if (result.sessionId) {
