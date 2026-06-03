@@ -1191,27 +1191,34 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
       });
       y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 14;
 
-      // Embed charts side-by-side
-      const sevDataUrl = this.canvasToDataUrl(this.severityCanvas?.nativeElement);
-      const plantDataUrl = this.canvasToDataUrl(this.plantCanvas?.nativeElement);
-      if (sevDataUrl || plantDataUrl) {
-        const imgW = (pageWidth - margin * 2 - 16) / 2;
-        const imgH = imgW * 0.65;
-        if (y + imgH + 24 > doc.internal.pageSize.getHeight() - margin) {
+      // Embed charts side-by-side. The live on-screen canvases are pinned
+      // to a short/wide 180px frame which makes the pie render as a flat
+      // ellipse, so we re-render both charts to dedicated off-screen
+      // canvases at sensible aspect ratios (pie ~5:4, bar ~8:5) and
+      // preserve each chart's native aspect ratio when placing it.
+      const exportCharts = this.renderExportCharts();
+      const sev = exportCharts.sev;
+      const plant = exportCharts.plant;
+      if (sev.dataUrl || plant.dataUrl) {
+        const slotW = (pageWidth - margin * 2 - 16) / 2;
+        const sevH = sev.dataUrl ? slotW * (sev.height / sev.width) : 0;
+        const plantH = plant.dataUrl ? slotW * (plant.height / plant.width) : 0;
+        const blockH = Math.max(sevH, plantH);
+        if (y + blockH + 24 > doc.internal.pageSize.getHeight() - margin) {
           doc.addPage();
           y = margin;
         }
         doc.setFontSize(11);
         doc.setTextColor(15, 23, 42);
-        if (sevDataUrl) {
+        if (sev.dataUrl) {
           doc.text('Severity mix', margin, y);
-          doc.addImage(sevDataUrl, 'PNG', margin, y + 6, imgW, imgH);
+          doc.addImage(sev.dataUrl, 'PNG', margin, y + 6, slotW, sevH);
         }
-        if (plantDataUrl) {
-          doc.text('Plant load (open vs at-risk)', margin + imgW + 16, y);
-          doc.addImage(plantDataUrl, 'PNG', margin + imgW + 16, y + 6, imgW, imgH);
+        if (plant.dataUrl) {
+          doc.text('Plant load (open vs at-risk)', margin + slotW + 16, y);
+          doc.addImage(plant.dataUrl, 'PNG', margin + slotW + 16, y + 6, slotW, plantH);
         }
-        y += imgH + 24;
+        y += blockH + 24;
       }
 
       // 2) Top 10 at-risk parts (flat, with plant column for PDF readability)
