@@ -161,6 +161,37 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
     }).format(this.briefDate);
   }
 
+  /** Rolling window (in days) used for every shortages + parts-at-risk
+   *  query and every export. The brief always covers the trailing 30 days
+   *  ending on ``selectedDate``. */
+  protected static readonly WINDOW_DAYS = 30;
+
+  /** Compact YYYYMMDD lakehouse window for the SQL endpoint. ``dateTo`` is
+   *  the selected brief date and ``dateFrom`` is ``WINDOW_DAYS - 1`` days
+   *  earlier so the inclusive span is exactly 30 calendar days. */
+  protected windowRange(): { dateFrom: string; dateTo: string } {
+    const to = this.briefDate;
+    const from = new Date(to);
+    from.setDate(from.getDate() - (DailyBriefPage.WINDOW_DAYS - 1));
+    return {
+      dateFrom: this.toYyyymmdd(from),
+      dateTo: this.toYyyymmdd(to)
+    };
+  }
+
+  /** Human label for the rolling window, e.g.
+   *  ``"Last 30 days · May 4 – Jun 2, 2026"``. */
+  protected get windowRangeLabel(): string {
+    const to = this.briefDate;
+    const from = new Date(to);
+    from.setDate(from.getDate() - (DailyBriefPage.WINDOW_DAYS - 1));
+    const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+    const fmtFull = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const fromLabel = from.getFullYear() === to.getFullYear() ? fmt.format(from) : fmtFull.format(from);
+    const toLabel = fmtFull.format(to);
+    return `Last ${DailyBriefPage.WINDOW_DAYS} days · ${fromLabel} – ${toLabel}`;
+  }
+
   // Data signals
   protected readonly kpis = signal<ReadonlyArray<ShortageKpi>>([]);
   protected readonly severity = signal<ReadonlyArray<ShortageSeverityCount>>([]);
@@ -470,12 +501,16 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
     this.dataLoading.set(true);
     this.dataError.set(null);
     try {
+      // Every shortage + at-risk query runs against the same trailing-30-day
+      // lakehouse window so the page, the agent prompt, and every export
+      // artefact (PDF/Word/email) describe the same dataset.
+      const range = this.windowRange();
       const [kpis, severity, topAtRisk, shortagesBySeverity, plants] = await Promise.all([
-        this.integrationService.getShortageKpis(),
-        this.integrationService.getShortageSeverity(),
-        this.integrationService.getTopAtRiskParts(),
-        this.integrationService.getShortagesBySeverity(),
-        this.integrationService.getShortagesByPlant()
+        this.integrationService.getShortageKpis(range),
+        this.integrationService.getShortageSeverity(range),
+        this.integrationService.getTopAtRiskParts(range),
+        this.integrationService.getShortagesBySeverity(range),
+        this.integrationService.getShortagesByPlant(range)
       ]);
       this.kpis.set(kpis ?? []);
       this.severity.set(severity ?? []);
@@ -513,11 +548,13 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private buildBriefPrompt(): string {
+    const window = this.windowRangeLabel;
     return [
       'You are preparing the daily parts-shortages operations brief.',
+      `The dashboard data covers the trailing 30-day window (${window}).`,
       'Write a concise executive summary (4-6 bullet points) covering:',
-      '  1. Overall posture of open shortages right now (counts by severity band).',
-      '  2. The top 2-3 plants carrying the most risk today.',
+      '  1. Overall posture of open shortages over the last 30 days (counts by severity band).',
+      '  2. The top 2-3 plants carrying the most risk in that window.',
       '  3. The dominant recommended clearing path (Path A / B / C / D) and why.',
       '  4. One supplier or material trend worth watching in the next 24 hours.',
       'Use plain business language. Do not mention table names, columns, SQL, OneLake, or Fabric.',
@@ -929,7 +966,8 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
 <body style="${headerStyle}background:#f8fafc;padding:16px;margin:0;">
   <div style="max-width:880px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;">
     <h1 style="margin:0 0 4px 0;font-size:22px;color:#0f172a;">Daily Parts Shortage Brief</h1>
-    <p style="margin:0 0 16px 0;color:#475569;">${this.escapeHtml(this.briefDateLabel)}</p>
+    <p style="margin:0 0 4px 0;color:#475569;">${this.escapeHtml(this.briefDateLabel)}</p>
+    <p style="margin:0 0 16px 0;color:#64748b;font-size:12px;">${this.escapeHtml(this.windowRangeLabel)}</p>
 
     <h2 style="font-size:16px;color:#0f172a;border-bottom:2px solid #e2e8f0;padding-bottom:4px;margin:24px 0 12px;">1 · High-level summary</h2>
     <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:6px;color:#0f172a;font-size:13px;">
@@ -1118,6 +1156,10 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
       doc.setFontSize(11);
       doc.setTextColor(71, 85, 105);
       doc.text(this.briefDateLabel, margin, y);
+      y += 14;
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(this.windowRangeLabel, margin, y);
       y += 18;
 
       // 1) Executive summary
@@ -1322,6 +1364,11 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
         new Paragraph({
           children: [
             new TextRun({ text: this.briefDateLabel, italics: true, color: '475569' })
+          ]
+        }),
+        new Paragraph({
+          children: [
+            new TextRun({ text: this.windowRangeLabel, italics: true, color: '64748B', size: 18 })
           ]
         }),
         new Paragraph({ text: '' })
@@ -1626,5 +1673,14 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
     }
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d);
+  }
+
+  /** Format a Date as compact YYYYMMDD -- the literal the lakehouse SQL
+   *  endpoint expects on every shortage table predicate. */
+  private toYyyymmdd(value: Date): string {
+    const yyyy = value.getFullYear();
+    const mm = String(value.getMonth() + 1).padStart(2, '0');
+    const dd = String(value.getDate()).padStart(2, '0');
+    return `${yyyy}${mm}${dd}`;
   }
 }

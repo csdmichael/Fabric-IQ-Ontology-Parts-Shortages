@@ -59,6 +59,23 @@
         font-size: 0.9rem;
       }
     }
+
+    .window-note {
+      margin: 0.35rem 0 0 0;
+      color: #1f3a5f;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      background: rgba(37, 99, 235, 0.08);
+      border: 1px solid rgba(37, 99, 235, 0.25);
+      border-radius: 999px;
+
+      ion-icon {
+        font-size: 0.9rem;
+      }
+    }
   }
 
   .header-actions {

@@ -6,6 +6,10 @@
         <p class="subtitle">
           {{ briefDateLabel }} · auto-loaded from the Fabric Data Agent and the parts-shortages warehouse
         </p>
+        <p class="window-note">
+          <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+          {{ windowRangeLabel }}
+        </p>
         @if (cachedView()) {
           <p class="cache-note">
             <ion-icon name="cloud-outline"></ion-icon>
