@@ -36,6 +36,8 @@ Microsoft Teams before a launch slips.
 | Microsoft Teams adaptive-card templates (one per action) | [`fabric/operations-agent/teams-cards/`](../../fabric/operations-agent/teams-cards/) |
 | Provisioning script (idempotent, overwrites if exists) | [`scripts/provision_operations_agent.ps1`](../../scripts/provision_operations_agent.ps1) |
 | Live preview-API echo-back probe | [`scripts/_probe_opsagent_echo.ps1`](../../scripts/_probe_opsagent_echo.ps1) |
+| Multi-strategy REST surface probe (Items API, LRO, lowercase, aiSkills) | [`scripts/_probe_opsagent_alt_apis.ps1`](../../scripts/_probe_opsagent_alt_apis.ps1) |
+| Payload-size / payload-shape isolation probe (which collection the API rejects) | [`scripts/_probe_opsagent_min_payload.ps1`](../../scripts/_probe_opsagent_min_payload.ps1) |
 | Portal config (deep link) | https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config |
 
 ## Script + parameters
@@ -163,6 +165,8 @@ for the full Mermaid flow diagram, escalation-chain table, and refusal sentence.
 | `Failed to acquire Fabric API token` | `az login` not run | `az login --tenant <tid>` then re-run. |
 | Every REST variant returns 404 / 405 / 501 | OperationalAgent item type not yet public for this tenant | Expected today — script prints the Manual portal block; finish in the portal. |
 | Every REST attempt returns 500 `InternalError` (incl. echo-back via `_probe_opsagent_echo.ps1`) | Server-side preview-API outage on `OperationsAgentV1.updateDefinition` | Re-run later; portal config writes still work in the meantime. The provisioner's 4-attempt fallback + manual-portal print-out covers the gap. |
+| `updateDefinition` returns 500/400 only on Attempt 1 (with resolved knowledge sources) but Attempt 2 (live dataSources only) succeeds | Preview API currently rejects *modifications* to `dataSources` — accepts read-back of existing entries but not new bindings | Expected today. Provisioner publishes goals/instructions/actions; add the Ontology / lakehouse knowledge source once via the portal — re-runs preserve it. Verified via [`_probe_opsagent_min_payload.ps1`](../../scripts/_probe_opsagent_min_payload.ps1). |
+| Provisioner exits 0 but Attempt 1 was 500 | Same — see row above | Open the portal, confirm goals + 11 actions are present, bind the Ontology knowledge source. |
 | Async poll status = `Failed` | Spec rejected by Fabric backend | Open the printed `Location` URL in the browser for the structured error; usually a missing `workspaceId` / `lakehouseId` on the knowledge binding. |
 | Agent runs but never fires a card | Region excluded (South Central US / East US) | Move the Fabric capacity to a supported region. |
 | Agent fires but Teams card has no Approve / Decline | Power Automate flow URL not bound to the custom action | In the portal action editor, paste the flow's HTTP trigger URL. |

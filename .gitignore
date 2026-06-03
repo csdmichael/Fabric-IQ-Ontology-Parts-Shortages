@@ -36,6 +36,11 @@ yarn-error.log*
 # Ad-hoc HTTP response captures
 /response.html
 
+# Local probe / provision transcripts (UTF-16/UTF-8 captures, not source)
+/logs/probe_*.txt
+/logs/provision_*.txt
+/logs/live_opsagent_*.txt
+
 # One-shot job artifacts
 /.design_job_id.txt
 
