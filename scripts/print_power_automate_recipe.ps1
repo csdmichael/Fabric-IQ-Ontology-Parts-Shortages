@@ -40,12 +40,38 @@
     default (the script prints the file path instead -- open it in your editor
     and copy when you are at the Teams "Post adaptive card" step).
 
+.PARAMETER Emit
+    Write a per-action paste kit to fabric/operations-agent/power-automate-kits/.
+    Each kit contains: trigger metadata, the Adaptive Card body with placeholders
+    pre-converted to Power Automate dynamic-content expressions, and the HTTP POST
+    body for the /agents/feedback step. Idempotent -- safe to re-run.
+
+.PARAMETER Wire
+    Interactive walkthrough. For each action that needs a flow:
+      1. Writes the kit (same as -Emit).
+      2. Copies the converted Adaptive Card body to the Windows clipboard.
+      3. Opens the Power Automate "new flow" URL in the default browser AND the
+         Fabric portal config page (so you can also click Connect from there).
+      4. Waits for you to press Enter, then advances to the next action.
+    Stop the walkthrough any time with Ctrl+C.
+
+.PARAMETER KitsDir
+    Output directory for -Emit / -Wire (default fabric/operations-agent/power-automate-kits).
+
 .EXAMPLE
     powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Open
 
 .EXAMPLE
     powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 `
         -ActionName ApproveClearingPath -ShowCard
+
+.EXAMPLE
+    # Generate all 11 kits without opening any browser:
+    powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Emit
+
+.EXAMPLE
+    # Walk through every action interactively, building the flow alongside:
+    powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Wire
 #>
 
 [CmdletBinding()]
@@ -56,7 +82,10 @@ param(
     [string] $ActionName,
     [switch] $Live,
     [switch] $Open,
-    [switch] $ShowCard
+    [switch] $ShowCard,
+    [switch] $Emit,
+    [switch] $Wire,
+    [string] $KitsDir = "fabric/operations-agent/power-automate-kits"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,10 +105,26 @@ if (-not $WorkspaceId) {
     }
 }
 if (-not $AgentId)   { $AgentId   = $spec.itemId }
+
+# Spec uses displayName (not itemName); tenantId is embedded as ?ctid= in the
+# portalConfigUrl. Fall back to fabric/config/runtime.config.json if present.
+$agentDisplayName = if ($spec.displayName) { [string]$spec.displayName } else { '(unknown agent)' }
+$tenantId         = ''
+if ($spec.portalConfigUrl) {
+    $m = [regex]::Match([string]$spec.portalConfigUrl, '[?&]ctid=([0-9a-fA-F-]{36})')
+    if ($m.Success) { $tenantId = $m.Groups[1].Value }
+}
+if (-not $tenantId) { $tenantId = 'b158173c-91f6-4f99-b5e9-aa9bcb463863' }   # observed Default- environment tenant
+
 $portalUrl   = "https://app.powerbi.com/groups/$WorkspaceId/operationalagents/$AgentId/config"
 $apiBaseUrl  = "https://fabriciq-shortages-api-b3.azurewebsites.net"
 $uiBaseUrl   = "https://fabriciq-shortages-ui-b3.azurewebsites.net"
 $flowEditor  = 'https://make.powerautomate.com/flows/new?trigger=%2Fproviders%2FMicrosoft.PowerApps%2Fapis%2Fshared_dataactivator%2FapiOperations%2FCreatePowerAutomateWorkflow'
+$flowsList   = "https://make.powerautomate.com/environments/Default-$tenantId/flows"
+$kitsDirFull = Join-Path $repoRoot $KitsDir
+if (($Emit -or $Wire) -and -not (Test-Path $kitsDirFull)) {
+    New-Item -ItemType Directory -Force -Path $kitsDirFull | Out-Null
+}
 
 # ---------------------------------------------------------------------------
 # Live agent definition lookup (optional).
@@ -207,6 +252,206 @@ $recipes = @{
 }
 
 # ---------------------------------------------------------------------------
+# Placeholder converter: turns Adaptive Card ${param} into Power Automate
+# workflow-definition-language expressions that resolve at flow runtime.
+# ---------------------------------------------------------------------------
+function Convert-PlaceholdersToPowerAutomate {
+    param(
+        [Parameter(Mandatory)] [string]   $Text,
+        [Parameter(Mandatory)] [string[]] $ParameterNames
+    )
+
+    # 1. Adaptive Card template functions -> Power Automate WDL expressions.
+    #    ${formatNumber(expected_impact_usd, 2)} ->
+    #      @{formatNumber(triggerOutputs()?['body/expected_impact_usd'], 2, 'en-us')}
+    $Text = [regex]::Replace($Text, '\$\{formatNumber\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*(\d+)\s*\)\}', {
+        param($m)
+        ('@{formatNumber(triggerOutputs()?[''body/' + $m.Groups[1].Value + '''], ' + $m.Groups[2].Value + ', ''en-us'')}')
+    })
+
+    # 2. Simple ${param} -> @{triggerOutputs()?['body/param']} when param is a spec
+    #    parameter. Leave everything else (severity_style, powerAutomateApproveUrl,
+    #    userEmail, etc.) untouched so the operator notices the unresolved tokens.
+    $known = @{}
+    foreach ($n in $ParameterNames) { $known[$n] = $true }
+    $Text = [regex]::Replace($Text, '\$\{([A-Za-z_][A-Za-z0-9_]*)\}', {
+        param($m)
+        $name = $m.Groups[1].Value
+        if ($known.ContainsKey($name)) {
+            ('@{triggerOutputs()?[''body/' + $name + ''']}')
+        } else {
+            $m.Value   # leave alone
+        }
+    })
+
+    return $Text
+}
+
+function Get-UnresolvedTokens {
+    param([string]$Text)
+    $set = @{}
+    foreach ($m in [regex]::Matches($Text, '\$\{[^}]+\}')) {
+        $set[$m.Value] = $true
+    }
+    return ($set.Keys | Sort-Object)
+}
+
+# ---------------------------------------------------------------------------
+# Kit emitter: writes a copy/paste-ready Markdown kit for one action.
+# ---------------------------------------------------------------------------
+function Write-PowerAutomateKit {
+    param(
+        [Parameter(Mandatory)] $Action,
+        [Parameter(Mandatory)] $Recipe,
+        [Parameter(Mandatory)] [string]$OutDir
+    )
+
+    $name      = [string]$Action.name
+    $safe      = ($name -replace '[^A-Za-z0-9]+','_').Trim('_')
+    $kitPath   = Join-Path $OutDir ("$safe.kit.md")
+    $paramNames= @()
+    if ($Action.parameters) { $paramNames = $Action.parameters | ForEach-Object { [string]$_.name } }
+
+    # Resolve the live action GUID when we have it.
+    $liveId = '(not yet PUBLISHED -- run scripts\provision_operations_agent.ps1)'
+    if ($Live -and $liveActions.ContainsKey($name.ToLowerInvariant())) {
+        $liveId = $liveActions[$name.ToLowerInvariant()].id
+    }
+
+    # Build the converted Adaptive Card body (if the action has one).
+    $cardBlock      = '(this action has no Adaptive Card -- it is the HTTP-trigger feedback sink)'
+    $unresolvedNote = ''
+    if ($Recipe.card -like 'fabric/*') {
+        $cardFull = Join-Path $repoRoot $Recipe.card
+        if (Test-Path $cardFull) {
+            $raw       = Get-Content -LiteralPath $cardFull -Raw
+            $converted = Convert-PlaceholdersToPowerAutomate -Text $raw -ParameterNames $paramNames
+            $cardBlock = $converted
+            $unresolved= Get-UnresolvedTokens -Text $converted
+            if ($unresolved.Count -gt 0) {
+                $unresolvedNote = "## Unresolved placeholders (still in the card body)`n`n"
+                $unresolvedNote += "These are NOT spec parameters -- you must wire them by hand:`n`n"
+                foreach ($t in $unresolved) {
+                    $hint = switch -Wildcard ($t) {
+                        '${severity_style}'           { "Map from severity_band: 'attention' (Critical/BRICKRED), 'warning' (High/RED), 'accent' (Medium/YELLOW), 'good' (Low/GREEN). In the flow, add a 'Compose' step or use an inline `if()` WDL expression on triggerOutputs()?['body/severity_band']." }
+                        '${powerAutomateApproveUrl}'  { "HTTP trigger URL of the ResolveShortageWithFeedback flow. Build that flow FIRST, copy the trigger URL, paste it here verbatim." }
+                        '${userEmail}'                { "Email of the operator who clicked the button. The Teams 'Post adaptive card and wait for response' step exposes it as outputs('Post_adaptive_card...')?['body/responder/email'] -- replace this token AFTER that step exists, in the HTTP body of the feedback POST." }
+                        default                       { "(unknown token; review and replace by hand)" }
+                    }
+                    $unresolvedNote += ("* ``" + $t + "`` -- " + $hint + "`n")
+                }
+            }
+        }
+    }
+
+    # Build the feedback HTTP body (only for actions that POST feedback).
+    $feedbackBlock = '(this action does not post to /agents/feedback)'
+    if ($Recipe.target -like 'http*') {
+        $fields = [ordered]@{
+            tool   = 'opsagent-shortages'
+            action = $name
+        }
+        foreach ($p in $paramNames) {
+            $fields[$p] = '@{triggerOutputs()?[''body/' + $p + ''']}'
+        }
+        if ($Recipe.flow -like '*wait for response*') {
+            $fields['decision']        = "@{outputs('Post_adaptive_card_and_wait_for_a_response')?['body/submitActionId']}"
+            $fields['operator_email']  = "@{outputs('Post_adaptive_card_and_wait_for_a_response')?['body/responder/email']}"
+        }
+        $feedbackBlock = ($fields | ConvertTo-Json -Depth 4) -replace '\\u0027', "'"
+    }
+
+    $teamsTeam    = 'Parts Shortages War Room'
+    $teamsChannel = 'launch blockers'
+    $waitMode     = if ($Recipe.flow -like '*wait for response*') { 'YES (Action.Http button clicks come back to the flow)' } else { 'NO (broadcast only)' }
+    $hasCard      = ($Recipe.card -like 'fabric/*')
+
+    if ($hasCard) {
+        $teamsStepBlock = @"
+## Step: Microsoft Teams -- Post adaptive card
+
+* **Post as**: Flow bot
+* **Post in**: Channel
+* **Team**: ``$teamsTeam``
+* **Channel**: ``$teamsChannel``
+* **Update message**: optional
+* **Wait for a response**: $waitMode
+
+Paste the JSON below into the **Adaptive Card** input verbatim. The ``@{...}``
+expressions evaluate at flow runtime against the Data Activator trigger outputs.
+
+``````json
+$cardBlock
+``````
+"@
+    } else {
+        $teamsStepBlock = @"
+## Step: Microsoft Teams -- Post adaptive card
+
+_(not used by this action -- this is the HTTP-trigger feedback sink that the
+other cards' Action.Http buttons POST to via the ```$`{powerAutomateApproveUrl}```
+placeholder. Skip straight to the HTTP step below.)_
+"@
+    }
+
+    $md = @"
+# Power Automate kit -- $name
+
+Auto-generated by ``scripts/print_power_automate_recipe.ps1 -Emit``. Re-run any
+time to refresh.
+
+## Trigger
+
+| Field | Value |
+|---|---|
+| Connector | When a Fabric Operations Agent action is invoked |
+| Tenant | $tenantId |
+| Workspace | $WorkspaceId |
+| Agent | $agentDisplayName (id $AgentId) |
+| Action name | $name |
+| Action id (live) | $liveId |
+| Flows list | $flowsList |
+| Portal config | $portalUrl |
+
+## Trigger outputs (Power Automate dynamic content)
+
+"@
+    if ($Action.parameters -and $Action.parameters.Count -gt 0) {
+        $md += "| Name | Type | Required | Description |`n|---|---|---|---|`n"
+        foreach ($p in $Action.parameters) {
+            $req = if ($p.required) { 'yes' } else { 'no' }
+            $md += ("| {0} | {1} | {2} | {3} |`n" -f $p.name, $p.type, $req, $p.description)
+        }
+    } else {
+        $md += "_(this action has no parameters)_`n"
+    }
+
+    $md += @"
+
+$teamsStepBlock
+
+## Step: HTTP -- POST to /agents/feedback
+
+* **Method**: POST
+* **Uri**: $($Recipe.target)
+* **Headers**: ``Content-Type: application/json``
+* **Body**:
+
+``````json
+$feedbackBlock
+``````
+
+$unresolvedNote
+## Smoke test
+
+$($Recipe.smoke)
+"@
+
+    Set-Content -LiteralPath $kitPath -Value $md -Encoding utf8
+    return $kitPath
+}
+
+# ---------------------------------------------------------------------------
 # Renderers
 # ---------------------------------------------------------------------------
 function Write-Header([string]$Title, [ConsoleColor]$Color = 'Cyan') {
@@ -307,6 +552,12 @@ function Write-ActionRecipe($action) {
             Write-Warning "  Card file not found: $cardFull"
         }
     }
+
+    if ($Emit -or $Wire) {
+        $kitPath = Write-PowerAutomateKit -Action $action -Recipe $r -OutDir $kitsDirFull
+        Write-Host ""
+        Write-Host ("  Kit written: " + ($kitPath.Substring($repoRoot.Length).TrimStart('\','/'))) -ForegroundColor Green
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -353,4 +604,94 @@ if ($Open) {
     Write-Host ""
     Write-Host "Opening portal config URL ..." -ForegroundColor DarkCyan
     Start-Process $portalUrl
+}
+
+# ---------------------------------------------------------------------------
+# Interactive walkthrough: open the flow editor + portal Connect page for each
+# action in turn, copy the converted card to the clipboard, and wait between
+# actions. Build ResolveShortageWithFeedback FIRST so its HTTP trigger URL is
+# ready to paste into the other 9 cards' ${powerAutomateApproveUrl} slot.
+# ---------------------------------------------------------------------------
+if ($Wire) {
+    Write-Header 'Interactive wiring walkthrough' 'Magenta'
+    Write-Host "  For each action below the script will:"
+    Write-Host "    1. Write the paste kit to $KitsDir\<action>.kit.md"
+    Write-Host "    2. Copy the converted Adaptive Card JSON to the clipboard"
+    Write-Host "    3. Open Power Automate (new flow) AND the Fabric portal config page"
+    Write-Host "    4. Pause -- press Enter to advance to the next action, Ctrl+C to stop."
+    Write-Host ""
+    Write-Host "  RECOMMENDED BUILD ORDER:" -ForegroundColor Yellow
+    Write-Host "    ResolveShortageWithFeedback first  (HTTP-trigger sink -- copy its URL)"
+    Write-Host "    then ApproveClearingPath, then the other 9 in any order."
+    Write-Host ""
+
+    # Build-first ordering: HTTP sink, then card-with-response, then broadcast cards,
+    # then the portal-managed Daily Brief last.
+    $orderRank = @{
+        'ResolveShortageWithFeedback'    = 0
+        'ApproveClearingPath'            = 1
+        'EscalateToProcurement'          = 2
+        'FlagDemandSpike'                = 3
+        'SlaBreachProactiveAlert'        = 4
+        'PostCriticalWarRoomAlert'       = 5
+        'PostDailyDigest'                = 6
+        'HandoffToNextShift'             = 7
+        'SupplierScorecardDigest'        = 8
+        'WeeklyExecRetrospective'        = 9
+        'Daily Brief - Operations Manager' = 99
+    }
+    $ordered = $targets | Sort-Object @{ Expression = { if ($orderRank.ContainsKey([string]$_.name)) { $orderRank[[string]$_.name] } else { 50 } } }
+
+    $i = 0
+    foreach ($a in $ordered) {
+        $i++
+        $name = [string]$a.name
+        Write-Host ""
+        Write-Host ("[{0}/{1}] {2}" -f $i, @($ordered).Count, $name) -ForegroundColor Cyan
+
+        if ($name -ieq 'Daily Brief - Operations Manager') {
+            Write-Host "  Skipping -- this action is portal-managed and already Connected." -ForegroundColor DarkGray
+            continue
+        }
+
+        $r = $recipes[$name]
+        if (-not $r) { Write-Warning "  No recipe registered. Skipping."; continue }
+
+        $kitPath = Write-PowerAutomateKit -Action $a -Recipe $r -OutDir $kitsDirFull
+        Write-Host ("  Kit       : " + ($kitPath.Substring($repoRoot.Length).TrimStart('\','/'))) -ForegroundColor Green
+
+        # Copy the converted card body to clipboard for the Teams step.
+        if ($r.card -like 'fabric/*') {
+            $cardFull = Join-Path $repoRoot $r.card
+            if (Test-Path $cardFull) {
+                $paramNames = @()
+                if ($a.parameters) { $paramNames = $a.parameters | ForEach-Object { [string]$_.name } }
+                $cv = Convert-PlaceholdersToPowerAutomate -Text (Get-Content -LiteralPath $cardFull -Raw) -ParameterNames $paramNames
+                try {
+                    Set-Clipboard -Value $cv
+                    Write-Host "  Clipboard : converted Adaptive Card body copied (paste into Teams 'Post adaptive card' step)." -ForegroundColor Green
+                } catch {
+                    Write-Warning "  Clipboard copy failed: $($_.Exception.Message). Open the kit file and copy manually."
+                }
+            }
+        } else {
+            Write-Host "  Clipboard : (no card -- this is the HTTP-trigger sink action)" -ForegroundColor DarkGray
+        }
+
+        Write-Host "  Opening   : Power Automate (new flow) and Fabric portal config" -ForegroundColor DarkCyan
+        Start-Process $flowEditor
+        Start-Process $portalUrl
+
+        Write-Host ""
+        Write-Host "  >> In the Fabric portal, click Connect on '$name'." -ForegroundColor Yellow
+        Write-Host "  >> In Power Automate, build the flow per the kit file above." -ForegroundColor Yellow
+        Write-Host "  >> Save the flow, refresh the Fabric portal, and confirm the" -ForegroundColor Yellow
+        Write-Host "     'Connect' button flipped to 'Connected'." -ForegroundColor Yellow
+        Write-Host ""
+        Read-Host "  Press Enter when this action is wired (Ctrl+C to stop)"
+    }
+
+    Write-Host ""
+    Write-Host "Walkthrough complete. Re-run with -Live to confirm publish status:" -ForegroundColor Green
+    Write-Host "  powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live" -ForegroundColor Green
 }

@@ -39,6 +39,7 @@ Microsoft Teams before a launch slips.
 | Multi-strategy REST surface probe (Items API, LRO, lowercase, aiSkills) | [`scripts/_probe_opsagent_alt_apis.ps1`](../../scripts/_probe_opsagent_alt_apis.ps1) |
 | Payload-size / payload-shape isolation probe (which collection the API rejects) | [`scripts/_probe_opsagent_min_payload.ps1`](../../scripts/_probe_opsagent_min_payload.ps1) |
 | Power Automate per-action wiring recipe printer | [`scripts/print_power_automate_recipe.ps1`](../../scripts/print_power_automate_recipe.ps1) |
+| Per-action Power Automate paste kits (auto-generated) | [`fabric/operations-agent/power-automate-kits/`](../../fabric/operations-agent/power-automate-kits/) |
 | Portal config (deep link) | https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config |
 
 ## Script + parameters
@@ -176,7 +177,27 @@ powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 `
 
 # Live status + open the portal config page in the browser:
 powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Open
+
+# Write a per-action "paste kit" Markdown file to
+# fabric/operations-agent/power-automate-kits/<action>.kit.md. Each kit has the
+# Adaptive Card body + HTTP feedback body with ${param} already converted to
+# @{triggerOutputs()?['body/param']} expressions. Idempotent; safe to re-run.
+powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Emit
+
+# Interactive walkthrough: for each unwired action, copy the converted card
+# body to the clipboard, open Power Automate (new flow) AND the Fabric portal
+# config page, then wait for Enter before advancing to the next action.
+# The walkthrough orders by dependency -- ResolveShortageWithFeedback first.
+powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Wire
 ```
+
+> **Why a portal step at all?** The Connect button is the only thing Fabric
+> exposes that atomically creates the Power Automate flow AND binds it to the
+> action. The Power Automate REST API can create flows in the
+> `Default-<tenant>` environment, but a flow built that way has no link back
+> to the agent action — the action row in the portal would still say
+> **Connect**. The kits + walkthrough reduce the per-click cost to "paste two
+> blobs and Save."
 
 For each action the helper prints:
 
