@@ -6,29 +6,92 @@
         <p class="subtitle">
           {{ briefDateLabel }} · auto-loaded from the Fabric Data Agent and the parts-shortages warehouse
         </p>
+        @if (cachedView()) {
+          <p class="cache-note">
+            <ion-icon name="cloud-outline"></ion-icon>
+            Loaded from lakehouse cache · generated {{ cachedAgeLabel() }}
+          </p>
+        }
       </div>
       <div class="header-actions">
+        <div class="date-filter" role="group" aria-label="Brief date filter">
+          <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+          <input
+            type="date"
+            class="date-input"
+            [value]="selectedDate()"
+            [max]="maxBriefDate"
+            (change)="onDateChange($any($event.target).value)"
+            [disabled]="cacheLoading() || regenerating()"
+            aria-label="Choose brief date"
+          />
+        </div>
         <ion-button
           fill="outline"
           color="medium"
           size="small"
-          (click)="refresh()"
-          [disabled]="dataLoading() || agentLoading()"
+          (click)="regenerate()"
+          [disabled]="regenerating() || cacheLoading()"
         >
-          <ion-icon slot="start" name="refresh-outline"></ion-icon>
-          Refresh
+          @if (regenerating()) {
+            <ion-spinner name="dots" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          }
+          Regenerate
+        </ion-button>
+        <ion-button
+          fill="outline"
+          color="medium"
+          size="small"
+          (click)="exportToPdf()"
+          [disabled]="exportingPdf() || dataLoading() || agentLoading() || regenerating()"
+        >
+          @if (exportingPdf()) {
+            <ion-spinner name="dots" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="document-outline"></ion-icon>
+          }
+          Export PDF
+        </ion-button>
+        <ion-button
+          fill="outline"
+          color="medium"
+          size="small"
+          (click)="exportToWord()"
+          [disabled]="exportingWord() || dataLoading() || agentLoading() || regenerating()"
+        >
+          @if (exportingWord()) {
+            <ion-spinner name="dots" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="document-text-outline"></ion-icon>
+          }
+          Export Word
         </ion-button>
         <ion-button
           color="primary"
           size="small"
           (click)="openEmailModal()"
-          [disabled]="dataLoading() || agentLoading()"
+          [disabled]="dataLoading() || agentLoading() || regenerating()"
         >
           <ion-icon slot="start" name="mail-outline"></ion-icon>
           Send Email
         </ion-button>
       </div>
     </header>
+
+    @if (exportStatus()) {
+      <div class="status-banner status-success">
+        <ion-icon name="document-outline"></ion-icon>
+        <span>{{ exportStatus() }}</span>
+      </div>
+    }
+    @if (exportError()) {
+      <div class="status-banner status-error">
+        <ion-icon name="warning-outline"></ion-icon>
+        <span>{{ exportError() }}</span>
+      </div>
+    }
 
     @if (dataError()) {
       <div class="status-banner status-error">

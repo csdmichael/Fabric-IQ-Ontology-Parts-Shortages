@@ -149,6 +149,41 @@ export interface BriefEmailResponse {
   readonly failures: ReadonlyArray<BriefEmailFailure>;
 }
 
+/** Free-form payload persisted in the lakehouse cache row (`cache.daily_brief`).
+ *  Mirrors the operational data the Daily Brief page renders so a cache-hit
+ *  rebuild produces the exact same UI without re-querying the warehouse. */
+export interface DailyBriefCachePayload {
+  readonly kpis?: ReadonlyArray<unknown>;
+  readonly severity?: ReadonlyArray<unknown>;
+  readonly topAtRisk?: ReadonlyArray<unknown>;
+  readonly shortagesBySeverity?: ReadonlyArray<unknown>;
+  readonly plantsRollup?: ReadonlyArray<unknown>;
+  readonly [key: string]: unknown;
+}
+
+export interface DailyBriefCacheResponse {
+  readonly cached: boolean;
+  readonly briefDate: string | null;
+  readonly generatedAtUtc: string | null;
+  readonly agentSource: string;
+  readonly summary: string;
+  readonly generatedBy: string;
+  readonly payload: DailyBriefCachePayload;
+}
+
+export interface DailyBriefCacheWriteRequest {
+  readonly briefDate: string;
+  readonly summary: string;
+  readonly agentSource: string;
+  readonly payload: DailyBriefCachePayload;
+}
+
+export interface DailyBriefCacheWriteResponse {
+  readonly persisted: boolean;
+  readonly briefDate: string;
+  readonly message?: string | null;
+}
+
 const ROLE_LABELS: Record<UserRole, string> = {
   app_owner: 'App Owner',
   admin: 'Admin',
@@ -330,6 +365,40 @@ export class UserManagementService {
    */
   async sendBriefEmail(payload: BriefEmailRequest): Promise<BriefEmailResponse> {
     return this.request<BriefEmailResponse>('POST', '/briefing/send-email', payload);
+  }
+
+  /**
+   * Fetch the cached Daily Brief for ``briefDate`` (YYYY-MM-DD). Defaults to
+   * today (UTC) on the server when omitted. Returns ``cached=false`` when no
+   * row exists yet -- callers should regenerate in that case.
+   */
+  async getCachedDailyBrief(briefDate?: string): Promise<DailyBriefCacheResponse> {
+    const qs = briefDate ? `?date=${encodeURIComponent(briefDate)}` : '';
+    return this.request<DailyBriefCacheResponse>('GET', `/briefing/daily-brief${qs}`);
+  }
+
+  /**
+   * Persist a freshly-generated Daily Brief into the lakehouse cache so the
+   * next visitor for that date sees it instantly. Idempotent: re-posting the
+   * same ``briefDate`` atomically replaces the previous row via a Delta
+   * partition overwrite.
+   */
+  async saveCachedDailyBrief(
+    payload: DailyBriefCacheWriteRequest
+  ): Promise<DailyBriefCacheWriteResponse> {
+    return this.request<DailyBriefCacheWriteResponse>(
+      'POST',
+      '/briefing/daily-brief',
+      payload
+    );
+  }
+
+  /** Drop the cached row for ``briefDate`` (used by the Regenerate flow). */
+  async deleteCachedDailyBrief(briefDate: string): Promise<DailyBriefCacheWriteResponse> {
+    return this.request<DailyBriefCacheWriteResponse>(
+      'DELETE',
+      `/briefing/daily-brief?date=${encodeURIComponent(briefDate)}`
+    );
   }
 
   private async request<T>(

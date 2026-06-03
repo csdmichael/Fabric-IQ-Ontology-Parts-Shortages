@@ -42,6 +42,23 @@
       color: #5b6f6b;
       font-size: 0.92rem;
     }
+
+    .cache-note {
+      margin: 0.35rem 0 0 0;
+      color: #0d6058;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      background: rgba(23, 154, 140, 0.08);
+      border: 1px solid rgba(23, 154, 140, 0.25);
+      border-radius: 999px;
+
+      ion-icon {
+        font-size: 0.9rem;
+      }
+    }
   }
 
   .header-actions {
@@ -49,6 +66,38 @@
     gap: 0.5rem;
     align-items: center;
     flex-wrap: wrap;
+
+    .date-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.2rem 0.65rem;
+      border: 1px solid rgba(30, 41, 59, 0.15);
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 999px;
+      color: #1e293b;
+      font-size: 0.85rem;
+
+      ion-icon {
+        color: #475569;
+        font-size: 1rem;
+      }
+
+      .date-input {
+        border: 0;
+        background: transparent;
+        outline: none;
+        font: inherit;
+        color: inherit;
+        min-width: 130px;
+        padding: 0.15rem 0;
+
+        &:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+      }
+    }
   }
 }
 

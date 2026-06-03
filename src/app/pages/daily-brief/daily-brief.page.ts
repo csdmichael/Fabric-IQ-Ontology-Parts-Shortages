@@ -24,11 +24,31 @@ import {
   IonSpinner
 } from '@ionic/angular/standalone';
 import { Chart, registerables } from 'chart.js';
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType
+} from 'docx';
 import DOMPurify from 'dompurify';
+import { saveAs } from 'file-saver';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { marked } from 'marked';
 import { addIcons } from 'ionicons';
 import {
   cloudOutline,
+  calendarOutline,
+  documentOutline,
+  documentTextOutline,
   flashOutline,
   layersOutline,
   mailOutline,
@@ -48,6 +68,8 @@ import {
 } from '../../services/integration-data.service';
 import {
   DirectoryUser,
+  DailyBriefCachePayload,
+  DailyBriefCacheResponse,
   UserManagementService
 } from '../../services/user-management.service';
 import { LoadingPanelComponent } from '../_shared/loading-panel.component';
@@ -114,13 +136,30 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  protected readonly briefDate = new Date();
-  protected readonly briefDateLabel: string = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  }).format(this.briefDate);
+  /** ISO-8601 (YYYY-MM-DD) of the date the operator is currently viewing.
+   *  Drives the lakehouse cache lookup, the file name on exports, and the
+   *  human-readable header label. Defaults to today (local time). */
+  protected readonly selectedDate = signal<string>(this.todayIso());
+  /** YYYY-MM-DD that the date-picker's ``max`` attribute clamps to so
+   *  operators can't ask for a future brief. */
+  protected readonly maxBriefDate = this.todayIso();
+
+  /** Date object derived from ``selectedDate()`` (used by export helpers,
+   *  date-formatting helpers, and the chart x-axis label). */
+  protected get briefDate(): Date {
+    return this.parseIsoDate(this.selectedDate());
+  }
+
+  /** Long-form date label rendered in the page header and in every export
+   *  artefact (PDF cover, Word title, email subject + body). */
+  protected get briefDateLabel(): string {
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    }).format(this.briefDate);
+  }
 
   // Data signals
   protected readonly kpis = signal<ReadonlyArray<ShortageKpi>>([]);
@@ -149,6 +188,26 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly emailStatus = signal<string | null>(null);
   protected readonly emailError = signal<string | null>(null);
   protected readonly emailSubjectDraft = signal<string>('');
+
+  // Document export state (PDF + Word)
+  protected readonly exportingPdf = signal<boolean>(false);
+  protected readonly exportingWord = signal<boolean>(false);
+  protected readonly exportError = signal<string | null>(null);
+  protected readonly exportStatus = signal<string | null>(null);
+
+  // Lakehouse cache state (cache.daily_brief delta table)
+  /** True when the currently-rendered brief came from the lakehouse cache
+   *  rather than a fresh agent + warehouse round-trip. Used to surface a
+   *  small "cached" banner in the header. */
+  protected readonly cachedView = signal<boolean>(false);
+  /** ISO-8601 UTC timestamp of when the cached brief was generated (only
+   *  populated when ``cachedView()`` is true). */
+  protected readonly cachedGeneratedAt = signal<string | null>(null);
+  /** True while the page is force-regenerating (Regenerate button). Used to
+   *  show a spinner on the button and disable the export + email actions. */
+  protected readonly regenerating = signal<boolean>(false);
+  /** True while we're checking the cache on page load / date change. */
+  protected readonly cacheLoading = signal<boolean>(false);
 
   @ViewChild('severityCanvas') private severityCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('plantCanvas') private plantCanvas?: ElementRef<HTMLCanvasElement>;
@@ -205,7 +264,10 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
 
   constructor() {
     addIcons({
+      calendarOutline,
       cloudOutline,
+      documentOutline,
+      documentTextOutline,
       flashOutline,
       layersOutline,
       mailOutline,
@@ -217,7 +279,7 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.loadOperationalData(), this.loadAgentSummary()]);
+    await this.loadForDate(this.selectedDate(), { force: false });
   }
 
   ngAfterViewInit(): void {
@@ -234,14 +296,175 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // -------------------------------------------------------------------------
-  // Data loading
+  // Date filter + cache orchestration
   // -------------------------------------------------------------------------
 
-  protected async refresh(): Promise<void> {
+  /**
+   * Handle the ``<input type="date">`` change event. Clamps to today (UTC)
+   * and triggers a cache-first reload for the new date.
+   */
+  protected async onDateChange(value: string): Promise<void> {
+    const iso = (value || '').trim();
+    if (!iso || iso === this.selectedDate()) {
+      return;
+    }
+    // Clamp to today -- the input ``max`` attribute already prevents this,
+    // but defend against direct typing in browsers that don't honour it.
+    const safe = iso > this.maxBriefDate ? this.maxBriefDate : iso;
+    this.selectedDate.set(safe);
+    await this.loadForDate(safe, { force: false });
+  }
+
+  /**
+   * Force-regenerate today's (or the selected day's) brief: skip the cache,
+   * re-query the warehouse, re-prompt the agent, then persist the new
+   * payload back into the cache. Bound to the Regenerate button.
+   */
+  protected async regenerate(): Promise<void> {
+    if (this.regenerating()) {
+      return;
+    }
+    this.regenerating.set(true);
+    try {
+      await this.loadForDate(this.selectedDate(), { force: true });
+    } finally {
+      this.regenerating.set(false);
+      this.cdr.markForCheck();
+    }
+  }
+
+  /**
+   * Unified loader. If ``force`` is false we look up the lakehouse cache
+   * first and hydrate the page from it; otherwise we run the full
+   * warehouse + agent pipeline and persist the result.
+   */
+  private async loadForDate(
+    iso: string,
+    { force }: { force: boolean }
+  ): Promise<void> {
+    this.cachedView.set(false);
+    this.cachedGeneratedAt.set(null);
+
+    if (!force) {
+      this.cacheLoading.set(true);
+      try {
+        const cached = await this.userService.getCachedDailyBrief(iso);
+        if (cached && cached.cached && cached.payload) {
+          this.applyCachedPayload(cached);
+          return;
+        }
+      } catch {
+        // Cache lookup failed -- not fatal, just fall through to a live load.
+      } finally {
+        this.cacheLoading.set(false);
+      }
+    }
+
+    // Cache miss (or force-regenerate): run the live pipeline.
     this.agentSummary.set('');
     this.agentSummaryHtml.set('');
     await Promise.all([this.loadOperationalData(), this.loadAgentSummary()]);
+
+    // Best-effort persist; ignore failures so the UI still renders.
+    try {
+      const persisted = await this.persistCacheForCurrentView();
+      if (persisted) {
+        this.cachedGeneratedAt.set(new Date().toISOString());
+      }
+    } catch {
+      // ignore
+    }
   }
+
+  /** Legacy entry point still bound to the Refresh button -- now equivalent
+   *  to the force-regenerate flow. */
+  protected async refresh(): Promise<void> {
+    await this.regenerate();
+  }
+
+  /** Build the cache payload from the currently-rendered signals so the
+   *  page can be rehydrated from a cache row without re-querying. */
+  private buildCachePayload(): DailyBriefCachePayload {
+    return {
+      kpis: this.kpis(),
+      severity: this.severity(),
+      topAtRisk: this.topAtRisk(),
+      shortagesBySeverity: this.shortagesBySeverity(),
+      plantsRollup: this.plantsRollup()
+    };
+  }
+
+  /** Persist the current view to the lakehouse cache. Returns ``true`` when
+   *  the server confirms a write, ``false`` otherwise (cache disabled or
+   *  network error -- in which case the UI keeps working). */
+  private async persistCacheForCurrentView(): Promise<boolean> {
+    if (this.dataError() || this.agentError()) {
+      // Don't cache a half-broken brief -- next visitor would see stale data.
+      return false;
+    }
+    try {
+      const result = await this.userService.saveCachedDailyBrief({
+        briefDate: this.selectedDate(),
+        summary: this.agentSummary(),
+        agentSource: this.agentSource() || '',
+        payload: this.buildCachePayload()
+      });
+      return !!result?.persisted;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Hydrate the page signals from a cached brief response. */
+  private applyCachedPayload(cached: DailyBriefCacheResponse): void {
+    const payload = (cached.payload ?? {}) as Record<string, unknown>;
+    this.kpis.set(
+      (payload['kpis'] as ReadonlyArray<ShortageKpi> | undefined) ?? []
+    );
+    this.severity.set(
+      (payload['severity'] as ReadonlyArray<ShortageSeverityCount> | undefined) ?? []
+    );
+    this.topAtRisk.set(
+      (payload['topAtRisk'] as ReadonlyArray<TopAtRiskPart> | undefined) ?? []
+    );
+    this.shortagesBySeverity.set(
+      (payload['shortagesBySeverity'] as ReadonlyArray<ShortageBySeverityRow> | undefined) ?? []
+    );
+    this.plantsRollup.set(
+      (payload['plantsRollup'] as ReadonlyArray<ShortageByPlant> | undefined) ?? []
+    );
+    this.agentSummary.set(cached.summary || '');
+    this.agentSummaryHtml.set(this.renderMarkdown(cached.summary || ''));
+    this.agentSource.set((cached.agentSource as 'agent' | 'fallback' | 'api') || 'api');
+    this.cachedView.set(true);
+    this.cachedGeneratedAt.set(cached.generatedAtUtc || null);
+    this.dataLoading.set(false);
+    this.dataError.set(null);
+    this.agentLoading.set(false);
+    this.agentError.set(null);
+    this.cdr.markForCheck();
+    setTimeout(() => this.renderCharts(), 0);
+  }
+
+  /** Render the cached-on label in human terms (e.g. "5 min ago"). */
+  protected cachedAgeLabel(): string {
+    const ts = this.cachedGeneratedAt();
+    if (!ts) return '';
+    const generated = new Date(ts).getTime();
+    if (!Number.isFinite(generated)) return '';
+    const deltaSec = Math.max(0, Math.round((Date.now() - generated) / 1000));
+    if (deltaSec < 60) return 'just now';
+    const min = Math.round(deltaSec / 60);
+    if (min < 60) return `${min} min ago`;
+    const hr = Math.round(min / 60);
+    if (hr < 24) return `${hr} h ago`;
+    const day = Math.round(hr / 24);
+    return `${day} d ago`;
+  }
+
+  // -------------------------------------------------------------------------
+  // Data loading
+  // -------------------------------------------------------------------------
 
   private async loadOperationalData(): Promise<void> {
     this.dataLoading.set(true);
@@ -864,5 +1087,544 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected trackByPlant(_idx: number, row: PlantGroupRow): string {
     return row.plant;
+  }
+
+  // -------------------------------------------------------------------------
+  // Document exports (PDF + Word) -- include charts, KPIs, and all tables
+  // -------------------------------------------------------------------------
+
+  /**
+   * Export the brief as a paginated PDF using jsPDF + jspdf-autotable. Chart
+   * canvases are embedded as PNG images (text-selectable everywhere else).
+   */
+  protected async exportToPdf(): Promise<void> {
+    if (this.exportingPdf()) {
+      return;
+    }
+    this.exportingPdf.set(true);
+    this.exportError.set(null);
+    this.exportStatus.set(null);
+    try {
+      const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 36;
+      let y = margin;
+
+      // Title block
+      doc.setFontSize(18);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Daily Parts Shortage Brief', margin, y);
+      y += 18;
+      doc.setFontSize(11);
+      doc.setTextColor(71, 85, 105);
+      doc.text(this.briefDateLabel, margin, y);
+      y += 18;
+
+      // 1) Executive summary
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('1 · Executive Summary', margin, y);
+      y += 14;
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      const summaryText = this.agentSummary() || '(no AI summary available)';
+      const summaryLines = doc.splitTextToSize(summaryText, pageWidth - margin * 2);
+      doc.text(summaryLines as string[], margin, y);
+      y += (summaryLines as string[]).length * 12 + 8;
+
+      // KPI strip (4 tiles in one row)
+      const kpiRow = [
+        ['Critical (BRICKRED/BLACK)', String(this.criticalShortageCount())],
+        ['High (RED)', String(this.highShortageCount())],
+        ['Medium (YELLOW)', String(this.mediumShortageCount())],
+        ['Top-10 expected impact', this.currency(this.totalImpactUsd())]
+      ];
+      autoTable(doc, {
+        startY: y,
+        head: [kpiRow.map((c) => c[0])],
+        body: [kpiRow.map((c) => c[1])],
+        styles: { fontSize: 9, halign: 'center' },
+        headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: 'bold' },
+        margin: { left: margin, right: margin }
+      });
+      y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 14;
+
+      // Embed charts side-by-side
+      const sevDataUrl = this.canvasToDataUrl(this.severityCanvas?.nativeElement);
+      const plantDataUrl = this.canvasToDataUrl(this.plantCanvas?.nativeElement);
+      if (sevDataUrl || plantDataUrl) {
+        const imgW = (pageWidth - margin * 2 - 16) / 2;
+        const imgH = imgW * 0.65;
+        if (y + imgH + 24 > doc.internal.pageSize.getHeight() - margin) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        if (sevDataUrl) {
+          doc.text('Severity mix', margin, y);
+          doc.addImage(sevDataUrl, 'PNG', margin, y + 6, imgW, imgH);
+        }
+        if (plantDataUrl) {
+          doc.text('Plant load (open vs at-risk)', margin + imgW + 16, y);
+          doc.addImage(plantDataUrl, 'PNG', margin + imgW + 16, y + 6, imgW, imgH);
+        }
+        y += imgH + 24;
+      }
+
+      // 2) Top 10 at-risk parts (flat, with plant column for PDF readability)
+      if (y + 60 > doc.internal.pageSize.getHeight() - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('2 · Top 10 Parts at Risk (grouped by plant)', margin, y);
+      y += 8;
+      const topRows: string[][] = [];
+      for (const group of this.topAtRiskByPlant()) {
+        topRows.push([
+          `Plant ${group.plant} — ${group.parts.length} part(s) · ${this.currency(group.totalImpactUsd)}`,
+          '', '', '', '', '', ''
+        ]);
+        for (const p of group.parts) {
+          topRows.push([
+            p.partNumber,
+            p.description ?? '',
+            p.supplier ?? '',
+            this.percent(p.risk),
+            `${p.onHandDays ?? '—'} d`,
+            p.recommendedPath || '—',
+            this.currency(p.impactUsd)
+          ]);
+        }
+      }
+      autoTable(doc, {
+        startY: y + 4,
+        head: [['Part', 'Description', 'Supplier', 'Risk', 'On-hand', 'Path', 'Impact (USD)']],
+        body: topRows,
+        styles: { fontSize: 8, cellPadding: 3 },
+        headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+        margin: { left: margin, right: margin },
+        didParseCell: (data) => {
+          const cell = data.row.raw as string[];
+          if (cell && cell[0]?.startsWith('Plant ') && cell[1] === '') {
+            data.cell.colSpan = 7;
+            data.cell.styles.fillColor = [226, 232, 240];
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      });
+      y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 14;
+
+      // 3) Shortages by severity (top 15)
+      if (y + 60 > doc.internal.pageSize.getHeight() - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFontSize(13);
+      doc.text('3 · Shortages by Severity', margin, y);
+      y += 8;
+      const sevRows = this.shortagesSortedBySeverity()
+        .slice(0, 15)
+        .map((r) => [
+          `${r.severityBand} (${r.severity})`,
+          r.partNumber,
+          r.plant,
+          r.supplier,
+          `${r.daysUntilNeeded ?? '—'} d`,
+          r.recommendedPath || '—',
+          this.currency(r.expectedImpactUsd)
+        ]);
+      autoTable(doc, {
+        startY: y + 4,
+        head: [['Severity', 'Part', 'Plant', 'Supplier', 'Days to need', 'Path', 'Expected impact']],
+        body: sevRows,
+        styles: { fontSize: 8, cellPadding: 3 },
+        headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+        margin: { left: margin, right: margin }
+      });
+      y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 14;
+
+      // 4) Recommended actions playbook
+      if (y + 60 > doc.internal.pageSize.getHeight() - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFontSize(13);
+      doc.text('4 · Recommended Actions Playbook', margin, y);
+      const playbookRows = this.recommendedActions.map((a) => [
+        a.pathCode,
+        a.pathLabel,
+        a.severityBands,
+        a.slaWindow,
+        a.owners,
+        a.description
+      ]);
+      autoTable(doc, {
+        startY: y + 8,
+        head: [['Path', 'Action', 'Severity bands', 'SLA window', 'Owners', 'Description']],
+        body: playbookRows,
+        styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+        headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+        columnStyles: { 5: { cellWidth: 180 } },
+        margin: { left: margin, right: margin }
+      });
+
+      // Footer on every page
+      const pageCount = doc.getNumberOfPages();
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.text(
+          `Fabric IQ · Parts Shortage Intelligence · Page ${i}/${pageCount}`,
+          margin,
+          doc.internal.pageSize.getHeight() - 18
+        );
+      }
+
+      const fileName = `daily-brief-${this.briefFileSlug()}.pdf`;
+      doc.save(fileName);
+      this.exportStatus.set(`Exported ${fileName}`);
+    } catch (err) {
+      this.exportError.set(`PDF export failed: ${(err as Error).message}`);
+    } finally {
+      this.exportingPdf.set(false);
+      this.cdr.markForCheck();
+    }
+  }
+
+  /**
+   * Export the brief as a real .docx using the `docx` library. Charts are
+   * embedded as PNG ImageRuns, tables become native Word tables, and the
+   * agent summary text is rendered as plain paragraphs.
+   */
+  protected async exportToWord(): Promise<void> {
+    if (this.exportingWord()) {
+      return;
+    }
+    this.exportingWord.set(true);
+    this.exportError.set(null);
+    this.exportStatus.set(null);
+    try {
+      const sevPng = this.canvasToPngBytes(this.severityCanvas?.nativeElement);
+      const plantPng = this.canvasToPngBytes(this.plantCanvas?.nativeElement);
+
+      const children: (Paragraph | Table)[] = [];
+
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.TITLE,
+          alignment: AlignmentType.LEFT,
+          children: [new TextRun({ text: 'Daily Parts Shortage Brief', bold: true })]
+        }),
+        new Paragraph({
+          children: [
+            new TextRun({ text: this.briefDateLabel, italics: true, color: '475569' })
+          ]
+        }),
+        new Paragraph({ text: '' })
+      );
+
+      // 1) Executive Summary
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          children: [new TextRun({ text: '1 · Executive Summary', bold: true })]
+        })
+      );
+      const summaryText = this.agentSummary() || '(no AI summary available)';
+      for (const line of summaryText.split('\n').filter((l) => l.trim().length > 0)) {
+        children.push(new Paragraph({ children: [new TextRun({ text: line })] }));
+      }
+      children.push(new Paragraph({ text: '' }));
+
+      // KPI table
+      children.push(this.wordKpiTable());
+      children.push(new Paragraph({ text: '' }));
+
+      // Charts
+      if (sevPng || plantPng) {
+        children.push(
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            children: [new TextRun({ text: 'Charts', bold: true })]
+          })
+        );
+        if (sevPng) {
+          children.push(
+            new Paragraph({ children: [new TextRun({ text: 'Severity mix', bold: true })] }),
+            new Paragraph({
+              children: [
+                new ImageRun({
+                  data: sevPng,
+                  transformation: { width: 360, height: 230 },
+                  type: 'png'
+                })
+              ]
+            })
+          );
+        }
+        if (plantPng) {
+          children.push(
+            new Paragraph({
+              children: [new TextRun({ text: 'Plant load (open vs at-risk)', bold: true })]
+            }),
+            new Paragraph({
+              children: [
+                new ImageRun({
+                  data: plantPng,
+                  transformation: { width: 360, height: 230 },
+                  type: 'png'
+                })
+              ]
+            })
+          );
+        }
+        children.push(new Paragraph({ text: '' }));
+      }
+
+      // 2) Top at-risk parts table
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          children: [new TextRun({ text: '2 · Top 10 Parts at Risk (grouped by plant)', bold: true })]
+        })
+      );
+      children.push(this.wordTopAtRiskTable());
+      children.push(new Paragraph({ text: '' }));
+
+      // 3) Shortages by severity
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          children: [new TextRun({ text: '3 · Shortages by Severity', bold: true })]
+        })
+      );
+      children.push(this.wordSeverityTable());
+      children.push(new Paragraph({ text: '' }));
+
+      // 4) Recommended actions
+      children.push(
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          children: [new TextRun({ text: '4 · Recommended Actions Playbook', bold: true })]
+        })
+      );
+      children.push(this.wordPlaybookTable());
+
+      const doc = new Document({
+        styles: {
+          default: { document: { run: { font: 'Segoe UI', size: 20 } } }
+        },
+        sections: [{ children }]
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const fileName = `daily-brief-${this.briefFileSlug()}.docx`;
+      saveAs(blob, fileName);
+      this.exportStatus.set(`Exported ${fileName}`);
+    } catch (err) {
+      this.exportError.set(`Word export failed: ${(err as Error).message}`);
+    } finally {
+      this.exportingWord.set(false);
+      this.cdr.markForCheck();
+    }
+  }
+
+  // ---- Word table builders --------------------------------------------------
+
+  private wordKpiTable(): Table {
+    const headerCells = [
+      'Critical (BRICKRED/BLACK)',
+      'High (RED)',
+      'Medium (YELLOW)',
+      'Top-10 expected impact'
+    ].map((label) => this.wordHeaderCell(label));
+    const dataCells = [
+      String(this.criticalShortageCount()),
+      String(this.highShortageCount()),
+      String(this.mediumShortageCount()),
+      this.currency(this.totalImpactUsd())
+    ].map((v) => this.wordBodyCell(v, true));
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({ children: headerCells }),
+        new TableRow({ children: dataCells })
+      ]
+    });
+  }
+
+  private wordTopAtRiskTable(): Table {
+    const headers = ['Part', 'Description', 'Supplier', 'Risk', 'On-hand', 'Path', 'Impact (USD)'];
+    const rows: TableRow[] = [
+      new TableRow({ children: headers.map((h) => this.wordHeaderCell(h)) })
+    ];
+    for (const group of this.topAtRiskByPlant()) {
+      rows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: headers.length,
+              shading: { fill: 'E2E8F0' },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: `Plant ${group.plant} — ${group.parts.length} part(s) · ${this.currency(
+                        group.totalImpactUsd
+                      )}`,
+                      bold: true
+                    })
+                  ]
+                })
+              ]
+            })
+          ]
+        })
+      );
+      for (const p of group.parts) {
+        rows.push(
+          new TableRow({
+            children: [
+              this.wordBodyCell(p.partNumber),
+              this.wordBodyCell(p.description ?? ''),
+              this.wordBodyCell(p.supplier ?? ''),
+              this.wordBodyCell(this.percent(p.risk)),
+              this.wordBodyCell(`${p.onHandDays ?? '—'} d`),
+              this.wordBodyCell(p.recommendedPath || '—'),
+              this.wordBodyCell(this.currency(p.impactUsd))
+            ]
+          })
+        );
+      }
+    }
+    return new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows });
+  }
+
+  private wordSeverityTable(): Table {
+    const headers = ['Severity', 'Part', 'Plant', 'Supplier', 'Days to need', 'Path', 'Expected impact'];
+    const rows: TableRow[] = [
+      new TableRow({ children: headers.map((h) => this.wordHeaderCell(h)) })
+    ];
+    for (const r of this.shortagesSortedBySeverity().slice(0, 15)) {
+      rows.push(
+        new TableRow({
+          children: [
+            this.wordBodyCell(`${r.severityBand} (${r.severity})`),
+            this.wordBodyCell(r.partNumber),
+            this.wordBodyCell(r.plant),
+            this.wordBodyCell(r.supplier),
+            this.wordBodyCell(`${r.daysUntilNeeded ?? '—'} d`),
+            this.wordBodyCell(r.recommendedPath || '—'),
+            this.wordBodyCell(this.currency(r.expectedImpactUsd))
+          ]
+        })
+      );
+    }
+    return new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows });
+  }
+
+  private wordPlaybookTable(): Table {
+    const headers = ['Path', 'Action', 'Severity bands', 'SLA window', 'Owners', 'Description'];
+    const rows: TableRow[] = [
+      new TableRow({ children: headers.map((h) => this.wordHeaderCell(h)) })
+    ];
+    for (const a of this.recommendedActions) {
+      rows.push(
+        new TableRow({
+          children: [
+            this.wordBodyCell(a.pathCode, true),
+            this.wordBodyCell(a.pathLabel),
+            this.wordBodyCell(a.severityBands),
+            this.wordBodyCell(a.slaWindow),
+            this.wordBodyCell(a.owners),
+            this.wordBodyCell(a.description)
+          ]
+        })
+      );
+    }
+    return new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows });
+  }
+
+  private wordHeaderCell(text: string): TableCell {
+    return new TableCell({
+      shading: { fill: 'F1F5F9' },
+      borders: this.wordCellBorders(),
+      children: [
+        new Paragraph({
+          children: [new TextRun({ text, bold: true, color: '0F172A' })]
+        })
+      ]
+    });
+  }
+
+  private wordBodyCell(text: string, bold: boolean = false): TableCell {
+    return new TableCell({
+      borders: this.wordCellBorders(),
+      children: [
+        new Paragraph({
+          children: [new TextRun({ text, bold })]
+        })
+      ]
+    });
+  }
+
+  private wordCellBorders() {
+    const side = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
+    return { top: side, bottom: side, left: side, right: side };
+  }
+
+  // ---- Shared helpers -------------------------------------------------------
+
+  private canvasToDataUrl(canvas: HTMLCanvasElement | undefined): string {
+    if (!canvas) return '';
+    try {
+      return canvas.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
+  private canvasToPngBytes(canvas: HTMLCanvasElement | undefined): Uint8Array | null {
+    const dataUrl = this.canvasToDataUrl(canvas);
+    if (!dataUrl) return null;
+    const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+    try {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    } catch {
+      return null;
+    }
+  }
+
+  private briefFileSlug(): string {
+    return this.selectedDate();
+  }
+
+  /** Today's date in YYYY-MM-DD (local time) -- used as the default for the
+   *  ``selectedDate`` signal and as the date-picker's ``max`` attribute. */
+  private todayIso(): string {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  /** Parse a YYYY-MM-DD string into a local-midnight Date. Defensive: an
+   *  invalid input returns today so callers never see NaN-dates. */
+  private parseIsoDate(iso: string): Date {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      return new Date();
+    }
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
   }
 }

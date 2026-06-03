@@ -27,6 +27,7 @@ from onelake_sql import OneLakeUnavailable
 import onelake_queries
 import cosmos_tables
 import agent_chat_store
+import brief_cache_store
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -2966,5 +2967,112 @@ def send_daily_brief_email(
         sentCount=sent,
         failedCount=len(failures),
         failures=failures,
+    )
+
+
+# --------------------------------------------------------------------
+# Daily Brief cache (Fabric Lakehouse delta table cache.daily_brief)
+# --------------------------------------------------------------------
+
+
+class DailyBriefCachePayload(BaseModel):
+    """Body posted by the UI when persisting a freshly-generated brief.
+
+    ``payload`` is a free-form dict that holds the KPIs, severity rows,
+    top-at-risk parts, plant rollup, etc. -- the UI rebuilds its tables
+    from this blob on cache hits.
+    """
+
+    briefDate: str = Field(min_length=8, max_length=32)
+    summary: str = ""
+    agentSource: str = ""
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class DailyBriefCacheResponse(BaseModel):
+    cached: bool
+    briefDate: str | None = None
+    generatedAtUtc: str | None = None
+    agentSource: str = ""
+    summary: str = ""
+    generatedBy: str = ""
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class DailyBriefCacheWriteResponse(BaseModel):
+    persisted: bool
+    briefDate: str
+    message: str | None = None
+
+
+@app.get("/briefing/daily-brief", response_model=DailyBriefCacheResponse)
+def get_cached_daily_brief(
+    date: str | None = Query(default=None, description="YYYY-MM-DD; defaults to today UTC"),
+    current_user: AuthUser = Depends(get_current_user),  # noqa: ARG001
+) -> DailyBriefCacheResponse:
+    """Return the cached brief for the requested date or ``cached=false``.
+
+    The UI calls this on page load (and on every date-filter change) so the
+    operator sees an instantly-rendered brief instead of waiting for the
+    Fabric Data Agent on every visit.
+    """
+    iso_date = (date or "").strip() or brief_cache_store.today_iso()
+    row = brief_cache_store.get_brief(iso_date)
+    if not row:
+        return DailyBriefCacheResponse(cached=False, briefDate=iso_date)
+    return DailyBriefCacheResponse(
+        cached=True,
+        briefDate=str(row.get("briefDate") or iso_date),
+        generatedAtUtc=row.get("generatedAtUtc"),
+        agentSource=str(row.get("agentSource") or ""),
+        summary=str(row.get("summary") or ""),
+        generatedBy=str(row.get("generatedBy") or ""),
+        payload=row.get("payload") or {},
+    )
+
+
+@app.post("/briefing/daily-brief", response_model=DailyBriefCacheWriteResponse)
+def save_cached_daily_brief(
+    payload: DailyBriefCachePayload,
+    current_user: AuthUser = Depends(get_current_user),
+) -> DailyBriefCacheWriteResponse:
+    """Persist a generated brief to the Fabric Lakehouse cache table.
+
+    The cache is keyed by ``briefDate`` (one row per date). A repeat POST
+    for the same date atomically replaces the previous row via a Delta
+    partition overwrite, so the operator can hit Regenerate as often as
+    they want without ever creating duplicate rows.
+    """
+    ok = brief_cache_store.save_brief(
+        brief_date=payload.briefDate,
+        summary=payload.summary,
+        payload=payload.payload,
+        agent_source=payload.agentSource,
+        generated_by=getattr(current_user, "email", "") or "",
+    )
+    if not ok:
+        return DailyBriefCacheWriteResponse(
+            persisted=False,
+            briefDate=payload.briefDate,
+            message=(
+                "Lakehouse cache is disabled (FABRIC_WORKSPACE_ID / "
+                "FABRIC_LAKEHOUSE_ID not configured) or the delta write "
+                "failed; see API log for details."
+            ),
+        )
+    return DailyBriefCacheWriteResponse(persisted=True, briefDate=payload.briefDate)
+
+
+@app.delete("/briefing/daily-brief", response_model=DailyBriefCacheWriteResponse)
+def delete_cached_daily_brief(
+    date: str = Query(..., description="YYYY-MM-DD"),
+    current_user: AuthUser = Depends(get_current_user),  # noqa: ARG001
+) -> DailyBriefCacheWriteResponse:
+    """Drop the cached row for a specific date (used by force-regenerate)."""
+    ok = brief_cache_store.delete_brief(date)
+    return DailyBriefCacheWriteResponse(
+        persisted=ok,
+        briefDate=date,
+        message=None if ok else "Cache delete failed; see API log.",
     )
 
