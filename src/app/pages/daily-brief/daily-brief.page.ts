@@ -723,6 +723,117 @@ export class DailyBriefPage implements OnInit, AfterViewInit, OnDestroy {
     this.chartRegistry.push(chart);
   }
 
+  /**
+   * Render the severity pie + plant bar to dedicated off-screen canvases at
+   * sensible aspect ratios (pie ~5:4, bar ~8:5) and return their PNG data
+   * URIs alongside the canvas dimensions. The PDF exporter uses these to
+   * place the images while preserving each chart's native aspect ratio --
+   * the live on-screen canvases are pinned to a short/wide 180px frame
+   * which would otherwise squash the pie into a flat ellipse.
+   */
+  private renderExportCharts(): {
+    sev: { dataUrl: string; width: number; height: number };
+    plant: { dataUrl: string; width: number; height: number };
+  } {
+    const empty = { dataUrl: '', width: 0, height: 0 };
+    return {
+      sev: this.renderOffscreenSeverityPie() ?? empty,
+      plant: this.renderOffscreenPlantBar() ?? empty
+    };
+  }
+
+  private renderOffscreenSeverityPie():
+    | { dataUrl: string; width: number; height: number }
+    | null {
+    const data = this.severity();
+    if (data.length === 0) {
+      return null;
+    }
+    const width = 500;
+    const height = 400; // 5:4
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const chart = new Chart(canvas, {
+      type: 'pie',
+      data: {
+        labels: data.map((d) => d.severity),
+        datasets: [
+          {
+            data: data.map((d) => d.count),
+            backgroundColor: data.map((d) => d.color || '#888'),
+            borderColor: '#ffffff',
+            borderWidth: 2
+          }
+        ]
+      },
+      options: {
+        responsive: false,
+        animation: false,
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+      }
+    });
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      return { dataUrl, width, height };
+    } catch {
+      return null;
+    } finally {
+      chart.destroy();
+    }
+  }
+
+  private renderOffscreenPlantBar():
+    | { dataUrl: string; width: number; height: number }
+    | null {
+    const data = [...this.plantsRollup()]
+      .sort((a, b) => (b.open ?? 0) + (b.atRisk ?? 0) - ((a.open ?? 0) + (a.atRisk ?? 0)))
+      .slice(0, 8);
+    if (data.length === 0) {
+      return null;
+    }
+    const width = 800;
+    const height = 500; // 8:5
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const chart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: data.map((d) => d.plant),
+        datasets: [
+          {
+            label: 'Open',
+            data: data.map((d) => d.open ?? 0),
+            backgroundColor: '#3b82f6'
+          },
+          {
+            label: 'At Risk',
+            data: data.map((d) => d.atRisk ?? 0),
+            backgroundColor: '#b6322e'
+          }
+        ]
+      },
+      options: {
+        responsive: false,
+        animation: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          x: { stacked: true, ticks: { font: { size: 10 } } },
+          y: { stacked: true, beginAtZero: true }
+        }
+      }
+    });
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      return { dataUrl, width, height };
+    } catch {
+      return null;
+    } finally {
+      chart.destroy();
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Markdown rendering helpers (used for the agent narrative card)
   // -------------------------------------------------------------------------
