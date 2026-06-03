@@ -38,6 +38,7 @@ Microsoft Teams before a launch slips.
 | Live preview-API echo-back probe | [`scripts/_probe_opsagent_echo.ps1`](../../scripts/_probe_opsagent_echo.ps1) |
 | Multi-strategy REST surface probe (Items API, LRO, lowercase, aiSkills) | [`scripts/_probe_opsagent_alt_apis.ps1`](../../scripts/_probe_opsagent_alt_apis.ps1) |
 | Payload-size / payload-shape isolation probe (which collection the API rejects) | [`scripts/_probe_opsagent_min_payload.ps1`](../../scripts/_probe_opsagent_min_payload.ps1) |
+| Power Automate per-action wiring recipe printer | [`scripts/print_power_automate_recipe.ps1`](../../scripts/print_power_automate_recipe.ps1) |
 | Portal config (deep link) | https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config |
 
 ## Script + parameters
@@ -157,6 +158,69 @@ Card templates live in [`fabric/operations-agent/teams-cards/`](../../fabric/ope
 See [`fabric/operations-agent/PLAYBOOK.md`](../../fabric/operations-agent/PLAYBOOK.md#microsoft-teams-playbook)
 for the full Mermaid flow diagram, escalation-chain table, and refusal sentence.
 
+## Connecting actions to Power Automate (one-time, per action)
+
+The provisioner publishes all 11 action **definitions** (name, description, parameters, kind=`PowerAutomateAction`) to the live agent. Each action still needs a Power Automate flow bound to it — that step is portal-driven because the preview API does not expose the connection-id / flow-id binding fields.
+
+In the portal action panel ([deep link](https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config)) every published action has either a **Connect** button (not yet bound) or a **Connected** badge (a flow is wired). The status badge is the source of truth — the REST `getDefinition` payload only confirms the action is published.
+
+### Helper: print the per-action wiring recipe
+
+```powershell
+# All 11 actions, with live publish status:
+powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live
+
+# Just one action, with the full Adaptive Card JSON inlined for copy/paste:
+powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 `
+    -ActionName ApproveClearingPath -ShowCard
+
+# Live status + open the portal config page in the browser:
+powershell -NoProfile -File scripts\print_power_automate_recipe.ps1 -Live -Open
+```
+
+For each action the helper prints:
+
+- Publish status (`PUBLISHED` with kind + id from the live agent, or `MISSING` if the provisioner has not run yet).
+- The flow shape — **Teams card (wait for response)** for per-event actions that need Approve/Decline/Snooze, **Teams card (no response wait)** for digests, or **HTTP-trigger feedback sink** for `ResolveShortageWithFeedback`.
+- Every parameter the Data Activator trigger will surface (name, type, required/optional, description from the spec).
+- The matching Adaptive Card v1.5 template under `fabric/operations-agent/teams-cards/`.
+- Downstream URLs: the API feedback endpoint (`https://fabriciq-shortages-api-b3.azurewebsites.net/agents/feedback`) and the cockpit deep link.
+- A smoke test (the simplest warehouse change that should fire the card).
+
+### The two flow shapes you will build
+
+All 11 actions reduce to two patterns:
+
+1. **Teams card flow** — used by 9 of the 11 actions. Trigger: `When a Fabric Operations Agent action is invoked` (Data Activator). Step: `Microsoft Teams → Post adaptive card in a chat or channel` (use the **wait for response** variant when the card has Approve/Decline/Snooze buttons). Optional last step on response: `HTTP → POST` to `/agents/feedback` so the click is captured for ML retraining.
+2. **Feedback sink flow** — used only by `ResolveShortageWithFeedback`. Trigger: `When an HTTP request is received` (the four card buttons in `approve_clearing_path.adaptive.json` etc. post to this trigger directly). Step: `HTTP → POST` to `/agents/feedback`. No Teams card.
+
+### Step-by-step (any action)
+
+1. Open the [portal config page](https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config) and click **Connect** on the action row.
+2. Power Automate opens with the Data Activator trigger pre-bound — the action's parameters are already exposed as dynamic outputs. (This is the `make.powerautomate.com/flows/new?trigger=...shared_dataactivator...CreatePowerAutomateWorkflow` URL Fabric handed you.)
+3. **Add a step** → pick the matching pattern above. For Teams steps, pick the channel `Parts Shortages War Room → launch blockers` (the `teamsChannelId` from the spec).
+4. Paste the Adaptive Card JSON from `fabric/operations-agent/teams-cards/<action>.adaptive.json`. Replace each `${param}` placeholder with the matching dynamic-content token from the trigger output (Power Automate's right-hand pane).
+5. **Save**. Wait ~10 seconds, then refresh the Fabric portal action row — the **Connect** button flips to a **Connected** badge.
+6. Smoke test using the value the helper prints in the "Smoke test:" line.
+
+### Per-action quick reference
+
+| Action | Flow pattern | Card template | Notes |
+|---|---|---|---|
+| `ApproveClearingPath` | Teams card (wait for response) → POST /agents/feedback | `approve_clearing_path.adaptive.json` | Buttons inside the card already POST `decision={Approve,Decline,Snooze}` to `${powerAutomateApproveUrl}` — bind that variable to the HTTP-trigger URL of the `ResolveShortageWithFeedback` flow. |
+| `EscalateToProcurement` | Teams card (wait for response) → POST /agents/feedback | `escalate_to_procurement.adaptive.json` | @-mention `@Procurement-Lead`. |
+| `FlagDemandSpike` | Teams card (wait for response) → POST /agents/feedback | `flag_demand_spike.adaptive.json` | @-mention `@Planning-Lead`. |
+| `PostDailyDigest` | Teams card (no response wait) | `post_daily_digest.adaptive.json` | Broadcast at `dailyDigestHourUtc` (default 14:00 UTC). |
+| `PostCriticalWarRoomAlert` | Teams card (no response wait) | `post_critical_war_room.adaptive.json` | @-mentions `@SBM-on-call` AND `@PlantLead`. |
+| `WeeklyExecRetrospective` | Teams card (no response wait) | `weekly_exec_retrospective.adaptive.json` | Friday at `weeklyRetroHourUtc`. |
+| `SupplierScorecardDigest` | Teams card (no response wait) | `supplier_scorecard_digest.adaptive.json` | Monday at `supplierScorecardHourUtc`. |
+| `SlaBreachProactiveAlert` | Teams card (wait for response) → POST /agents/feedback | `sla_breach_proactive_alert.adaptive.json` | Escalates one tier above the normal owner. |
+| `HandoffToNextShift` | Teams card (no response wait) | `handoff_to_next_shift.adaptive.json` | Fires at each entry in `handoffHoursUtc`. |
+| `ResolveShortageWithFeedback` | **HTTP-trigger sink** (no Teams card) → POST /agents/feedback | _(no card)_ | This is the URL the other cards' Action.Http buttons POST to. Build this one **first** so the other flows have its URL handy. |
+| `Daily Brief - Operations Manager` | Teams card (preserved from portal) | _(portal-managed)_ | Already wired in the portal; the provisioner preserves the action GUID across re-runs so the binding survives. |
+
+> **Build order tip**: do `ResolveShortageWithFeedback` first, copy its HTTP trigger URL, then go through the other 9 — every card that has Approve / Decline / Snooze buttons points back to that URL via the `${powerAutomateApproveUrl}` placeholder in the card JSON.
+
 ## Common errors
 
 | Symptom | Cause | Fix |
@@ -170,4 +234,6 @@ for the full Mermaid flow diagram, escalation-chain table, and refusal sentence.
 | Async poll status = `Failed` | Spec rejected by Fabric backend | Open the printed `Location` URL in the browser for the structured error; usually a missing `workspaceId` / `lakehouseId` on the knowledge binding. |
 | Agent runs but never fires a card | Region excluded (South Central US / East US) | Move the Fabric capacity to a supported region. |
 | Agent fires but Teams card has no Approve / Decline | Power Automate flow URL not bound to the custom action | In the portal action editor, paste the flow's HTTP trigger URL. |
+| Portal action row keeps showing `Connect` after Save | Flow saved but not yet refreshed in Fabric, OR the trigger is not the Data Activator one | Wait ~10s then refresh. If still `Connect`, re-open the flow and confirm trigger is `When a Fabric Operations Agent action is invoked` (NOT a manual HTTP trigger). Run `scripts/print_power_automate_recipe.ps1 -Live` to confirm the action is still PUBLISHED. |
+| Card buttons (Approve/Decline/Snooze) do nothing in Teams | `${powerAutomateApproveUrl}` placeholder in the card body was not replaced with the `ResolveShortageWithFeedback` HTTP trigger URL | Build the `ResolveShortageWithFeedback` flow FIRST, copy its HTTP trigger URL, then edit each card flow's `Post adaptive card` body and replace `${powerAutomateApproveUrl}` with that URL. |
 | Agent answers contain `AMBER` / `Watch` | Operator edited semantic instructions in the portal | Re-run the script — it restores the canonical spec. |

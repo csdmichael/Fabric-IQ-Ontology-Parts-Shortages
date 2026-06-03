@@ -40,6 +40,7 @@ yarn-error.log*
 /logs/probe_*.txt
 /logs/provision_*.txt
 /logs/live_opsagent_*.txt
+/logs/power_automate_recipe.txt
 
 # One-shot job artifacts
 /.design_job_id.txt
