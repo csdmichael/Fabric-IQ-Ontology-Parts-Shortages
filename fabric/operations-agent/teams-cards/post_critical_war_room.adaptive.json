@@ -1,0 +1,57 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Critical war-room alert: shortage ${shortage_id} at plant ${plant} - ${severity_band} - ${risk_band} risk.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "attention",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "WAR ROOM - ${severity_band} - ${shortage_id}",
+          "weight": "Bolder",
+          "size": "ExtraLarge",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Plant",                 "value": "${plant}" },
+        { "title": "Supplier",              "value": "${supplier_code}" },
+        { "title": "ML risk band",          "value": "${risk_band}" },
+        { "title": "Recommended path",      "value": "${recommended_path}" },
+        { "title": "Owner role",            "value": "${owner_role}" },
+        { "title": "Expected impact (USD)", "value": "$${formatNumber(expected_impact_usd,0)}" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "@sbm-on-call @plant-lead - please respond within 30 minutes.",
+      "wrap": true,
+      "color": "Attention",
+      "weight": "Bolder",
+      "spacing": "Medium"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit?shortageId=${shortage_id}"
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Adaptive Card",
+      "url": "${approveClearingPathDeepLink}"
+    }
+  ],
+  "msteams": {
+    "entities": "${criticalMentions}"
+  }
+}

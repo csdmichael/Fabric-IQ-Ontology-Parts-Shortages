@@ -1,0 +1,56 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Demand spike on part ${part_number} at plant ${plant}: forecast ${forecast_qty} exceeds available cover ${available_cover}.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "accent",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Demand spike - ${part_number} @ ${plant}",
+          "weight": "Bolder",
+          "size": "Large",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Forecast (qty)",      "value": "${formatNumber(forecast_qty,0)}" },
+        { "title": "Available cover",     "value": "${formatNumber(available_cover,0)}" },
+        { "title": "Gap",                 "value": "${formatNumber(sub(forecast_qty,available_cover),0)}" },
+        { "title": "Horizon (weeks)",     "value": "${horizon_weeks}" }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Http",
+      "title": "Approve Pull-In",
+      "style": "positive",
+      "method": "POST",
+      "url": "${powerAutomateDemandUrl}",
+      "body": "{\"part_number\":\"${part_number}\",\"plant\":\"${plant}\",\"action\":\"pull-in\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.Http",
+      "title": "Split Order",
+      "method": "POST",
+      "url": "${powerAutomateDemandUrl}",
+      "body": "{\"part_number\":\"${part_number}\",\"plant\":\"${plant}\",\"action\":\"split-order\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open in Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit?part=${part_number}&plant=${plant}"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Shift hand-off for ${shift_label} shift.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "accent",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "${shift_label} shift hand-off",
+          "weight": "Bolder",
+          "size": "Large",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "ColumnSet",
+      "columns": [
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Open Critical",      "isSubtle": true },
+            { "type": "TextBlock", "text": "${open_critical_count}",    "size": "Large", "weight": "Bolder", "color": "Attention" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Open High",          "isSubtle": true },
+            { "type": "TextBlock", "text": "${open_high_count}",         "size": "Large", "weight": "Bolder", "color": "Warning" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Pending approval",   "isSubtle": true },
+            { "type": "TextBlock", "text": "${pending_approval_count}",  "size": "Large", "weight": "Bolder" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Snoozes expiring",   "isSubtle": true },
+            { "type": "TextBlock", "text": "${expiring_snooze_count}",   "size": "Large", "weight": "Bolder" }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Procurement escalation for supplier ${supplier_code}: OTD has dropped to ${otd_pct} percent.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "warning",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Procurement escalation - supplier ${supplier_code}",
+          "weight": "Bolder",
+          "size": "Large",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Latest OTD",                  "value": "${otd_pct}%" },
+        { "title": "Open Critical/High shortages","value": "${open_critical_count}" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "OTD floor: ${otdFloorPct}% - supplier has crossed the floor while still owning open Critical or High shortages.",
+      "wrap": true,
+      "isSubtle": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Http",
+      "title": "Acknowledge",
+      "method": "POST",
+      "url": "${powerAutomateEscalateUrl}",
+      "body": "{\"supplier_code\":\"${supplier_code}\",\"action\":\"acknowledge\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Supplier Scorecard",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/supplier-health?supplierCode=${supplier_code}"
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Schedule QBR",
+      "url": "${qbrSchedulerUrl}"
+    }
+  ]
+}

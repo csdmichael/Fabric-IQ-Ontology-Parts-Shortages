@@ -1,0 +1,104 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Clearing path recommendation for shortage ${shortage_id}: ${recommended_path}",
+  "body": [
+    {
+      "type": "Container",
+      "style": "${severity_style}",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Shortage ${shortage_id} - ${severity_band} - ${risk_band} risk",
+          "weight": "Bolder",
+          "size": "Large",
+          "wrap": true,
+          "color": "Light"
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Plant",                "value": "${plant}" },
+        { "title": "Part number",          "value": "${part_number}" },
+        { "title": "Supplier",             "value": "${supplier_code}" },
+        { "title": "Recommended path",     "value": "${recommended_path}" },
+        { "title": "Owner role",           "value": "${owner_role}" },
+        { "title": "Expected impact (USD)","value": "${formatNumber(expected_impact_usd,2)}" },
+        { "title": "Days until need",      "value": "${days_until_need}" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "${rationale}",
+      "wrap": true,
+      "spacing": "Medium",
+      "isSubtle": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Http",
+      "title": "Approve",
+      "style": "positive",
+      "method": "POST",
+      "url": "${powerAutomateApproveUrl}",
+      "body": "{\"shortage_id\":\"${shortage_id}\",\"decision\":\"Approve\",\"decided_path\":\"${recommended_path}\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.ShowCard",
+      "title": "Decline",
+      "style": "destructive",
+      "card": {
+        "type": "AdaptiveCard",
+        "version": "1.5",
+        "body": [
+          {
+            "type": "Input.ChoiceSet",
+            "id": "decline_reason_code",
+            "label": "Reason",
+            "isRequired": true,
+            "choices": [
+              { "title": "Wrong recommended path",    "value": "wrong-path" },
+              { "title": "No customer impact",        "value": "no-impact" },
+              { "title": "Duplicate of another shortage", "value": "duplicate" },
+              { "title": "Already cleared offline",   "value": "cleared-offline" },
+              { "title": "Other (use comment)",       "value": "other" }
+            ]
+          },
+          { "type": "Input.Text", "id": "decline_reason_comment", "placeholder": "Optional rationale", "isMultiline": true }
+        ],
+        "actions": [
+          {
+            "type": "Action.Http",
+            "title": "Submit decline",
+            "method": "POST",
+            "url": "${powerAutomateApproveUrl}",
+            "body": "{\"shortage_id\":\"${shortage_id}\",\"decision\":\"Decline\",\"decline_reason_code\":\"{{decline_reason_code.value}}\",\"decline_reason_comment\":\"{{decline_reason_comment.value}}\",\"operator_email\":\"${userEmail}\"}",
+            "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Action.Http",
+      "title": "Snooze 4h",
+      "method": "POST",
+      "url": "${powerAutomateApproveUrl}",
+      "body": "{\"shortage_id\":\"${shortage_id}\",\"decision\":\"Snooze\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open in Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit?shortageId=${shortage_id}"
+    }
+  ],
+  "msteams": {
+    "entities": "${if(equals(risk_band,'Critical'), criticalMentions, if(equals(risk_band,'High'), highMentions, emptyMentions))}"
+  }
+}

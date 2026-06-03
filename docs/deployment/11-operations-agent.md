@@ -33,7 +33,9 @@ Microsoft Teams before a launch slips.
 |---|---|
 | Canonical agent spec (source of truth) | [`fabric/operations-agent/operations_agent_spec.json`](../../fabric/operations-agent/operations_agent_spec.json) |
 | Human-readable playbook | [`fabric/operations-agent/PLAYBOOK.md`](../../fabric/operations-agent/PLAYBOOK.md) |
+| Microsoft Teams adaptive-card templates (one per action) | [`fabric/operations-agent/teams-cards/`](../../fabric/operations-agent/teams-cards/) |
 | Provisioning script (idempotent, overwrites if exists) | [`scripts/provision_operations_agent.ps1`](../../scripts/provision_operations_agent.ps1) |
+| Live preview-API echo-back probe | [`scripts/_probe_opsagent_echo.ps1`](../../scripts/_probe_opsagent_echo.ps1) |
 | Portal config (deep link) | https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config |
 
 ## Script + parameters
@@ -59,12 +61,26 @@ The script:
 
 1. Acquires a Fabric API token via Azure CLI.
 2. Probes the workspace for the existing item by id (`GET /v1/workspaces/{ws}/items/{id}`).
-3. Best-effort tries `POST .../updateDefinition` under each plausible item-type segment
-   (`operationalAgents`, `OperationalAgent`, `operationsAgents`, `items`).
-4. On `202 Accepted` polls the `Location` header until a terminal status.
-5. On every-variant failure, prints a **Manual portal completion** block with the
-   deep link and copy/paste-ready sections for Business Goals, Operational
-   Instructions, Knowledge Source, and Custom Actions.
+3. Reads back the live definition via `POST .../operationsAgents/{id}/getDefinition`
+   and preserves (a) any `dataSources` already wired in the portal (e.g. the
+   `on_part_shortages` Ontology) and (b) any **action GUIDs by displayName** —
+   so a portal-added action like `Daily Brief - Operations Manager` keeps its
+   GUID and its Power Automate connector binding across re-runs.
+4. Resolves spec `knowledgeSources[]` by item displayName to `dataSources` entries
+   and merges them with the preserved live entries.
+5. Renders the spec `businessGoals[]`, `operationalInstructions[]`, plus a fresh
+   `*** Teams Playbook ***` block (severity colour map, mention policy, button
+   order, suppression rules, escalation chain, refusal sentence) into the two
+   string fields the live `OperationsAgentV1` schema expects.
+6. POSTs `POST .../operationsAgents/{id}/updateDefinition?updateMetadata=False`
+   with a 4-attempt progressively-stripped payload fallback (full -> drop new
+   dataSources -> strip action extras to the minimal 5-key shape
+   `{id, displayName, description, kind, parameters}` -> instructions/goals only
+   with live actions verbatim).
+7. On every-attempt failure (preview backend is currently 500-flaky), prints the
+   **Manual portal completion** block with the deep link and copy/paste-ready
+   blocks for Business Goals, Operational Instructions, Knowledge Source,
+   Custom Actions, and the Microsoft Teams Playbook.
 
 Re-running the script is **safe and intended** — it overwrites the existing agent's
 definition (the user requirement is "*overwriting this one if it already exist*").
@@ -106,6 +122,39 @@ and paste each printed block into the matching panel:
 
 Click **Start** in the top-right of the portal once all four sections are saved.
 
+## Microsoft Teams Playbook
+
+The agent is wired to act in the launch-blockers **Microsoft Teams channel**
+(`19:93f2111f-a592-4dfb-91de-5ff6341a9f88_d7dd3481-96e9-44df-8cc3-fd1f43ce7c61@unq.gbl.spaces`).
+Every actionable notification is an Adaptive Card v1.5 with a consistent button order
+(Approve -> Decline -> Snooze 4h -> Open in Cockpit) and severity-driven header colour
+(BRICKRED/BLACK -> attention; RED -> warning; YELLOW -> accent; GREEN -> good).
+
+Card templates live in [`fabric/operations-agent/teams-cards/`](../../fabric/operations-agent/teams-cards/) — one `.adaptive.json` per action with mustache-style placeholders (`${shortage_id}`, `${formatNumber(expected_impact_usd,2)}`, etc.) ready to be pasted into the Power Automate "Post adaptive card and wait for response" action body.
+
+| Action (spec) | Card template | Trigger / cadence | Owner mention |
+|---|---|---|---|
+| `ApproveClearingPath` | `approve_clearing_path.adaptive.json` | per-event (Critical/High shortage with recommended path) | risk_band -> @SBM-on-call \| @SCSP \| @MFG \| @PMO |
+| `EscalateToProcurement` | `escalate_to_procurement.adaptive.json` | per-event (supplier OTD < floor with open Critical/High) | @Procurement-Lead |
+| `FlagDemandSpike` | `flag_demand_spike.adaptive.json` | per-event (forecast > cover in horizon) | @Planning-Lead |
+| `PostDailyDigest` | `post_daily_digest.adaptive.json` | daily @ `dailyDigestHourUtc` (15:00 UTC) | none (broadcast) |
+| `PostCriticalWarRoomAlert` | `post_critical_war_room.adaptive.json` | per-event (severity = BRICKRED/BLACK or risk = Critical) | @SBM-on-call **AND** @PlantLead |
+| `WeeklyExecRetrospective` | `weekly_exec_retrospective.adaptive.json` | weekly @ `weeklyRetroHourUtc` (Friday 21:00 UTC) | @Execs |
+| `SupplierScorecardDigest` | `supplier_scorecard_digest.adaptive.json` | weekly @ `supplierScorecardHourUtc` (Monday 13:00 UTC) | @Procurement |
+| `SlaBreachProactiveAlert` | `sla_breach_proactive_alert.adaptive.json` | per-event (`days_until_need < slaBreachWindowHours`, no approval) | escalated one tier above normal owner |
+| `HandoffToNextShift` | `handoff_to_next_shift.adaptive.json` | shift change @ `handoffHoursUtc` (06:00 / 14:00 / 22:00 UTC) | @ShiftLead-Incoming |
+| `ResolveShortageWithFeedback` | _(no card — log only)_ | on Approve/Decline/Snooze response | logs to feedback table |
+| `Daily Brief - Operations Manager` | _(portal-managed)_ | per portal cadence | preserved across re-runs; GUID `1789e245-e7e2-4e2f-bfb2-74153ddb5ce9` |
+
+**Suppression rules** (encoded in `spec.teamsPlaybook.suppression`):
+
+- Snooze 4h -> re-card the same `shortage_id` no sooner than 4h later
+- Decline -> re-card no sooner than 24h later, unless severity escalates
+- BRICKRED/BLACK override both — re-card immediately
+
+See [`fabric/operations-agent/PLAYBOOK.md`](../../fabric/operations-agent/PLAYBOOK.md#microsoft-teams-playbook)
+for the full Mermaid flow diagram, escalation-chain table, and refusal sentence.
+
 ## Common errors
 
 | Symptom | Cause | Fix |
@@ -113,6 +162,7 @@ Click **Start** in the top-right of the portal once all four sections are saved.
 | `Spec file not found` | Wrong working directory | Run from repo root, or pass an absolute `-SpecPath`. |
 | `Failed to acquire Fabric API token` | `az login` not run | `az login --tenant <tid>` then re-run. |
 | Every REST variant returns 404 / 405 / 501 | OperationalAgent item type not yet public for this tenant | Expected today — script prints the Manual portal block; finish in the portal. |
+| Every REST attempt returns 500 `InternalError` (incl. echo-back via `_probe_opsagent_echo.ps1`) | Server-side preview-API outage on `OperationsAgentV1.updateDefinition` | Re-run later; portal config writes still work in the meantime. The provisioner's 4-attempt fallback + manual-portal print-out covers the gap. |
 | Async poll status = `Failed` | Spec rejected by Fabric backend | Open the printed `Location` URL in the browser for the structured error; usually a missing `workspaceId` / `lakehouseId` on the knowledge binding. |
 | Agent runs but never fires a card | Region excluded (South Central US / East US) | Move the Fabric capacity to a supported region. |
 | Agent fires but Teams card has no Approve / Decline | Power Automate flow URL not bound to the custom action | In the portal action editor, paste the flow's HTTP trigger URL. |

@@ -1,0 +1,51 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Weekly retrospective for week starting ${week_starting}.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "good",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Weekly retrospective - week of ${week_starting}",
+          "weight": "Bolder",
+          "size": "Large",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Shortages cleared",         "value": "${cleared_count}" },
+        { "title": "Shortages added",           "value": "${added_count}" },
+        { "title": "Avg time-to-decision (h)",  "value": "${formatNumber(avg_time_to_decision_hrs,1)}" },
+        { "title": "Recommended path win-rate", "value": "${formatNumber(path_win_rate_pct,1)}%" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Learning loop: ${learning_note}",
+      "wrap": true,
+      "spacing": "Medium",
+      "isSubtle": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open ML Insights",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/ml-insights"
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Daily Brief",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/daily-brief"
+    }
+  ]
+}

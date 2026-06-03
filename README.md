@@ -846,8 +846,10 @@ same `lh_part_shortages_v2` lakehouse and the ontology that powers the rest of t
 
 - **Portal config:** [`operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config`](https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi)
 - **Canonical spec (source of truth):** [`fabric/operations-agent/operations_agent_spec.json`](fabric/operations-agent/operations_agent_spec.json)
-- **Playbook:** [`fabric/operations-agent/PLAYBOOK.md`](fabric/operations-agent/PLAYBOOK.md)
-- **Provisioning script (overwrites if exists):** [`scripts/provision_operations_agent.ps1`](scripts/provision_operations_agent.ps1)
+- **Playbook (incl. Microsoft Teams playbook):** [`fabric/operations-agent/PLAYBOOK.md`](fabric/operations-agent/PLAYBOOK.md)
+- **Microsoft Teams adaptive-card templates:** [`fabric/operations-agent/teams-cards/`](fabric/operations-agent/teams-cards/)
+- **Provisioning script (overwrites if exists, 4-attempt fallback):** [`scripts/provision_operations_agent.ps1`](scripts/provision_operations_agent.ps1)
+- **Preview-API echo-back diagnostic:** [`scripts/_probe_opsagent_echo.ps1`](scripts/_probe_opsagent_echo.ps1)
 - **Deployment runbook:** [`docs/deployment/11-operations-agent.md`](docs/deployment/11-operations-agent.md)
 
 ### How it complements the Foundry agents
@@ -901,7 +903,8 @@ prediction outputs:
 3. For every Critical or High shortage, recommend exactly one of the four clearing paths (PATH A..D) with the expected USD impact so the SBM can approve or decline in Teams.
 4. Detect supplier-health regressions early (rolling OTD below the configured floor).
 5. Detect demand spikes early (`forecast_qty` > on-hand cover + open PO coverage).
-6. Close the human-in-the-loop — every approve / decline / comment feeds the next ML retraining cycle.
+6. **Be Teams-first** — every Critical/High shortage, supplier breach, demand spike, weekly retrospective, and shift hand-off is delivered as an Adaptive Card v1.5 in the launch-blockers channel with one-click Approve / Decline / Snooze / Open in Cockpit buttons.
+7. Close the human-in-the-loop — every approve / decline / comment feeds the next ML retraining cycle.
 
 ### Operational rules (single-condition, ordered by priority)
 
@@ -913,18 +916,41 @@ prediction outputs:
 | **R4** | Supplier rolling OTD < `otdFloorPct` **and** ≥ 1 open Critical-or-High shortage at that supplier | `EscalateToProcurement` |
 | **R5** | `forecast_qty > on_hand_cover + open_po_coverage` within `forecastHorizonWeeks` | `FlagDemandSpike` |
 | **R6** | Once per business day at `dailyDigestHourUtc` | `PostDailyDigest` |
+| **R7** | New BRICKRED/BLACK shortage **or** risk-band entering Critical | `PostCriticalWarRoomAlert` (war-room card with @-mentions) |
+| **R8** | `days_until_need < slaBreachWindowHours` on open Critical/High with no approval | `SlaBreachProactiveAlert` (escalates one tier above normal owner) |
+| **R9** | Weekly at `weeklyRetroHourUtc` (Friday 21:00 UTC) | `WeeklyExecRetrospective` |
+| **R10** | Weekly at `supplierScorecardHourUtc` (Monday 13:00 UTC) | `SupplierScorecardDigest` |
+| **R11** | At each entry in `handoffHoursUtc` (06:00 / 14:00 / 22:00 UTC) | `HandoffToNextShift` |
+| **R12** | On any operator response to a card (Approve / Decline / Snooze) | `ResolveShortageWithFeedback` (logs to feedback table) |
 
 ### Custom actions
 
-| Action | Connector | Parameters (summary) |
-|---|---|---|
-| `ApproveClearingPath` | Power Automate | `shortage_id`, `recommended_path`, `risk_band`, `expected_impact_usd`, `owner_role`, `rationale` |
-| `EscalateToProcurement` | Power Automate | `supplier_code`, `otd_pct`, `open_critical_count` |
-| `FlagDemandSpike` | Power Automate | `part_number`, `plant`, `forecast_qty`, `available_cover`, `horizon_weeks` |
-| `PostDailyDigest` | Teams message | `open_critical_count`, `open_high_count`, `path_swap_count_24h` |
+| Action | Connector | Adaptive card template | Parameters (summary) |
+|---|---|---|---|
+| `Daily Brief - Operations Manager` | Power Automate (portal-managed) | _(portal-managed)_ | Preserved by displayName across re-runs (GUID `1789e245-...`). |
+| `ApproveClearingPath` | Power Automate | [`approve_clearing_path.adaptive.json`](fabric/operations-agent/teams-cards/approve_clearing_path.adaptive.json) | `shortage_id`, `recommended_path`, `risk_band`, `expected_impact_usd`, `owner_role`, `rationale` |
+| `EscalateToProcurement` | Power Automate | [`escalate_to_procurement.adaptive.json`](fabric/operations-agent/teams-cards/escalate_to_procurement.adaptive.json) | `supplier_code`, `otd_pct`, `open_critical_count` |
+| `FlagDemandSpike` | Power Automate | [`flag_demand_spike.adaptive.json`](fabric/operations-agent/teams-cards/flag_demand_spike.adaptive.json) | `part_number`, `plant`, `forecast_qty`, `available_cover`, `horizon_weeks` |
+| `PostDailyDigest` | Teams message | [`post_daily_digest.adaptive.json`](fabric/operations-agent/teams-cards/post_daily_digest.adaptive.json) | `open_critical_count`, `open_high_count`, `path_swap_count_24h`, `top5_parts_json`, `supplier_watch_json` |
+| `PostCriticalWarRoomAlert` | Teams message | [`post_critical_war_room.adaptive.json`](fabric/operations-agent/teams-cards/post_critical_war_room.adaptive.json) | `shortage_id`, `severity_band`, `risk_band`, `recommended_path`, `expected_impact_usd`, `owner_role`, `plant`, `supplier_code` |
+| `WeeklyExecRetrospective` | Teams message | [`weekly_exec_retrospective.adaptive.json`](fabric/operations-agent/teams-cards/weekly_exec_retrospective.adaptive.json) | `week_starting`, `cleared_count`, `added_count`, `avg_time_to_decision_hrs`, `path_win_rate_pct`, `learning_note` |
+| `SupplierScorecardDigest` | Teams message | [`supplier_scorecard_digest.adaptive.json`](fabric/operations-agent/teams-cards/supplier_scorecard_digest.adaptive.json) | `scorecard_json` (top 10 by composite risk) |
+| `SlaBreachProactiveAlert` | Teams message | [`sla_breach_proactive_alert.adaptive.json`](fabric/operations-agent/teams-cards/sla_breach_proactive_alert.adaptive.json) | `shortage_id`, `hours_to_breach`, `current_owner`, `escalation_target` |
+| `HandoffToNextShift` | Teams message | [`handoff_to_next_shift.adaptive.json`](fabric/operations-agent/teams-cards/handoff_to_next_shift.adaptive.json) | `shift_label`, `open_critical_count`, `open_high_count`, `pending_approval_count`, `expiring_snooze_count` |
+| `ResolveShortageWithFeedback` | Power Automate | _(no card — log only)_ | `shortage_id`, `decision`, `decided_path`, `decline_reason_code`, `decline_reason_comment`, `operator_email` |
 
 Every recommendation requires explicit human approval in Teams before any downstream
 connector executes. The agent never writes back into the warehouse.
+
+> **Microsoft Teams Playbook.** The agent is wired to the launch-blockers Teams channel
+> (`19:93f2111f-..._d7dd3481-...@unq.gbl.spaces`). Every actionable notification is an
+> Adaptive Card v1.5 with a consistent button order (Approve -> Decline -> Snooze 4h ->
+> Open in Cockpit), a severity-driven header colour (BRICKRED/BLACK -> attention,
+> RED -> warning, YELLOW -> accent, GREEN -> good), and risk-band-driven @-mentions
+> (SBM-on-call / SCSP / MFG / PMO). Suppression: snooze re-cards no sooner than 4h,
+> declines re-card no sooner than 24h, BRICKRED/BLACK override both. See the full flow
+> diagram, escalation-chain table, and refusal sentence in
+> [`fabric/operations-agent/PLAYBOOK.md#microsoft-teams-playbook`](fabric/operations-agent/PLAYBOOK.md#microsoft-teams-playbook).
 
 ### Provision / overwrite
 
@@ -936,12 +962,24 @@ powershell -NoProfile -File scripts\provision_operations_agent.ps1 -WhatIfOnly
 powershell -NoProfile -File scripts\provision_operations_agent.ps1
 ```
 
-The script is idempotent. If the Fabric REST surface for OperationalAgent items is not
-yet exposed in your tenant (the type is preview), the script gracefully falls back to a
+The script is idempotent. It reads back the **live** definition first and preserves
+(a) any `dataSources` already wired in the portal (e.g. the `on_part_shortages` Ontology
+binding) and (b) any actions added in the portal — keyed by displayName so their GUIDs
+and Power Automate connector bindings survive across re-runs (today that's the
+portal-managed `Daily Brief - Operations Manager`).
+
+If the `OperationsAgentV1.updateDefinition` REST surface is unavailable or returns
+`InternalError` (the preview backend is currently 500-flaky — see
+[`scripts/_probe_opsagent_echo.ps1`](scripts/_probe_opsagent_echo.ps1) for a one-shot
+echo-back diagnostic), the provisioner cascades through **four progressively-stripped
+payload attempts** (full -> drop new dataSources -> minimal 5-key action shape ->
+instructions/goals only with live actions verbatim) and then gracefully falls back to a
 **Manual portal completion** mode that prints copy/paste-ready blocks for Business
-Goals, Operational Instructions, Knowledge Source, and Custom Actions — so the operator
-can finish the wire-up from the portal config screen in under two minutes. The canonical
-spec JSON is the source of truth either way.
+Goals, Operational Instructions, Knowledge Source, Custom Actions, and the
+Microsoft Teams Playbook — so the operator can finish the wire-up from the portal
+config screen in under two minutes. The canonical spec JSON + 9 adaptive-card templates
+under [`fabric/operations-agent/teams-cards/`](fabric/operations-agent/teams-cards/) are
+the source of truth either way.
 
 ## Service URLs and Swagger
 Current service endpoints (from runtime config):

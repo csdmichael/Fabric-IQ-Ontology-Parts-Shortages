@@ -1,0 +1,107 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Daily brief: ${open_critical_count} open Critical, ${open_high_count} open High, ${path_swap_count_24h} recommended path swaps in the last 24 hours.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "default",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Parts shortages - daily brief",
+          "weight": "Bolder",
+          "size": "Large",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "Generated at ${generated_at_utc} UTC",
+          "isSubtle": true,
+          "spacing": "None"
+        }
+      ]
+    },
+    {
+      "type": "ColumnSet",
+      "columns": [
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Critical",  "isSubtle": true },
+            { "type": "TextBlock", "text": "${open_critical_count}", "size": "ExtraLarge", "weight": "Bolder", "color": "Attention" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "High",      "isSubtle": true },
+            { "type": "TextBlock", "text": "${open_high_count}", "size": "ExtraLarge", "weight": "Bolder", "color": "Warning" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "Path swaps (24h)", "isSubtle": true },
+            { "type": "TextBlock", "text": "${path_swap_count_24h}", "size": "ExtraLarge", "weight": "Bolder" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Top 5 at-risk parts",
+      "weight": "Bolder",
+      "spacing": "Large"
+    },
+    {
+      "type": "Container",
+      "$data": "${top5_parts}",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${part_number} @ ${plant}", "wrap": true } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "$${formatNumber(expected_impact_usd,0)}", "weight": "Bolder" } ] }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Supplier OTD watch list",
+      "weight": "Bolder",
+      "spacing": "Large"
+    },
+    {
+      "type": "Container",
+      "$data": "${supplier_watch}",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${supplier_code}",          "wrap": true } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "${formatNumber(otd_pct,1)}%", "weight": "Bolder" } ] }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit"
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Daily Brief",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/daily-brief"
+    }
+  ]
+}

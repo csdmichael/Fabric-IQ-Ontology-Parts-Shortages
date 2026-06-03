@@ -1,0 +1,58 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "SLA breach proactive alert for shortage ${shortage_id}: ${hours_to_breach} hours remaining, escalating to ${escalation_target}.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "attention",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "SLA breach incoming - ${shortage_id}",
+          "weight": "Bolder",
+          "size": "Large",
+          "color": "Light",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Hours to breach",  "value": "${formatNumber(hours_to_breach,1)}" },
+        { "title": "Current owner",    "value": "${current_owner}" },
+        { "title": "Escalation target","value": "${escalation_target}" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "No Approve recorded yet. Acknowledge now or this card will re-fire to @${escalation_target} in 30 minutes.",
+      "wrap": true,
+      "color": "Attention",
+      "weight": "Bolder",
+      "spacing": "Medium"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Http",
+      "title": "Acknowledge & take over",
+      "style": "positive",
+      "method": "POST",
+      "url": "${powerAutomateApproveUrl}",
+      "body": "{\"shortage_id\":\"${shortage_id}\",\"decision\":\"Acknowledge\",\"operator_email\":\"${userEmail}\"}",
+      "headers": [ { "name": "Content-Type", "value": "application/json" } ]
+    },
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open in Cockpit",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit?shortageId=${shortage_id}"
+    }
+  ],
+  "msteams": {
+    "entities": "${criticalMentions}"
+  }
+}

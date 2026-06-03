@@ -1,0 +1,45 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "speak": "Supplier scorecard digest - top 10 suppliers by composite risk.",
+  "body": [
+    {
+      "type": "Container",
+      "style": "default",
+      "bleed": true,
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "Supplier scorecard - top 10 by composite risk",
+          "weight": "Bolder",
+          "size": "Large",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "$data": "${scorecard}",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${supplier_code}",            "weight": "Bolder", "wrap": true } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "OTD ${formatNumber(otd_pct,1)}%" } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "Qrisk ${formatNumber(quality_risk,2)}" } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "${open_critical} open critical" } ] },
+            { "type": "Column", "width": "auto",    "items": [ { "type": "TextBlock", "text": "Composite ${formatNumber(composite_risk,2)}", "weight": "Bolder" } ] }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open Supplier Health",
+      "url": "https://fabriciq-shortages-ui-b3.azurewebsites.net/supplier-health"
+    }
+  ]
+}

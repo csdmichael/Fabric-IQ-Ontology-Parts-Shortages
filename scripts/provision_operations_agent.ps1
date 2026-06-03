@@ -501,6 +501,55 @@ Write-Section "Build payload"
 $goalsText = ($spec.businessGoals | ForEach-Object { "- $_" }) -join "`r`n"
 $instrText = ($spec.operationalInstructions) -join "`r`n"
 
+# --- Append a rendered *** Teams Playbook *** block to the instructions string ---------
+# When the spec carries a top-level `teamsPlaybook` block we flatten the most
+# operator-relevant pieces (severity colour map, mention policy, button order, suppression
+# rules, escalation chain, refusal sentence) into plain text and append them to the agent
+# instructions so the runtime prompt stays in sync with the documented Teams surface.
+if ($spec.PSObject.Properties.Name -contains 'teamsPlaybook' -and $null -ne $spec.teamsPlaybook) {
+  $tp = $spec.teamsPlaybook
+  $tpLines = New-Object System.Collections.Generic.List[string]
+  $tpLines.Add("")
+  $tpLines.Add("*** Teams Playbook ***")
+  if ($tp.PSObject.Properties.Name -contains 'severityColorMap' -and $null -ne $tp.severityColorMap) {
+    $parts = @()
+    foreach ($k in $tp.severityColorMap.PSObject.Properties.Name) { $parts += ("{0}={1}" -f $k, $tp.severityColorMap.$k) }
+    $tpLines.Add(("Severity colour map: {0}." -f ($parts -join ", ")))
+  }
+  if ($tp.PSObject.Properties.Name -contains 'mentionPolicy' -and $null -ne $tp.mentionPolicy) {
+    $parts = @()
+    foreach ($k in $tp.mentionPolicy.PSObject.Properties.Name) {
+      $vals = @($tp.mentionPolicy.$k)
+      if ($vals.Count -gt 0) { $parts += ("{0} -> @{1}" -f $k, ($vals -join ", @")) } else { $parts += ("{0} -> (none)" -f $k) }
+    }
+    $tpLines.Add(("Mention policy: {0}." -f ($parts -join "; ")))
+  }
+  if ($tp.PSObject.Properties.Name -contains 'buttonOrder' -and $null -ne $tp.buttonOrder) {
+    $tpLines.Add(("Button order on every actionable card: {0}." -f ((@($tp.buttonOrder)) -join " -> ")))
+  }
+  if ($tp.PSObject.Properties.Name -contains 'suppression' -and $null -ne $tp.suppression) {
+    $s = $tp.suppression
+    $supParts = @()
+    if ($s.PSObject.Properties.Name -contains 'perEventReCardHours')  { $supParts += ("snooze re-card after {0}h" -f $s.perEventReCardHours) }
+    if ($s.PSObject.Properties.Name -contains 'declinedReCardHours')  { $supParts += ("decline re-card after {0}h" -f $s.declinedReCardHours) }
+    if ($s.PSObject.Properties.Name -contains 'escalationOverride')   { $supParts += $s.escalationOverride }
+    if ($supParts.Count -gt 0) { $tpLines.Add(("Suppression: {0}." -f ($supParts -join "; "))) }
+  }
+  if ($tp.PSObject.Properties.Name -contains 'escalationChain' -and $null -ne $tp.escalationChain) {
+    $chParts = @()
+    foreach ($pathName in $tp.escalationChain.PSObject.Properties.Name) {
+      $row = $tp.escalationChain.$pathName
+      $chParts += ("{0}: owner {1} -> escalation {2}" -f $pathName, $row.owner, $row.escalation)
+    }
+    $tpLines.Add(("Escalation chain (R8 SLA breach): {0}." -f ($chParts -join " | ")))
+  }
+  if ($tp.PSObject.Properties.Name -contains 'refusalSentence' -and -not [string]::IsNullOrWhiteSpace($tp.refusalSentence)) {
+    $tpLines.Add(("If the ontology lacks the requested signals, reply verbatim: '{0}'" -f $tp.refusalSentence))
+  }
+  $instrText = $instrText + "`r`n" + ($tpLines -join "`r`n")
+  Write-Host "Appended *** Teams Playbook *** block to instructions." -ForegroundColor Green
+}
+
 # --- Resolve spec knowledgeSources -> dataSources block (name-based, not id-based) -----
 # The spec stores knowledge bindings by item displayName (e.g. itemName="on_part_shortages",
 # itemKind="Ontology"). The provisioner resolves each to its live workspace GUID and emits
@@ -679,6 +728,7 @@ $cfg1 = [ordered]@{
 $succeeded = $false
 $lastError = $null
 $publishedDsCount = $resolvedDS.Count
+$publishedActionsCount = $actions.Count
 
 Write-Host ("Attempt 1: goals + instructions + dataSources ({0}) + actions ({1})" -f $resolvedDS.Count, $actions.Count) -ForegroundColor Cyan
 $res = Send-Definition -Config $cfg1
@@ -713,6 +763,83 @@ if ($res.Succeeded) {
   } else {
     Write-Host ("  http={0} -- {1}" -f $res2.Code, $res2.Error) -ForegroundColor Yellow
     $lastError = "Attempt 1 http=$($res.Code); Attempt 2 http=$($res2.Code) body=$($res2.Error)"
+
+    # Attempt #3: strip every action down to the minimal 5-key shape that the live
+    # OperationsAgentV1 REST surface is observed to accept (id, displayName, description,
+    # kind, parameters). This drops connector metadata (downstreamConnector,
+    # connectorBinding, teamsCardTemplate, _portal_origin, etc.) so the operator finishes
+    # the wiring in the portal but the action GUIDs + names + parameter shapes are still
+    # canonically published.
+    Write-Host ""
+    Write-Host "Attempt 3: same payload but each action stripped to minimal 5-key shape" -ForegroundColor Cyan
+    $minActions = [ordered]@{}
+    foreach ($aid in $actions.Keys) {
+      $src = $actions[$aid]
+      $minActions[$aid] = [ordered]@{
+        id          = $src['id']
+        displayName = $src['displayName']
+        description = $src['description']
+        kind        = $src['kind']
+        parameters  = $src['parameters']
+      }
+    }
+    $cfg3 = [ordered]@{
+      '$schema'      = "https://developer.microsoft.com/json-schemas/fabric/item/operationsAgents/definition/1.0.0/schema.json"
+      configuration  = [ordered]@{
+        goals        = $goalsText
+        instructions = $instrText
+        dataSources  = $preservedDS
+        actions      = $minActions
+      }
+      shouldRun      = $false
+    }
+    $res3 = Send-Definition -Config $cfg3
+    if ($res3.Succeeded) {
+      Write-Host ("  {0} OK -- fallback (live dataSources + minimal actions) accepted." -f $res3.Code) -ForegroundColor Green
+      $succeeded = $true
+      $publishedDsCount = $preservedDS.Count
+      $lastError = "spec-resolved dataSources + rich action fields rejected; published with live-only dataSources and minimal actions"
+    } else {
+      Write-Host ("  http={0} -- {1}" -f $res3.Code, $res3.Error) -ForegroundColor Yellow
+      $lastError = "Attempt 1 http=$($res.Code); Attempt 2 http=$($res2.Code); Attempt 3 http=$($res3.Code) body=$($res3.Error)"
+
+      # Attempt #4: goals + instructions ONLY (with the Teams Playbook text already
+      # appended). Preserve live dataSources AND live actions verbatim from readback,
+      # i.e. publish no spec-side action additions at all. This is the safest possible
+      # payload and is intended to land the prompt-side updates (business goals, rules,
+      # Teams Playbook block) even when the OperationsAgentV1 preview surface refuses
+      # to accept any change to the actions block.
+      Write-Host ""
+      Write-Host "Attempt 4: goals + instructions only; live dataSources + live actions preserved verbatim" -ForegroundColor Cyan
+      $liveActionsOnly = [ordered]@{}
+      foreach ($dn in $preservedActionDefs.Keys) {
+        $liveAct = $preservedActionDefs[$dn]
+        if ($liveAct.PSObject.Properties.Name -contains 'id' -and -not [string]::IsNullOrWhiteSpace($liveAct.id)) {
+          $liveActionsOnly[$liveAct.id] = Convert-ToOrderedHashtable -InputObject $liveAct
+        }
+      }
+      $cfg4 = [ordered]@{
+        '$schema'      = "https://developer.microsoft.com/json-schemas/fabric/item/operationsAgents/definition/1.0.0/schema.json"
+        configuration  = [ordered]@{
+          goals        = $goalsText
+          instructions = $instrText
+          dataSources  = $preservedDS
+          actions      = $liveActionsOnly
+        }
+        shouldRun      = $false
+      }
+      $res4 = Send-Definition -Config $cfg4
+      if ($res4.Succeeded) {
+        Write-Host ("  {0} OK -- fallback (instructions-only) accepted." -f $res4.Code) -ForegroundColor Green
+        $succeeded = $true
+        $publishedDsCount = $preservedDS.Count
+        $publishedActionsCount = $liveActionsOnly.Count
+        $lastError = "spec-side action additions rejected; published instructions/goals + live dataSources + live actions verbatim. Add the new Teams actions in the portal."
+      } else {
+        Write-Host ("  http={0} -- {1}" -f $res4.Code, $res4.Error) -ForegroundColor Yellow
+        $lastError = "Attempt 1 http=$($res.Code); Attempt 2 http=$($res2.Code); Attempt 3 http=$($res3.Code); Attempt 4 http=$($res4.Code) body=$($res4.Error)"
+      }
+    }
   }
 }
 
@@ -725,12 +852,19 @@ if ($succeeded) {
   Write-Host "Operations Agent definition published successfully via REST." -ForegroundColor Green
   Write-Host ""
   Write-Host ("Published: goals ({0} bullets) + instructions ({1} lines) + dataSources ({2}) + actions ({3})" -f `
-    $spec.businessGoals.Count, $spec.operationalInstructions.Count, $publishedDsCount, $actions.Count)
+    $spec.businessGoals.Count, $spec.operationalInstructions.Count, $publishedDsCount, $publishedActionsCount)
   if ($publishedDsCount -lt $resolvedDS.Count) {
     Write-Host ""
     Write-Host "NOTE: the spec resolved $($resolvedDS.Count - $publishedDsCount) additional dataSource(s) (e.g. Ontology) that" -ForegroundColor Yellow
     Write-Host "the live REST surface does not yet accept (preview backend rejects Ontology with 500)." -ForegroundColor Yellow
     Write-Host "Add knowledge in the portal once; future re-runs will preserve it via readback:" -ForegroundColor Yellow
+    Write-Host "  $portalUrl" -ForegroundColor Cyan
+  }
+  if ($publishedActionsCount -lt $actions.Count) {
+    Write-Host ""
+    Write-Host "NOTE: the spec carried $($actions.Count) action(s) but the preview REST surface only accepted $publishedActionsCount" -ForegroundColor Yellow
+    Write-Host "(typically the live portal-managed action(s)). The instructions/goals/Teams Playbook text DID land." -ForegroundColor Yellow
+    Write-Host "Add the remaining Teams actions in the portal -- card templates live in fabric/operations-agent/teams-cards/:" -ForegroundColor Yellow
     Write-Host "  $portalUrl" -ForegroundColor Cyan
   }
   Write-Host ""

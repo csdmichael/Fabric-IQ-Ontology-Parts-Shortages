@@ -1302,3 +1302,129 @@ ACCEPTANCE
   and returns sentCount + per-recipient failures. Without ACS
   configured the endpoint returns HTTP 503 with a clear message.
 
+
+
+================================================================
+PROMPT 37 -- 2026-06-03 -- opsAgent_part_shortages: Teams-first
+playbook, 11 actions, adaptive-card templates, 4-attempt
+provisioner fallback for preview-API outage
+================================================================
+
+USER REQUEST:
+"for this operations agent [opsAgent_part_shortages - Power BI]
+(https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/19b27ae5-6c88-4a9d-9833-8cbf82f9f041/config?ctid=b158173c-91f6-4f99-b5e9-aa9bcb463863&experience=power-bi),
+fetch current settings for business goals, instructions, knowledge
+ontology, actions / PowerAutomate config to include in provision
+script. Also, add additional relevant actions and build Agent
+playbook so this Operations agent can work in MS Teams. Commit,
+publish code and deploy this agent changes to fabric and update
+readme and prompts txt as relevant"
+
+WHAT WE BUILT:
+
+1) Canonical spec enrichment
+   fabric/operations-agent/operations_agent_spec.json bumped to
+   metadata v1.1.0:
+   - 6 -> 7 business goals (added "Be Teams-first").
+   - 6 -> 12 single-condition operational rules R1..R12 (added
+     R7 PostCriticalWarRoomAlert, R8 SlaBreachProactiveAlert,
+     R9 WeeklyExecRetrospective, R10 SupplierScorecardDigest,
+     R11 HandoffToNextShift, R12 ResolveShortageWithFeedback).
+   - 4 -> 11 actions (preserved portal-managed
+     "Daily Brief - Operations Manager" by displayName/GUID;
+     added 6 new Teams actions and the no-card
+     ResolveShortageWithFeedback log action).
+   - New top-level teamsPlaybook block with channelId, severity
+     colour map (BRICKRED/BLACK -> attention; RED -> warning;
+     YELLOW -> accent; GREEN -> good), mention policy by
+     risk_band, consistent button order (Approve -> Decline ->
+     Snooze 4h -> Open in Cockpit), suppression rules (snooze
+     4h, decline 24h, BRICKRED/BLACK overrides both),
+     escalation chain (SBM -> Plant Lead -> Procurement Lead ->
+     Execs), and refusal sentence.
+   - 11 thresholds (launch window, OTD floor, forecast horizon,
+     digest UTC hours, war-room and SLA breach windows,
+     supplier-scorecard size, snooze/decline re-card hours).
+
+2) Microsoft Teams adaptive-card templates (Adaptive Card v1.5)
+   fabric/operations-agent/teams-cards/*.adaptive.json (9 files,
+   one per action with mustache placeholders like
+   ,  ready
+   to be pasted into Power Automate "Post adaptive card and wait
+   for response" action body).
+
+3) Playbook documentation
+   fabric/operations-agent/PLAYBOOK.md gained a "Microsoft Teams
+   Playbook" section with the full Mermaid flow diagram, the
+   action-to-card-template mapping table, the suppression rule
+   table, the escalation chain, and the refusal sentence.
+
+4) Provisioner rewrite (idempotent, fail-safe, preview-aware)
+   scripts/provision_operations_agent.ps1:
+   - Reads back the live definition via getDefinition FIRST and
+     preserves (a) dataSources already wired in the portal
+     (the on_part_shortages Ontology) and (b) all actions
+     keyed by displayName so portal-managed GUIDs and Power
+     Automate connector bindings survive across re-runs.
+   - Resolves spec knowledgeSources[] by item displayName to
+     dataSources entries, merging with live entries.
+   - Renders business goals + operational instructions + a
+     freshly flattened "*** Teams Playbook ***" block (severity
+     colours, mention policy, button order, suppression,
+     escalation, refusal sentence) into the two string fields
+     the OperationsAgentV1 schema expects.
+   - 4 progressively-stripped fallback attempts on the
+     updateDefinition POST:
+       Attempt 1: full payload.
+       Attempt 2: drop new dataSources, keep live ones only.
+       Attempt 3: minimal 5-key action shape
+                  {id, displayName, description, kind, parameters}.
+       Attempt 4: instructions + goals only, with live actions
+                  re-emitted verbatim under their existing GUIDs.
+   - Graceful exit 0 with full Manual Portal Completion block
+     (copy/paste-ready Business Goals, Operational
+     Instructions, Knowledge Source, Custom Actions, Teams
+     Playbook) when every attempt fails. -FailOnError flips to
+     exit 1.
+
+5) Live preview-API diagnostic
+   scripts/_probe_opsagent_echo.ps1: acquires Fabric token, calls
+   getDefinition (sync 200), then POSTs the EXACT same response
+   body back to updateDefinition. Confirmed result on 2026-06-03:
+   http=500 InternalError {"isRetriable":false}. This proves the
+   issue is a server-side preview-API outage, NOT a payload
+   defect. Request IDs captured for evidence: 41ac0fd5..., b8c7fb61...,
+   7dd00872..., d3660bb8..., 862c8554...
+
+6) Documentation updates
+   - docs/deployment/11-operations-agent.md: new "Microsoft Teams
+     Playbook" section (action-to-template table, suppression
+     rules, link to PLAYBOOK.md); new "Every REST attempt
+     returns 500" row in Common errors.
+   - README.md: 4-row -> 11-row actions table with adaptive-card
+     template links; new R7..R12 rules; new "Microsoft Teams
+     Playbook" callout; updated provisioner copy describing the
+     4-attempt fallback.
+   - /memories/repo/fabric-deploy-notes.md: appended the
+     preview-API 500 outage finding (with echo-back proof) so
+     the next agent run remembers to expect graceful-fallback
+     behaviour until the endpoint recovers.
+
+OBSERVED LIVE STATE preserved across re-runs:
+- 1 portal-managed action (Daily Brief - Operations Manager,
+  GUID 1789e245-e7e2-4e2f-bfb2-74153ddb5ce9) -- preserved by
+  displayName, never recreated.
+- 1 dataSource alias (the on_part_shortages Ontology, item id
+  81ddb082-..., echoes back as type "KustoDatabase" on the
+  preview API) -- preserved as-is.
+
+WHEN THE PREVIEW API RECOVERS:
+Re-run scripts/provision_operations_agent.ps1 with no extra
+flags. Attempt 1 should land with the full payload (all 11
+actions, all 12 rules, the Teams Playbook block, and the
+preserved live dataSource + Daily Brief action all in one
+publish). The diagnostic probe is the fastest way to confirm
+the endpoint is healthy:
+  powershell -NoProfile -File scripts/_probe_opsagent_echo.ps1
+A clean run prints "Echo-back OK -- HTTP 200" instead of
+"Echo-back FAILED -- http=500".
