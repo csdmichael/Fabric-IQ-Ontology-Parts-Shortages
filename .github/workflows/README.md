@@ -21,25 +21,19 @@ Foundry private-endpoint deployment stage:
 
 ## Numbered Workflows by Dataflow Stage
 
-1. `01-dataflow-validate.yml`
-- Validates Angular build, Python compilation, and workflow YAML linting.
-
-2. `02-dataflow-model-train.yml`
+1. `02-dataflow-model-train.yml`
 - Runs multi-model training when OneLake extract files are available.
 
-3. `03-dataflow-deploy-fabric.yml`
+2. `03-dataflow-deploy-fabric.yml`
 - Deploys Fabric components with optional what-if mode.
 
-4. `04-dataflow-deploy-api.yml`
+3. `04-dataflow-deploy-api.yml`
 - Builds and deploys API package when `api/` exists.
 
-5. `05-dataflow-deploy-ui.yml`
+4. `05-dataflow-deploy-ui.yml`
 - Syncs config, builds UI, publishes artifact, and deploys web app.
 
-6. `06-dataflow-smoke-test.yml`
-- Validates config contract (including chat assistant endpoint) and optional endpoint checks.
-
-7. `07-dataflow-deploy-foundry-agents.yml`
+5. `07-dataflow-deploy-foundry-agents.yml`
 - Validates Foundry private endpoint, private DNS, and managed identity inputs.
 - Assigns Foundry runtime RBAC for managed identity.
 - Resolves Foundry endpoint/model settings and provisions Foundry agents via REST.
