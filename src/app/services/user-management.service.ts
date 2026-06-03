@@ -131,6 +131,24 @@ export interface AgentConnectivityStatus {
   readonly issues: ReadonlyArray<string>;
 }
 
+export interface BriefEmailRequest {
+  readonly recipients: ReadonlyArray<string>;
+  readonly subject: string;
+  readonly htmlBody: string;
+  readonly textBody?: string;
+}
+
+export interface BriefEmailFailure {
+  readonly email: string;
+  readonly error: string;
+}
+
+export interface BriefEmailResponse {
+  readonly sentCount: number;
+  readonly failedCount: number;
+  readonly failures: ReadonlyArray<BriefEmailFailure>;
+}
+
 const ROLE_LABELS: Record<UserRole, string> = {
   app_owner: 'App Owner',
   admin: 'Admin',
@@ -303,6 +321,15 @@ export class UserManagementService {
 
   async getAgentConnectivityStatus(): Promise<AgentConnectivityStatus> {
     return this.request<AgentConnectivityStatus>('GET', '/agents/status');
+  }
+
+  /**
+   * Send the formatted Daily Brief email to a list of recipients. The
+   * backend uses Azure Communication Services Email to deliver an HTML +
+   * plain-text message and returns per-recipient success/failure counts.
+   */
+  async sendBriefEmail(payload: BriefEmailRequest): Promise<BriefEmailResponse> {
+    return this.request<BriefEmailResponse>('POST', '/briefing/send-email', payload);
   }
 
   private async request<T>(

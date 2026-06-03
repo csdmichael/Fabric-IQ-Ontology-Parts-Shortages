@@ -2814,3 +2814,157 @@ def get_agent_status(_admin: AuthUser = Depends(require_admin)) -> AgentConnecti
         issues=issues,
     )
 
+
+# --------------------------------------------------------------------
+# Daily Brief — multi-recipient HTML email via Azure Communication Services
+# --------------------------------------------------------------------
+
+
+class BriefingEmailRequest(BaseModel):
+    """Payload posted by the Daily Brief page when the operator clicks Send.
+
+    The frontend assembles the entire HTML body (with inline-styled tables and
+    base64-encoded chart images) and just relays it through this endpoint so
+    every recipient receives exactly what the operator previewed.
+    """
+
+    recipients: list[str] = Field(default_factory=list, min_length=1)
+    subject: str = Field(min_length=1, max_length=300)
+    htmlBody: str = Field(min_length=1)
+    textBody: str | None = None
+
+
+class BriefingEmailFailure(BaseModel):
+    email: str
+    error: str
+
+
+class BriefingEmailResponse(BaseModel):
+    sentCount: int
+    failedCount: int
+    failures: list[BriefingEmailFailure]
+
+
+def _send_brief_via_acs(
+    email: str,
+    subject: str,
+    html_body: str,
+    text_body: str,
+    connection_string: str,
+    sender_address: str,
+) -> None:
+    """Deliver a single HTML brief email via Azure Communication Services.
+
+    Mirrors :func:`auth._send_otp_via_acs` but for a fully-formed HTML payload.
+    Raises on failure; the caller catches and records per-recipient errors.
+    """
+    try:
+        from azure.communication.email import EmailClient  # type: ignore
+    except ImportError as exc:  # pragma: no cover - covered by 503 path
+        raise RuntimeError(
+            "azure-communication-email SDK is not installed on the API host"
+        ) from exc
+
+    client = EmailClient.from_connection_string(connection_string)
+    message = {
+        "senderAddress": sender_address,
+        "recipients": {"to": [{"address": email}]},
+        "content": {
+            "subject": subject,
+            "plainText": text_body,
+            "html": html_body,
+        },
+    }
+    poller = client.begin_send(message)
+    result = poller.result()
+
+    send_status = ""
+    if isinstance(result, dict):
+        send_status = str(result.get("status", "")).lower()
+    else:
+        send_status = str(getattr(result, "status", "")).lower()
+    if send_status != "succeeded":
+        raise RuntimeError(
+            f"ACS email submission returned non-success status {send_status!r}"
+        )
+
+
+@app.post("/briefing/send-email", response_model=BriefingEmailResponse)
+def send_daily_brief_email(
+    payload: BriefingEmailRequest,
+    current_user: AuthUser = Depends(get_current_user),
+) -> BriefingEmailResponse:
+    """Send the operator-curated Daily Brief HTML to selected recipients.
+
+    Auth: any signed-in user. Recipients are explicit (the UI selects them
+    from the users table); we do not silently expand here. The body is
+    relayed verbatim so the recipient sees exactly what the sender previewed.
+    """
+
+    connection_string = (os.getenv("AUTH_ACS_CONNECTION_STRING") or "").strip()
+    sender_address = (os.getenv("AUTH_ACS_SENDER_ADDRESS") or "").strip()
+    if not connection_string or not sender_address:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Daily Brief email delivery is not configured. Set "
+                "AUTH_ACS_CONNECTION_STRING and AUTH_ACS_SENDER_ADDRESS on "
+                "the API host."
+            ),
+        )
+
+    # De-duplicate recipients while preserving order and basic sanity-check.
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for raw in payload.recipients:
+        addr = (raw or "").strip()
+        if not addr or "@" not in addr:
+            continue
+        key = addr.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append(addr)
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="No valid recipient addresses provided.")
+
+    subject = payload.subject.strip() or "Operations Daily Brief"
+    text_body = (payload.textBody or "").strip() or (
+        "Your email client does not appear to support HTML. Please open the "
+        "Daily Brief in the Fabric-IQ portal to view the latest summary."
+    )
+
+    failures: list[BriefingEmailFailure] = []
+    sent = 0
+    for addr in cleaned:
+        try:
+            _send_brief_via_acs(
+                email=addr,
+                subject=subject,
+                html_body=payload.htmlBody,
+                text_body=text_body,
+                connection_string=connection_string,
+                sender_address=sender_address,
+            )
+            sent += 1
+        except Exception as exc:  # noqa: BLE001 - surfaced per-recipient
+            failures.append(BriefingEmailFailure(email=addr, error=str(exc)))
+
+    # Log the operator who sent the brief for audit purposes.
+    try:
+        logger = __import__("logging").getLogger("api.main")
+        logger.info(
+            "daily-brief email dispatched by %s to %d recipients (failed=%d)",
+            getattr(current_user, "email", "unknown"),
+            sent,
+            len(failures),
+        )
+    except Exception:  # pragma: no cover - logging is best-effort
+        pass
+
+    return BriefingEmailResponse(
+        sentCount=sent,
+        failedCount=len(failures),
+        failures=failures,
+    )
+

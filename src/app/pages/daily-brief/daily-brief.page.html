@@ -1,0 +1,380 @@
+<ion-content class="daily-brief-content">
+  <div class="brief-shell">
+    <header class="brief-header glass-card">
+      <div class="header-text">
+        <h1>Daily Operations Brief</h1>
+        <p class="subtitle">
+          {{ briefDateLabel }} · auto-loaded from the Fabric Data Agent and the parts-shortages warehouse
+        </p>
+      </div>
+      <div class="header-actions">
+        <ion-button
+          fill="outline"
+          color="medium"
+          size="small"
+          (click)="refresh()"
+          [disabled]="dataLoading() || agentLoading()"
+        >
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Refresh
+        </ion-button>
+        <ion-button
+          color="primary"
+          size="small"
+          (click)="openEmailModal()"
+          [disabled]="dataLoading() || agentLoading()"
+        >
+          <ion-icon slot="start" name="mail-outline"></ion-icon>
+          Send Email
+        </ion-button>
+      </div>
+    </header>
+
+    @if (dataError()) {
+      <div class="status-banner status-error">
+        <ion-icon name="warning-outline"></ion-icon>
+        <span>{{ dataError() }}</span>
+      </div>
+    }
+
+    <!-- 1 · Executive summary + charts -->
+    <section class="glass-card brief-section">
+      <header class="section-head">
+        <h2><ion-icon name="sparkles-outline"></ion-icon> Executive Summary</h2>
+        @if (agentSource()) {
+          <ion-badge color="{{ agentSource() === 'fallback' ? 'warning' : 'success' }}">
+            {{ agentSource() === 'fallback' ? 'Fallback narrative' : 'Live agent' }}
+          </ion-badge>
+        }
+      </header>
+
+      <div class="summary-grid">
+        <div class="summary-narrative">
+          @if (agentLoading()) {
+            <app-loading-panel label="Asking the Fabric Data Agent for today's brief…"></app-loading-panel>
+          } @else if (agentError()) {
+            <div class="status-banner status-error">
+              <ion-icon name="warning-outline"></ion-icon>
+              <span>{{ agentError() }}</span>
+            </div>
+          } @else if (agentSummary()) {
+            <div class="agent-prose" [innerHTML]="agentSummaryHtml()"></div>
+          } @else {
+            <p class="muted">No summary available.</p>
+          }
+
+          <div class="kpi-strip">
+            <div class="kpi-tile crit">
+              <span class="label">Critical (BRICKRED/BLACK)</span>
+              <span class="value">{{ criticalShortageCount() }}</span>
+            </div>
+            <div class="kpi-tile high">
+              <span class="label">High (RED)</span>
+              <span class="value">{{ highShortageCount() }}</span>
+            </div>
+            <div class="kpi-tile med">
+              <span class="label">Medium (YELLOW)</span>
+              <span class="value">{{ mediumShortageCount() }}</span>
+            </div>
+            <div class="kpi-tile impact">
+              <span class="label">Top-10 expected impact</span>
+              <span class="value">{{ currency(totalImpactUsd()) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="summary-charts">
+          <div class="chart-card">
+            <h3>Severity mix</h3>
+            <div class="chart-frame">
+              <canvas #severityCanvas></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3>Plant load (open vs at-risk)</h3>
+            <div class="chart-frame">
+              <canvas #plantCanvas></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · Top 10 at-risk parts grouped by plant -->
+    <section class="glass-card brief-section">
+      <header class="section-head">
+        <h2><ion-icon name="layers-outline"></ion-icon> Top 10 Parts at Risk (grouped by plant)</h2>
+      </header>
+
+      @if (dataLoading()) {
+        <app-loading-panel label="Loading top at-risk parts…"></app-loading-panel>
+      } @else if (topAtRiskByPlant().length === 0) {
+        <p class="muted">No at-risk parts in the current window.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="brief-table">
+            <thead>
+              <tr>
+                <th>Part</th>
+                <th>Description</th>
+                <th>Supplier</th>
+                <th class="num">Risk</th>
+                <th class="num">On-hand (days)</th>
+                <th>Path</th>
+                <th class="num">Impact (USD)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of topAtRiskByPlant(); track trackByPlant($index, group)) {
+                <tr class="plant-group-row">
+                  <td colspan="7">
+                    <strong>Plant {{ group.plant }}</strong>
+                    · {{ group.parts.length }} part(s)
+                    · {{ currency(group.totalImpactUsd) }} expected impact
+                    · avg risk {{ percent(group.avgRisk) }}
+                    @if (group.criticalCount > 0) {
+                      <ion-badge color="danger" class="plant-crit-badge">
+                        {{ group.criticalCount }} critical
+                      </ion-badge>
+                    }
+                  </td>
+                </tr>
+                @for (part of group.parts; track part.partNumber) {
+                  <tr>
+                    <td>{{ part.partNumber }}</td>
+                    <td>{{ part.description }}</td>
+                    <td>{{ part.supplier }}</td>
+                    <td class="num">{{ percent(part.risk) }}</td>
+                    <td class="num">{{ part.onHandDays }}</td>
+                    <td>{{ part.recommendedPath || '—' }}</td>
+                    <td class="num">{{ currency(part.impactUsd) }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- 3 · Shortages sorted by severity -->
+    <section class="glass-card brief-section">
+      <header class="section-head">
+        <h2><ion-icon name="flash-outline"></ion-icon> Shortages by Severity</h2>
+      </header>
+
+      @if (dataLoading()) {
+        <app-loading-panel label="Loading shortages…"></app-loading-panel>
+      } @else if (shortagesSortedBySeverity().length === 0) {
+        <p class="muted">No open shortages.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="brief-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Part</th>
+                <th>Plant</th>
+                <th>Supplier</th>
+                <th class="num">Days to need</th>
+                <th class="num">Gap qty</th>
+                <th>Recommended path</th>
+                <th class="num">Expected impact</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of shortagesSortedBySeverity(); track trackBySeverityRow($index, row)) {
+                <tr>
+                  <td>
+                    <span
+                      class="severity-pill"
+                      [class]="severityToneClass(row.severityBand)"
+                      [style.background-color]="row.severityColor"
+                      title="SLA {{ row.slaHours }}h"
+                    >
+                      {{ row.severityBand || row.severity }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="strong">{{ row.partNumber }}</div>
+                    <div class="muted small">{{ row.description }}</div>
+                  </td>
+                  <td>{{ row.plant }}</td>
+                  <td>{{ row.supplier }}</td>
+                  <td class="num">{{ row.daysUntilNeeded }}</td>
+                  <td class="num">{{ row.gapQty | number }}</td>
+                  <td>
+                    <div>{{ row.recommendedPath || '—' }}</div>
+                    @if (row.recommendationExplanation) {
+                      <div class="muted small">{{ row.recommendationExplanation }}</div>
+                    }
+                  </td>
+                  <td class="num">{{ currency(row.expectedImpactUsd) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- 4 · Recommended actions playbook -->
+    <section class="glass-card brief-section">
+      <header class="section-head">
+        <h2><ion-icon name="pulse-outline"></ion-icon> Recommended Actions Playbook</h2>
+      </header>
+
+      <p class="muted small">
+        Aligned to the customer severity vocabulary (BRICKRED, BLACK, RED, YELLOW, GREEN) and the
+        Path A/B/C/D clearing playbook.
+      </p>
+
+      <div class="table-wrap">
+        <table class="brief-table">
+          <thead>
+            <tr>
+              <th>Path</th>
+              <th>Action</th>
+              <th>Severity bands</th>
+              <th>SLA window</th>
+              <th>Owners</th>
+              <th>Description</th>
+              <th class="num">Avg impact</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of recommendedActions; track a.pathCode) {
+              <tr>
+                <td>
+                  <span class="severity-pill" [style.background-color]="a.color">
+                    {{ a.pathCode }}
+                  </span>
+                </td>
+                <td class="strong">{{ a.pathLabel }}</td>
+                <td>{{ a.severityBands }}</td>
+                <td>{{ a.slaWindow }}</td>
+                <td>{{ a.owners }}</td>
+                <td>{{ a.description }}</td>
+                <td class="num">{{ currency(a.expectedImpactUsd) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Send-email modal: multi-select user list, all-selected by default -->
+  <ion-modal
+    class="brief-email-modal"
+    [isOpen]="emailModalOpen()"
+    [backdropDismiss]="!sendingEmail()"
+    (didDismiss)="closeEmailModal()"
+  >
+    <ng-template>
+      <ion-content class="brief-email-content">
+        <div class="email-modal-shell">
+          <header class="email-modal-head">
+            <h2><ion-icon name="mail-outline"></ion-icon> Send Daily Brief</h2>
+            <p class="muted small">
+              Selected
+              <strong>{{ selectedRecipientCount() }}</strong>
+              of <strong>{{ userList().length }}</strong>
+              user(s). All users are selected by default — uncheck anyone who should not receive
+              today's brief.
+            </p>
+          </header>
+
+          <div class="email-subject">
+            <label for="brief-subject">Subject</label>
+            <input
+              id="brief-subject"
+              type="text"
+              [value]="emailSubjectDraft()"
+              (input)="emailSubjectDraft.set($any($event.target).value)"
+              [disabled]="sendingEmail()"
+              class="subject-input"
+            />
+          </div>
+
+          <div class="recipient-controls">
+            <ion-searchbar
+              class="recipient-search"
+              placeholder="Filter by name, email, role…"
+              [value]="recipientFilter()"
+              (ionInput)="onRecipientFilter($event)"
+              [debounce]="120"
+            ></ion-searchbar>
+            <div class="select-bulk">
+              <ion-button fill="clear" size="small" (click)="selectAllRecipients()" [disabled]="sendingEmail()">
+                Select all
+              </ion-button>
+              <ion-button fill="clear" size="small" color="medium" (click)="clearAllRecipients()" [disabled]="sendingEmail()">
+                Clear
+              </ion-button>
+            </div>
+          </div>
+
+          @if (userListLoading()) {
+            <app-loading-panel label="Loading user directory…"></app-loading-panel>
+          } @else if (userListError()) {
+            <div class="status-banner status-error">
+              <ion-icon name="warning-outline"></ion-icon>
+              <span>{{ userListError() }}</span>
+            </div>
+          } @else if (filteredUsers().length === 0) {
+            <p class="muted">No users match the current filter.</p>
+          } @else {
+            <ul class="recipient-list">
+              @for (user of filteredUsers(); track trackByEmail($index, user)) {
+                <li class="recipient-row">
+                  <ion-checkbox
+                    [checked]="isRecipientSelected(user.email)"
+                    (ionChange)="toggleRecipient(user.email, $any($event.target).checked)"
+                    [disabled]="sendingEmail()"
+                  ></ion-checkbox>
+                  <div class="recipient-info">
+                    <div class="strong">{{ user.name || user.email }}</div>
+                    <div class="muted small">{{ user.email }} · {{ user.role }}</div>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (emailStatus()) {
+            <div class="status-banner status-success">
+              <ion-icon name="mail-outline"></ion-icon>
+              <span>{{ emailStatus() }}</span>
+            </div>
+          }
+          @if (emailError()) {
+            <div class="status-banner status-error">
+              <ion-icon name="warning-outline"></ion-icon>
+              <span>{{ emailError() }}</span>
+            </div>
+          }
+
+          <footer class="email-modal-foot">
+            <ion-button fill="outline" color="medium" (click)="closeEmailModal()" [disabled]="sendingEmail()">
+              Cancel
+            </ion-button>
+            <ion-button
+              color="primary"
+              (click)="sendBriefEmail()"
+              [disabled]="sendingEmail() || selectedRecipientCount() === 0"
+            >
+              @if (sendingEmail()) {
+                <ion-spinner name="dots" slot="start"></ion-spinner>
+                Sending…
+              } @else {
+                <ion-icon slot="start" name="mail-outline"></ion-icon>
+                Send to {{ selectedRecipientCount() }}
+              }
+            </ion-button>
+          </footer>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

@@ -1215,3 +1215,90 @@ readable table AND a chart, and so demo prompts always return rows.
   under Admin Operations Portal listing 5 prompts per assistant and
   pointing at the suggestion + prompt-lab JSON files as source of
   truth.
+
+================================================================================
+PROMPT DB1 - DAILY BRIEF PAGE (FABRIC AGENT + CHARTS + TABLES + EMAIL)
+================================================================================
+
+In Business Operations, add a page that automatically loads the Fabric
+Data Agent and displays a daily brief built from live OneLake topics.
+Operators must be able to email the brief to selected users.
+
+DELIVERABLES
+- Create src/app/pages/daily-brief/daily-brief.page.{ts,html,scss} as
+  an Angular standalone component, OnPush, signals-only.
+- On open, in parallel:
+    1) Render an executive summary by calling AgentChatService with
+       tool='fabric-data-agent'. Show 'Live agent narrative' badge on
+       success, 'Fallback summary' badge plus a graceful local
+       narrative on failure. Render markdown via marked + DOMPurify.
+    2) Pull five topic queries via IntegrationDataService:
+       getShortageKpis, getShortageSeverity, getTopAtRiskParts,
+       getShortagesBySeverity, getShortagesByPlant. Render:
+         - KPI strip (criticals, highs, mediums, total impact USD)
+         - Chart.js pie of severity mix
+         - Chart.js bar of open shortages per plant
+         - Table A: Top 10 at-risk parts GROUPED BY PLANT with green
+           separator rows showing plantId, totalImpactUsd, avg risk
+           and critical count.
+         - Table B: Shortages sorted by severity (top 25) with
+           severity pill colored from row.severityColor, recommended
+           action + per-row recommendationExplanation.
+         - Table C: Static Recommended Actions Playbook for Paths
+           A/B/C/D, sourced from api/config/severity_vocabulary.json
+           (mirrored to a constant in the page so the surface stays
+           usable when the config endpoint is offline).
+- Register route /daily-brief in src/app/app.routes.ts under the
+  'business' section, and add 'Daily Brief' (newspaper-outline icon)
+  as the FIRST item of the 'Business & Operations' nav group in
+  src/app/app.component.ts. Register newspaperOutline in addIcons.
+
+EMAIL DISPATCH
+- Add a 'Send Email' button in the header that opens an ion-modal:
+    - subject input (defaulted to 'Operations Daily Brief - <date>')
+    - ion-searchbar to filter recipients by name/email/role/plant
+    - 'Select All' / 'Clear' buttons (default = ALL users selected)
+    - list of users from UserManagementService.listUsers, each with
+      an ion-checkbox, name, email, role and home plant
+    - Send / Cancel footer with disable-while-sending guards.
+- Build the email body on the client:
+    - HTML: inline-styled (no external CSS), with the agent summary,
+      KPI cards, BOTH charts embedded as <img src='data:image/png;
+      base64,...'> via canvas.toDataURL('image/png'), and the three
+      tables.
+    - Plain-text fallback: short summary + table headings.
+- Add sendBriefEmail to UserManagementService that POSTs
+  { recipients, subject, htmlBody, textBody } to
+  /api/briefing/send-email.
+
+BACKEND
+- Add POST /briefing/send-email to api/main.py and api-stage/main.py.
+    - Pydantic BriefingEmailRequest { recipients: list[str], subject,
+      htmlBody, textBody }, BriefingEmailFailure { email, error },
+      BriefingEmailResponse { sentCount, failedCount, failures }.
+    - Auth via Depends(get_current_user).
+    - Use Azure Communication Services Email (AUTH_ACS_CONNECTION_
+      STRING + AUTH_ACS_SENDER_ADDRESS, mirroring auth._send_otp_via_
+      acs). Return 503 when env vars are missing.
+    - Send one message per recipient; capture per-recipient failures
+      without aborting the batch. Log dispatcher email + counts.
+
+DOCUMENTATION
+- Update README.md: add a 'Daily Brief' row to the Agent Inventory
+  table (tool key 'fabric-data-agent' for narrative + OneLake topics
+  for tables/charts; UI path '/daily-brief'). Add a Surfaces entry
+  under 'AI Agents in Business Operations' describing the multi-
+  select Send Email modal and the ACS-backed POST endpoint.
+- Update docs/Prompts.txt with this PROMPT DB1 entry.
+
+ACCEPTANCE
+- /daily-brief loads under business mode, renders both charts plus
+  all three tables on first paint, and shows a live or fallback
+  badge for the agent narrative.
+- Send Email modal lists every user from /api/users with all
+  selected by default and supports filter + select-all / clear.
+- POSTing to /api/briefing/send-email with ACS configured delivers
+  the HTML brief (with rendered charts) to every selected recipient
+  and returns sentCount + per-recipient failures. Without ACS
+  configured the endpoint returns HTTP 503 with a clear message.
+

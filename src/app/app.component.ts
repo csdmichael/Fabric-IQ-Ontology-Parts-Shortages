@@ -45,6 +45,7 @@ import {
   logoGithub,
   logoLinkedin,
   logOutOutline,
+  newspaperOutline,
   peopleOutline,
   personCircleOutline,
   pulseOutline,
@@ -170,6 +171,7 @@ export class AppComponent {
     {
       title: 'Business & Operations',
       items: [
+        { label: 'Daily Brief', path: '/daily-brief', icon: 'newspaper-outline' },
         { label: 'Shortages Cockpit (overview)', path: '/shortages-cockpit', icon: 'pulse-outline' },
         { label: 'Top At-Risk Parts', path: '/shortages-top-at-risk', icon: 'warning-outline' },
         { label: 'Shortages by Severity', path: '/shortages-by-severity', icon: 'layers-outline' },
@@ -359,6 +361,7 @@ export class AppComponent {
       infiniteOutline,
       informationCircleOutline,
       layersOutline,
+      newspaperOutline,
       peopleOutline,
       pulseOutline,
       pieChartOutline,

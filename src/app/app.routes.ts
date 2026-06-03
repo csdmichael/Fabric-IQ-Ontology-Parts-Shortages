@@ -5,6 +5,7 @@ import { SiteSection } from './services/user-management.service';
 
 type PageKey =
   | 'home'
+  | 'daily-brief'
   | 'shortages-cockpit'
   | 'shortages-top-at-risk'
   | 'shortages-by-severity'
@@ -37,6 +38,8 @@ type PageKey =
 
 const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
   home: () => import('./pages/home/home.page').then((module) => module.HomePage),
+  'daily-brief': () =>
+    import('./pages/daily-brief/daily-brief.page').then((module) => module.DailyBriefPage),
   'shortages-cockpit': () =>
     import('./pages/shortages-cockpit/shortages-cockpit.page').then((module) => module.ShortagesCockpitPage),
   'shortages-top-at-risk': () =>
@@ -131,6 +134,7 @@ export const routes: Routes = [
     redirectTo: 'admin/data-ingestion',
     pathMatch: 'full'
   },
+  createRoute('daily-brief', 'daily-brief', 'business'),
   createRoute('shortages-cockpit', 'shortages-cockpit', 'business'),
   createRoute('shortages-top-at-risk', 'shortages-top-at-risk', 'business'),
   createRoute('shortages-by-severity', 'shortages-by-severity', 'business'),
