@@ -520,6 +520,37 @@ Algorithm comparison (risk classification):
 Goal:
 - Recommend one of 4 mitigation paths per open shortage (A: Expedite supplier allocation, B: Pull regional buffer stock, C: Re-sequence production, D: Monitor only) with per-class confidence.
 
+#### Where the 4 paths come from (customer source)
+The 4-path catalog is **driven by the customer's severity vocabulary, not inferred from any OneLake input table**. The label set traces back to two MVP source documents:
+
+- **AI Driven Shortage Prediction and resolution** (customer Word draft) §4.3 — *"Recommendation (Prescriptive AI): Determine the most effective resolution action based on historical outcomes and context."* (No explicit path names given.)
+- **MS Ontology POC Materials 1.pptx, slide 7 — "Shortage clearing events (not exhaustive)"** — defines **13 events in 3 categories** (Supplier, Internal, Demand). Slide 9 then asks the MVP to *"Predict likelihood of resolving open shortages with one or combination of multiple shortage clearing events on the slide above."*
+
+The 5 customer severity bands (`BRICKRED, BLACK, RED, YELLOW, GREEN`) come directly from `ecc.zspm_shortages.ztype`. Two of them (BRICKRED + BLACK = "Critical") share the same path, so 5 severities collapse to **4 mitigation paths**. The mapping is the single source of truth in [api/config/severity_vocabulary.json](api/config/severity_vocabulary.json) and is projected into the Lakehouse Delta table `mlcfg.ml_config_action_paths` by [scripts/seed_mlcfg_delta_tables.py](scripts/seed_mlcfg_delta_tables.py). The notebooks read that Delta table at runtime to build the class vocabulary — see [fabric/notebooks/02_ml_design_action_recommender.fabric.py](fabric/notebooks/02_ml_design_action_recommender.fabric.py) (train) and [fabric/notebooks/05_ml_prediction_action_recommender.fabric.py](fabric/notebooks/05_ml_prediction_action_recommender.fabric.py) (score).
+
+| Path | Severity (`ecc.zspm_shortages.ztype`) | Project label ([severity_vocabulary.json](api/config/severity_vocabulary.json)) | Customer slide 7 clearing event(s) — verbatim | Driver | Source systems |
+|---|---|---|---|---|---|
+| **A** | BRICKRED + BLACK (Critical) | *Expedite Alternate Source* | **Supplier › Expedite / consignment** — *"New PO during lead time at premium cost or consignment bins drawn down"* ▸ combined with **Supplier › Sub-tier issue resolution** — *"Supplier escalates within their own supply chain or finds alternate source"* | SBM | MyLam, consignment system, MAST, email/phone |
+| **B** | RED (High) | *Pull Regional Buffer Stock* | **Internal › Cross-site reallocation** — *"Inventory exists at another Lam site and is transferred"* ▸ combined with **Internal › Spares inventory pull** — *"Parts held in spares depot are pulled to fulfill shortage"* | SCNP + Factory Support | Kinaxis, SAP, WMS, MAST |
+| **C** | YELLOW (Medium) | *Re-sequence Production* | **Demand › Demand change (PPPC)** — *"Push, pull, place, or cancel change removes or shifts requirement; automatic resolution"* ▸ combined with **Internal › Pegging change** — *"Inventory reallocated across demands, pushing due date out for associated part"* | SCNP | SAP, Kinaxis |
+| **D** | GREEN (Low) | *Monitor Only* | **Supplier › Supplier data update** — *"SBM contacted supplier and supplier hadn't updated system (not a real shortage)"* — watch-list, no active intervention | SBM | MyLam, MAST |
+
+Customer clearing events not promoted to a top-level path label (the Recommendation Copilot can still suggest them as secondary tactics within an existing path):
+
+| Customer event (slide 7) | Description (verbatim) | Naturally rolls into |
+|---|---|---|
+| Supplier intervention | *"SBM contacts suppliers directly and supplier commits to earlier delivery date"* | Path A (precursor to Expedite) |
+| Problem report resolution | *"Part was not originally available due to quality or engineering issue"* | Path A (when severity is high) |
+| Substitute part identification | *"Approved alternate part found and substituted"* | Path B |
+| De-kitting upper assemblies | *"Parts exist inside higher-level assembly that can be broken down"* | Path B |
+| Engineering stock pull | *"Engineers test and hold parts that can be requisitioned to fill shortage"* | Path B |
+| In-house fabrication | *"Manufacturing can build specific parts internally"* | Path B |
+
+Why 4 and not 13:
+- The customer ask in slide 9 explicitly allows *"one or combination of multiple shortage clearing events"* — so the path catalog is open.
+- 4 paths give the multiclass `action_recommender` a balanced class vocabulary with enough training rows per class and map 1:1 to the 4 KPI tiles (Critical / High / Medium / Low) on the cockpit.
+- The catalog is **customer-editable**: adding a fifth path (for example, promoting "Substitute part identification" to its own Path E) is a JSON edit in [api/config/severity_vocabulary.json](api/config/severity_vocabulary.json) plus a re-run of [scripts/seed_mlcfg_delta_tables.py](scripts/seed_mlcfg_delta_tables.py) — no notebook or UI code changes required.
+
 Chosen approach:
 - Single distributed SynapseML `LightGBMClassifier` with `objective = "multiclass"` over the 4-path label, trained on Spark and CrossValidator-tuned.
 
