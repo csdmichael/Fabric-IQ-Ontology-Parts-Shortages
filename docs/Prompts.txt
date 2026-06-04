@@ -1428,3 +1428,105 @@ the endpoint is healthy:
   powershell -NoProfile -File scripts/_probe_opsagent_echo.ps1
 A clean run prints "Echo-back OK -- HTTP 200" instead of
 "Echo-back FAILED -- http=500".
+
+
+================================================================
+PROMPT 38 -- 2026-06 -- Public docs README refresh: Operations
+Agent + Daily Brief screenshots, Power Automate custom-action
+catalog (Teams / Email / API), and Spark-scale ML story
+================================================================
+
+USER REQUEST:
+"Update readme in github project Fabric\Fabric-IQ-Part-Shortages-Docs
+to include new screenshots for Operations Agent / Daily brief and
+ability to implement custom actions based on shortage predictions
+from ML algos using PowerAutomate and integrate them in MS teams
+or via Email or trigger APIs to update systems or notify different
+business teams. Also update the readme in that docs project to
+reflect all recent updates in current project including ML Algos
+scale using python spark for millions of records and other updates,
+and make any relevant updates in this project readme and prompts txt."
+
+WHAT WE BUILT:
+
+1) Screenshots propagated to the public docs project
+   Copied the 3 new Operations Agent + Daily Brief PNGs from
+   docs/Screenshots/Fabric Agents/ in the source project to the
+   public docs project at the same relative path:
+   - 1. Operations Agent - Main.png
+   - 2.a. Email - Daily Parts Shortage Brief.png
+   - 2.b. Email - Daily Parts Shortage Brief - Shortages by Severity.png
+
+2) Public docs README -- Section 4 (ML Algorithms) rewrite
+   Replaced the legacy sklearn-based ensemble description
+   (GradientBoostingRegressor + RandomForestRegressor /
+   RandomForestClassifier) with the production reality:
+   - SynapseML LightGBM on Microsoft Fabric Spark for all 3 tasks.
+   - Single pyspark.ml.Pipeline (Imputer median + StringIndexer
+     handleInvalid="keep" + VectorAssembler + LightGBM) shared
+     between train and score -- no train/serve skew.
+   - CrossValidator-tuned over ParamGridBuilder, MLflow Spark
+     tracking, scaled to the full 30M+ shortage event volume.
+   - 6-notebook pattern (01-03 design + 04-06 prediction) and
+     the 11 ml.* Delta output tables (4 predictions + 7 ML
+     diagnostics).
+
+3) Public docs README -- new section 6.4
+   "Operations Agent & Automation Actions" inserted between 6.3
+   System Design & Documentation and section 7 Deployment Guide,
+   with TOC updated. The section covers:
+   - The Fabric Real-Time Intelligence opsAgent_part_shortages
+     agent, its 5-minute autonomous cadence, 12 operational
+     rules R1..R12, and on_part_shortages knowledge binding
+     (embeds 1. Operations Agent - Main.png).
+   - The Daily Brief -- Operations Manager flow as the flagship
+     custom action: lakehouse-grounded executive brief
+     delivered as ACS email and Teams adaptive card (embeds
+     2.a. Email - Daily Parts Shortage Brief.png and
+     2.b. ...Shortages by Severity.png).
+   - The 3 Power Automate integration surfaces -- Microsoft
+     Teams (Adaptive Cards v1.5 in launch-blockers channel,
+     Approve / Decline / Snooze / Open in Cockpit buttons that
+     POST back to /agents/feedback), Email via Azure
+     Communication Services, and built-in HTTP / API triggers
+     into MAST / Kinaxis / SAP / ServiceNow / Fabric IQ API.
+   - 11-row catalog of custom actions with trigger condition,
+     primary delivery surface, and owner role (Daily Brief,
+     PostDailyDigest, PostCriticalWarRoomAlert, ApproveClearing-
+     Path, EscalateToProcurement, FlagDemandSpike, SlaBreach-
+     ProactiveAlert, SupplierScorecardDigest, WeeklyExec-
+     Retrospective, HandoffToNextShift, ResolveShortageWith-
+     Feedback).
+   - Note that one .kit.md per action lives in
+     fabric/operations-agent/power-automate-kits/ in the source
+     repo so any customer tenant can stand up the same flows.
+
+4) Public docs README -- section 9.7 future-ideas trim
+   Removed the "Teams / Copilot Studio front-end" bullet (now
+   shipping via the Operations Agent Adaptive Cards in 6.4) and
+   replaced with an "M365 Copilot / Copilot Studio declarative-
+   agent package" bullet that builds on top of the shipped
+   Operations Agent surface.
+
+5) Source project Prompts.txt -- this entry
+   Recorded the request and the public-docs delta as PROMPT 38
+   for reproducibility.
+
+ACCEPTANCE CRITERIA:
+- All 3 Operations Agent + Daily Brief screenshots exist under
+  docs/Screenshots/Fabric Agents/ in the public docs project and
+  render inline in section 6.4 of its README.
+- Section 4 of the public docs README no longer references
+  sklearn / GradientBoostingRegressor / RandomForestClassifier;
+  it instead names SynapseML LightGBM on Spark, the pyspark.ml
+  Pipeline, MLflow Spark, and the 30M+ row scale target.
+- Section 6.4 explains the Power Automate custom-action catalog
+  with the 3 delivery surfaces (Teams / Email / API) and the
+  human-in-the-loop feedback loop into /agents/feedback that
+  feeds the next ML retraining cycle.
+- README TOC lists 6.4 Operations Agent & Automation Actions.
+- Source project README (the comprehensive technical doc)
+  already carries the Operations Agent section, 12-rule table,
+  11-action table, and Teams Playbook block from PROMPT 35 +
+  PROMPT 37 -- no changes required there.
+- Source project Prompts.txt carries this PROMPT 38 entry.

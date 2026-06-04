@@ -851,6 +851,19 @@ same `lh_part_shortages_v2` lakehouse and the ontology that powers the rest of t
 - **Provisioning script (overwrites if exists, 4-attempt fallback):** [`scripts/provision_operations_agent.ps1`](scripts/provision_operations_agent.ps1)
 - **Preview-API echo-back diagnostic:** [`scripts/_probe_opsagent_echo.ps1`](scripts/_probe_opsagent_echo.ps1)
 - **Deployment runbook:** [`docs/deployment/11-operations-agent.md`](docs/deployment/11-operations-agent.md)
+- **Reference screenshots (Fabric portal + delivered email):** [`docs/Screenshots/Fabric Agents/`](docs/Screenshots/Fabric%20Agents/)
+
+**Operations Agent — agent setup in Fabric portal** (knowledge bound to `on_part_shortages` ontology, `Daily Brief - Operations Manager` action connected):
+
+![Operations Agent — Main](docs/Screenshots/Fabric%20Agents/1.%20Operations%20Agent%20-%20Main.png)
+
+**Daily Brief delivered as HTML email via Power Automate + Azure Communication Services** (KPI tiles, severity mix, plant load, Top 10 parts at risk):
+
+![Daily Parts Shortage Brief — Top 10 at risk](docs/Screenshots/Fabric%20Agents/2.a.%20Email%20-%20Daily%20Parts%20Shortage%20Brief.png)
+
+**Same email — Shortages by severity table + Recommended action playbook (paths A–D, SLA windows, owners):**
+
+![Daily Parts Shortage Brief — Shortages by severity](docs/Screenshots/Fabric%20Agents/2.b.%20Email%20-%20Daily%20Parts%20Shortage%20Brief%20-%20Shortages%20by%20Severity.png)
 
 ### How it complements the Foundry agents
 
