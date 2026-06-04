@@ -3,6 +3,7 @@
     "category": "Open shortages overview",
     "prompts": [
       "Return a markdown table with columns Plant | Open Shortages summarising current open shortages across USFR, USOR, MYJB and DEMU.",
+      "Predict the likelihood that the top 3 launch-risk shortages will clear within the next week given current actions.",
       "Return a markdown table with columns Severity Band | Count for the current open-shortage mix grouped by severity band (BRICKRED, BLACK, RED, YELLOW, GREEN).",
       "List the top 10 open shortages by gap quantity as a markdown table with columns Shortage Id | Material | Plant | Supplier Code | Severity Band | Gap Quantity.",
       "For supplier code S100115, return a markdown table with columns Material | Plant | Severity Band | Gap Quantity for every open shortage.",
