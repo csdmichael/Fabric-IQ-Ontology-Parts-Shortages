@@ -267,13 +267,114 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
   ): { prose: string; charts: ReadonlyArray<ChartSpec> } {
     const sqlStripped = (text ?? '').replace(/```(?:sql|kql|tsql)\s*[\s\S]*?```/gi, '').trim();
     const seed = sqlStripped || text || '';
-    const { prose, charts } = extractCharts(seed, turnId);
-    return { prose: prose || seed, charts };
+    // Some agent responses ship tabular data as whitespace/tab-aligned text
+    // instead of a GFM `| col | col |` table. Marked then renders the rows as
+    // paragraph text, HTML collapses the runs of whitespace, and columns
+    // visually mash together with no borders. Promote those blocks to real
+    // GFM tables here so the existing `.fc-markdown table` CSS (borders +
+    // 8x12 cell padding + zebra rows) does the work. This mirrors the same
+    // helper used by the inline agent-chat-console.
+    const normalized = this.normalizePlainTextTables(seed);
+    const { prose, charts } = extractCharts(normalized, turnId);
+    return { prose: prose || normalized, charts };
   }
 
   private renderProse(text: string): SafeHtml {
     const html = marked.parse(text ?? '', { breaks: true, gfm: true, async: false }) as string;
     const safe = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
     return this.sanitizer.bypassSecurityTrustHtml(safe);
+  }
+
+  /**
+   * Promote consecutive whitespace/tab-aligned text rows into a GFM markdown
+   * table so the chat bubble renders bordered, padded cells instead of a
+   * paragraph whose runs of whitespace get collapsed by the browser. Lines
+   * already containing `|` or starting with list markers are left alone.
+   */
+  private normalizePlainTextTables(text: string): string {
+    if (!text.trim()) {
+      return text;
+    }
+    const lines = text.split(/\r?\n/);
+    const out: string[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      const current = lines[i] ?? '';
+      if (!this.isFixedWidthTableLine(current) || !this.isFixedWidthTableLine(lines[i + 1] ?? '')) {
+        out.push(current);
+        i += 1;
+        continue;
+      }
+      const block: string[] = [];
+      let j = i;
+      while (j < lines.length) {
+        const candidate = lines[j] ?? '';
+        if (!candidate.trim()) {
+          break;
+        }
+        if (!this.isFixedWidthTableLine(candidate)) {
+          break;
+        }
+        block.push(candidate);
+        j += 1;
+      }
+      const markdown = this.fixedWidthBlockToMarkdown(block);
+      if (markdown) {
+        out.push(markdown);
+      } else {
+        out.push(...block);
+      }
+      i = j;
+      if (i < lines.length && !lines[i].trim()) {
+        out.push(lines[i]);
+        i += 1;
+      }
+    }
+    return out.join('\n');
+  }
+
+  private isFixedWidthTableLine(line: string): boolean {
+    const trimmed = (line ?? '').trim();
+    if (!trimmed) {
+      return false;
+    }
+    if (trimmed.includes('|') || /^[-*]\s/.test(trimmed) || /^\d+\.\s/.test(trimmed)) {
+      return false;
+    }
+    return this.splitFixedWidthColumns(trimmed).length >= 3;
+  }
+
+  private splitFixedWidthColumns(line: string): string[] {
+    return line
+      .trim()
+      .split(/\t+|\s{2,}/)
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+  }
+
+  private fixedWidthBlockToMarkdown(lines: ReadonlyArray<string>): string | null {
+    if (lines.length < 2) {
+      return null;
+    }
+    const rows = lines.map((line) => this.splitFixedWidthColumns(line));
+    const maxCols = rows.reduce((acc, row) => Math.max(acc, row.length), 0);
+    if (maxCols < 3) {
+      return null;
+    }
+    const paddedRows = rows.map((row) => {
+      const next = row.slice(0, maxCols);
+      while (next.length < maxCols) {
+        next.push('');
+      }
+      return next;
+    });
+    const escapeCell = (value: string): string => value.replace(/\|/g, '\\|');
+    const header = `| ${paddedRows[0].map(escapeCell).join(' | ')} |`;
+    const separator = `| ${new Array(maxCols).fill('---').join(' | ')} |`;
+    const body = paddedRows
+      .slice(1)
+      .map((row) => `| ${row.map(escapeCell).join(' | ')} |`)
+      .join('\n');
+    return body ? `${header}\n${separator}\n${body}` : null;
   }
 }

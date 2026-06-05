@@ -357,6 +357,9 @@
 
   // GFM tables: bordered, zebra-striped, horizontally scrollable inside the
   // narrow floating bubble so wide schemas don't push the panel off-screen.
+  // Cell borders use a darker slate stroke so columns are clearly delineated
+  // against the white bubble background — the previous #cbd5e1 was almost
+  // invisible and made multi-column rows blur into one another.
   table {
     display: block;
     width: 100%;
@@ -365,12 +368,13 @@
     border-collapse: collapse;
     margin: 10px 0;
     font-size: 12.5px;
-    border: 1.5px solid #94a3b8;
+    border: 1.5px solid #475569;
     border-radius: 4px;
+    background: #fff;
 
     th, td {
-      border: 1px solid #cbd5e1;
-      padding: 8px 12px;
+      border: 1px solid #94a3b8;
+      padding: 8px 14px;
       text-align: left;
       vertical-align: top;
       white-space: nowrap;
@@ -380,7 +384,7 @@
       background: #e2e8f0;
       font-weight: 600;
       color: #0e3a3b;
-      border-bottom: 2px solid #94a3b8;
+      border-bottom: 2px solid #475569;
     }
 
     tbody tr:nth-child(even) td {
