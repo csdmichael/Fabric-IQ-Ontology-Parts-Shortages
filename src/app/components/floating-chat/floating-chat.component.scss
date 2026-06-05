@@ -47,7 +47,12 @@
 }
 
 .fc-panel {
-  width: min(840px, calc(100vw - 32px));
+  // Widened 40% from 840px -> 1176px so wide markdown tables (e.g. launch-risk
+  // prediction with shortage_id / plant / material / qty / date / risk / likelihood /
+  // recommended path) render without horizontal scrollbars. Height kept at 800px so
+  // table cells stay inside the scrollable transcript and never get cut off below
+  // the input bar.
+  width: min(1176px, calc(100vw - 32px));
   height: min(800px, calc(100vh - 120px));
   background: var(--ion-background-color, #fff);
   color: var(--ion-text-color, #1c1c1c);
