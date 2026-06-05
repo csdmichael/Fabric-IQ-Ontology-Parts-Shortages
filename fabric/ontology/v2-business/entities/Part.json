@@ -1,0 +1,27 @@
+{
+  "name": "Part",
+  "description": "Business view of a material as the operator sees it: identity, plant assignment, planning posture (safety stock / reorder point / max), valuation, and the live forecast baseline. Composed from three SAP tables (marc, mbew, zmmforecast) into one row per part-plant via bv.vw_part. This is NOT 1:1 to any single physical table.",
+  "displayNameProperty": "matnr",
+  "idProperties": ["matnr"],
+  "dataBinding": {
+    "sourceTableName": "vw_part",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": ["ecc.marc", "ecc.mbew", "ecc.zmmforecast"]
+  },
+  "properties": [
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number (business identifier)."},
+    {"name": "material_text", "valueType": "String", "sourceColumn": "material_text", "description": "Short description, taken from the latest shortage record or master where available."},
+    {"name": "plant", "valueType": "String", "sourceColumn": "werks", "description": "Plant code the part is planned at."},
+    {"name": "safety_stock", "valueType": "Double", "sourceColumn": "safety_stock", "description": "Safety stock quantity (marc.eisbe)."},
+    {"name": "reorder_point", "valueType": "Double", "sourceColumn": "reorder_point", "description": "Reorder point (marc.minbe)."},
+    {"name": "max_stock", "valueType": "Double", "sourceColumn": "max_stock", "description": "Maximum stock level (marc.mabst)."},
+    {"name": "purchasing_group", "valueType": "String", "sourceColumn": "purchasing_group", "description": "Owning purchasing group code (marc.ekgrp)."},
+    {"name": "valuation_class", "valueType": "String", "sourceColumn": "valuation_class", "description": "Valuation class (mbew.bklas)."},
+    {"name": "std_price", "valueType": "Double", "sourceColumn": "std_price", "description": "Standard price (mbew.stprs)."},
+    {"name": "currency", "valueType": "String", "sourceColumn": "currency", "description": "Currency of the standard price (mbew.waers)."},
+    {"name": "baseline_forecast_qty", "valueType": "Double", "sourceColumn": "baseline_forecast_qty", "description": "Mean weekly forecast quantity from zmmforecast over the planning horizon."},
+    {"name": "forecast_coverage_weeks", "valueType": "BigInt", "sourceColumn": "forecast_coverage_weeks", "description": "Number of forecast weeks present in the planning horizon."}
+  ]
+}

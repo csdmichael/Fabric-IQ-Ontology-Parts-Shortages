@@ -1,0 +1,37 @@
+{
+  "name": "ClearingPathOption",
+  "description": "ML-driven CANDIDATE clearing path for an open shortage. Where v1 surfaced only the single top recommendation (ml.pred_action_recommendation), this entity exposes ALL FOUR candidate paths per shortage, each with an independent expected impact, likelihood-of-success, rationale, and owner role — exactly the data structure the operations agent needs to debate trade-offs in Teams (\"Approve PATH A or downgrade to PATH C?\"). Backed by bv.vw_clearing_path_option which cross-joins each open shortage with the four-row ClearingPathCatalog and rank-orders the candidates using ml.pred_shortage_insights + ml.pred_action_recommendation + simple business heuristics (e.g., PATH B requires buffer stock > 0, PATH C requires open MRP lead time).",
+  "displayNameProperty": "option_id",
+  "idProperties": ["option_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_clearing_path_option",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.zspm_shortages",
+      "ml.pred_shortage_insights",
+      "ml.pred_action_recommendation",
+      "ml.pred_shortage_risk",
+      "ecc.zsupp_code_mstr"
+    ]
+  },
+  "properties": [
+    {"name": "option_id", "valueType": "String", "sourceColumn": "option_id", "description": "Synthetic identifier (shortage_id + '|' + business_path)."},
+    {"name": "shortage_id", "valueType": "String", "sourceColumn": "shortage_id", "description": "Owning shortage tracking number."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number."},
+    {"name": "plant", "valueType": "String", "sourceColumn": "plant", "description": "Plant code."},
+    {"name": "business_path", "valueType": "String", "sourceColumn": "business_path", "description": "Candidate path: PATH A..D."},
+    {"name": "path_letter", "valueType": "String", "sourceColumn": "path_letter", "description": "Single-letter form (A / B / C / D)."},
+    {"name": "owner_role", "valueType": "String", "sourceColumn": "owner_role", "description": "Role that owns the candidate path: SBM / SCSP / MFG / PMO."},
+    {"name": "rank", "valueType": "BigInt", "sourceColumn": "rank", "description": "1 = ML-preferred recommendation. 2..4 = ranked fallbacks."},
+    {"name": "is_recommended", "valueType": "Boolean", "sourceColumn": "is_recommended", "description": "True when rank == 1 (matches PartShortage.ml_recommended_path)."},
+    {"name": "expected_impact_usd", "valueType": "Double", "sourceColumn": "expected_impact_usd", "description": "Expected USD impact of executing this candidate path."},
+    {"name": "likelihood", "valueType": "Double", "sourceColumn": "likelihood", "description": "Predicted likelihood the path actually clears the shortage in time (0.0–1.0)."},
+    {"name": "estimated_clear_days", "valueType": "BigInt", "sourceColumn": "estimated_clear_days", "description": "Predicted calendar days to clear if this path is approved."},
+    {"name": "feasibility_flag", "valueType": "String", "sourceColumn": "feasibility_flag", "description": "FEASIBLE / CONDITIONAL / BLOCKED — derived from inventory, MRP, and supplier preconditions."},
+    {"name": "rationale", "valueType": "String", "sourceColumn": "rationale", "description": "Plain-language rationale for the candidate."},
+    {"name": "scored_at", "valueType": "DateTime", "sourceColumn": "scored_at", "description": "UTC timestamp when the candidate was scored."},
+    {"name": "model_version_id", "valueType": "String", "sourceColumn": "model_version_id", "description": "Model version that produced this candidate."}
+  ]
+}

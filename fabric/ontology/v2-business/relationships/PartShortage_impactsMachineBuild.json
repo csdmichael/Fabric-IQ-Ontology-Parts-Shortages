@@ -1,0 +1,19 @@
+{
+  "name": "PartShortage_impactsMachineBuild",
+  "description": "A shortage impacts a customer machine being built.",
+  "source": {"entityType": "PartShortage"},
+  "target": {"entityType": "MachineBuild"},
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_part_shortage_360",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {"sourceColumn": "sales_order", "targetProperty": "sales_order"},
+      {"sourceColumn": "final_config_id", "targetProperty": "final_config_id"}
+    ],
+    "targetKeyBindings": [
+      {"sourceColumn": "sales_order", "targetProperty": "sales_order"},
+      {"sourceColumn": "final_config_id", "targetProperty": "final_config_id"}
+    ]
+  }
+}

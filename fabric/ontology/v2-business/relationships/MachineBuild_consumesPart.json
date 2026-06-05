@@ -1,0 +1,16 @@
+{
+  "name": "MachineBuild_consumesPart",
+  "description": "A MachineBuild consumes one or more parts as part of its configuration. Derived from zpp_lpr_mch_item membership flattened into bv.vw_machine_build_part.",
+  "source": {"entityType": "MachineBuild"},
+  "target": {"entityType": "Part"},
+  "cardinality": "ManyToMany",
+  "contextualization": {
+    "sourceTableName": "vw_machine_build_part",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {"sourceColumn": "sales_order", "targetProperty": "sales_order"},
+      {"sourceColumn": "final_config_id", "targetProperty": "final_config_id"}
+    ],
+    "targetKeyBindings": [{"sourceColumn": "matnr", "targetProperty": "matnr"}]
+  }
+}

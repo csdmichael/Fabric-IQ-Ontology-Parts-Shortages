@@ -1,0 +1,13 @@
+{
+  "name": "PurchaseCommitment_forPart",
+  "description": "A PurchaseCommitment is an inbound supply commitment for a Part.",
+  "source": {"entityType": "PurchaseCommitment"},
+  "target": {"entityType": "Part"},
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_purchase_commitment",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [{"sourceColumn": "matnr", "targetProperty": "matnr"}],
+    "targetKeyBindings": [{"sourceColumn": "matnr", "targetProperty": "matnr"}]
+  }
+}

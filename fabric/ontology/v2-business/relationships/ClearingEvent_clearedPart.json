@@ -1,0 +1,13 @@
+{
+  "name": "ClearingEvent_clearedPart",
+  "description": "A ClearingEvent identifies the part that was cleared.",
+  "source": {"entityType": "ClearingEvent"},
+  "target": {"entityType": "Part"},
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [{"sourceColumn": "matnr", "targetProperty": "matnr"}],
+    "targetKeyBindings": [{"sourceColumn": "matnr", "targetProperty": "matnr"}]
+  }
+}

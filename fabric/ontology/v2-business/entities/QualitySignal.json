@@ -1,0 +1,27 @@
+{
+  "name": "QualitySignal",
+  "description": "Business view of the quality history for a part. Collapses the v1 NonConformanceRecord + ProblemReport + PartProblemReportLink trio into one rolled-up row per material with counts and most-recent dates. Backed by bv.vw_quality_signal.",
+  "displayNameProperty": "quality_signal_id",
+  "idProperties": ["quality_signal_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_quality_signal",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "quality.rpt_nci_legacy",
+      "eng.zt_iplm_problem_report",
+      "eng.zt_iplm_part_pr"
+    ]
+  },
+  "properties": [
+    {"name": "quality_signal_id", "valueType": "String", "sourceColumn": "quality_signal_id", "description": "Synthetic identifier (matnr — one row per material)."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number."},
+    {"name": "open_ncr_count", "valueType": "BigInt", "sourceColumn": "open_ncr_count", "description": "Count of open non-conformance records."},
+    {"name": "ncr_count_180d", "valueType": "BigInt", "sourceColumn": "ncr_count_180d", "description": "Count of NCRs in the last 180 days."},
+    {"name": "recent_pr_count", "valueType": "BigInt", "sourceColumn": "recent_pr_count", "description": "Count of engineering problem reports in the last 180 days."},
+    {"name": "last_ncr_date", "valueType": "DateTime", "sourceColumn": "last_ncr_date", "description": "Most recent NCR date."},
+    {"name": "last_pr_date", "valueType": "DateTime", "sourceColumn": "last_pr_date", "description": "Most recent problem report date."},
+    {"name": "severity_rating", "valueType": "String", "sourceColumn": "severity_rating", "description": "Derived business severity: LOW / MEDIUM / HIGH based on counts and recency."}
+  ]
+}

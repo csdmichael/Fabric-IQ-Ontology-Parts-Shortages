@@ -1,0 +1,49 @@
+{
+  "name": "PartShortage",
+  "description": "The single operational entity an operator works on. Blends the raw shortage record (ecc.zspm_shortages) with the live ML insight bundle (ml.pred_shortage_insights, ml.pred_shortage_risk, ml.pred_action_recommendation) and the human-readable supplier name (mdm.supplier) into one row per shortage via bv.vw_part_shortage_360. Replaces the v1 ShortageEvent + PredictedShortageRisk + PredictedShortageInsight + PredictedActionRecommendation triple — operators no longer have to traverse four entities to reason about a single shortage.",
+  "displayNameProperty": "shortage_id",
+  "idProperties": ["shortage_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_part_shortage_360",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.zspm_shortages",
+      "mdm.supplier",
+      "ml.pred_shortage_risk",
+      "ml.pred_action_recommendation",
+      "ml.pred_shortage_insights"
+    ]
+  },
+  "properties": [
+    {"name": "shortage_id", "valueType": "String", "sourceColumn": "shortage_id", "description": "Shortage tracking number (zspm_shortages.zshortno)."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number affected."},
+    {"name": "material_text", "valueType": "String", "sourceColumn": "material_text", "description": "Material short text (zspm_shortages.maktx)."},
+    {"name": "plant", "valueType": "String", "sourceColumn": "plant", "description": "Plant where the shortage was recorded (zspm_shortages.werks)."},
+    {"name": "supplier_code", "valueType": "String", "sourceColumn": "supplier_code", "description": "Supplier responsible (zspm_shortages.lifnr → mdm.supplier.supplier_code)."},
+    {"name": "supplier_name", "valueType": "String", "sourceColumn": "supplier_name", "description": "Supplier display name."},
+    {"name": "sales_order", "valueType": "String", "sourceColumn": "sales_order", "description": "Linked sales document (zspm_shortages.vbeln)."},
+    {"name": "final_config_id", "valueType": "String", "sourceColumn": "final_config_id", "description": "Final configuration ID impacted (zspm_shortages.fcid)."},
+    {"name": "severity_band", "valueType": "String", "sourceColumn": "severity_band", "description": "Severity classification: BRICKRED / BLACK / RED / AMBER / GREEN (zspm_shortages.ztype)."},
+    {"name": "qty_short", "valueType": "Double", "sourceColumn": "qty_short", "description": "Quantity short (zspm_shortages.shrt_qty)."},
+    {"name": "gap_qty", "valueType": "Double", "sourceColumn": "gap_qty", "description": "Net supply/demand gap at scoring time."},
+    {"name": "days_until_need", "valueType": "BigInt", "sourceColumn": "days_until_need", "description": "Days remaining until the part is needed on the line."},
+    {"name": "need_date", "valueType": "DateTime", "sourceColumn": "need_date", "description": "Date the material is needed (zspm_shortages.zneed_dt)."},
+    {"name": "expected_delivery_date", "valueType": "DateTime", "sourceColumn": "expected_delivery_date", "description": "Expected supplier delivery date (zspm_shortages.eindt)."},
+    {"name": "logged_at", "valueType": "DateTime", "sourceColumn": "logged_at", "description": "Date the shortage was first logged (zspm_shortages.shortdate)."},
+    {"name": "last_modified_at", "valueType": "DateTime", "sourceColumn": "last_modified_at", "description": "Last modification (zspm_shortages.zmudt)."},
+    {"name": "status", "valueType": "String", "sourceColumn": "status", "description": "Business status: OPEN (zdone_cd null/empty) or CLEARED (zdone_cd populated)."},
+    {"name": "clearing_code", "valueType": "String", "sourceColumn": "clearing_code", "description": "Disposition / closure code when cleared (zspm_shortages.zdone_cd)."},
+    {"name": "ml_risk_score", "valueType": "Double", "sourceColumn": "ml_risk_score", "description": "Predicted probability of high-impact shortage (0.0–1.0)."},
+    {"name": "ml_risk_band", "valueType": "String", "sourceColumn": "ml_risk_band", "description": "Bucketed risk label: Low / Medium / High / Critical."},
+    {"name": "ml_recommended_path", "valueType": "String", "sourceColumn": "ml_recommended_path", "description": "Top ML-recommended clearing path (joins ClearingPathCatalog.business_path)."},
+    {"name": "ml_expected_impact_usd", "valueType": "Double", "sourceColumn": "ml_expected_impact_usd", "description": "Expected USD impact of acting on the top recommendation."},
+    {"name": "ml_supplier_health_score", "valueType": "Double", "sourceColumn": "ml_supplier_health_score", "description": "Supplier health composite score (0.0–1.0)."},
+    {"name": "ml_quality_risk_score", "valueType": "Double", "sourceColumn": "ml_quality_risk_score", "description": "Quality risk composite score (0.0–1.0)."},
+    {"name": "ml_logistics_risk_score", "valueType": "Double", "sourceColumn": "ml_logistics_risk_score", "description": "Logistics / lead-time risk composite score (0.0–1.0)."},
+    {"name": "ml_rationale", "valueType": "String", "sourceColumn": "ml_rationale", "description": "Human-readable rationale for the top recommendation."},
+    {"name": "ml_scored_at", "valueType": "DateTime", "sourceColumn": "ml_scored_at", "description": "UTC timestamp when the ML insight was produced."},
+    {"name": "ml_model_version_id", "valueType": "String", "sourceColumn": "ml_model_version_id", "description": "Model version that produced the inline ML signals."}
+  ]
+}

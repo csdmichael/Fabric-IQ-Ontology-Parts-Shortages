@@ -1,0 +1,170 @@
+@prefix fiq2: <https://fabriciq.example.org/ontology/v2/business#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix dc:   <http://purl.org/dc/elements/1.1/> .
+
+# Fabric IQ v2 BUSINESS ontology — TTL representation.
+#
+# Companion to the JSON entity / relationship tree under
+# fabric/ontology/v2-business/{entities,relationships}/. Every class binds to
+# a VIRTUAL VIEW in schema bv on lakehouse lh_part_shortages_v2 — never to a
+# raw physical table. See fabric/ontology/v2-business/views/*.sql.
+
+<https://fabriciq.example.org/ontology/v2/business> a owl:Ontology ;
+    rdfs:label "Fabric IQ Parts Shortages — Business Ontology v2" ;
+    dc:description "Business-driven ontology for the parts-shortages program. Entities reflect operational reality, not 1:1 physical tables. ClearingEvent is first-class. ML predictions are blended into operational entities. ClearingPathOption ranks all four candidate clearing paths per shortage." ;
+    owl:versionInfo "2.0.0-business" .
+
+#################################################################
+# Classes (business entities)
+#################################################################
+
+fiq2:Part a owl:Class ;
+    rdfs:label "Part" ;
+    rdfs:comment "Material as the operator sees it (matnr + plant). Bound to bv.vw_part." .
+
+fiq2:Supplier360 a owl:Class ;
+    rdfs:label "Supplier360" ;
+    rdfs:comment "Supplier 360 view with master ownership, live shortage exposure, quality signals, and ML health score. Bound to bv.vw_supplier_360." .
+
+fiq2:PartShortage a owl:Class ;
+    rdfs:label "PartShortage" ;
+    rdfs:comment "Single operational entity per shortage with ML signals inline. Bound to bv.vw_part_shortage_360. Collapses v1 ShortageEvent + 3 prediction entities." .
+
+fiq2:ClearingEvent a owl:Class ;
+    rdfs:label "ClearingEvent" ;
+    rdfs:comment "First-class business entity for the act of clearing a shortage. Bound to bv.vw_clearing_event." .
+
+fiq2:ClearingPathCatalog a owl:Class ;
+    rdfs:label "ClearingPathCatalog" ;
+    rdfs:comment "Reference entity classifying disposition codes into PATH A..D with owner role and typical lead time. Bound to bv.vw_clearing_path_catalog." .
+
+fiq2:ClearingPathOption a owl:Class ;
+    rdfs:label "ClearingPathOption" ;
+    rdfs:comment "ML-ranked candidate clearing path for an open shortage (up to four per shortage). Bound to bv.vw_clearing_path_option." .
+
+fiq2:MachineBuild a owl:Class ;
+    rdfs:label "MachineBuild" ;
+    rdfs:comment "Customer machine being built. Rolled-up shortage exposure and dollar-at-risk. Bound to bv.vw_machine_build." .
+
+fiq2:MaterialDemandPlan a owl:Class ;
+    rdfs:label "MaterialDemandPlan" ;
+    rdfs:comment "Supply / demand picture per part-plant blending MRP, reservations, baseline forecast, and ML forecast band. Bound to bv.vw_material_demand_plan." .
+
+fiq2:PurchaseCommitment a owl:Class ;
+    rdfs:label "PurchaseCommitment" ;
+    rdfs:comment "Open PO commitment to a supplier. Bound to bv.vw_purchase_commitment." .
+
+fiq2:QualitySignal a owl:Class ;
+    rdfs:label "QualitySignal" ;
+    rdfs:comment "Rolled-up NCR + problem-report history per material. Bound to bv.vw_quality_signal." .
+
+#################################################################
+# Object properties (relationships)
+#################################################################
+
+fiq2:affectsPart a owl:ObjectProperty ;
+    rdfs:domain fiq2:PartShortage ;
+    rdfs:range  fiq2:Part .
+
+fiq2:sourcedFromSupplier a owl:ObjectProperty ;
+    rdfs:domain fiq2:PartShortage ;
+    rdfs:range  fiq2:Supplier360 .
+
+fiq2:impactsMachineBuild a owl:ObjectProperty ;
+    rdfs:domain fiq2:PartShortage ;
+    rdfs:range  fiq2:MachineBuild .
+
+fiq2:clearedByClearingEvent a owl:ObjectProperty ;
+    rdfs:domain fiq2:PartShortage ;
+    rdfs:range  fiq2:ClearingEvent .
+
+fiq2:hasClearingOption a owl:ObjectProperty ;
+    rdfs:domain fiq2:PartShortage ;
+    rdfs:range  fiq2:ClearingPathOption .
+
+fiq2:usedClearingPath a owl:ObjectProperty ;
+    rdfs:domain fiq2:ClearingEvent ;
+    rdfs:range  fiq2:ClearingPathCatalog .
+
+fiq2:proposesClearingPath a owl:ObjectProperty ;
+    rdfs:domain fiq2:ClearingPathOption ;
+    rdfs:range  fiq2:ClearingPathCatalog .
+
+fiq2:byClearedSupplier a owl:ObjectProperty ;
+    rdfs:domain fiq2:ClearingEvent ;
+    rdfs:range  fiq2:Supplier360 .
+
+fiq2:clearedPart a owl:ObjectProperty ;
+    rdfs:domain fiq2:ClearingEvent ;
+    rdfs:range  fiq2:Part .
+
+fiq2:hasDemandPlan a owl:ObjectProperty ;
+    rdfs:domain fiq2:Part ;
+    rdfs:range  fiq2:MaterialDemandPlan .
+
+fiq2:hasQualitySignal a owl:ObjectProperty ;
+    rdfs:domain fiq2:Part ;
+    rdfs:range  fiq2:QualitySignal .
+
+fiq2:suppliedBy a owl:ObjectProperty ;
+    rdfs:domain fiq2:PurchaseCommitment ;
+    rdfs:range  fiq2:Supplier360 .
+
+fiq2:forPart a owl:ObjectProperty ;
+    rdfs:domain fiq2:PurchaseCommitment ;
+    rdfs:range  fiq2:Part .
+
+fiq2:consumesPart a owl:ObjectProperty ;
+    rdfs:domain fiq2:MachineBuild ;
+    rdfs:range  fiq2:Part .
+
+#################################################################
+# Datatype properties (selected business signals)
+#################################################################
+
+fiq2:PartShortage_ml_risk_band a owl:DatatypeProperty ;
+    rdfs:domain fiq2:PartShortage ; rdfs:range xsd:string .
+fiq2:PartShortage_ml_recommended_path a owl:DatatypeProperty ;
+    rdfs:domain fiq2:PartShortage ; rdfs:range xsd:string .
+fiq2:PartShortage_ml_expected_impact_usd a owl:DatatypeProperty ;
+    rdfs:domain fiq2:PartShortage ; rdfs:range xsd:double .
+fiq2:PartShortage_severity_band a owl:DatatypeProperty ;
+    rdfs:domain fiq2:PartShortage ; rdfs:range xsd:string .
+fiq2:PartShortage_status a owl:DatatypeProperty ;
+    rdfs:domain fiq2:PartShortage ; rdfs:range xsd:string .
+
+fiq2:ClearingEvent_business_path a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingEvent ; rdfs:range xsd:string .
+fiq2:ClearingEvent_severity_at_close a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingEvent ; rdfs:range xsd:string .
+fiq2:ClearingEvent_days_to_clear a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingEvent ; rdfs:range xsd:integer .
+fiq2:ClearingEvent_before_need_date a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingEvent ; rdfs:range xsd:boolean .
+
+fiq2:ClearingPathOption_rank a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingPathOption ; rdfs:range xsd:integer .
+fiq2:ClearingPathOption_expected_impact_usd a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingPathOption ; rdfs:range xsd:double .
+fiq2:ClearingPathOption_likelihood a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingPathOption ; rdfs:range xsd:double .
+fiq2:ClearingPathOption_feasibility_flag a owl:DatatypeProperty ;
+    rdfs:domain fiq2:ClearingPathOption ; rdfs:range xsd:string .
+
+fiq2:Supplier360_risk_tier a owl:DatatypeProperty ;
+    rdfs:domain fiq2:Supplier360 ; rdfs:range xsd:string .
+fiq2:Supplier360_ml_supplier_health_score a owl:DatatypeProperty ;
+    rdfs:domain fiq2:Supplier360 ; rdfs:range xsd:double .
+fiq2:Supplier360_on_time_clearing_rate a owl:DatatypeProperty ;
+    rdfs:domain fiq2:Supplier360 ; rdfs:range xsd:double .
+
+fiq2:MachineBuild_total_at_risk_usd a owl:DatatypeProperty ;
+    rdfs:domain fiq2:MachineBuild ; rdfs:range xsd:double .
+
+fiq2:MaterialDemandPlan_ml_forecast_mean_qty a owl:DatatypeProperty ;
+    rdfs:domain fiq2:MaterialDemandPlan ; rdfs:range xsd:double .
+fiq2:MaterialDemandPlan_baseline_forecast_mean_qty a owl:DatatypeProperty ;
+    rdfs:domain fiq2:MaterialDemandPlan ; rdfs:range xsd:double .

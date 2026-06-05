@@ -1,0 +1,21 @@
+{
+  "displayName": "on_part_shortages_business",
+  "description": "Fabric IQ v2 BUSINESS ontology for the parts-shortages program. Built from customer feedback after the 2026-06-04 demo with Matthias / Krishan / Kenny (LAM technical IT). Designed to demonstrate four enhancements: (1) entities reflect operational reality, NOT a 1:1 physical-table mirror; (2) every entity binds to a virtual OneLake view or composite model that flattens / blends multiple source tables; (3) clearing events are first-class business entities (not buried as a column on the shortage record); (4) machine-learning predictions are blended into the business entities operators actually reason about, and a new ClearingPathOption entity surfaces ranked clearing candidates per shortage. Lakehouse target: lh_part_shortages_v2 (schemas-enabled). Views live under schema 'bv' (business view) and are defined in fabric/ontology/v2-business/views/.",
+  "namespace": "usertypes",
+  "namespaceType": "Custom",
+  "version": "2.0.0-business",
+  "supersedes": "on_part_shortages (v1, 1:1 physical binding)",
+  "lakehouse": {
+    "name": "lh_part_shortages_v2",
+    "schemaEnabled": true,
+    "viewSchema": "bv"
+  },
+  "designPrinciples": [
+    "Entity names use business language (Part, PartShortage, ClearingEvent, Supplier360) — never SAP module names or table acronyms.",
+    "Every entity binds to a virtual view, never a raw physical table — proves the ontology layer is decoupled from storage shape.",
+    "Operational entities carry their ML signals inline (PartShortage.ml_risk_band, ml_recommended_path) so the operations agent only has to traverse ONE entity to recommend an action.",
+    "ClearingEvent is its own entity with timeline, owner role, and severity-at-close — enabling clearing-event analytics that v1 could not express.",
+    "ClearingPathOption surfaces ALL four candidate paths per shortage (not just the top recommendation), each ranked with expected impact, likelihood, owner role — the data structure the operations agent needs to debate trade-offs in Teams.",
+    "Reference entity ClearingPathCatalog replaces the raw SupplierActionCode lookup with a business path classification (PATH A..D, owner role, typical lead time)."
+  ]
+}

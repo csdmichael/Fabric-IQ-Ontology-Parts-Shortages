@@ -1,0 +1,36 @@
+{
+  "name": "ClearingEvent",
+  "description": "FIRST-CLASS BUSINESS ENTITY (new in v2). Represents the act of clearing a shortage — when an operator records a disposition code (zspm_shortages.zdone_cd), that becomes a ClearingEvent in the ontology. Composed from ecc.zspm_shortages (closed rows) joined to ecc.zsupp_code_mstr for the human label and bv.vw_clearing_path_catalog for the business path classification. Exposes a timeline (cleared_at, days_to_clear), the supplier and material that were affected, the severity at the time of close, and the role that recorded the action. Enables clearing-event analytics the v1 ontology could not express: clearing throughput per supplier, mean-time-to-clear by severity band, path-mix drift over time, and feedback loops into ML retraining.",
+  "displayNameProperty": "clearing_event_id",
+  "idProperties": ["clearing_event_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.zspm_shortages",
+      "ecc.zsupp_code_mstr",
+      "mdm.supplier"
+    ]
+  },
+  "properties": [
+    {"name": "clearing_event_id", "valueType": "String", "sourceColumn": "clearing_event_id", "description": "Synthetic identifier (shortage_id + '|' + clearing_code) — uniquely identifies a clearing decision."},
+    {"name": "shortage_id", "valueType": "String", "sourceColumn": "shortage_id", "description": "Originating shortage tracking number (zspm_shortages.zshortno)."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number that was cleared."},
+    {"name": "plant", "valueType": "String", "sourceColumn": "plant", "description": "Plant where the clearing was recorded."},
+    {"name": "supplier_code", "valueType": "String", "sourceColumn": "supplier_code", "description": "Supplier code at the time of clearing."},
+    {"name": "supplier_name", "valueType": "String", "sourceColumn": "supplier_name", "description": "Supplier display name snapshot."},
+    {"name": "clearing_code", "valueType": "String", "sourceColumn": "clearing_code", "description": "Raw disposition code (zspm_shortages.zdone_cd → joins ClearingPathCatalog.path_code)."},
+    {"name": "clearing_label", "valueType": "String", "sourceColumn": "clearing_label", "description": "Human-readable label (zsupp_code_mstr.zdesc)."},
+    {"name": "business_path", "valueType": "String", "sourceColumn": "business_path", "description": "Business path classification: PATH A: EXPEDITE ALTERNATE SOURCE / PATH B: PULL REGIONAL BUFFER STOCK / PATH C: RE-SEQUENCE PRODUCTION / PATH D: MONITOR ONLY."},
+    {"name": "owner_role", "valueType": "String", "sourceColumn": "owner_role", "description": "Role that owns the path: SBM / SCSP / MFG / PMO."},
+    {"name": "severity_at_close", "valueType": "String", "sourceColumn": "severity_at_close", "description": "Severity band the shortage was in at the moment of clearing (zspm_shortages.ztype)."},
+    {"name": "cleared_qty", "valueType": "Double", "sourceColumn": "cleared_qty", "description": "Quantity that was cleared (zspm_shortages.shrt_qty at close)."},
+    {"name": "shortage_logged_at", "valueType": "DateTime", "sourceColumn": "shortage_logged_at", "description": "When the underlying shortage was first opened (zspm_shortages.shortdate)."},
+    {"name": "cleared_at", "valueType": "DateTime", "sourceColumn": "cleared_at", "description": "When the clearing was recorded (zspm_shortages.zmudt for the closing transaction)."},
+    {"name": "days_to_clear", "valueType": "BigInt", "sourceColumn": "days_to_clear", "description": "Calendar days between logged_at and cleared_at."},
+    {"name": "before_need_date", "valueType": "Boolean", "sourceColumn": "before_need_date", "description": "True when cleared_at <= zneed_dt (on-time clearing)."},
+    {"name": "recorded_by_role", "valueType": "String", "sourceColumn": "recorded_by_role", "description": "Role attribution for the clearing transaction: SBM / SCSP / MFG / PMO (derived from clearing_code mapping)."}
+  ]
+}
