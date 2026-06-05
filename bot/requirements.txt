@@ -1,0 +1,4 @@
+aiohttp>=3.9,<4
+gunicorn>=21.2,<23
+botbuilder-core>=4.16,<5
+botbuilder-integration-aiohttp>=4.16,<5

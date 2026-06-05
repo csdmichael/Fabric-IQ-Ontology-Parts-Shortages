@@ -64,10 +64,10 @@ FOUNDRY_PROJECT_ENDPOINT = (
 # ---------------------------------------------------------------------------
 BOT_APP_ID = "37a8fd15-4b3c-4289-9e8c-19b65120b844"
 BOT_MESSAGING_ENDPOINT = (
-    "https://func-fdryvnetgw-bot-eastus.azurewebsites.net/api/messages"
+    "https://app-fdryvnetbot-eastus.azurewebsites.net/api/messages"
 )
 BOT_FRAMEWORK_HOSTS = (
-    "func-fdryvnetgw-bot-eastus.azurewebsites.net",
+    "app-fdryvnetbot-eastus.azurewebsites.net",
     "ai-gateway-apim-poc-my.azure-api.net",
     "directline.botframework.com",
     "smba.trafficmanager.net",
