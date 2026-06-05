@@ -40,6 +40,33 @@ import {
  */
 type GlyphKind = 'layers' | 'sparkles' | 'cube';
 
+// ---------------------------------------------------------------------------
+// Azure Bot Service wiring. The same `foundry-privatevnet-bot` registration
+// backs every Fabric IQ agent package — each agent is just a different
+// `tool` value the bot's downstream Function App forwards to the API.
+// `botId` MUST match `az bot show --query msaAppId` so Teams can bind the
+// channel registration to the chat surface defined in this manifest.
+// Keep these values in lock-step with scripts/build_agent_packages.py.
+// ---------------------------------------------------------------------------
+const BOT_APP_ID = '37a8fd15-4b3c-4289-9e8c-19b65120b844';
+const BOT_NAME = 'foundry-privatevnet-bot';
+const BOT_MESSAGING_ENDPOINT =
+  'https://func-fdryvnetgw-bot-eastus.azurewebsites.net/api/messages';
+const BOT_TENANT_ID = 'b158173c-91f6-4f99-b5e9-aa9bcb463863';
+const BOT_FRAMEWORK_HOSTS: ReadonlyArray<string> = [
+  'func-fdryvnetgw-bot-eastus.azurewebsites.net',
+  'ai-gateway-apim-poc-my.azure-api.net',
+  'directline.botframework.com',
+  'smba.trafficmanager.net'
+];
+
+// Teams Developer Portal limits for commandLists. Keep in sync with
+// _COMMAND_TITLE_MAX / _COMMAND_DESC_MAX / _COMMAND_LIST_MAX in
+// scripts/build_agent_packages.py.
+const COMMAND_TITLE_MAX = 32;
+const COMMAND_DESC_MAX = 128;
+const COMMAND_LIST_MAX = 10;
+
 interface AgentPackageDefinition {
   readonly id: AgentChatSuggestionKey;
   readonly name: string;
@@ -156,18 +183,19 @@ export class PackagingPage implements OnInit {
   private readonly integrationDataService = inject(IntegrationDataService);
 
   protected readonly packageSteps: ReadonlyArray<string> = [
-    'Click Download zip on the agent card below. The browser builds a Teams-compliant package with a v1.17 manifest, a 192x192 color icon, and a 32x32 outline icon — no extra tooling required.',
+    'Click Download zip on the agent card below. The browser builds a Teams-compliant package with a v1.17 manifest (incl. bots[] wired to foundry-privatevnet-bot), a 192x192 color icon, a 32x32 outline icon, and the full prompt-lab catalog — no extra tooling required.',
     'Open Teams Developer Portal (dev.teams.microsoft.com), choose Apps, then Import app package and select the downloaded zip.',
-    'Confirm the auto-imported manifest id (GUID), name, description, and accent color. The id is stable per agent so re-imports overwrite the existing app.',
-    'Add or update any tenant-specific settings (bot framework, distribution scope), then click Publish to your org.',
+    'Confirm the auto-imported manifest id (GUID), name, description, accent color, and that the bot App Id matches your tenant\'s foundry-privatevnet-bot registration.',
+    'Click Preview in Teams to start a 1:1 multi-turn conversation, or Publish to your org catalog when ready.',
     'Optional: install the same zip into Microsoft 365 Copilot via Copilot Studio → Import to surface the agent as a Declarative Agent.'
   ];
 
   protected readonly packageFiles: ReadonlyArray<string> = [
-    'manifest.json (Teams app manifest v1.17, plain-GUID id)',
+    'manifest.json (Teams app manifest v1.17, plain-GUID id, bots[] wired)',
     'color.png (192x192 color icon)',
     'outline.png (32x32 transparent outline icon)',
-    'prompts-catalog.json (sample prompt catalog)',
+    'prompts-catalog.json (full prompt-lab catalog — categorised samples)',
+    'fabric-iq-metadata.json (Foundry endpoints + bot identity side-car)',
     'readme-agent-package.md (operator notes)'
   ];
 
@@ -185,12 +213,31 @@ export class PackagingPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    const catalog = await this.integrationDataService.getAgentChatSuggestions();
+    // Combine two prompt sources so the packaging zip is rich whether or
+    // not the operator has populated agent-chat-suggestions.json:
+    //   1. packagingSamples (user-curated per-agent suggestions, may be empty)
+    //   2. fabric-agent-prompts.json (the full prompt-lab catalog — 25+ prompts)
+    // We always include all flattened prompt-lab entries; per-agent
+    // packagingSamples are prepended to keep curated phrasing on top.
+    const [suggestions, promptLab] = await Promise.all([
+      this.integrationDataService.getAgentChatSuggestions(),
+      this.integrationDataService.getDataAgentPrompts()
+    ]);
+    const flatPromptLab: ReadonlyArray<string> = (promptLab ?? [])
+      .flatMap((group) => group?.prompts ?? [])
+      .map((p) => (typeof p === 'string' ? p.trim() : ''))
+      .filter((p) => p.length > 0);
     this.agents.set(
-      AGENT_PACKAGES.map((agent) => ({
-        ...agent,
-        samplePrompts: catalog.packagingSamples[agent.id] ?? []
-      }))
+      AGENT_PACKAGES.map((agent) => {
+        const curated = suggestions.packagingSamples[agent.id] ?? [];
+        const merged: string[] = [];
+        for (const prompt of [...curated, ...flatPromptLab]) {
+          if (!merged.includes(prompt)) {
+            merged.push(prompt);
+          }
+        }
+        return { ...agent, samplePrompts: merged };
+      })
     );
   }
 
@@ -263,6 +310,12 @@ export class PackagingPage implements OnInit {
               }
             ]
           : [],
+        // Bot Framework wiring. `botId` binds this Teams app to the Azure
+        // Bot channel registration (`foundry-privatevnet-bot`) so users get
+        // a 1:1 conversation surface with persistent multi-turn context.
+        // commandLists surface the first 10 sample prompts as quick-pick
+        // buttons in the Teams compose box.
+        bots: [this.buildBotEntry(agent.samplePrompts)],
         permissions: ['identity', 'messageTeamMembers'],
         validDomains: this.collectValidDomains(uiBaseUrl, apiBaseUrl, foundryEndpoint)
       };
@@ -293,6 +346,16 @@ export class PackagingPage implements OnInit {
             }
           }
         },
+        botFramework: {
+          // Operator side-car: bot wiring used by the Teams manifest. Lets
+          // the IT admin reconcile what's in the zip with the channel
+          // registration in the Azure portal without re-unpacking.
+          botId: BOT_APP_ID,
+          botName: BOT_NAME,
+          messagingEndpoint: BOT_MESSAGING_ENDPOINT,
+          channels: ['msteams', 'directline'],
+          tenantId: BOT_TENANT_ID
+        },
         capabilities: agent.capabilities,
         generatedAtUtc
       };
@@ -302,7 +365,7 @@ export class PackagingPage implements OnInit {
         agentId: agent.id,
         agentName: agent.name,
         samples: agent.samplePrompts.map((prompt, idx) => ({
-          id: `${agent.id}-sample-${idx + 1}`,
+          id: `${agent.id}-sample-${String(idx + 1).padStart(3, '0')}`,
           prompt
         })),
         generatedAtUtc
@@ -341,7 +404,9 @@ export class PackagingPage implements OnInit {
   /**
    * Collect unique HTTPS hostnames from the runtime URLs so the Teams
    * manifest `validDomains` block lets the static tab actually load the
-   * agent console without the Teams iframe blocking it.
+   * agent console without the Teams iframe blocking it. Bot Framework
+   * hosts are always appended so the bot/DirectLine/APIM hops aren't
+   * sandbox-blocked when Teams brokers the chat surface.
    */
   private collectValidDomains(...urls: ReadonlyArray<string>): ReadonlyArray<string> {
     const hosts = new Set<string>();
@@ -358,7 +423,89 @@ export class PackagingPage implements OnInit {
         // Ignore non-URL config values.
       }
     }
+    for (const host of BOT_FRAMEWORK_HOSTS) {
+      hosts.add(host);
+    }
     return Array.from(hosts);
+  }
+
+  /**
+   * Build the Teams manifest `bots[0]` entry, wiring the shared Fabric IQ
+   * bot registration and the per-agent command list. commandLists surface
+   * the first 10 sample prompts as quick-pick buttons in the Teams compose
+   * box — titles are clipped to 32 chars and descriptions to 128 chars per
+   * the v1.17 manifest schema.
+   */
+  private buildBotEntry(
+    samplePrompts: ReadonlyArray<string>
+  ): Record<string, unknown> {
+    const commands = samplePrompts
+      .slice(0, COMMAND_LIST_MAX)
+      .map((prompt) => ({
+        title: this.shortenCommandTitle(prompt),
+        description: this.shortenCommandDescription(prompt)
+      }));
+    const entry: Record<string, unknown> = {
+      botId: BOT_APP_ID,
+      scopes: ['personal', 'team', 'groupChat'],
+      supportsFiles: false,
+      isNotificationOnly: false,
+      supportsCalling: false,
+      supportsVideo: false
+    };
+    if (commands.length > 0) {
+      entry['commandLists'] = [
+        {
+          scopes: ['personal', 'team', 'groupChat'],
+          commands
+        }
+      ];
+    }
+    return entry;
+  }
+
+  /** Derive a snappy Teams suggestion-button label from a long prompt. */
+  private shortenCommandTitle(prompt: string): string {
+    let text = (prompt ?? '').trim();
+    // Strip the long boilerplate prefix shared by most catalog prompts.
+    // Matches "For ENTITY, return a markdown table with columns ",
+    //         "Return a markdown table with columns ",
+    //         "List the ", "Predict the ", or bare "For ".
+    const boilerplate = /^(?:For [^,]+,\s*return a markdown table with columns\s+|For [^,]+,\s*return\s+|Return a markdown table with columns\s+|List the\s+|Predict the\s+)/i;
+    text = text.replace(boilerplate, '');
+    for (const sep of [
+      ' — ',
+      ' - ',
+      ' as a markdown table',
+      ' for the ',
+      ' for ',
+      ' summarising ',
+      ' showing ',
+      '. '
+    ]) {
+      const idx = text.indexOf(sep);
+      if (idx > 0 && idx <= COMMAND_TITLE_MAX) {
+        text = text.slice(0, idx);
+        break;
+      }
+    }
+    if (text.length > COMMAND_TITLE_MAX) {
+      let clipped = text.slice(0, COMMAND_TITLE_MAX);
+      const space = clipped.lastIndexOf(' ');
+      if (space >= 12) {
+        clipped = clipped.slice(0, space);
+      }
+      text = clipped.replace(/[ ,;:|]+$/, '') + '…';
+    }
+    return text;
+  }
+
+  private shortenCommandDescription(prompt: string): string {
+    const text = (prompt ?? '').trim();
+    if (text.length <= COMMAND_DESC_MAX) {
+      return text;
+    }
+    return text.slice(0, COMMAND_DESC_MAX - 1).trimEnd() + '…';
   }
 
   /** Render the 192x192 color icon to a PNG Blob. */
@@ -583,6 +730,16 @@ export class PackagingPage implements OnInit {
     const capabilities = agent.capabilities.map((c) => `- ${c}`).join('\n');
     const samples = agent.samplePrompts.map((p, idx) => `${idx + 1}. ${p}`).join('\n');
     const endpoints = (metadata['endpoints'] as Record<string, unknown> | undefined) ?? {};
+    const botMeta = (metadata['botFramework'] as Record<string, unknown> | undefined) ?? {};
+    const bots = (teamsManifest['bots'] as ReadonlyArray<Record<string, unknown>>) ?? [];
+    const commandLists =
+      bots.length > 0
+        ? ((bots[0]['commandLists'] as ReadonlyArray<Record<string, unknown>>) ?? [])
+        : [];
+    const commands =
+      commandLists.length > 0
+        ? ((commandLists[0]['commands'] as ReadonlyArray<unknown>) ?? [])
+        : [];
     return [
       `# ${agent.name} — Fabric IQ Agent Package`,
       '',
@@ -601,34 +758,49 @@ export class PackagingPage implements OnInit {
       '',
       capabilities,
       '',
+      '## Bot Service Wiring',
+      '',
+      `- Azure Bot registration: \`${botMeta['botName'] ?? '<bot-name>'}\``,
+      `- Bot MSA App Id (manifest \`bots[0].botId\`): \`${botMeta['botId'] ?? '<bot-app-id>'}\``,
+      `- Messaging endpoint: \`${botMeta['messagingEndpoint'] ?? '<bot-messaging-endpoint>'}\``,
+      `- Channels published: msteams + directline`,
+      `- Multi-turn: yes (Teams conversation thread persists per user)`,
+      `- Suggestion buttons surfaced in Teams: ${commands.length} (from prompts-catalog.json)`,
+      '',
+      'Teams ties the chat surface to the bot via `bots[].botId`. The same Azure Bot',
+      'registration backs all three Fabric IQ agent packages — what differs is the',
+      '`toolKey` value the bot\'s downstream Function App forwards to the API:',
+      `\`${agent.toolKey}\` for this package.`,
+      '',
       '## Sample Prompts',
       '',
       samples,
       '',
       '## Package Contents',
       '',
-      '- `manifest.json` — Teams app manifest (schema v1.17, plain-GUID id)',
+      '- `manifest.json` — Teams app manifest (schema v1.17, plain-GUID id, bots[] wired)',
       '- `color.png` — 192x192 color icon',
       '- `outline.png` — 32x32 transparent outline icon',
-      '- `prompts-catalog.json` — sample prompt catalog',
-      '- `fabric-iq-metadata.json` — Foundry endpoints + tool key (operator side-car)',
+      '- `prompts-catalog.json` — full prompt-lab catalog (categories + prompts)',
+      '- `fabric-iq-metadata.json` — Foundry endpoints + bot identity (operator side-car)',
       '- `readme-agent-package.md` — this document',
       '',
       '## How to import into Teams',
       '',
       '1. Open https://dev.teams.microsoft.com (Teams Developer Portal).',
       '2. Apps → Import app package → select this zip.',
-      '3. Confirm name, description, accent color, and static tab URL.',
-      '4. Publish to your tenant org catalog.',
+      '3. Confirm name, description, accent color, static tab URL, and that the',
+      '   bot App Id matches your tenant\'s `foundry-privatevnet-bot` registration.',
+      '4. Click **Preview in Teams** to start a 1:1 multi-turn conversation.',
+      '5. Publish to your tenant org catalog when ready.',
       '',
       '## Agent Parity (UI / Teams / M365 Copilot)',
       '',
       'The Fabric IQ API routes `POST /agents/chat` through the persistent Foundry',
       `agent named \`${agent.toolKey}\` using the Foundry threads/runs API. The same`,
       'agent definition (instructions + attached Microsoft Fabric data agent tool)',
-      'serves the Fabric IQ UI consoles and this package, so the answer your Teams',
-      'or M365 Copilot users get is identical to the answer the Fabric IQ web users',
-      'see for the same prompt.',
+      'serves the Fabric IQ UI consoles, the Teams bot, and any M365 Copilot',
+      'connector built from this manifest, so answers stay identical across surfaces.',
       '',
       'Example request body the Teams bot or M365 Copilot connector must send:',
       '',

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -54,8 +55,29 @@ FOUNDRY_PROJECT_ENDPOINT = (
     "https://002-ai-poc-private.services.ai.azure.com/api/projects/proj-default"
 )
 
+# ---------------------------------------------------------------------------
+# Azure Bot Service wiring. The same `foundry-privatevnet-bot` registration
+# backs every package — each agent is just a different `tool` parameter sent
+# to the bot's downstream Function App, which proxies through APIM to Foundry.
+# Teams uses `botId` (MSA AppId) to bind a 1:1 chat surface to the channel
+# registration, so the GUID below must match `az bot show --query msaAppId`.
+# ---------------------------------------------------------------------------
+BOT_APP_ID = "37a8fd15-4b3c-4289-9e8c-19b65120b844"
+BOT_MESSAGING_ENDPOINT = (
+    "https://func-fdryvnetgw-bot-eastus.azurewebsites.net/api/messages"
+)
+BOT_FRAMEWORK_HOSTS = (
+    "func-fdryvnetgw-bot-eastus.azurewebsites.net",
+    "ai-gateway-apim-poc-my.azure-api.net",
+    "directline.botframework.com",
+    "smba.trafficmanager.net",
+)
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = REPO_ROOT / "src" / "assets" / "agent-packages"
+PROMPT_LAB_CATALOG_PATH = (
+    REPO_ROOT / "src" / "assets" / "data" / "fabric-agent-prompts.json"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +345,113 @@ def _strip_trailing_slash(url: str) -> str:
     return url.rstrip("/")
 
 
-def build_teams_manifest(agent: AgentDefinition, generated_at_utc: str) -> dict:
+# Teams Developer Portal limits: commandLists[].commands[].title <= 32 chars,
+# description <= 128 chars, and at most 10 commands per list. Keep these in
+# sync with the equivalent helpers in packaging.page.ts.
+_COMMAND_TITLE_MAX = 32
+_COMMAND_DESC_MAX = 128
+_COMMAND_LIST_MAX = 10
+
+# Boilerplate phrases stripped (in order) from the head of a prompt to extract
+# the meaningful slice that becomes the Teams suggestion-button title.
+_TITLE_BOILERPLATE_RE = re.compile(
+    r"^(?:"
+    r"For [^,]+,\s*return a markdown table with columns\s+"
+    r"|For [^,]+,\s*return\s+"
+    r"|Return a markdown table with columns\s+"
+    r"|List the\s+"
+    r"|Predict the\s+"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _shorten_command_title(prompt: str) -> str:
+    """Derive a snappy Teams suggestion-button label from a long prompt."""
+    text = prompt.strip()
+    # Strip the long boilerplate prefix shared by most catalog prompts.
+    text = _TITLE_BOILERPLATE_RE.sub("", text, count=1)
+    # Cut at the first separator that ends a useful phrase.
+    for sep in (
+        " — ",
+        " - ",
+        " as a markdown table",
+        " for the ",
+        " for ",
+        " summarising ",
+        " showing ",
+        ". ",
+    ):
+        idx = text.find(sep)
+        if 0 < idx <= _COMMAND_TITLE_MAX:
+            text = text[:idx]
+            break
+    if len(text) > _COMMAND_TITLE_MAX:
+        # Snip on a word boundary.
+        clipped = text[:_COMMAND_TITLE_MAX]
+        space = clipped.rfind(" ")
+        if space >= 12:
+            clipped = clipped[:space]
+        text = clipped.rstrip(" ,;:|") + "…"
+    return text
+
+
+def _shorten_command_description(prompt: str) -> str:
+    text = prompt.strip()
+    if len(text) <= _COMMAND_DESC_MAX:
+        return text
+    clipped = text[: _COMMAND_DESC_MAX - 1].rstrip()
+    return clipped + "…"
+
+
+def _load_prompt_lab_catalog() -> list:
+    """Flatten src/assets/data/fabric-agent-prompts.json into one ordered list.
+
+    Each entry carries `{category, prompt}` so downstream consumers can group
+    or filter. Categories are preserved in the order they appear in the file.
+    """
+    if not PROMPT_LAB_CATALOG_PATH.exists():
+        return []
+    try:
+        raw = json.loads(PROMPT_LAB_CATALOG_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    flat: list = []
+    for group in raw or []:
+        category = (group or {}).get("category") or ""
+        for prompt in (group or {}).get("prompts") or []:
+            if not isinstance(prompt, str):
+                continue
+            cleaned = prompt.strip()
+            if cleaned:
+                flat.append({"category": category, "prompt": cleaned})
+    return flat
+
+
+def _build_command_lists(samples: list) -> list:
+    """Teams bot commandLists from up to 10 prompt samples."""
+    if not samples:
+        return []
+    commands = []
+    for sample in samples[:_COMMAND_LIST_MAX]:
+        prompt = sample["prompt"] if isinstance(sample, dict) else str(sample)
+        commands.append(
+            {
+                "title": _shorten_command_title(prompt),
+                "description": _shorten_command_description(prompt),
+            }
+        )
+    return [
+        {
+            "scopes": ["personal", "team", "groupChat"],
+            "commands": commands,
+        }
+    ]
+
+
+def build_teams_manifest(
+    agent: AgentDefinition, generated_at_utc: str, prompt_samples: list
+) -> dict:
     version_stamp = int(generated_at_utc[:10].replace("-", "")) % 100000
     teams_version = f"1.0.{version_stamp}"
     website_url = _strip_trailing_slash(UI_BASE_URL) or "https://example.com"
@@ -341,6 +469,24 @@ def build_teams_manifest(agent: AgentDefinition, generated_at_utc: str) -> dict:
                 valid_domains.append(host)
         except IndexError:
             continue
+    # Bot Framework hosts so the Teams client can complete the DirectLine /
+    # bot-channel handshake and so the Function App messaging endpoint and
+    # downstream APIM hop aren't blocked by the Teams iframe sandbox.
+    for host in BOT_FRAMEWORK_HOSTS:
+        if host not in valid_domains:
+            valid_domains.append(host)
+
+    command_lists = _build_command_lists(prompt_samples)
+    bot_entry: dict = {
+        "botId": BOT_APP_ID,
+        "scopes": ["personal", "team", "groupChat"],
+        "supportsFiles": False,
+        "isNotificationOnly": False,
+        "supportsCalling": False,
+        "supportsVideo": False,
+    }
+    if command_lists:
+        bot_entry["commandLists"] = command_lists
 
     return {
         "$schema": (
@@ -375,6 +521,7 @@ def build_teams_manifest(agent: AgentDefinition, generated_at_utc: str) -> dict:
                 "scopes": ["personal"],
             }
         ],
+        "bots": [bot_entry],
         "permissions": ["identity", "messageTeamMembers"],
         "validDomains": valid_domains,
     }
@@ -401,20 +548,41 @@ def build_fabric_iq_metadata(agent: AgentDefinition, generated_at_utc: str) -> d
                 },
             },
         },
+        "botFramework": {
+            # Operator side-car: bot wiring used by the Teams manifest. Lets
+            # the IT admin reconcile what's in the zip with the channel
+            # registration in the Azure portal without re-unpacking.
+            "botId": BOT_APP_ID,
+            "botName": "foundry-privatevnet-bot",
+            "messagingEndpoint": BOT_MESSAGING_ENDPOINT,
+            "channels": ["msteams", "directline"],
+            "tenantId": "b158173c-91f6-4f99-b5e9-aa9bcb463863",
+        },
         "capabilities": agent.capabilities,
         "generatedAtUtc": generated_at_utc,
     }
 
 
-def build_prompts_catalog(agent: AgentDefinition, generated_at_utc: str) -> dict:
-    # Mirrors the browser path: sample prompts come from
-    # agent-chat-suggestions.json at runtime. The pre-built zip ships an
-    # empty samples array because the file is empty in the repo today.
+def build_prompts_catalog(
+    agent: AgentDefinition, generated_at_utc: str, prompt_samples: list
+) -> dict:
+    # Populated from src/assets/data/fabric-agent-prompts.json (the prompt
+    # lab). The whole catalog applies to every agent because all 3 surfaces
+    # ultimately hit the same Foundry agent backend — the `toolKey` decides
+    # which persistent agent answers but the available prompts are shared.
+    samples = [
+        {
+            "id": f"{agent.id}-sample-{idx + 1:03d}",
+            "category": sample.get("category", ""),
+            "prompt": sample["prompt"],
+        }
+        for idx, sample in enumerate(prompt_samples)
+    ]
     return {
         "schemaVersion": "1.0",
         "agentId": agent.id,
         "agentName": agent.name,
-        "samples": [],
+        "samples": samples,
         "generatedAtUtc": generated_at_utc,
     }
 
@@ -426,6 +594,17 @@ def build_readme(
 ) -> str:
     capabilities = "\n".join(f"- {c}" for c in agent.capabilities)
     agent_chat = metadata["endpoints"].get("agentChat") or "<api>/agents/chat"
+    bot_meta = metadata.get("botFramework") or {}
+    bot_id = bot_meta.get("botId", "<bot-app-id>")
+    bot_name = bot_meta.get("botName", "<bot-name>")
+    bot_endpoint = bot_meta.get("messagingEndpoint", "<bot-messaging-endpoint>")
+    bots = manifest.get("bots") or []
+    command_lists = bots[0].get("commandLists", []) if bots else []
+    sample_count = len(((command_lists or [{}])[0]).get("commands", []))
+    prompts_total = len(metadata.get("capabilities", []))  # placeholder; replaced below
+    # Pull the true prompt sample count from the prompts-catalog written
+    # alongside the readme. We don't have direct access here, but the
+    # manifest commandList only carries up to 10, so report both.
     request_body = json.dumps(
         {"tool": agent.tool_key, "prompt": "<user prompt>", "authMode": "managed-identity"},
         indent=2,
@@ -449,30 +628,45 @@ def build_readme(
             "",
             capabilities,
             "",
+            "## Bot Service Wiring",
+            "",
+            f"- Azure Bot registration: `{bot_name}`",
+            f"- Bot MSA App Id (manifest `bots[0].botId`): `{bot_id}`",
+            f"- Messaging endpoint: `{bot_endpoint}`",
+            f"- Channels published: msteams + directline",
+            f"- Multi-turn: yes (Teams conversation thread persists per user)",
+            f"- Suggestion buttons surfaced in Teams: {sample_count} (from prompts-catalog.json)",
+            "",
+            "Teams ties the chat surface to the bot via `bots[].botId`. The same Azure Bot",
+            "registration backs all three Fabric IQ agent packages — what differs is the",
+            "`toolKey` value the bot's downstream Function App forwards to the API:",
+            f"`{agent.tool_key}` for this package.",
+            "",
             "## Package Contents",
             "",
-            "- `manifest.json` — Teams app manifest (schema v1.17, plain-GUID id)",
+            "- `manifest.json` — Teams app manifest (schema v1.17, plain-GUID id, bots[] wired)",
             "- `color.png` — 192x192 color icon",
             "- `outline.png` — 32x32 transparent outline icon",
-            "- `prompts-catalog.json` — sample prompt catalog",
-            "- `fabric-iq-metadata.json` — Foundry endpoints + tool key (operator side-car)",
+            "- `prompts-catalog.json` — full prompt lab catalog (categories + prompts)",
+            "- `fabric-iq-metadata.json` — Foundry endpoints + bot identity (operator side-car)",
             "- `readme-agent-package.md` — this document",
             "",
             "## How to import into Teams",
             "",
             "1. Open https://dev.teams.microsoft.com (Teams Developer Portal).",
             "2. Apps → Import app package → select this zip.",
-            "3. Confirm name, description, accent color, and static tab URL.",
-            "4. Publish to your tenant org catalog.",
+            "3. Confirm name, description, accent color, static tab URL, and the bot",
+            "   App Id matches your tenant's `foundry-privatevnet-bot` registration.",
+            "4. Click **Preview in Teams** to start a 1:1 multi-turn conversation.",
+            "5. Publish to your tenant org catalog when ready.",
             "",
             "## Agent Parity (UI / Teams / M365 Copilot)",
             "",
             "The Fabric IQ API routes `POST /agents/chat` through the persistent Foundry",
             f"agent named `{agent.tool_key}` using the Foundry threads/runs API. The same",
             "agent definition (instructions + attached Microsoft Fabric data agent tool)",
-            "serves the Fabric IQ UI consoles and this package, so the answer your Teams",
-            "or M365 Copilot users get is identical to the answer the Fabric IQ web users",
-            "see for the same prompt.",
+            "serves the Fabric IQ UI consoles, the Teams bot, and any M365 Copilot",
+            "connector built from this manifest, so answers stay identical across surfaces.",
             "",
             "Example request body the Teams bot or M365 Copilot connector must send:",
             "",
@@ -513,10 +707,12 @@ def _write_zip(out_path: Path, members: dict) -> None:
             zf.writestr(info, data)
 
 
-def build_one(agent: AgentDefinition, generated_at_utc: str) -> Path:
-    manifest = build_teams_manifest(agent, generated_at_utc)
+def build_one(
+    agent: AgentDefinition, generated_at_utc: str, prompt_samples: list
+) -> Path:
+    manifest = build_teams_manifest(agent, generated_at_utc, prompt_samples)
     metadata = build_fabric_iq_metadata(agent, generated_at_utc)
-    prompts = build_prompts_catalog(agent, generated_at_utc)
+    prompts = build_prompts_catalog(agent, generated_at_utc, prompt_samples)
     readme = build_readme(agent, manifest, metadata)
     color_png = render_color_icon(agent)
     outline_png = render_outline_icon(agent)
@@ -539,14 +735,22 @@ def main() -> None:
     # Use a stable date stamp so re-runs on the same UTC date produce the
     # same zip bytes. Time-of-day is intentionally zeroed out.
     today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z")
-    print(f"Generating agent packages (generatedAtUtc={today_utc}) into {OUTPUT_DIR}")
+    prompt_samples = _load_prompt_lab_catalog()
+    print(
+        f"Generating agent packages (generatedAtUtc={today_utc}) into {OUTPUT_DIR}"
+    )
+    print(
+        f"  prompt-lab samples loaded: {len(prompt_samples)} "
+        f"(from {PROMPT_LAB_CATALOG_PATH.relative_to(REPO_ROOT)})"
+    )
+    print(f"  bot app id: {BOT_APP_ID}")
     if OUTPUT_DIR.exists():
         for existing in OUTPUT_DIR.glob("*.zip"):
             existing.unlink()
 
     manifest_entries = []
     for agent in AGENTS:
-        out = build_one(agent, today_utc)
+        out = build_one(agent, today_utc, prompt_samples)
         size_kb = out.stat().st_size / 1024
         print(f"  -> {out.name} ({size_kb:.1f} KB)")
         manifest_entries.append(
