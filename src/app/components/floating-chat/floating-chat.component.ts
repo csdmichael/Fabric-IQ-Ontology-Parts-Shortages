@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, effect, inject, signal, untracked } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import {
@@ -98,6 +98,28 @@ export class FloatingChatComponent implements OnInit, OnDestroy {
         void this.sendDraft(event.prompt, event.tool);
       }
     }, { allowSignalWrites: true });
+
+    // Re-mount Chart.js canvases when the panel reopens. Closing the panel
+    // destroys the @else block, which removes every <canvas> element; the
+    // Chart instances retained in `liveCharts` then point at detached nodes.
+    // On reopen, the @for block re-creates fresh canvases with the same ids
+    // but `mountCharts` is otherwise only called for newly-sent turns, so
+    // existing turns come back blank. This effect destroys stale instances
+    // on close and re-binds fresh ones on reopen.
+    effect(() => {
+      const isOpen = this.open();
+      if (!isOpen) {
+        destroyCharts(this.liveCharts);
+        return;
+      }
+      const allSpecs = untracked(() => this.turns().flatMap((t) => t.charts));
+      if (allSpecs.length === 0) {
+        return;
+      }
+      // Defer until @if/@else and @for have rendered the fresh <canvas>
+      // elements; otherwise getElementById returns null.
+      setTimeout(() => mountCharts(allSpecs, this.liveCharts), 0);
+    });
   }
 
   ngOnInit(): void {
