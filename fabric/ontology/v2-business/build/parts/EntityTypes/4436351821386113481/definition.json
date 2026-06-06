@@ -1,0 +1,86 @@
+{
+  "id": "4436351821386113481",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MachineBuild",
+  "entityIdParts": [
+    "5532077650312755045"
+  ],
+  "displayNamePropertyId": "5532077650312755045",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5532077650312755045",
+      "name": "build_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4846305575891075213",
+      "name": "sales_order",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6231196530308444662",
+      "name": "final_config_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6204774274127062666",
+      "name": "customer",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1988792973059848039",
+      "name": "product_family",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3909684044124700275",
+      "name": "target_ship_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "3668780313745804950",
+      "name": "machine_status",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5406139892982944173",
+      "name": "open_shortage_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "721287836174565164",
+      "name": "critical_shortage_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "3204892385207339727",
+      "name": "total_at_risk_usd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business view of a customer machine being built. Collapses the v1 SalesOrderItem + MachineConfigHeader + MachineConfigItem + MachineConfigDetail + Product chain into a single operational entity keyed by final configuration ID, with rolled-up open-shortage exposure and dollar-at-risk. Backed by bv.vw_machine_build."
+}

@@ -1,13 +1,27 @@
 {
-  "name": "PartShortage_sourcedFromSupplier",
+  "name": "sourcedFromSupplier",
   "description": "A shortage is attributed to a supplier (resolved to the Supplier360 entity).",
-  "source": {"entityType": "PartShortage"},
-  "target": {"entityType": "Supplier360"},
+  "source": {
+    "entity": "PartShortage"
+  },
+  "target": {
+    "entity": "Supplier360"
+  },
   "cardinality": "ManyToOne",
   "contextualization": {
     "sourceTableName": "vw_part_shortage_360",
     "sourceSchema": "bv",
-    "sourceKeyBindings": [{"sourceColumn": "supplier_code", "targetProperty": "supplier_code"}],
-    "targetKeyBindings": [{"sourceColumn": "supplier_code", "targetProperty": "supplier_code"}]
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "supplier_code",
+        "targetProperty": "supplier_code"
+      }
+    ]
   }
 }

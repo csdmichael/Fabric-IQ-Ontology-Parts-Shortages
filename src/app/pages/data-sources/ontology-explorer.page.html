@@ -35,6 +35,22 @@
                 <ion-icon slot="end" name="download-outline"></ion-icon>
               }
             </ion-button>
+            <ion-button
+              color="tertiary"
+              size="default"
+              [disabled]="isGeneratingV2Doc"
+              (click)="downloadDocumentationV2()"
+              aria-label="Generate Word document for the v2 business ontology"
+            >
+              @if (isGeneratingV2Doc) {
+                <ion-spinner slot="start" name="dots"></ion-spinner>
+                <span>Generating v2 Word document…</span>
+              } @else {
+                <ion-icon slot="start" name="document-text-outline"></ion-icon>
+                <span>Generate Word Document (v2 Business)</span>
+                <ion-icon slot="end" name="download-outline"></ion-icon>
+              }
+            </ion-button>
             <div class="export-format-icons" aria-label="Available export formats">
               <span class="export-format-label">Export:</span>
               <button type="button" class="export-format-chip" (click)="exportFromTrigger($event, 'Ontology Explorer', 'excel')" aria-label="Export Ontology Explorer to Excel"><ion-icon name="grid-outline"></ion-icon> Excel</button>
@@ -48,6 +64,9 @@
           </div>
           @if (docError) {
             <p class="doc-error" role="alert">{{ docError }}</p>
+          }
+          @if (v2DocError) {
+            <p class="doc-error" role="alert">{{ v2DocError }}</p>
           }
         </section>
       </ion-col>

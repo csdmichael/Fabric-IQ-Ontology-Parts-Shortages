@@ -1,0 +1,47 @@
+{
+  "id": "3ba5711f-64bf-5e95-a095-15d6d0a2684b",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "quality_signal_id",
+        "targetPropertyId": "8285706140155005147"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "3829222261466206399"
+      },
+      {
+        "sourceColumnName": "open_ncr_count",
+        "targetPropertyId": "5737829470499812238"
+      },
+      {
+        "sourceColumnName": "ncr_count_180d",
+        "targetPropertyId": "8133724881072506425"
+      },
+      {
+        "sourceColumnName": "recent_pr_count",
+        "targetPropertyId": "8053500847302221287"
+      },
+      {
+        "sourceColumnName": "last_ncr_date",
+        "targetPropertyId": "4426640617900776859"
+      },
+      {
+        "sourceColumnName": "last_pr_date",
+        "targetPropertyId": "3036677170144962884"
+      },
+      {
+        "sourceColumnName": "severity_rating",
+        "targetPropertyId": "8509363904787539912"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_quality_signal",
+      "sourceSchema": "bv"
+    }
+  }
+}

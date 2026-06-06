@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1096951870061471843",
+  "name": "forPart",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5914395755677008565"
+  },
+  "target": {
+    "entityTypeId": "8998108273900040552"
+  },
+  "description": "A PurchaseCommitment is an inbound supply commitment for a Part."
+}

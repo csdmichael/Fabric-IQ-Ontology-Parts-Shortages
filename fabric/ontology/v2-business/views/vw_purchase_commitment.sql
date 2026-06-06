@@ -4,15 +4,20 @@ CREATE SCHEMA IF NOT EXISTS bv;
 GO
 
 CREATE OR ALTER VIEW bv.vw_purchase_commitment AS
+-- scm.rpt_purchase_orders in this lakehouse exposes only po_number, po_line,
+-- po_final_create_date, po_line_creation_date, buyer_group(_name), loekz, open_qty.
+-- matnr / order_qty / expected_delivery_date are not yet sourced; the supplier
+-- code lives in ecc.ekko.lifnr which is also absent here — so supplier_code and
+-- supplier_name are NULL until those fields land.
 SELECT  rpo.po_number + N'|' + rpo.po_line                  AS commitment_id,
         rpo.po_number,
         rpo.po_line,
-        rpo.matnr,
-        ekko.lifnr                                          AS supplier_code,
-        sup.supplier_business_mgr_text                      AS supplier_name,
-        TRY_CAST(rpo.order_qty AS float)                    AS order_qty,
-        TRY_CAST(rpo.open_qty  AS float)                    AS open_qty,
-        rpo.expected_delivery_date,
+        CAST(NULL AS NVARCHAR(40))                          AS matnr,
+        CAST(NULL AS NVARCHAR(20))                          AS supplier_code,
+        CAST(NULL AS NVARCHAR(200))                         AS supplier_name,
+        CAST(NULL AS FLOAT)                                 AS order_qty,
+        TRY_CAST(rpo.open_qty AS float)                     AS open_qty,
+        CAST(NULL AS DATETIME2)                             AS expected_delivery_date,
         rpo.po_final_create_date                            AS po_created_at,
         rpo.buyer_group,
         rpo.buyer_group_name,
@@ -20,11 +25,7 @@ SELECT  rpo.po_number + N'|' + rpo.po_line                  AS commitment_id,
         CASE
             WHEN rpo.loekz = N'X'                                   THEN N'DELETED'
             WHEN TRY_CAST(rpo.open_qty AS float) <= 0               THEN N'CLOSED'
-            WHEN TRY_CAST(rpo.open_qty AS float) < TRY_CAST(rpo.order_qty AS float)
-                                                                    THEN N'PARTIAL'
             ELSE                                                         N'OPEN'
         END                                                 AS status
-FROM    scm.rpt_purchase_orders rpo
-LEFT JOIN ecc.ekko          ON ekko.ebeln          = rpo.po_number
-LEFT JOIN mdm.supplier sup  ON sup.supplier_code   = ekko.lifnr;
+FROM    scm.rpt_purchase_orders rpo;
 GO

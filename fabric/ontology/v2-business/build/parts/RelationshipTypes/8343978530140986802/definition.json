@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8343978530140986802",
+  "name": "proposesClearingPath",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "7152116518308372861"
+  },
+  "target": {
+    "entityTypeId": "1852357797432629275"
+  },
+  "description": "A ClearingPathOption candidate corresponds to one of the four entries in the ClearingPathCatalog."
+}

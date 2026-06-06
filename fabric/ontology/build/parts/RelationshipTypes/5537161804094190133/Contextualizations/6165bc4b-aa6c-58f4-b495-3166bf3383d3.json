@@ -1,0 +1,22 @@
+{
+  "id": "6165bc4b-aa6c-58f4-b495-3166bf3383d3",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_part_shortage_360",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "shortage_id",
+      "targetPropertyId": "2213416029029815749"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_code",
+      "targetPropertyId": "2790949207432679968"
+    }
+  ]
+}

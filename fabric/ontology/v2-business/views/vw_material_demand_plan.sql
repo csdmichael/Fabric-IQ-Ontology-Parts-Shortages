@@ -42,14 +42,16 @@ baseline AS (
     GROUP BY matnr, werks
 ),
 mlfc AS (
-    SELECT  matnr,
+    -- pred_demand_forecast in this lakehouse uses part_number/plant/forecast_demand;
+    -- forecast_low/forecast_high are not yet sourced.
+    SELECT  part_number                             AS matnr,
             plant,
-            AVG(TRY_CAST(forecast_qty AS float))    AS ml_forecast_mean_qty,
-            MIN(TRY_CAST(forecast_low  AS float))   AS ml_forecast_low,
-            MAX(TRY_CAST(forecast_high AS float))   AS ml_forecast_high,
+            AVG(TRY_CAST(forecast_demand AS float)) AS ml_forecast_mean_qty,
+            CAST(NULL AS FLOAT)                     AS ml_forecast_low,
+            CAST(NULL AS FLOAT)                     AS ml_forecast_high,
             MAX(scored_at)                          AS ml_scored_at
     FROM    ml.pred_demand_forecast
-    GROUP BY matnr, plant
+    GROUP BY part_number, plant
 )
 SELECT  COALESCE(b.matnr, s.matnr, d.matnr, r.matnr, m.matnr) + N'|' +
         COALESCE(b.plant, s.plant, d.plant, r.plant, m.plant)            AS plan_id,

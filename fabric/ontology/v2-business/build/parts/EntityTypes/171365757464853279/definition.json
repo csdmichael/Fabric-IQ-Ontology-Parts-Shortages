@@ -1,0 +1,212 @@
+{
+  "id": "171365757464853279",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PartShortage",
+  "entityIdParts": [
+    "2213416029029815749"
+  ],
+  "displayNamePropertyId": "2213416029029815749",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "2213416029029815749",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6075780713411596707",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "697858050825290089",
+      "name": "material_text",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6940203205098442803",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4548509932628176200",
+      "name": "supplier_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7104773775074547327",
+      "name": "supplier_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "893792845740552059",
+      "name": "sales_order",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1024131335572448734",
+      "name": "final_config_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7683325752050678118",
+      "name": "severity_band",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2781145870763461813",
+      "name": "qty_short",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "678997655673165344",
+      "name": "gap_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "7541388169299320302",
+      "name": "days_until_need",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "8565651077028494856",
+      "name": "need_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8443731739949327226",
+      "name": "expected_delivery_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "3328888396422541295",
+      "name": "logged_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "5029085365883477654",
+      "name": "last_modified_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "5138733372097142686",
+      "name": "status",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "9030295131071570229",
+      "name": "clearing_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1849849011622580515",
+      "name": "ml_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "8024990412332555669",
+      "name": "ml_risk_band",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8675477342441503396",
+      "name": "ml_recommended_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8869931506425725515",
+      "name": "ml_expected_impact_usd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "7849755344832271491",
+      "name": "ml_supplier_health_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "283021909544966911",
+      "name": "ml_quality_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "3070933050715851422",
+      "name": "ml_logistics_risk_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "5306219125597818375",
+      "name": "ml_rationale",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4540723036742837307",
+      "name": "ml_scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "4826665396910744955",
+      "name": "ml_model_version_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "The single operational entity an operator works on. Blends the raw shortage record (ecc.zspm_shortages) with the live ML insight bundle (ml.pred_shortage_insights, ml.pred_shortage_risk, ml.pred_action_recommendation) and the human-readable supplier name (mdm.supplier) into one row per shortage via bv.vw_part_shortage_360. Replaces the v1 ShortageEvent + PredictedShortageRisk + PredictedShortageInsight + PredictedActionRecommendation triple \u2014 operators no longer have to traverse four entities to reason about a single shortage."
+}

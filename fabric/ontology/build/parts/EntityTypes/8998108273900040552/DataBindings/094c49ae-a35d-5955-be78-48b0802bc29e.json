@@ -1,0 +1,63 @@
+{
+  "id": "094c49ae-a35d-5955-be78-48b0802bc29e",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "3293156489087243393"
+      },
+      {
+        "sourceColumnName": "material_text",
+        "targetPropertyId": "714552005101231321"
+      },
+      {
+        "sourceColumnName": "werks",
+        "targetPropertyId": "2488384992265425747"
+      },
+      {
+        "sourceColumnName": "safety_stock",
+        "targetPropertyId": "3958723343633093067"
+      },
+      {
+        "sourceColumnName": "reorder_point",
+        "targetPropertyId": "9075985233568977308"
+      },
+      {
+        "sourceColumnName": "max_stock",
+        "targetPropertyId": "9209416742483003283"
+      },
+      {
+        "sourceColumnName": "purchasing_group",
+        "targetPropertyId": "6611463530938707229"
+      },
+      {
+        "sourceColumnName": "valuation_class",
+        "targetPropertyId": "6096934209675730414"
+      },
+      {
+        "sourceColumnName": "std_price",
+        "targetPropertyId": "6080002248162579727"
+      },
+      {
+        "sourceColumnName": "currency",
+        "targetPropertyId": "5916334164072133690"
+      },
+      {
+        "sourceColumnName": "baseline_forecast_qty",
+        "targetPropertyId": "3403073498885613335"
+      },
+      {
+        "sourceColumnName": "forecast_coverage_weeks",
+        "targetPropertyId": "4313639935025863926"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_part",
+      "sourceSchema": "bv"
+    }
+  }
+}

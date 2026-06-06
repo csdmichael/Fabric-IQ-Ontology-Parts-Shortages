@@ -42,19 +42,29 @@ cross_joined AS (
 ),
 ml_join AS (
     SELECT  c.*,
-            TRY_CAST(i.supplier_health_score AS float)   AS supplier_health_score,
-            TRY_CAST(i.logistics_risk_score  AS float)   AS logistics_risk_score,
-            TRY_CAST(i.quality_risk_score    AS float)   AS quality_risk_score,
-            TRY_CAST(r.risk_score            AS float)   AS risk_score,
-            a.recommended_action                          AS top_recommended_path,
-            TRY_CAST(a.expected_impact_usd AS float)     AS top_expected_impact_usd,
-            a.scored_at,
-            a.model_version_id
+            -- pred_shortage_insights has only the bundled risk_score; component
+            -- scores (supplier_health / logistics_risk / quality_risk) are not
+            -- yet present in this lakehouse — fall back to neutral 0.5.
+            CAST(NULL AS FLOAT)                           AS supplier_health_score,
+            CAST(NULL AS FLOAT)                           AS logistics_risk_score,
+            CAST(NULL AS FLOAT)                           AS quality_risk_score,
+            TRY_CAST(r.risk_score            AS float)    AS risk_score,
+            ta.recommended_path                           AS top_recommended_path,
+            TRY_CAST(ta.impact_usd AS float)              AS top_expected_impact_usd,
+            ta.scored_at,
+            ta.model_version_id
     FROM    cross_joined c
-    LEFT JOIN ml.pred_shortage_insights      i ON i.shortage_id = c.shortage_id
     LEFT JOIN ml.pred_shortage_risk          r ON r.shortage_id = c.shortage_id
-    LEFT JOIN ml.pred_action_recommendation  a ON a.shortage_id = c.shortage_id
-                                              AND a.is_top_recommendation = 1
+    LEFT JOIN (
+        SELECT  shortage_id,
+                recommended_path,
+                impact_usd,
+                scored_at,
+                model_version_id,
+                ROW_NUMBER() OVER (PARTITION BY shortage_id
+                                   ORDER BY TRY_CAST(action_confidence AS float) DESC) AS rn
+        FROM    ml.pred_action_recommendation
+    ) ta ON ta.shortage_id = c.shortage_id AND ta.rn = 1
 ),
 scored AS (
     SELECT  m.*,

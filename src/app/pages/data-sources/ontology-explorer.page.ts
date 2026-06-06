@@ -23,7 +23,7 @@ import {
   IonSpinner
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { documentTextOutline, downloadOutline } from 'ionicons/icons';
+import { documentTextOutline, downloadOutline, gridOutline, documentOutline } from 'ionicons/icons';
 import { registerExportChipIcons } from '../_shared/export-chip-icons';
 
 import { exportFromTrigger } from '../_shared/asset-export.util';
@@ -82,8 +82,11 @@ export class OntologyExplorerPage {
   protected isGeneratingDoc = false;
   protected docError: string | null = null;
 
+  protected isGeneratingV2Doc = false;
+  protected v2DocError: string | null = null;
+
   constructor() {
-    addIcons({ documentTextOutline, downloadOutline });
+    addIcons({documentTextOutline,downloadOutline,gridOutline,documentOutline});
     registerExportChipIcons();
   }
 
@@ -115,6 +118,23 @@ export class OntologyExplorerPage {
       this.docError = err instanceof Error ? err.message : 'Failed to generate document.';
     } finally {
       this.isGeneratingDoc = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  protected async downloadDocumentationV2(): Promise<void> {
+    if (this.isGeneratingV2Doc) {
+      return;
+    }
+    this.isGeneratingV2Doc = true;
+    this.v2DocError = null;
+    this.cdr.markForCheck();
+    try {
+      await this.documentService.generateAndDownloadV2(this.erdSvgRef?.nativeElement ?? null);
+    } catch (err: unknown) {
+      this.v2DocError = err instanceof Error ? err.message : 'Failed to generate v2 document.';
+    } finally {
+      this.isGeneratingV2Doc = false;
       this.cdr.markForCheck();
     }
   }

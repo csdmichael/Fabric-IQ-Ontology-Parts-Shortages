@@ -8,7 +8,9 @@ CREATE OR ALTER VIEW bv.vw_supplier_360 AS
 WITH open_agg AS (
     SELECT  lifnr,
             COUNT(*) AS open_shortage_count,
-            AVG(TRY_CAST(ml.supplier_health_score AS float)) AS ml_supplier_health_score
+            -- pred_shortage_insights in this lakehouse exposes risk_score but no
+            -- supplier_health_score; derive a health proxy = 1 - mean(risk_score).
+            (1.0 - AVG(TRY_CAST(ml.risk_score AS float))) AS ml_supplier_health_score
     FROM    ecc.zspm_shortages s
     LEFT JOIN ml.pred_shortage_insights ml
            ON ml.shortage_id = s.zshortno

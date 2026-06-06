@@ -8,6 +8,19 @@ CREATE SCHEMA IF NOT EXISTS bv;
 GO
 
 CREATE OR ALTER VIEW bv.vw_part_shortage_360 AS
+WITH top_action AS (
+    -- pred_action_recommendation has no is_top_recommendation flag in this lakehouse;
+    -- pick the row with the highest action_confidence per shortage.
+    SELECT  shortage_id,
+            recommended_path,
+            impact_usd,
+            action_confidence,
+            scored_at,
+            model_version_id,
+            ROW_NUMBER() OVER (PARTITION BY shortage_id
+                               ORDER BY TRY_CAST(action_confidence AS float) DESC) AS rn
+    FROM    ml.pred_action_recommendation
+)
 SELECT  s.zshortno                                         AS shortage_id,
         s.matnr,
         s.maktx                                            AS material_text,
@@ -31,12 +44,15 @@ SELECT  s.zshortno                                         AS shortage_id,
         s.zdone_cd                                         AS clearing_code,
         TRY_CAST(r.risk_score AS float)                    AS ml_risk_score,
         r.risk_band                                        AS ml_risk_band,
-        a.recommended_action                               AS ml_recommended_path,
-        TRY_CAST(a.expected_impact_usd AS float)           AS ml_expected_impact_usd,
-        TRY_CAST(i.supplier_health_score AS float)         AS ml_supplier_health_score,
-        TRY_CAST(i.quality_risk_score   AS float)          AS ml_quality_risk_score,
-        TRY_CAST(i.logistics_risk_score AS float)          AS ml_logistics_risk_score,
-        a.rationale                                        AS ml_rationale,
+        a.recommended_path                                 AS ml_recommended_path,
+        TRY_CAST(a.impact_usd AS float)                    AS ml_expected_impact_usd,
+        -- pred_shortage_insights exposes only the bundled risk_score; component scores
+        -- (supplier_health / quality_risk / logistics_risk) are not yet sourced.
+        CAST(NULL AS FLOAT)                                AS ml_supplier_health_score,
+        CAST(NULL AS FLOAT)                                AS ml_quality_risk_score,
+        CAST(NULL AS FLOAT)                                AS ml_logistics_risk_score,
+        -- rationale is not present in pred_action_recommendation in this lakehouse.
+        CAST(NULL AS NVARCHAR(MAX))                        AS ml_rationale,
         a.scored_at                                        AS ml_scored_at,
         a.model_version_id                                 AS ml_model_version_id
 FROM    ecc.zspm_shortages s
@@ -45,11 +61,9 @@ LEFT JOIN (
     FROM    ml.pred_shortage_risk
     GROUP BY shortage_id
 ) r ON r.shortage_id = s.zshortno
-LEFT JOIN ml.pred_action_recommendation a
+LEFT JOIN top_action a
        ON  a.shortage_id = s.zshortno
-       AND a.is_top_recommendation = 1
-LEFT JOIN ml.pred_shortage_insights i
-       ON  i.shortage_id = s.zshortno
+       AND a.rn = 1
 LEFT JOIN (
     SELECT  supplier_code, MAX(supplier_business_mgr_text) AS supplier_name
     FROM    mdm.supplier

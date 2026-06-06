@@ -20,7 +20,7 @@ shortage_agg AS (
             COUNT(*)                               AS open_shortage_count,
             SUM(CASE WHEN s.ztype IN (N'BRICKRED', N'BLACK') THEN 1 ELSE 0 END)
                                                     AS critical_shortage_count,
-            SUM(TRY_CAST(i.expected_impact_usd AS float))
+            SUM(TRY_CAST(i.impact_usd AS float))
                                                     AS total_at_risk_usd
     FROM    ecc.zspm_shortages s
     LEFT JOIN ml.pred_shortage_insights i ON i.shortage_id = s.zshortno

@@ -1,0 +1,83 @@
+{
+  "id": "47dd7a81-3af7-51b0-9ff0-7dd6a0515074",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "clearing_event_id",
+        "targetPropertyId": "7607962679117170312"
+      },
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "5855759375422282221"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "2515733487062792891"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "1108257188145406093"
+      },
+      {
+        "sourceColumnName": "supplier_code",
+        "targetPropertyId": "2657050824794732360"
+      },
+      {
+        "sourceColumnName": "supplier_name",
+        "targetPropertyId": "5746361959897351858"
+      },
+      {
+        "sourceColumnName": "clearing_code",
+        "targetPropertyId": "3463675723817378444"
+      },
+      {
+        "sourceColumnName": "clearing_label",
+        "targetPropertyId": "865432405999412385"
+      },
+      {
+        "sourceColumnName": "business_path",
+        "targetPropertyId": "7289970748829495679"
+      },
+      {
+        "sourceColumnName": "owner_role",
+        "targetPropertyId": "8433082675267742501"
+      },
+      {
+        "sourceColumnName": "severity_at_close",
+        "targetPropertyId": "2639270192944316711"
+      },
+      {
+        "sourceColumnName": "cleared_qty",
+        "targetPropertyId": "1639720787233894096"
+      },
+      {
+        "sourceColumnName": "shortage_logged_at",
+        "targetPropertyId": "8713893971373687207"
+      },
+      {
+        "sourceColumnName": "cleared_at",
+        "targetPropertyId": "2639479823373041187"
+      },
+      {
+        "sourceColumnName": "days_to_clear",
+        "targetPropertyId": "8099543067643166673"
+      },
+      {
+        "sourceColumnName": "before_need_date",
+        "targetPropertyId": "2464708316953339253"
+      },
+      {
+        "sourceColumnName": "recorded_by_role",
+        "targetPropertyId": "4677938851119112415"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_clearing_event",
+      "sourceSchema": "bv"
+    }
+  }
+}

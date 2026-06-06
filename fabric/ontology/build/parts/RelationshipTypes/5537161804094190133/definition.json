@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "5537161804094190133",
+  "name": "sourcedFromSupplier",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "171365757464853279"
+  },
+  "target": {
+    "entityTypeId": "3440454814982789362"
+  },
+  "description": "A shortage is attributed to a supplier (resolved to the Supplier360 entity)."
+}

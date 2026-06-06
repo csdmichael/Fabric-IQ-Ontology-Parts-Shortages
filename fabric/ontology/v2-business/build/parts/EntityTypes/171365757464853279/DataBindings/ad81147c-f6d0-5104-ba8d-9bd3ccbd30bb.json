@@ -1,0 +1,127 @@
+{
+  "id": "ad81147c-f6d0-5104-ba8d-9bd3ccbd30bb",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "2213416029029815749"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "6075780713411596707"
+      },
+      {
+        "sourceColumnName": "material_text",
+        "targetPropertyId": "697858050825290089"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "6940203205098442803"
+      },
+      {
+        "sourceColumnName": "supplier_code",
+        "targetPropertyId": "4548509932628176200"
+      },
+      {
+        "sourceColumnName": "supplier_name",
+        "targetPropertyId": "7104773775074547327"
+      },
+      {
+        "sourceColumnName": "sales_order",
+        "targetPropertyId": "893792845740552059"
+      },
+      {
+        "sourceColumnName": "final_config_id",
+        "targetPropertyId": "1024131335572448734"
+      },
+      {
+        "sourceColumnName": "severity_band",
+        "targetPropertyId": "7683325752050678118"
+      },
+      {
+        "sourceColumnName": "qty_short",
+        "targetPropertyId": "2781145870763461813"
+      },
+      {
+        "sourceColumnName": "gap_qty",
+        "targetPropertyId": "678997655673165344"
+      },
+      {
+        "sourceColumnName": "days_until_need",
+        "targetPropertyId": "7541388169299320302"
+      },
+      {
+        "sourceColumnName": "need_date",
+        "targetPropertyId": "8565651077028494856"
+      },
+      {
+        "sourceColumnName": "expected_delivery_date",
+        "targetPropertyId": "8443731739949327226"
+      },
+      {
+        "sourceColumnName": "logged_at",
+        "targetPropertyId": "3328888396422541295"
+      },
+      {
+        "sourceColumnName": "last_modified_at",
+        "targetPropertyId": "5029085365883477654"
+      },
+      {
+        "sourceColumnName": "status",
+        "targetPropertyId": "5138733372097142686"
+      },
+      {
+        "sourceColumnName": "clearing_code",
+        "targetPropertyId": "9030295131071570229"
+      },
+      {
+        "sourceColumnName": "ml_risk_score",
+        "targetPropertyId": "1849849011622580515"
+      },
+      {
+        "sourceColumnName": "ml_risk_band",
+        "targetPropertyId": "8024990412332555669"
+      },
+      {
+        "sourceColumnName": "ml_recommended_path",
+        "targetPropertyId": "8675477342441503396"
+      },
+      {
+        "sourceColumnName": "ml_expected_impact_usd",
+        "targetPropertyId": "8869931506425725515"
+      },
+      {
+        "sourceColumnName": "ml_supplier_health_score",
+        "targetPropertyId": "7849755344832271491"
+      },
+      {
+        "sourceColumnName": "ml_quality_risk_score",
+        "targetPropertyId": "283021909544966911"
+      },
+      {
+        "sourceColumnName": "ml_logistics_risk_score",
+        "targetPropertyId": "3070933050715851422"
+      },
+      {
+        "sourceColumnName": "ml_rationale",
+        "targetPropertyId": "5306219125597818375"
+      },
+      {
+        "sourceColumnName": "ml_scored_at",
+        "targetPropertyId": "4540723036742837307"
+      },
+      {
+        "sourceColumnName": "ml_model_version_id",
+        "targetPropertyId": "4826665396910744955"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_part_shortage_360",
+      "sourceSchema": "bv"
+    }
+  }
+}

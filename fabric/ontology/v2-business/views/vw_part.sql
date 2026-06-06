@@ -23,14 +23,16 @@ mtxt AS (
 )
 SELECT  marc.matnr,
         mtxt.material_text,
-        marc.werks                                AS plant,
-        TRY_CAST(marc.eisbe AS float)             AS safety_stock,
-        TRY_CAST(marc.minbe AS float)             AS reorder_point,
-        TRY_CAST(marc.mabst AS float)             AS max_stock,
-        marc.ekgrp                                AS purchasing_group,
-        mbew.bklas                                AS valuation_class,   -- v2 mbew adds bklas
-        TRY_CAST(mbew.stprs AS float)             AS std_price,         -- v2 mbew adds stprs
-        mbew.waers                                AS currency,          -- v2 mbew adds waers
+        marc.werks                                                AS werks,
+        TRY_CAST(marc.eisbe AS float)                             AS safety_stock,
+        TRY_CAST(marc.minbe AS float)                             AS reorder_point,
+        TRY_CAST(marc.mabst AS float)                             AS max_stock,
+        marc.ekgrp                                                AS purchasing_group,
+        -- mbew in this lakehouse exposes only matnr/bwkey/lbkum;
+        -- the v2 design called for bklas/stprs/waers (not yet sourced).
+        CAST(NULL AS NVARCHAR(50))                                AS valuation_class,
+        CAST(NULL AS FLOAT)                                       AS std_price,
+        CAST(NULL AS NVARCHAR(10))                                AS currency,
         fc.baseline_forecast_qty,
         fc.forecast_coverage_weeks
 FROM    ecc.marc

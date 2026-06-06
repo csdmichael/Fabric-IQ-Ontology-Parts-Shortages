@@ -1,13 +1,27 @@
 {
-  "name": "PartShortage_hasClearingOption",
+  "name": "hasClearingOption",
   "description": "Each open shortage has up to four ranked ClearingPathOption candidates surfaced by the ML scoring pipeline.",
-  "source": {"entityType": "PartShortage"},
-  "target": {"entityType": "ClearingPathOption"},
+  "source": {
+    "entity": "PartShortage"
+  },
+  "target": {
+    "entity": "ClearingPathOption"
+  },
   "cardinality": "OneToMany",
   "contextualization": {
     "sourceTableName": "vw_clearing_path_option",
     "sourceSchema": "bv",
-    "sourceKeyBindings": [{"sourceColumn": "shortage_id", "targetProperty": "shortage_id"}],
-    "targetKeyBindings": [{"sourceColumn": "shortage_id", "targetProperty": "shortage_id"}]
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "option_id",
+        "targetProperty": "option_id"
+      }
+    ]
   }
 }

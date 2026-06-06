@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6696996706685857038",
+  "name": "affectsPart",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "171365757464853279"
+  },
+  "target": {
+    "entityTypeId": "8998108273900040552"
+  },
+  "description": "A shortage affects a single part-plant."
+}

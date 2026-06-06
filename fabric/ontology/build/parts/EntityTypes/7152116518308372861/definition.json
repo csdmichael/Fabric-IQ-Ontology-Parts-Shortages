@@ -1,0 +1,128 @@
+{
+  "id": "7152116518308372861",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ClearingPathOption",
+  "entityIdParts": [
+    "5163544030053318215"
+  ],
+  "displayNamePropertyId": "5163544030053318215",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "5163544030053318215",
+      "name": "option_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3085058646634324215",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2007324548460149338",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4181253079057730462",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "697051367902272529",
+      "name": "business_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4390390775690085696",
+      "name": "path_letter",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "636890436492028401",
+      "name": "owner_role",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8563403870474408884",
+      "name": "rank",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "162895681092112346",
+      "name": "is_recommended",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Boolean"
+    },
+    {
+      "id": "6722838217199413730",
+      "name": "expected_impact_usd",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6340420231825781871",
+      "name": "likelihood",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "1084984376540826499",
+      "name": "estimated_clear_days",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "5824308308828479143",
+      "name": "feasibility_flag",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8777618664814382031",
+      "name": "rationale",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6542162927747050596",
+      "name": "scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8660175511045226239",
+      "name": "model_version_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "ML-driven CANDIDATE clearing path for an open shortage. Where v1 surfaced only the single top recommendation (ml.pred_action_recommendation), this entity exposes ALL FOUR candidate paths per shortage, each with an independent expected impact, likelihood-of-success, rationale, and owner role \u2014 exactly the data structure the operations agent needs to debate trade-offs in Teams (\"Approve PATH A or downgrade to PATH C?\"). Backed by bv.vw_clearing_path_option which cross-joins each open shortage with the four-row ClearingPathCatalog and rank-orders the candidates using ml.pred_shortage_insights + ml.pred_action_recommendation + simple business heuristics (e.g., PATH B requires buffer stock > 0, PATH C requires open MRP lead time)."
+}

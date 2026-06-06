@@ -1,13 +1,27 @@
 {
-  "name": "PurchaseCommitment_suppliedBy",
+  "name": "suppliedBy",
   "description": "A PurchaseCommitment is supplied by a single Supplier360 record.",
-  "source": {"entityType": "PurchaseCommitment"},
-  "target": {"entityType": "Supplier360"},
+  "source": {
+    "entity": "PurchaseCommitment"
+  },
+  "target": {
+    "entity": "Supplier360"
+  },
   "cardinality": "ManyToOne",
   "contextualization": {
     "sourceTableName": "vw_purchase_commitment",
     "sourceSchema": "bv",
-    "sourceKeyBindings": [{"sourceColumn": "supplier_code", "targetProperty": "supplier_code"}],
-    "targetKeyBindings": [{"sourceColumn": "supplier_code", "targetProperty": "supplier_code"}]
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "commitment_id",
+        "targetProperty": "commitment_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "supplier_code",
+        "targetProperty": "supplier_code"
+      }
+    ]
   }
 }

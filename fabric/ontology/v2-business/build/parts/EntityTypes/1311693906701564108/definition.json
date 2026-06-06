@@ -1,0 +1,72 @@
+{
+  "id": "1311693906701564108",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "QualitySignal",
+  "entityIdParts": [
+    "8285706140155005147"
+  ],
+  "displayNamePropertyId": "8285706140155005147",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "8285706140155005147",
+      "name": "quality_signal_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3829222261466206399",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5737829470499812238",
+      "name": "open_ncr_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "8133724881072506425",
+      "name": "ncr_count_180d",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "8053500847302221287",
+      "name": "recent_pr_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "4426640617900776859",
+      "name": "last_ncr_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "3036677170144962884",
+      "name": "last_pr_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8509363904787539912",
+      "name": "severity_rating",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business view of the quality history for a part. Collapses the v1 NonConformanceRecord + ProblemReport + PartProblemReportLink trio into one rolled-up row per material with counts and most-recent dates. Backed by bv.vw_quality_signal."
+}

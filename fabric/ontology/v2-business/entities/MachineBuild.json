@@ -2,7 +2,7 @@
   "name": "MachineBuild",
   "description": "Business view of a customer machine being built. Collapses the v1 SalesOrderItem + MachineConfigHeader + MachineConfigItem + MachineConfigDetail + Product chain into a single operational entity keyed by final configuration ID, with rolled-up open-shortage exposure and dollar-at-risk. Backed by bv.vw_machine_build.",
   "displayNameProperty": "build_id",
-  "idProperties": ["build_id"],
+  "idProperties": ["sales_order", "final_config_id"],
   "dataBinding": {
     "sourceTableName": "vw_machine_build",
     "sourceSchema": "bv",

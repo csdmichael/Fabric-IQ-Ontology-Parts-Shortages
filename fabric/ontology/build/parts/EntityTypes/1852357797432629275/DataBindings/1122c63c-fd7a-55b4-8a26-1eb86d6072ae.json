@@ -1,0 +1,43 @@
+{
+  "id": "1122c63c-fd7a-55b4-8a26-1eb86d6072ae",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "path_code",
+        "targetPropertyId": "6374242654829244788"
+      },
+      {
+        "sourceColumnName": "path_label",
+        "targetPropertyId": "6765916730000539157"
+      },
+      {
+        "sourceColumnName": "business_path",
+        "targetPropertyId": "8646292430319374122"
+      },
+      {
+        "sourceColumnName": "path_letter",
+        "targetPropertyId": "592962345386950498"
+      },
+      {
+        "sourceColumnName": "owner_role",
+        "targetPropertyId": "3000339137147176787"
+      },
+      {
+        "sourceColumnName": "typical_lead_time_days",
+        "targetPropertyId": "17220019262377808"
+      },
+      {
+        "sourceColumnName": "description",
+        "targetPropertyId": "8614958435926676644"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_clearing_path_catalog",
+      "sourceSchema": "bv"
+    }
+  }
+}

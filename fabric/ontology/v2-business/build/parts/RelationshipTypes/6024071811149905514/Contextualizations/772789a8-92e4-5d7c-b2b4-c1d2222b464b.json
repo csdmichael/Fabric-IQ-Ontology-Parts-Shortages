@@ -1,0 +1,22 @@
+{
+  "id": "772789a8-92e4-5d7c-b2b4-c1d2222b464b",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_code",
+      "targetPropertyId": "2657050824794732360"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_code",
+      "targetPropertyId": "2790949207432679968"
+    }
+  ]
+}

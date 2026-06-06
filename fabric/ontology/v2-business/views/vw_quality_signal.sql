@@ -6,7 +6,8 @@ GO
 CREATE OR ALTER VIEW bv.vw_quality_signal AS
 WITH ncr AS (
     SELECT  part_number                              AS matnr,
-            SUM(CASE WHEN is_closed = N'0' OR is_closed IS NULL THEN 1 ELSE 0 END)
+            -- quality.rpt_nci_legacy.is_closed is BIT (not varchar).
+            SUM(CASE WHEN is_closed = 0 OR is_closed IS NULL THEN 1 ELSE 0 END)
                                                      AS open_ncr_count,
             SUM(CASE WHEN date_opened >= DATEADD(day, -180, CAST(SYSUTCDATETIME() AS datetime2))
                      THEN 1 ELSE 0 END)              AS ncr_count_180d,
