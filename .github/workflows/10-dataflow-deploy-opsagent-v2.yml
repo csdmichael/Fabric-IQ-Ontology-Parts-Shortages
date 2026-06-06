@@ -195,8 +195,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
-          # Ubuntu 22.04 (runner) -> use the 22.04 prod repo for msodbcsql18.
+          # gpg --dearmor must NOT run under sudo (no /dev/tty in the runner).
+          # Run gpg as the runner user, then write the keyring out via sudo tee.
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc \
+            | gpg --dearmor \
+            | sudo tee /usr/share/keyrings/microsoft-prod.gpg >/dev/null
+          sudo chmod a+r /usr/share/keyrings/microsoft-prod.gpg
+          # Detect Ubuntu version (the runner is currently 22.04 / 24.04).
           source /etc/os-release
           case "$VERSION_ID" in
             "22.04") REPO_URL="https://packages.microsoft.com/config/ubuntu/22.04/prod.list" ;;
@@ -204,7 +209,7 @@ jobs:
             *)       REPO_URL="https://packages.microsoft.com/config/ubuntu/22.04/prod.list" ;;
           esac
           curl -sSL "$REPO_URL" | sudo tee /etc/apt/sources.list.d/mssql-release.list >/dev/null
-          # Re-sign repo with the imported keyring so apt accepts it.
+          # Re-sign repo entries with the imported keyring so apt accepts them.
           sudo sed -i 's|deb \[arch=amd64,arm64,armhf\]|deb [arch=amd64,arm64,armhf signed-by=/usr/share/keyrings/microsoft-prod.gpg]|g' /etc/apt/sources.list.d/mssql-release.list
           sudo apt-get update -y
           sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
