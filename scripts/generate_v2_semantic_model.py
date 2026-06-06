@@ -115,8 +115,35 @@ def _load_relationships() -> list[dict[str, Any]]:
 # TMSL builders
 # ---------------------------------------------------------------------------
 
+def _pick_single_key(entity: dict[str, Any], id_props: set[str]) -> str | None:
+    """Pick the single column that will carry ``isKey=True`` in the TMSL model.
+
+    Direct Lake / Tabular semantic models require AT MOST ONE column per table
+    with ``IsKey=True`` — flagging two raises ``Dataset_Import_FailedToImportDataset``
+    at publish time ("table 'X' has two columns with the IsKey property set to
+    True"). For entities whose ontology ``idProperties`` is composite (e.g.
+    ``MachineBuild`` keyed on ``sales_order + final_config_id``), we prefer the
+    ``displayNameProperty`` if it's a real column (typically a pre-joined
+    synthetic id such as ``build_id``). Otherwise we fall back to the first
+    ``idProperties`` entry. The ontology layer is unaffected — composite keys
+    remain in the entity JSON for the Fabric Ontology item to consume.
+    """
+    if not id_props:
+        return None
+    prop_names = {p.get("name") for p in entity.get("properties", []) or []}
+    display = entity.get("displayNameProperty")
+    if display and display in prop_names and display not in id_props and len(id_props) > 1:
+        return display
+    id_list = entity.get("idProperties") or []
+    for candidate in id_list:
+        if candidate in prop_names:
+            return candidate
+    return None
+
+
 def _build_columns(entity: dict[str, Any]) -> list[dict[str, Any]]:
     id_props = set(entity.get("idProperties", []) or [])
+    single_key = _pick_single_key(entity, id_props)
     columns: list[dict[str, Any]] = []
     for prop in entity.get("properties", []):
         prop_name = prop["name"]
@@ -133,7 +160,7 @@ def _build_columns(entity: dict[str, Any]) -> list[dict[str, Any]]:
         }
         if fmt:
             column["formatString"] = fmt
-        if prop_name in id_props:
+        if prop_name == single_key:
             column["isKey"] = True
         desc = prop.get("description")
         if desc:

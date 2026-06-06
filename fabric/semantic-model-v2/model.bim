@@ -486,6 +486,7 @@
             "summarizeBy": "none",
             "sourceProviderType": "nvarchar(max)",
             "lineageTag": "208db4f7-fe55-5c10-b17b-3490a912d60c",
+            "isKey": true,
             "description": "Synthetic identifier (sales_order + '|' + final_config_id)."
           },
           {
@@ -495,7 +496,6 @@
             "summarizeBy": "none",
             "sourceProviderType": "nvarchar(max)",
             "lineageTag": "7c8b71b7-585d-5d57-aa83-2388bfd81198",
-            "isKey": true,
             "description": "Sales document number (vbap.vbeln)."
           },
           {
@@ -505,7 +505,6 @@
             "summarizeBy": "none",
             "sourceProviderType": "nvarchar(max)",
             "lineageTag": "8048e92d-bd98-5338-bfa1-8c0cda0b8966",
-            "isKey": true,
             "description": "Final configuration identifier."
           },
           {
