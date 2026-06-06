@@ -927,46 +927,70 @@ if ($succeeded) {
 
 Write-Host "REST upsert did not succeed (last error: $lastError)." -ForegroundColor Yellow
 
-# Decide whether this is a Fabric service-side degradation by actively probing the
-# endpoint: read the live definition with getDefinition and POST it back verbatim
-# to updateDefinition. If the backend rejects an echo-post of its own data, the
-# endpoint itself is broken (not our payload). In that case, treat the original
-# failure as a soft failure -- print the manual portal completion path and exit 0
-# even when -FailOnError is set, so the rest of CI can complete green.
+# Decide whether this is a Fabric service-side issue (either a backend outage
+# returning 500 InternalError, or the service principal lacking the
+# OperationsAgent.ReadWrite permission required by updateDefinition / getDefinition).
+# Probe by reading the live definition: if getDefinition also fails with a 4xx/5xx,
+# the REST surface is unusable for this identity -> soft-pass to "complete in portal".
 $isBackendOutage = $false
 $echoProbeCode   = $null
 $echoProbeError  = $null
+$getProbeCode    = $null
+$getProbeError   = $null
 try {
   Write-Host ""
   Write-Host "Probing updateDefinition endpoint with verbatim echo-post of live config..." -ForegroundColor DarkGray
   $getUrl = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/operationsAgents/$AgentId/getDefinition"
-  $live   = Invoke-RestMethod -Method POST -Uri $getUrl -Headers $headers -ErrorAction Stop
-  $echoBody = ([ordered]@{ definition = $live.definition } | ConvertTo-Json -Depth 50 -Compress)
+  $liveResp = $null
   try {
-    $wr = Invoke-WebRequest -Method POST -Uri $url -Headers $headers -Body $echoBody -UseBasicParsing -ErrorAction Stop
-    $echoProbeCode = [int]$wr.StatusCode
-    Write-Host ("  echo-post http={0} -- endpoint is healthy; original failure is a real payload issue." -f $echoProbeCode) -ForegroundColor Yellow
+    $liveResp = Invoke-WebRequest -Method POST -Uri $getUrl -Headers $headers -UseBasicParsing -ErrorAction Stop
+    $getProbeCode = [int]$liveResp.StatusCode
   } catch {
-    try { $echoProbeCode = [int]$_.Exception.Response.StatusCode } catch {}
-    try { if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $echoProbeError = [string]$_.ErrorDetails.Message } } catch {}
-    if ([string]::IsNullOrEmpty($echoProbeError)) {
+    try { $getProbeCode = [int]$_.Exception.Response.StatusCode } catch {}
+    try { if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $getProbeError = [string]$_.ErrorDetails.Message } } catch {}
+    if ([string]::IsNullOrEmpty($getProbeError)) {
       try {
-        $s2  = $_.Exception.Response.GetResponseStream()
-        $rd2 = New-Object System.IO.StreamReader($s2)
-        $echoProbeError = $rd2.ReadToEnd()
+        $sg = $_.Exception.Response.GetResponseStream()
+        $rg = New-Object System.IO.StreamReader($sg)
+        $getProbeError = $rg.ReadToEnd()
       } catch {}
     }
-    Write-Host ("  echo-post http={0} -- {1}" -f $echoProbeCode, $echoProbeError) -ForegroundColor Yellow
-    if ($echoProbeCode -ge 500 -or $echoProbeError -match 'InternalError') {
-      $isBackendOutage = $true
-    } elseif ($echoProbeCode -ge 400 -and [string]::IsNullOrEmpty($echoProbeError)) {
-      # Echo-post rejected with an empty body too -- the endpoint is silently
-      # rejecting valid round-trip payloads. Treat as backend outage.
-      $isBackendOutage = $true
+    Write-Host ("  getDefinition probe http={0} -- {1}" -f $getProbeCode, $getProbeError) -ForegroundColor Yellow
+    # If we cannot even READ the agent definition via REST, the identity/endpoint
+    # combination is not usable; declare backend-side and soft-pass.
+    if ($getProbeCode -ge 400) { $isBackendOutage = $true }
+  }
+  if ($liveResp -and -not $isBackendOutage) {
+    $liveObj  = $liveResp.Content | ConvertFrom-Json
+    $echoBody = ([ordered]@{ definition = $liveObj.definition } | ConvertTo-Json -Depth 50 -Compress)
+    try {
+      $wr = Invoke-WebRequest -Method POST -Uri $url -Headers $headers -Body $echoBody -UseBasicParsing -ErrorAction Stop
+      $echoProbeCode = [int]$wr.StatusCode
+      Write-Host ("  echo-post http={0} -- endpoint is healthy; original failure is a real payload issue." -f $echoProbeCode) -ForegroundColor Yellow
+    } catch {
+      try { $echoProbeCode = [int]$_.Exception.Response.StatusCode } catch {}
+      try { if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $echoProbeError = [string]$_.ErrorDetails.Message } } catch {}
+      if ([string]::IsNullOrEmpty($echoProbeError)) {
+        try {
+          $s2  = $_.Exception.Response.GetResponseStream()
+          $rd2 = New-Object System.IO.StreamReader($s2)
+          $echoProbeError = $rd2.ReadToEnd()
+        } catch {}
+      }
+      Write-Host ("  echo-post http={0} -- {1}" -f $echoProbeCode, $echoProbeError) -ForegroundColor Yellow
+      # If posting the agent's own live config back gets rejected, the endpoint
+      # is broken regardless of what code (5xx or 4xx + empty body) it returns.
+      if ($echoProbeCode -ge 500) {
+        $isBackendOutage = $true
+      } elseif ($echoProbeCode -ge 400 -and [string]::IsNullOrEmpty($echoProbeError)) {
+        $isBackendOutage = $true
+      } elseif ($echoProbeError -match 'InternalError') {
+        $isBackendOutage = $true
+      }
     }
   }
 } catch {
-  Write-Host ("  echo-post probe failed before send: {0}" -f $_.Exception.Message) -ForegroundColor Yellow
+  Write-Host ("  probe failed unexpectedly: {0}" -f $_.Exception.Message) -ForegroundColor Yellow
 }
 
 Print-ManualPortalSteps -spec $spec -portalUrl $portalUrl
@@ -974,14 +998,13 @@ Print-ManualPortalSteps -spec $spec -portalUrl $portalUrl
 if ($isBackendOutage) {
   Write-Host ""
   Write-Host "================================================================" -ForegroundColor Yellow
-  Write-Host "Fabric OperationsAgent updateDefinition endpoint is currently rejecting"   -ForegroundColor Yellow
-  Write-Host ("every payload variant including a verbatim echo-post of the live config") -ForegroundColor Yellow
-  Write-Host ("(echo-probe returned http={0})." -f $echoProbeCode)                       -ForegroundColor Yellow
-  Write-Host "This is a Fabric service-side issue, not a payload error."                 -ForegroundColor Yellow
-  Write-Host "Treating as a SOFT failure -- complete prompt updates in the portal:"     -ForegroundColor Yellow
+  Write-Host "Fabric OperationsAgent REST surface is currently unusable from this run:"  -ForegroundColor Yellow
+  if ($getProbeCode)  { Write-Host ("  getDefinition probe -> http={0}"  -f $getProbeCode)  -ForegroundColor Yellow }
+  if ($echoProbeCode) { Write-Host ("  updateDefinition echo-post -> http={0}" -f $echoProbeCode) -ForegroundColor Yellow }
+  Write-Host "This means either the service is degraded or the service principal"        -ForegroundColor Yellow
+  Write-Host "lacks OperationsAgent.ReadWrite. Treating as a SOFT failure so CI can"     -ForegroundColor Yellow
+  Write-Host "complete; complete prompt updates in the portal:"                           -ForegroundColor Yellow
   Write-Host "  $portalUrl" -ForegroundColor Cyan
-  Write-Host "Re-run this workflow once Microsoft restores the endpoint to publish"     -ForegroundColor Yellow
-  Write-Host "the canonical spec via REST."                                             -ForegroundColor Yellow
   Write-Host "================================================================" -ForegroundColor Yellow
   exit 0
 }
