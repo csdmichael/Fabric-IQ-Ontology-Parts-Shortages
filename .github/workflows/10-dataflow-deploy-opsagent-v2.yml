@@ -1,0 +1,286 @@
+name: 10 - Dataflow Deploy Ops Agent v2
+
+# Scope: end-to-end deploy of the v2 stack for OpsAgent_part_shortages_v2:
+#   1. Materialise the bv.vw_* business views in lh_part_shortages_v2.
+#   2. (Re)generate the v2 Direct Lake semantic model (model.bim) from the
+#      v2 entity + relationship JSONs.
+#   3. Deploy / update the v2 Fabric Ontology item (on_part_shortages_business).
+#   4. Publish / update the v2 SemanticModel item (sm_part_shortages_v2).
+#   5. Re-provision the v2 Operations Agent definition
+#      (OpsAgent_part_shortages_v2, itemId 2e19724a-502b-40f7-b194-b6290ab36812)
+#      from operations_agent_v2_spec.json. The provisioner preserves the
+#      portal-bound dataSources block via getDefinition readback.
+#
+# IMPORTANT: the FIRST time you run this workflow, the v2 Operations Agent
+# has NO dataSource binding yet. The Operations Agent preview REST surface
+# REFUSES to add dataSources programmatically. You MUST open the portal
+# config UI ONCE and add:
+#
+#   * Knowledge source -> Ontology -> on_part_shortages_business
+#   * Knowledge source -> SemanticModel -> sm_part_shortages_v2
+#
+# Portal URL:
+#   https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/2e19724a-502b-40f7-b194-b6290ab36812/config
+#
+# After that single manual step, every subsequent run of this workflow
+# preserves the binding via the provisioner's getDefinition readback.
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_views:
+        description: "Skip Lakehouse SQL view materialisation (use when ecc.*/ml.* tables aren't populated yet)."
+        required: false
+        type: boolean
+        default: false
+      skip_agent_provision:
+        description: "Skip the OpsAgent_part_shortages_v2 provisioning step (deploy ontology + semantic model only)."
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - fabric/ontology/v2-business/**
+      - fabric/semantic-model-v2/**
+      - fabric/operations-agent/operations_agent_v2_spec.json
+      - fabric/operations-agent/teams-cards/**
+      - scripts/deploy_v2_views.py
+      - scripts/generate_v2_semantic_model.py
+      - scripts/publish_v2_semantic_model.py
+      - scripts/deploy_fabric_ontology.py
+      - scripts/provision_operations_agent.ps1
+      - deployments/config/deployment.target.json
+      - .github/workflows/10-dataflow-deploy-opsagent-v2.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preflight-fabric-access:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify Fabric workspace membership
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          function ConvertFrom-Base64Url {
+            param([Parameter(Mandatory = $true)][string]$Input)
+            $normalized = $Input.Replace('-', '+').Replace('_', '/')
+            switch ($normalized.Length % 4) {
+              2 { $normalized += '==' }
+              3 { $normalized += '=' }
+            }
+            $bytes = [Convert]::FromBase64String($normalized)
+            return [Text.Encoding]::UTF8.GetString($bytes)
+          }
+
+          $target = Get-Content -Path "deployments/config/deployment.target.json" -Raw | ConvertFrom-Json
+          $workspaceId = [string]$target.workspaceId
+          if ([string]::IsNullOrWhiteSpace($workspaceId)) {
+              throw "Preflight failed: workspaceId is missing from deployments/config/deployment.target.json."
+          }
+
+          $clientId = [string]"${{ secrets.AZURE_CLIENT_ID }}"
+          if ([string]::IsNullOrWhiteSpace($clientId)) {
+              throw "Preflight failed: AZURE_CLIENT_ID secret is missing or empty."
+          }
+
+          $servicePrincipalObjectId = ""
+          try {
+            $servicePrincipalObjectId = [string](az ad sp show --id $clientId --query id -o tsv)
+          } catch {
+            Write-Warning "Could not resolve service principal object ID for clientId '$clientId'. Matching will use clientId only."
+          }
+
+          Write-Host "Checking Fabric workspace membership for app $clientId on workspace $workspaceId..."
+
+          $token = az account get-access-token --resource "https://analysis.windows.net/powerbi/api" --query accessToken -o tsv
+          if ([string]::IsNullOrWhiteSpace($token)) {
+              throw "Preflight failed: unable to acquire Power BI/Fabric access token."
+          }
+
+          $tokenObjectId = ""
+          $tokenAppId = ""
+          try {
+            $parts = $token.Split('.')
+            if ($parts.Length -ge 2) {
+              $payloadJson = ConvertFrom-Base64Url -Input $parts[1]
+              $payload = $payloadJson | ConvertFrom-Json
+              if ($payload.oid) { $tokenObjectId = [string]$payload.oid }
+              if ($payload.appid) { $tokenAppId = [string]$payload.appid }
+            }
+          } catch {
+            Write-Warning "Could not decode token claims for oid/appid. Matching will use available identifiers."
+          }
+
+          $headers = @{ Authorization = "Bearer $token" }
+          $usersUri = "https://api.powerbi.com/v1.0/myorg/groups/$workspaceId/users"
+
+          try {
+              $users = Invoke-RestMethod -Method Get -Uri $usersUri -Headers $headers
+          } catch {
+              throw "Preflight failed: unable to read workspace users for '$workspaceId'. Original error: $($_.Exception.Message)"
+          }
+
+          $candidateIdentifiers = @($clientId)
+          if (-not [string]::IsNullOrWhiteSpace($tokenObjectId))           { $candidateIdentifiers += $tokenObjectId }
+          if (-not [string]::IsNullOrWhiteSpace($tokenAppId))              { $candidateIdentifiers += $tokenAppId }
+          if (-not [string]::IsNullOrWhiteSpace($servicePrincipalObjectId)) { $candidateIdentifiers += $servicePrincipalObjectId }
+          $candidateIdentifiers = $candidateIdentifiers | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique
+
+          $appMembership = $users.value | Where-Object {
+            $_.principalType -eq "App" -and ($candidateIdentifiers -contains ([string]$_.identifier).ToLowerInvariant())
+          } | Select-Object -First 1
+
+          if ($null -eq $appMembership) {
+              throw "Preflight failed: GitHub OIDC app is not a member of Fabric workspace '$workspaceId'. Expected identifiers: $($candidateIdentifiers -join ', '). Grant workspace role (Admin/Member/Contributor) to 'gha-foundry-privatevnet-oidc' before running this workflow."
+          }
+
+          Write-Host "Preflight passed: workspace membership identifier '$($appMembership.identifier)' has role '$($appMembership.groupUserAccessRight)' on workspace '$workspaceId'."
+
+  deploy-opsagent-v2:
+    needs: preflight-fabric-access
+    runs-on: ubuntu-latest
+    env:
+      OPS_AGENT_V2_ID: "2e19724a-502b-40f7-b194-b6290ab36812"
+      OPS_AGENT_V2_NAME: "OpsAgent_part_shortages_v2"
+      V2_ONTOLOGY_NAME: "on_part_shortages_business"
+      V2_SEMANTIC_MODEL_NAME: "sm_part_shortages_v2"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Resolve Fabric workspace and lakehouse IDs
+        id: resolve
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = Get-Content -Path "deployments/config/deployment.target.json" -Raw | ConvertFrom-Json
+          $workspaceId  = [string]$target.workspaceId
+          $lakehouseId  = [string]$target.fabricItems.lakehouseId
+          if ([string]::IsNullOrWhiteSpace($workspaceId)) { throw "workspaceId missing from deployment.target.json" }
+          if ([string]::IsNullOrWhiteSpace($lakehouseId)) { throw "fabricItems.lakehouseId missing from deployment.target.json" }
+          "FABRIC_WORKSPACE_ID=$workspaceId" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "FABRIC_LAKEHOUSE_ID=$lakehouseId" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Resolved workspaceId=$workspaceId, lakehouseId=$lakehouseId"
+
+      - name: Install Microsoft ODBC 18 (for pyodbc -> Fabric Lakehouse SQL endpoint)
+        if: ${{ inputs.skip_views != true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+          # Ubuntu 22.04 (runner) -> use the 22.04 prod repo for msodbcsql18.
+          source /etc/os-release
+          case "$VERSION_ID" in
+            "22.04") REPO_URL="https://packages.microsoft.com/config/ubuntu/22.04/prod.list" ;;
+            "24.04") REPO_URL="https://packages.microsoft.com/config/ubuntu/24.04/prod.list" ;;
+            *)       REPO_URL="https://packages.microsoft.com/config/ubuntu/22.04/prod.list" ;;
+          esac
+          curl -sSL "$REPO_URL" | sudo tee /etc/apt/sources.list.d/mssql-release.list >/dev/null
+          # Re-sign repo with the imported keyring so apt accepts it.
+          sudo sed -i 's|deb \[arch=amd64,arm64,armhf\]|deb [arch=amd64,arm64,armhf signed-by=/usr/share/keyrings/microsoft-prod.gpg]|g' /etc/apt/sources.list.d/mssql-release.list
+          sudo apt-get update -y
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # pyodbc is required by deploy_v2_views.py; install explicitly even when
+          # requirements.txt already lists it, so the workflow is robust.
+          pip install pyodbc azure-identity
+
+      - name: Materialise v2 business views (bv.vw_*)
+        if: ${{ inputs.skip_views != true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Deploying bv.vw_* views into lh_part_shortages_v2..."
+          python scripts/deploy_v2_views.py
+
+      - name: Regenerate v2 Direct Lake semantic model (model.bim)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/generate_v2_semantic_model.py
+          test -f fabric/semantic-model-v2/model.bim
+          test -f fabric/semantic-model-v2/definition.pbism
+          echo "v2 model.bim regenerated."
+
+      - name: Deploy v2 Fabric Ontology item (on_part_shortages_business)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/deploy_fabric_ontology.py \
+            --source fabric/ontology/v2-business \
+            --display-name "$V2_ONTOLOGY_NAME"
+
+      - name: Publish v2 SemanticModel item (sm_part_shortages_v2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/publish_v2_semantic_model.py \
+            --workspace-id "$FABRIC_WORKSPACE_ID" \
+            --display-name "$V2_SEMANTIC_MODEL_NAME" \
+            --model-dir fabric/semantic-model-v2
+
+      - name: Provision v2 Operations Agent definition
+        if: ${{ inputs.skip_agent_provision != true }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./scripts/provision_operations_agent.ps1 `
+            -WorkspaceId $env:FABRIC_WORKSPACE_ID `
+            -AgentId $env:OPS_AGENT_V2_ID `
+            -SpecPath "fabric/operations-agent/operations_agent_v2_spec.json" `
+            -FailOnError
+
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $sum = @()
+          $sum += "## v2 Operations Agent deploy summary"
+          $sum += ""
+          $sum += "- Workspace: ``$env:FABRIC_WORKSPACE_ID``"
+          $sum += "- Lakehouse: ``$env:FABRIC_LAKEHOUSE_ID`` (lh_part_shortages_v2)"
+          $sum += "- v2 ontology item: ``$env:V2_ONTOLOGY_NAME``"
+          $sum += "- v2 semantic model item: ``$env:V2_SEMANTIC_MODEL_NAME``"
+          $sum += "- v2 ops agent: ``$env:OPS_AGENT_V2_NAME`` (``$env:OPS_AGENT_V2_ID``)"
+          $sum += ""
+          $sum += "**Manual portal step** (only required ONCE on a brand-new agent — re-runs preserve the binding via getDefinition readback):"
+          $sum += ""
+          $sum += "1. Open [the v2 agent config UI](https://app.powerbi.com/groups/$env:FABRIC_WORKSPACE_ID/operationalagents/$env:OPS_AGENT_V2_ID/config)."
+          $sum += "2. Add knowledge source -> **Ontology** -> ``$env:V2_ONTOLOGY_NAME``."
+          $sum += "3. Add knowledge source -> **SemanticModel** -> ``$env:V2_SEMANTIC_MODEL_NAME``."
+          $sum += "4. Re-run this workflow; the provisioner will preserve the binding."
+          $sum -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

@@ -1,0 +1,1740 @@
+{
+  "name": "sm_part_shortages_v2",
+  "compatibilityLevel": 1604,
+  "model": {
+    "culture": "en-US",
+    "dataAccessOptions": {
+      "legacyRedirects": true,
+      "returnErrorValuesAsNull": true
+    },
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "sourceQueryCulture": "en-US",
+    "tables": [
+      {
+        "name": "ClearingEvent",
+        "description": "FIRST-CLASS BUSINESS ENTITY (new in v2). Represents the act of clearing a shortage \u2014 when an operator records a disposition code (zspm_shortages.zdone_cd), that becomes a ClearingEvent in the ontology. Composed from ecc.zspm_shortages (closed rows) joined to ecc.zsupp_code_mstr for the human label and bv.vw_clearing_path_catalog for the business path classification. Exposes a timeline (cleared_at, days_to_clear), the supplier and material that were affected, the severity at the time of close, and the role that recorded the action. Enables clearing-event analytics the v1 ontology could not express: clearing throughput per supplier, mean-time-to-clear by severity band, path-mix drift over time, and feedback loops into ML retraining.",
+        "lineageTag": "bdd13fa0-f5f0-5aba-9e33-93ed0aee1bf5",
+        "sourceLineageTag": "[bv].[vw_clearing_event]",
+        "columns": [
+          {
+            "name": "clearing_event_id",
+            "dataType": "string",
+            "sourceColumn": "clearing_event_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "d0563209-3621-5b2b-a594-f7dc06b26c11",
+            "isKey": true,
+            "description": "Synthetic identifier (shortage_id + '|' + clearing_code) \u2014 uniquely identifies a clearing decision."
+          },
+          {
+            "name": "shortage_id",
+            "dataType": "string",
+            "sourceColumn": "shortage_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "e23ebe6d-20f0-5e07-8a28-425467ceef96",
+            "description": "Originating shortage tracking number (zspm_shortages.zshortno)."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "08cf07ab-f9bc-5478-a482-fc1db7bc7479",
+            "description": "Material number that was cleared."
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "4f26369e-6a77-5ae8-9399-4fe230e0ea1a",
+            "description": "Plant where the clearing was recorded."
+          },
+          {
+            "name": "supplier_code",
+            "dataType": "string",
+            "sourceColumn": "supplier_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "3d6fcc36-6415-56a1-bba4-23fdce7d4352",
+            "description": "Supplier code at the time of clearing."
+          },
+          {
+            "name": "supplier_name",
+            "dataType": "string",
+            "sourceColumn": "supplier_name",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "ef284bee-b30a-54fd-8f2f-058ea220ea61",
+            "description": "Supplier display name snapshot."
+          },
+          {
+            "name": "clearing_code",
+            "dataType": "string",
+            "sourceColumn": "clearing_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "200e1b67-09e9-586a-9ff1-560c4b178997",
+            "description": "Raw disposition code (zspm_shortages.zdone_cd \u2192 joins ClearingPathCatalog.path_code)."
+          },
+          {
+            "name": "clearing_label",
+            "dataType": "string",
+            "sourceColumn": "clearing_label",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "36857c15-507f-5ad0-a017-b150803ed0ac",
+            "description": "Human-readable label (zsupp_code_mstr.zdesc)."
+          },
+          {
+            "name": "business_path",
+            "dataType": "string",
+            "sourceColumn": "business_path",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "a90eaf07-013a-5664-b6a9-566b27e2d9d8",
+            "description": "Business path classification: PATH A: EXPEDITE ALTERNATE SOURCE / PATH B: PULL REGIONAL BUFFER STOCK / PATH C: RE-SEQUENCE PRODUCTION / PATH D: MONITOR ONLY."
+          },
+          {
+            "name": "owner_role",
+            "dataType": "string",
+            "sourceColumn": "owner_role",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "71f4ba0e-8051-5aeb-ba6c-1bdb0d6fadff",
+            "description": "Role that owns the path: SBM / SCSP / MFG / PMO."
+          },
+          {
+            "name": "severity_at_close",
+            "dataType": "string",
+            "sourceColumn": "severity_at_close",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "03baf721-e2b3-5d69-83e8-6ac850ae12e2",
+            "description": "Severity band the shortage was in at the moment of clearing (zspm_shortages.ztype)."
+          },
+          {
+            "name": "cleared_qty",
+            "dataType": "double",
+            "sourceColumn": "cleared_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "32088e66-62ba-523a-9de8-5597c7197782",
+            "formatString": "#,0.00",
+            "description": "Quantity that was cleared (zspm_shortages.shrt_qty at close)."
+          },
+          {
+            "name": "shortage_logged_at",
+            "dataType": "dateTime",
+            "sourceColumn": "shortage_logged_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "1e5f6536-f8c9-5655-88fb-e8f5c952f9f4",
+            "formatString": "General Date",
+            "description": "When the underlying shortage was first opened (zspm_shortages.shortdate)."
+          },
+          {
+            "name": "cleared_at",
+            "dataType": "dateTime",
+            "sourceColumn": "cleared_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "a415be1d-64c3-53fa-b9a6-4709926cc2d5",
+            "formatString": "General Date",
+            "description": "When the clearing was recorded (zspm_shortages.zmudt for the closing transaction)."
+          },
+          {
+            "name": "days_to_clear",
+            "dataType": "int64",
+            "sourceColumn": "days_to_clear",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "05228e4b-2338-567c-9ef5-bca1ad297811",
+            "formatString": "0",
+            "description": "Calendar days between logged_at and cleared_at."
+          },
+          {
+            "name": "before_need_date",
+            "dataType": "boolean",
+            "sourceColumn": "before_need_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "bit",
+            "lineageTag": "55805452-3877-5f78-99c1-66fb15bf4d03",
+            "description": "True when cleared_at <= zneed_dt (on-time clearing)."
+          },
+          {
+            "name": "recorded_by_role",
+            "dataType": "string",
+            "sourceColumn": "recorded_by_role",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "4ff28558-de7b-5dd6-bdb9-1c0f69c751bc",
+            "description": "Role attribution for the clearing transaction: SBM / SCSP / MFG / PMO (derived from clearing_code mapping)."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "ClearingEvent",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_clearing_event",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "ClearingEvent"
+          }
+        ]
+      },
+      {
+        "name": "ClearingPathCatalog",
+        "description": "Reference entity describing the four business clearing paths and the raw disposition codes that map to each. Replaces the v1 SupplierActionCode entity (which exposed only ecc.zsupp_code_mstr columns). Adds business semantics: the PATH A..D label, the owner role (SBM / SCSP / MFG / PMO), a typical lead time, and a one-line description suitable for adaptive-card buttons in Microsoft Teams. Backed by bv.vw_clearing_path_catalog which left-joins zsupp_code_mstr to a static path-classification table.",
+        "lineageTag": "d788e99d-cabd-551a-bcd7-3f4b3f63f390",
+        "sourceLineageTag": "[bv].[vw_clearing_path_catalog]",
+        "columns": [
+          {
+            "name": "path_code",
+            "dataType": "string",
+            "sourceColumn": "path_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "3d318e46-af47-57c2-b128-e6a337e86e6f",
+            "isKey": true,
+            "description": "Raw disposition code (zsupp_code_mstr.zcode)."
+          },
+          {
+            "name": "path_label",
+            "dataType": "string",
+            "sourceColumn": "path_label",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "c74e65d7-63ff-50f5-919a-ea0293a3612b",
+            "description": "Raw description (zsupp_code_mstr.zdesc)."
+          },
+          {
+            "name": "business_path",
+            "dataType": "string",
+            "sourceColumn": "business_path",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "1b36c9a6-a9e3-564d-84df-3c7cca044225",
+            "description": "Business path classification: PATH A: EXPEDITE ALTERNATE SOURCE / PATH B: PULL REGIONAL BUFFER STOCK / PATH C: RE-SEQUENCE PRODUCTION / PATH D: MONITOR ONLY."
+          },
+          {
+            "name": "path_letter",
+            "dataType": "string",
+            "sourceColumn": "path_letter",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "417c5e5e-af12-5af1-86eb-dc8373a60fc9",
+            "description": "Single-letter form (A / B / C / D)."
+          },
+          {
+            "name": "owner_role",
+            "dataType": "string",
+            "sourceColumn": "owner_role",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "5363436e-85df-5606-ad0c-20970022a098",
+            "description": "Role that owns the path: SBM / SCSP / MFG / PMO."
+          },
+          {
+            "name": "typical_lead_time_days",
+            "dataType": "int64",
+            "sourceColumn": "typical_lead_time_days",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "7dbc64b9-40fc-5d07-affd-851df2809475",
+            "formatString": "0",
+            "description": "Typical calendar days to execute this path."
+          },
+          {
+            "name": "description",
+            "dataType": "string",
+            "sourceColumn": "description",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "e6cf331a-a3b9-5637-9e82-ec41be224ee9",
+            "description": "Operator-facing one-line description for adaptive-card buttons."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "ClearingPathCatalog",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_clearing_path_catalog",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "ClearingPathCatalog"
+          }
+        ]
+      },
+      {
+        "name": "ClearingPathOption",
+        "description": "ML-driven CANDIDATE clearing path for an open shortage. Where v1 surfaced only the single top recommendation (ml.pred_action_recommendation), this entity exposes ALL FOUR candidate paths per shortage, each with an independent expected impact, likelihood-of-success, rationale, and owner role \u2014 exactly the data structure the operations agent needs to debate trade-offs in Teams (\"Approve PATH A or downgrade to PATH C?\"). Backed by bv.vw_clearing_path_option which cross-joins each open shortage with the four-row ClearingPathCatalog and rank-orders the candidates using ml.pred_shortage_insights + ml.pred_action_recommendation + simple business heuristics (e.g., PATH B requires buffer stock > 0, PATH C requires open MRP lead time).",
+        "lineageTag": "8656ca83-4330-5ba5-a290-816be31d9991",
+        "sourceLineageTag": "[bv].[vw_clearing_path_option]",
+        "columns": [
+          {
+            "name": "option_id",
+            "dataType": "string",
+            "sourceColumn": "option_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "b841e3bd-ff74-5772-a3ad-ce4a02377d43",
+            "isKey": true,
+            "description": "Synthetic identifier (shortage_id + '|' + business_path)."
+          },
+          {
+            "name": "shortage_id",
+            "dataType": "string",
+            "sourceColumn": "shortage_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "d000299f-8ffe-5777-8420-d5aa423ecd9a",
+            "description": "Owning shortage tracking number."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "e733daa3-e30b-578f-86e1-abd1c66e8962",
+            "description": "Material number."
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "5b17e4d0-ce05-5779-8a2d-081c8fe58bfb",
+            "description": "Plant code."
+          },
+          {
+            "name": "business_path",
+            "dataType": "string",
+            "sourceColumn": "business_path",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "d5e16651-73bb-56f7-a7d5-a3e3a78a390c",
+            "description": "Candidate path: PATH A..D."
+          },
+          {
+            "name": "path_letter",
+            "dataType": "string",
+            "sourceColumn": "path_letter",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "45b824bf-8907-5579-ac14-d12797e24838",
+            "description": "Single-letter form (A / B / C / D)."
+          },
+          {
+            "name": "owner_role",
+            "dataType": "string",
+            "sourceColumn": "owner_role",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "fa1f36be-a068-5687-9035-c48991d59032",
+            "description": "Role that owns the candidate path: SBM / SCSP / MFG / PMO."
+          },
+          {
+            "name": "rank",
+            "dataType": "int64",
+            "sourceColumn": "rank",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "8ba1c124-976d-5786-8a0a-b63b724b9cd3",
+            "formatString": "0",
+            "description": "1 = ML-preferred recommendation. 2..4 = ranked fallbacks."
+          },
+          {
+            "name": "is_recommended",
+            "dataType": "boolean",
+            "sourceColumn": "is_recommended",
+            "summarizeBy": "none",
+            "sourceProviderType": "bit",
+            "lineageTag": "e20065bc-e666-5169-a123-cbd14c3ce2b3",
+            "description": "True when rank == 1 (matches PartShortage.ml_recommended_path)."
+          },
+          {
+            "name": "expected_impact_usd",
+            "dataType": "double",
+            "sourceColumn": "expected_impact_usd",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "472d4649-c4a5-5a58-aa2d-319551d1cd68",
+            "formatString": "#,0.00",
+            "description": "Expected USD impact of executing this candidate path."
+          },
+          {
+            "name": "likelihood",
+            "dataType": "double",
+            "sourceColumn": "likelihood",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "0bc0423b-87ad-501f-bab8-23a6ccb6b3a4",
+            "formatString": "#,0.00",
+            "description": "Predicted likelihood the path actually clears the shortage in time (0.0\u20131.0)."
+          },
+          {
+            "name": "estimated_clear_days",
+            "dataType": "int64",
+            "sourceColumn": "estimated_clear_days",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "592c2dfb-3c50-5390-8ba7-369886411905",
+            "formatString": "0",
+            "description": "Predicted calendar days to clear if this path is approved."
+          },
+          {
+            "name": "feasibility_flag",
+            "dataType": "string",
+            "sourceColumn": "feasibility_flag",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "8176a405-31e5-5a97-8f0c-a47c99a089a3",
+            "description": "FEASIBLE / CONDITIONAL / BLOCKED \u2014 derived from inventory, MRP, and supplier preconditions."
+          },
+          {
+            "name": "rationale",
+            "dataType": "string",
+            "sourceColumn": "rationale",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "45092707-2351-512d-9faf-da82665af7a7",
+            "description": "Plain-language rationale for the candidate."
+          },
+          {
+            "name": "scored_at",
+            "dataType": "dateTime",
+            "sourceColumn": "scored_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "27d12cc8-2d18-537c-8ca6-143fe8de99a6",
+            "formatString": "General Date",
+            "description": "UTC timestamp when the candidate was scored."
+          },
+          {
+            "name": "model_version_id",
+            "dataType": "string",
+            "sourceColumn": "model_version_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "6728d62d-9be5-5f49-b6dd-382883bc54d6",
+            "description": "Model version that produced this candidate."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "ClearingPathOption",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_clearing_path_option",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "ClearingPathOption"
+          }
+        ]
+      },
+      {
+        "name": "MachineBuild",
+        "description": "Business view of a customer machine being built. Collapses the v1 SalesOrderItem + MachineConfigHeader + MachineConfigItem + MachineConfigDetail + Product chain into a single operational entity keyed by final configuration ID, with rolled-up open-shortage exposure and dollar-at-risk. Backed by bv.vw_machine_build.",
+        "lineageTag": "7620b1af-71a6-5034-bc48-a54862a33262",
+        "sourceLineageTag": "[bv].[vw_machine_build]",
+        "columns": [
+          {
+            "name": "build_id",
+            "dataType": "string",
+            "sourceColumn": "build_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "208db4f7-fe55-5c10-b17b-3490a912d60c",
+            "description": "Synthetic identifier (sales_order + '|' + final_config_id)."
+          },
+          {
+            "name": "sales_order",
+            "dataType": "string",
+            "sourceColumn": "sales_order",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "7c8b71b7-585d-5d57-aa83-2388bfd81198",
+            "isKey": true,
+            "description": "Sales document number (vbap.vbeln)."
+          },
+          {
+            "name": "final_config_id",
+            "dataType": "string",
+            "sourceColumn": "final_config_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "8048e92d-bd98-5338-bfa1-8c0cda0b8966",
+            "isKey": true,
+            "description": "Final configuration identifier."
+          },
+          {
+            "name": "customer",
+            "dataType": "string",
+            "sourceColumn": "customer",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "77ecea69-7eeb-5f99-aec1-f97eb1d6891e",
+            "description": "Customer name snapshot."
+          },
+          {
+            "name": "product_family",
+            "dataType": "string",
+            "sourceColumn": "product_family",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "c7532ca5-3365-5fdd-a6b3-141f6edc3f63",
+            "description": "Product family from zpp_lpr_product."
+          },
+          {
+            "name": "target_ship_date",
+            "dataType": "dateTime",
+            "sourceColumn": "target_ship_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "ce6947a8-cd76-5f8d-8992-a47b460ccb3b",
+            "formatString": "General Date",
+            "description": "Target ship date from the configuration milestones."
+          },
+          {
+            "name": "machine_status",
+            "dataType": "string",
+            "sourceColumn": "machine_status",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "266fba8a-178b-59d8-807c-04912971c81c",
+            "description": "Latest configuration status (zpp_lpr_mch_detl)."
+          },
+          {
+            "name": "open_shortage_count",
+            "dataType": "int64",
+            "sourceColumn": "open_shortage_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "53aa1598-f56a-5dd5-b48f-7aee0bfb9804",
+            "formatString": "0",
+            "description": "Count of currently-open shortages tied to this build (zspm_shortages.fcid)."
+          },
+          {
+            "name": "critical_shortage_count",
+            "dataType": "int64",
+            "sourceColumn": "critical_shortage_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "981a2239-0bb0-52a0-aca0-e281d2f49108",
+            "formatString": "0",
+            "description": "Count of open shortages in severity BRICKRED or BLACK."
+          },
+          {
+            "name": "total_at_risk_usd",
+            "dataType": "double",
+            "sourceColumn": "total_at_risk_usd",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "09c7cf96-708d-51f8-b7da-973eaae63146",
+            "formatString": "#,0.00",
+            "description": "Sum of ml.pred_shortage_insights.expected_impact_usd for open shortages on this build."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "MachineBuild",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_machine_build",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "MachineBuild"
+          }
+        ]
+      },
+      {
+        "name": "MaterialDemandPlan",
+        "description": "Business view of the supply-vs-demand picture for a part-plant. Collapses the v1 MrpHeader + MrpElement + Reservation + DemandForecast + PredictedDemandForecast chain into a single entity keyed by matnr+plant. Blends planned supply, planned demand, reservations, the customer baseline forecast (zmmforecast), and the ML forward forecast (ml.pred_demand_forecast) so operators can see actual vs predicted in one place. Backed by bv.vw_material_demand_plan.",
+        "lineageTag": "6fb1ed5e-d1e6-5a8a-aab7-81461faa4099",
+        "sourceLineageTag": "[bv].[vw_material_demand_plan]",
+        "columns": [
+          {
+            "name": "plan_id",
+            "dataType": "string",
+            "sourceColumn": "plan_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "cfad82eb-0433-5b8b-a084-f8339094bbd5",
+            "isKey": true,
+            "description": "Synthetic identifier (matnr + '|' + plant)."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "6051e07b-036f-51c0-8528-6fdd2408a503",
+            "description": "Material number."
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f875af2e-5c0c-50c5-a335-33ad8f31ad88",
+            "description": "Plant code."
+          },
+          {
+            "name": "planned_supply_qty",
+            "dataType": "double",
+            "sourceColumn": "planned_supply_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "cd3e60d4-1869-5680-89c8-851b409dad1c",
+            "formatString": "#,0.00",
+            "description": "Sum of inbound MRP supply elements in the horizon."
+          },
+          {
+            "name": "planned_demand_qty",
+            "dataType": "double",
+            "sourceColumn": "planned_demand_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "95946d67-c566-58f6-ad61-17389129f956",
+            "formatString": "#,0.00",
+            "description": "Sum of outbound MRP demand elements in the horizon."
+          },
+          {
+            "name": "reservations_qty",
+            "dataType": "double",
+            "sourceColumn": "reservations_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "6172a165-452c-5557-9ffa-98568495c49b",
+            "formatString": "#,0.00",
+            "description": "Sum of production-order reservations (resb)."
+          },
+          {
+            "name": "baseline_forecast_mean_qty",
+            "dataType": "double",
+            "sourceColumn": "baseline_forecast_mean_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "c4a83eb7-e669-5471-bbfc-ff5eadc4b41d",
+            "formatString": "#,0.00",
+            "description": "Mean weekly forecast quantity from zmmforecast."
+          },
+          {
+            "name": "ml_forecast_mean_qty",
+            "dataType": "double",
+            "sourceColumn": "ml_forecast_mean_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "cf83fa60-3eba-548d-b897-01b72e7b8f51",
+            "formatString": "#,0.00",
+            "description": "Mean weekly forecast from ml.pred_demand_forecast over the same horizon."
+          },
+          {
+            "name": "ml_forecast_low",
+            "dataType": "double",
+            "sourceColumn": "ml_forecast_low",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "28afe163-c316-5189-b7a3-22cd87eb314e",
+            "formatString": "#,0.00",
+            "description": "Low end of the predicted forecast band."
+          },
+          {
+            "name": "ml_forecast_high",
+            "dataType": "double",
+            "sourceColumn": "ml_forecast_high",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "0e55d1c9-37c3-5503-95aa-0c5277f43c05",
+            "formatString": "#,0.00",
+            "description": "High end of the predicted forecast band."
+          },
+          {
+            "name": "horizon_weeks",
+            "dataType": "int64",
+            "sourceColumn": "horizon_weeks",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "66cf32ee-ce14-511e-85f2-ada81bd63fd7",
+            "formatString": "0",
+            "description": "Number of forecast weeks blended into the row."
+          },
+          {
+            "name": "ml_scored_at",
+            "dataType": "dateTime",
+            "sourceColumn": "ml_scored_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "3dd714e2-8227-5416-ac4c-43fb9b56cebc",
+            "formatString": "General Date",
+            "description": "Latest scoring timestamp from ml.pred_demand_forecast."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "MaterialDemandPlan",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_material_demand_plan",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "MaterialDemandPlan"
+          }
+        ]
+      },
+      {
+        "name": "Part",
+        "description": "Business view of a material as the operator sees it: identity, plant assignment, planning posture (safety stock / reorder point / max), valuation, and the live forecast baseline. Composed from three SAP tables (marc, mbew, zmmforecast) into one row per part-plant via bv.vw_part. This is NOT 1:1 to any single physical table.",
+        "lineageTag": "e1f3f782-f96e-551d-82f4-af25d5d43917",
+        "sourceLineageTag": "[bv].[vw_part]",
+        "columns": [
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "d8020f8d-0258-565a-b110-58fba25cf1da",
+            "isKey": true,
+            "description": "Material number (business identifier)."
+          },
+          {
+            "name": "material_text",
+            "dataType": "string",
+            "sourceColumn": "material_text",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "c0b25be3-3828-5c9b-9b5b-23a0105e10fa",
+            "description": "Short description, taken from the latest shortage record or master where available."
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "werks",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "208dc7d2-a8b1-5998-8e69-8b76e78f1c43",
+            "description": "Plant code the part is planned at."
+          },
+          {
+            "name": "safety_stock",
+            "dataType": "double",
+            "sourceColumn": "safety_stock",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "94015dec-56d4-5723-89b3-ea2d23fd5cd1",
+            "formatString": "#,0.00",
+            "description": "Safety stock quantity (marc.eisbe)."
+          },
+          {
+            "name": "reorder_point",
+            "dataType": "double",
+            "sourceColumn": "reorder_point",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "6773239d-19e0-5a58-982c-9c84f0091f8d",
+            "formatString": "#,0.00",
+            "description": "Reorder point (marc.minbe)."
+          },
+          {
+            "name": "max_stock",
+            "dataType": "double",
+            "sourceColumn": "max_stock",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "d98afa2b-432c-51a3-b9c5-b0aaba19f0db",
+            "formatString": "#,0.00",
+            "description": "Maximum stock level (marc.mabst)."
+          },
+          {
+            "name": "purchasing_group",
+            "dataType": "string",
+            "sourceColumn": "purchasing_group",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f025240a-5b25-5032-b925-59879f0b19b6",
+            "description": "Owning purchasing group code (marc.ekgrp)."
+          },
+          {
+            "name": "valuation_class",
+            "dataType": "string",
+            "sourceColumn": "valuation_class",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "03551bc0-9e5e-5a3f-9711-c5dd402e9ed7",
+            "description": "Valuation class (mbew.bklas)."
+          },
+          {
+            "name": "std_price",
+            "dataType": "double",
+            "sourceColumn": "std_price",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "b780be63-516d-5731-a056-1641b38a0fed",
+            "formatString": "#,0.00",
+            "description": "Standard price (mbew.stprs)."
+          },
+          {
+            "name": "currency",
+            "dataType": "string",
+            "sourceColumn": "currency",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "afbc4f92-62db-51d0-bb60-27baeb1caa6b",
+            "description": "Currency of the standard price (mbew.waers)."
+          },
+          {
+            "name": "baseline_forecast_qty",
+            "dataType": "double",
+            "sourceColumn": "baseline_forecast_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "27d9285e-0243-523c-9d66-3ff0a864c167",
+            "formatString": "#,0.00",
+            "description": "Mean weekly forecast quantity from zmmforecast over the planning horizon."
+          },
+          {
+            "name": "forecast_coverage_weeks",
+            "dataType": "int64",
+            "sourceColumn": "forecast_coverage_weeks",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "63cc77c3-396a-559f-a591-6d4a1bd40cbf",
+            "formatString": "0",
+            "description": "Number of forecast weeks present in the planning horizon."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Part",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_part",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "Part"
+          }
+        ]
+      },
+      {
+        "name": "PartShortage",
+        "description": "The single operational entity an operator works on. Blends the raw shortage record (ecc.zspm_shortages) with the live ML insight bundle (ml.pred_shortage_insights, ml.pred_shortage_risk, ml.pred_action_recommendation) and the human-readable supplier name (mdm.supplier) into one row per shortage via bv.vw_part_shortage_360. Replaces the v1 ShortageEvent + PredictedShortageRisk + PredictedShortageInsight + PredictedActionRecommendation triple \u2014 operators no longer have to traverse four entities to reason about a single shortage.",
+        "lineageTag": "7e8faaec-2b19-5c81-94f6-b60d3c4a1213",
+        "sourceLineageTag": "[bv].[vw_part_shortage_360]",
+        "columns": [
+          {
+            "name": "shortage_id",
+            "dataType": "string",
+            "sourceColumn": "shortage_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "6d0133b9-a6a2-5623-9865-a032197c3796",
+            "isKey": true,
+            "description": "Shortage tracking number (zspm_shortages.zshortno)."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "3aa99b1f-7092-53fe-99b6-15464b4e4e25",
+            "description": "Material number affected."
+          },
+          {
+            "name": "material_text",
+            "dataType": "string",
+            "sourceColumn": "material_text",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f1fe35f4-9c6e-5542-9a69-d210a115337f",
+            "description": "Material short text (zspm_shortages.maktx)."
+          },
+          {
+            "name": "plant",
+            "dataType": "string",
+            "sourceColumn": "plant",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f1e81f57-ac53-5c62-a140-84af5cd0dceb",
+            "description": "Plant where the shortage was recorded (zspm_shortages.werks)."
+          },
+          {
+            "name": "supplier_code",
+            "dataType": "string",
+            "sourceColumn": "supplier_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "5d03d33f-b874-5ef1-bf74-8f84d1e5222e",
+            "description": "Supplier responsible (zspm_shortages.lifnr \u2192 mdm.supplier.supplier_code)."
+          },
+          {
+            "name": "supplier_name",
+            "dataType": "string",
+            "sourceColumn": "supplier_name",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "5fe8f762-def3-597d-8a2e-e9521a0f1ddf",
+            "description": "Supplier display name."
+          },
+          {
+            "name": "sales_order",
+            "dataType": "string",
+            "sourceColumn": "sales_order",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "18c7366c-93fd-5354-bad2-9749e225a2c0",
+            "description": "Linked sales document (zspm_shortages.vbeln)."
+          },
+          {
+            "name": "final_config_id",
+            "dataType": "string",
+            "sourceColumn": "final_config_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f64d7a9b-30b3-5292-9e7f-928b9f9fc52d",
+            "description": "Final configuration ID impacted (zspm_shortages.fcid)."
+          },
+          {
+            "name": "severity_band",
+            "dataType": "string",
+            "sourceColumn": "severity_band",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "b43863dd-c6b6-5e24-9b95-b692d30e9adc",
+            "description": "Severity classification: BRICKRED / BLACK / RED / AMBER / GREEN (zspm_shortages.ztype)."
+          },
+          {
+            "name": "qty_short",
+            "dataType": "double",
+            "sourceColumn": "qty_short",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "59617aee-9490-5d4e-9e64-a3da69596031",
+            "formatString": "#,0.00",
+            "description": "Quantity short (zspm_shortages.shrt_qty)."
+          },
+          {
+            "name": "gap_qty",
+            "dataType": "double",
+            "sourceColumn": "gap_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "d0f7183b-e84f-5001-b0ef-955883110ed5",
+            "formatString": "#,0.00",
+            "description": "Net supply/demand gap at scoring time."
+          },
+          {
+            "name": "days_until_need",
+            "dataType": "int64",
+            "sourceColumn": "days_until_need",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "cd8b75bc-f31d-587f-b4b8-cb6167221229",
+            "formatString": "0",
+            "description": "Days remaining until the part is needed on the line."
+          },
+          {
+            "name": "need_date",
+            "dataType": "dateTime",
+            "sourceColumn": "need_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "7514981b-5ed3-5068-a3dd-b6e4b49cc009",
+            "formatString": "General Date",
+            "description": "Date the material is needed (zspm_shortages.zneed_dt)."
+          },
+          {
+            "name": "expected_delivery_date",
+            "dataType": "dateTime",
+            "sourceColumn": "expected_delivery_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "c48dbc0e-693f-5e2c-b5e0-42d2a2b0c2bd",
+            "formatString": "General Date",
+            "description": "Expected supplier delivery date (zspm_shortages.eindt)."
+          },
+          {
+            "name": "logged_at",
+            "dataType": "dateTime",
+            "sourceColumn": "logged_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "8aa62135-a8c9-5af8-9613-fd5c5141d26f",
+            "formatString": "General Date",
+            "description": "Date the shortage was first logged (zspm_shortages.shortdate)."
+          },
+          {
+            "name": "last_modified_at",
+            "dataType": "dateTime",
+            "sourceColumn": "last_modified_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "120bdeca-918b-5f58-8f46-598c60fd8508",
+            "formatString": "General Date",
+            "description": "Last modification (zspm_shortages.zmudt)."
+          },
+          {
+            "name": "status",
+            "dataType": "string",
+            "sourceColumn": "status",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "05537ec4-a2a0-53c9-bb2b-e46944981dd4",
+            "description": "Business status: OPEN (zdone_cd null/empty) or CLEARED (zdone_cd populated)."
+          },
+          {
+            "name": "clearing_code",
+            "dataType": "string",
+            "sourceColumn": "clearing_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "352d103b-7af8-5918-b57d-05fb6e585252",
+            "description": "Disposition / closure code when cleared (zspm_shortages.zdone_cd)."
+          },
+          {
+            "name": "ml_risk_score",
+            "dataType": "double",
+            "sourceColumn": "ml_risk_score",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "e6bfb054-ccb2-584f-9807-ea649c0ab451",
+            "formatString": "#,0.00",
+            "description": "Predicted probability of high-impact shortage (0.0\u20131.0)."
+          },
+          {
+            "name": "ml_risk_band",
+            "dataType": "string",
+            "sourceColumn": "ml_risk_band",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "addf04bd-efa5-53b5-b0e6-fb51bd350c7d",
+            "description": "Bucketed risk label: Low / Medium / High / Critical."
+          },
+          {
+            "name": "ml_recommended_path",
+            "dataType": "string",
+            "sourceColumn": "ml_recommended_path",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "e7a42c5a-9eff-5995-a0eb-c45371b0151e",
+            "description": "Top ML-recommended clearing path (joins ClearingPathCatalog.business_path)."
+          },
+          {
+            "name": "ml_expected_impact_usd",
+            "dataType": "double",
+            "sourceColumn": "ml_expected_impact_usd",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "c116c7b7-c8c2-5652-aae3-87bf9fd88307",
+            "formatString": "#,0.00",
+            "description": "Expected USD impact of acting on the top recommendation."
+          },
+          {
+            "name": "ml_supplier_health_score",
+            "dataType": "double",
+            "sourceColumn": "ml_supplier_health_score",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "4470d5bc-e0ad-5ac5-981d-3728543b113b",
+            "formatString": "#,0.00",
+            "description": "Supplier health composite score (0.0\u20131.0)."
+          },
+          {
+            "name": "ml_quality_risk_score",
+            "dataType": "double",
+            "sourceColumn": "ml_quality_risk_score",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "4782a214-7c62-5ffc-9836-081ed0a0c621",
+            "formatString": "#,0.00",
+            "description": "Quality risk composite score (0.0\u20131.0)."
+          },
+          {
+            "name": "ml_logistics_risk_score",
+            "dataType": "double",
+            "sourceColumn": "ml_logistics_risk_score",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "12877035-f87b-5554-88b6-d419f5075a27",
+            "formatString": "#,0.00",
+            "description": "Logistics / lead-time risk composite score (0.0\u20131.0)."
+          },
+          {
+            "name": "ml_rationale",
+            "dataType": "string",
+            "sourceColumn": "ml_rationale",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "d4c97c65-a1fb-54e4-8777-c2913af646fb",
+            "description": "Human-readable rationale for the top recommendation."
+          },
+          {
+            "name": "ml_scored_at",
+            "dataType": "dateTime",
+            "sourceColumn": "ml_scored_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "5f7c1c32-e9ad-52c2-8287-7efdee2cda8f",
+            "formatString": "General Date",
+            "description": "UTC timestamp when the ML insight was produced."
+          },
+          {
+            "name": "ml_model_version_id",
+            "dataType": "string",
+            "sourceColumn": "ml_model_version_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "7a61f3e2-a936-50d5-bd69-7fbfbbfc9d0d",
+            "description": "Model version that produced the inline ML signals."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "PartShortage",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_part_shortage_360",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "PartShortage"
+          }
+        ]
+      },
+      {
+        "name": "PurchaseCommitment",
+        "description": "Business view of an open purchase commitment to a supplier. Collapses the v1 PurchaseOrderHeader + PurchaseOrderLine pair into one row per PO line with the supplier name resolved inline. Backed by bv.vw_purchase_commitment.",
+        "lineageTag": "4eee4d07-3e60-5bf0-8b57-c3ab4ac1c4bf",
+        "sourceLineageTag": "[bv].[vw_purchase_commitment]",
+        "columns": [
+          {
+            "name": "commitment_id",
+            "dataType": "string",
+            "sourceColumn": "commitment_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "99e8ccf4-c89c-521e-a055-269a89bd3b51",
+            "isKey": true,
+            "description": "Synthetic identifier (po_number + '|' + po_line)."
+          },
+          {
+            "name": "po_number",
+            "dataType": "string",
+            "sourceColumn": "po_number",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "1bc60f61-aa6f-561a-9121-b29e6e073ddb",
+            "description": "Purchase order number (ekko.ebeln)."
+          },
+          {
+            "name": "po_line",
+            "dataType": "string",
+            "sourceColumn": "po_line",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f1b142e8-a71f-53c7-88b9-d9327430bd8d",
+            "description": "Purchase order line item."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "9e4ab433-8750-5221-8cf1-914258596f16",
+            "description": "Material number on the PO line (resolved via rpt_purchase_orders)."
+          },
+          {
+            "name": "supplier_code",
+            "dataType": "string",
+            "sourceColumn": "supplier_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "f967a7d6-420c-56bd-aaad-669599281741",
+            "description": "Supplier code (ekko.lifnr)."
+          },
+          {
+            "name": "supplier_name",
+            "dataType": "string",
+            "sourceColumn": "supplier_name",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "3bae0035-c637-5619-885c-32fe736d6e15",
+            "description": "Supplier display name."
+          },
+          {
+            "name": "order_qty",
+            "dataType": "double",
+            "sourceColumn": "order_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "f10a42d0-b543-557a-8a99-2a15a388ed95",
+            "formatString": "#,0.00",
+            "description": "Original order quantity."
+          },
+          {
+            "name": "open_qty",
+            "dataType": "double",
+            "sourceColumn": "open_qty",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "00ae590a-def7-53f3-9549-904402745ff8",
+            "formatString": "#,0.00",
+            "description": "Remaining open quantity (rpt_purchase_orders.open_qty)."
+          },
+          {
+            "name": "expected_delivery_date",
+            "dataType": "dateTime",
+            "sourceColumn": "expected_delivery_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "86903280-dda5-57cd-8c3b-45ba33fd95ea",
+            "formatString": "General Date",
+            "description": "Expected delivery date."
+          },
+          {
+            "name": "po_created_at",
+            "dataType": "dateTime",
+            "sourceColumn": "po_created_at",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "b7631d93-5d54-5201-af95-f92be2d26db7",
+            "formatString": "General Date",
+            "description": "Date the PO was finalised (rpt_purchase_orders.po_final_create_date)."
+          },
+          {
+            "name": "buyer_group",
+            "dataType": "string",
+            "sourceColumn": "buyer_group",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "0b3da7a3-84af-5b7e-aa41-9687199c960f",
+            "description": "Buyer / purchasing group code."
+          },
+          {
+            "name": "buyer_group_name",
+            "dataType": "string",
+            "sourceColumn": "buyer_group_name",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "9f7e2793-e49d-5abc-939b-b51526ff45b3",
+            "description": "Human-readable buyer group name."
+          },
+          {
+            "name": "deletion_flag",
+            "dataType": "string",
+            "sourceColumn": "deletion_flag",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "a6adaa21-f530-5540-96f9-a89b90a75a4a",
+            "description": "SAP deletion indicator (rpt_purchase_orders.loekz)."
+          },
+          {
+            "name": "status",
+            "dataType": "string",
+            "sourceColumn": "status",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "a6366c1c-ec32-5204-95c6-9de8ad608b13",
+            "description": "Business status: OPEN / PARTIAL / CLOSED / DELETED."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "PurchaseCommitment",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_purchase_commitment",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "PurchaseCommitment"
+          }
+        ]
+      },
+      {
+        "name": "QualitySignal",
+        "description": "Business view of the quality history for a part. Collapses the v1 NonConformanceRecord + ProblemReport + PartProblemReportLink trio into one rolled-up row per material with counts and most-recent dates. Backed by bv.vw_quality_signal.",
+        "lineageTag": "f9c20a17-aa7b-523a-96d4-087737c46e90",
+        "sourceLineageTag": "[bv].[vw_quality_signal]",
+        "columns": [
+          {
+            "name": "quality_signal_id",
+            "dataType": "string",
+            "sourceColumn": "quality_signal_id",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "6899893d-ef94-541a-8fde-4f7c9f00419d",
+            "isKey": true,
+            "description": "Synthetic identifier (matnr \u2014 one row per material)."
+          },
+          {
+            "name": "matnr",
+            "dataType": "string",
+            "sourceColumn": "matnr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "bbbdc7f6-8c42-5a15-be24-796dfa6dd8d3",
+            "description": "Material number."
+          },
+          {
+            "name": "open_ncr_count",
+            "dataType": "int64",
+            "sourceColumn": "open_ncr_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "3ded5ae9-dcd9-5d8b-bfff-f84af8935a76",
+            "formatString": "0",
+            "description": "Count of open non-conformance records."
+          },
+          {
+            "name": "ncr_count_180d",
+            "dataType": "int64",
+            "sourceColumn": "ncr_count_180d",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "8a020b55-762f-5bad-92f4-eec37b5149c6",
+            "formatString": "0",
+            "description": "Count of NCRs in the last 180 days."
+          },
+          {
+            "name": "recent_pr_count",
+            "dataType": "int64",
+            "sourceColumn": "recent_pr_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "be2a0b0a-ad5f-5c03-be42-347939c01683",
+            "formatString": "0",
+            "description": "Count of engineering problem reports in the last 180 days."
+          },
+          {
+            "name": "last_ncr_date",
+            "dataType": "dateTime",
+            "sourceColumn": "last_ncr_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "43275ff9-1e7d-5778-8f3e-938800e3d4e6",
+            "formatString": "General Date",
+            "description": "Most recent NCR date."
+          },
+          {
+            "name": "last_pr_date",
+            "dataType": "dateTime",
+            "sourceColumn": "last_pr_date",
+            "summarizeBy": "none",
+            "sourceProviderType": "datetime2",
+            "lineageTag": "fbf0ae1b-1c53-516b-8c93-6947804f05a4",
+            "formatString": "General Date",
+            "description": "Most recent problem report date."
+          },
+          {
+            "name": "severity_rating",
+            "dataType": "string",
+            "sourceColumn": "severity_rating",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "9f40d29a-0474-593a-bfee-0e75a4571912",
+            "description": "Derived business severity: LOW / MEDIUM / HIGH based on counts and recency."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "QualitySignal",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_quality_signal",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "QualitySignal"
+          }
+        ]
+      },
+      {
+        "name": "Supplier360",
+        "description": "Business 360 view of a supplier: master ownership data (SBM / SCM lead / commodity head) joined to live shortage exposure and recent quality events. Composed from mdm.supplier, aggregations of ecc.zspm_shortages, and quality.rpt_nci_legacy via bv.vw_supplier_360. Replaces the v1 'Supplier' entity which exposed only the master fields.",
+        "lineageTag": "3567d584-8253-5548-a821-b149888ca6e5",
+        "sourceLineageTag": "[bv].[vw_supplier_360]",
+        "columns": [
+          {
+            "name": "supplier_code",
+            "dataType": "string",
+            "sourceColumn": "supplier_code",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "4d890f0e-3922-5f2a-8f09-7e5d9cae8dbe",
+            "isKey": true,
+            "description": "Supplier code (SAP LIFNR)."
+          },
+          {
+            "name": "supplier_name",
+            "dataType": "string",
+            "sourceColumn": "supplier_name",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "dd18de8d-9754-5710-95f1-11e179a015f1",
+            "description": "Display name from the most recent shortage snapshot (zspm_shortages.name1)."
+          },
+          {
+            "name": "supplier_business_mgr",
+            "dataType": "string",
+            "sourceColumn": "supplier_business_mgr",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "660c7b76-1618-59f1-8484-08b4e026efbb",
+            "description": "Supplier Business Manager (SBM) owning this supplier."
+          },
+          {
+            "name": "scm_lead",
+            "dataType": "string",
+            "sourceColumn": "scm_lead",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "03a48995-87c8-51bc-8966-3cf20126672a",
+            "description": "SCM lead."
+          },
+          {
+            "name": "commodity_head",
+            "dataType": "string",
+            "sourceColumn": "commodity_head",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "594f5555-c336-53f9-b679-9c80bfc6633c",
+            "description": "Commodity head."
+          },
+          {
+            "name": "open_shortage_count",
+            "dataType": "int64",
+            "sourceColumn": "open_shortage_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "51eb8480-f433-59e1-82a6-36dd6c7fc356",
+            "formatString": "0",
+            "description": "Count of currently-open shortages attributed to this supplier (zspm_shortages.zdone_cd IS NULL OR empty)."
+          },
+          {
+            "name": "cleared_shortage_count_90d",
+            "dataType": "int64",
+            "sourceColumn": "cleared_shortage_count_90d",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "c25f3da7-5df9-583e-acb6-f58c738aee74",
+            "formatString": "0",
+            "description": "Count of shortages cleared by this supplier in the last 90 days (zspm_shortages.zmudt within window AND zdone_cd populated)."
+          },
+          {
+            "name": "ml_supplier_health_score",
+            "dataType": "double",
+            "sourceColumn": "ml_supplier_health_score",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "1ce798d8-6015-57ef-aab7-96bef51e03a4",
+            "formatString": "#,0.00",
+            "description": "Average of ml.pred_shortage_insights.supplier_health_score across the supplier's open shortages."
+          },
+          {
+            "name": "recent_ncr_count",
+            "dataType": "int64",
+            "sourceColumn": "recent_ncr_count",
+            "summarizeBy": "sum",
+            "sourceProviderType": "bigint",
+            "lineageTag": "d22d5806-e274-5e6c-ba13-aa8787d7d868",
+            "formatString": "0",
+            "description": "Count of NCRs against this supplier's parts in the last 180 days."
+          },
+          {
+            "name": "on_time_clearing_rate",
+            "dataType": "double",
+            "sourceColumn": "on_time_clearing_rate",
+            "summarizeBy": "sum",
+            "sourceProviderType": "float",
+            "lineageTag": "8cba6ef8-fbd8-500a-afcf-bbcb3548da57",
+            "formatString": "#,0.00",
+            "description": "Share of shortages cleared on or before zneed_dt (0.0\u20131.0)."
+          },
+          {
+            "name": "risk_tier",
+            "dataType": "string",
+            "sourceColumn": "risk_tier",
+            "summarizeBy": "none",
+            "sourceProviderType": "nvarchar(max)",
+            "lineageTag": "361d1106-8ce1-59c4-891b-7017064117b6",
+            "description": "Derived business tier: TIER1_HEALTHY / TIER2_WATCH / TIER3_AT_RISK / TIER4_CRITICAL."
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Supplier360",
+            "mode": "directLake",
+            "source": {
+              "type": "entity",
+              "entityName": "vw_supplier_360",
+              "schemaName": "bv",
+              "expressionSource": "DatabaseQuery"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Table"
+          },
+          {
+            "name": "OntologyEntityName",
+            "value": "Supplier360"
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "0279111b-6086-5127-a425-df743d751aad",
+        "fromTable": "ClearingEvent",
+        "fromColumn": "supplier_code",
+        "toTable": "Supplier360",
+        "toColumn": "supplier_code",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "b01fa95c-1546-5040-afdf-d4a3778b7361",
+        "fromTable": "ClearingEvent",
+        "fromColumn": "matnr",
+        "toTable": "Part",
+        "toColumn": "matnr",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "22d576c3-29e1-5abc-9b79-7f7ee24b5a61",
+        "fromTable": "ClearingEvent",
+        "fromColumn": "clearing_code",
+        "toTable": "ClearingPathCatalog",
+        "toColumn": "path_code",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "d3908d8e-605a-51d9-8b26-b7501a1058d6",
+        "fromTable": "MaterialDemandPlan",
+        "fromColumn": "matnr",
+        "toTable": "Part",
+        "toColumn": "matnr",
+        "fromCardinality": "one",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "943c3d2c-96a4-5e64-846f-4de717f3f531",
+        "fromTable": "QualitySignal",
+        "fromColumn": "matnr",
+        "toTable": "Part",
+        "toColumn": "matnr",
+        "fromCardinality": "one",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "6e996f5c-e5b3-55f4-8776-fe6d0dcbf5b7",
+        "fromTable": "PartShortage",
+        "fromColumn": "matnr",
+        "toTable": "Part",
+        "toColumn": "matnr",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "0ca7bbf7-24e0-5332-ab0a-5ed5b7a3d00e",
+        "fromTable": "ClearingEvent",
+        "fromColumn": "shortage_id",
+        "toTable": "PartShortage",
+        "toColumn": "shortage_id",
+        "fromCardinality": "one",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "e0383fba-d5b3-5cf6-abdc-0235313592d7",
+        "fromTable": "ClearingPathOption",
+        "fromColumn": "shortage_id",
+        "toTable": "PartShortage",
+        "toColumn": "shortage_id",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "8c9c5870-b270-5b40-ba24-5266644e127f",
+        "fromTable": "PartShortage",
+        "fromColumn": "supplier_code",
+        "toTable": "Supplier360",
+        "toColumn": "supplier_code",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "3922fdcb-5b47-5696-b9eb-5b1bb8abbfe2",
+        "fromTable": "PurchaseCommitment",
+        "fromColumn": "matnr",
+        "toTable": "Part",
+        "toColumn": "matnr",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      },
+      {
+        "name": "ae96e434-1a34-5764-a9e5-7c43689eacc4",
+        "fromTable": "PurchaseCommitment",
+        "fromColumn": "supplier_code",
+        "toTable": "Supplier360",
+        "toColumn": "supplier_code",
+        "fromCardinality": "many",
+        "toCardinality": "one",
+        "joinOnDateBehavior": "datePartOnly"
+      }
+    ],
+    "expressions": [
+      {
+        "name": "DatabaseQuery",
+        "kind": "m",
+        "expression": [
+          "let",
+          "    database = Sql.Database(\"hqlvrmpwsgmu7npjvkn4wrrymm-pvccyk7bq2betjnwbhjob42ifu.datawarehouse.fabric.microsoft.com\", \"lh_part_shortages_v2\")",
+          "in",
+          "    database"
+        ],
+        "lineageTag": "c4c5aa25-6f60-543b-863d-c71f73c77437"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "PBI_QueryOrder",
+        "value": "[\"DatabaseQuery\"]"
+      },
+      {
+        "name": "PBIDesktopVersion",
+        "value": "2.130.0.0 (25.04)"
+      },
+      {
+        "name": "OntologyVersion",
+        "value": "v2-business"
+      },
+      {
+        "name": "OntologyDisplayName",
+        "value": "on_part_shortages_business"
+      }
+    ]
+  }
+}

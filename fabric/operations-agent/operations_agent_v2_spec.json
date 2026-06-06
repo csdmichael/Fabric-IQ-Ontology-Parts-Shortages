@@ -1,0 +1,348 @@
+{
+  "$schema": "https://schemas.microsoft.com/fabric/operationsagents/v1.json",
+  "_comment": "Source-of-truth spec for the v2 Fabric Operations Agent that monitors the parts-shortages program against the BUSINESS-shaped v2 ontology (on_part_shortages_business). The v2 ontology collapses the raw ecc.*/ml.* tables into ten first-class business entities exposed as bv.vw_* virtual views over lh_part_shortages_v2. Push to a Fabric workspace via scripts/provision_operations_agent.ps1 -SpecPath fabric/operations-agent/operations_agent_v2_spec.json. Field names, values and structure are deliberately data-agnostic: no plant codes, part numbers, supplier codes, customer IDs, or shortage IDs are baked in.",
+  "_data_source_binding_comment": "Per repo memory (2026-06-03): the Operations Agent preview REST surface accepts writes to goals/instructions/actions but REJECTS adding or changing the dataSources block. Initial dataSource binding (the v2 ontology + the v2 semantic model) MUST be added in the Fabric portal config UI ONCE: open the portalConfigUrl below, click 'Add knowledge source', pick the Ontology on_part_shortages_business, then add the SemanticModel sm_part_shortages_v2. The provisioner reads the live definition back via getDefinition and preserves those bindings verbatim on every subsequent run; do NOT manually edit the dataSources block here.",
+  "displayName": "OpsAgent_part_shortages_v2",
+  "description": "v2 continuous monitoring agent for the Fabric IQ parts-shortages program. Reads the BUSINESS ontology (on_part_shortages_business) over the bv.vw_* virtual views in lh_part_shortages_v2, plus the v2 Direct Lake semantic model (sm_part_shortages_v2), every 5 minutes. Evaluates the operator playbook against business entities (PartShortage, ClearingEvent, ClearingPathOption, Supplier360, MachineBuild, MaterialDemandPlan, QualitySignal, PurchaseCommitment) and recommends targeted clearing actions (PATH A..D) before a launch slips. Pushes Approve / Decline adaptive cards into Microsoft Teams for the SBM, Procurement, Manufacturing, and the PMO. Backed by Microsoft Fabric Real-Time Intelligence (preview).",
+  "teamsChannelId": "19:93f2111f-a592-4dfb-91de-5ff6341a9f88_d7dd3481-96e9-44df-8cc3-fd1f43ce7c61@unq.gbl.spaces",
+  "teamsChannelUrl": "https://teams.microsoft.com/l/chat/19:93f2111f-a592-4dfb-91de-5ff6341a9f88_d7dd3481-96e9-44df-8cc3-fd1f43ce7c61@unq.gbl.spaces/conversations?context=%7B%22contextType%22%3A%22chat%22%7D",
+  "_teams_channel_comment": "Override with scripts/provision_operations_agent.ps1 -TeamsChannelId/-TeamsChannelUrl or env vars FABRIC_OPS_TEAMS_CHANNEL_ID/FABRIC_OPS_TEAMS_CHANNEL_URL.",
+  "itemId": "2e19724a-502b-40f7-b194-b6290ab36812",
+  "portalConfigUrl": "https://app.powerbi.com/groups/2b2c447d-86e1-4982-a5b6-09d2e0f3482d/operationalagents/2e19724a-502b-40f7-b194-b6290ab36812/config",
+  "_workspaceId_comment": "Resolved at provision time from fabric/config/runtime.config.json -> workspace.fabricWorkspaceId. Never hard-code a GUID here.",
+  "_itemId_comment": "Current v2 Operations Agent id (per the Power BI operationalagents URL shared on 2026-06-03). Provisioner still supports displayName lookup and AgentConfigUrl parsing when this value is absent.",
+  "businessGoals": [
+    "Identify every open PartShortage that is at material risk of slipping a customer launch inside the 1-8 week horizon (severity_band BRICKRED/BLACK or ml_risk_band Critical/High), and surface it to the Supplier Business Manager (SBM) before the SLA window closes.",
+    "Continuously re-score the PartShortage queue against the embedded ML risk and ML action signals (ml_risk_score, ml_risk_band, ml_recommended_path, ml_expected_impact_usd) and escalate any shortage whose risk band has just changed (Low -> Medium -> High -> Critical).",
+    "For every Critical or High PartShortage, recommend exactly one of the four ClearingPathOption rows (PATH A: EXPEDITE ALTERNATE SOURCE, PATH B: PULL REGIONAL BUFFER STOCK, PATH C: RE-SEQUENCE PRODUCTION, PATH D: MONITOR ONLY) with the highest is_recommended/likelihood, including expected_impact_usd, so the SBM can approve or decline in Microsoft Teams.",
+    "Detect Supplier360 health regressions early: any open PartShortage at a supplier whose on_time_clearing_rate has dropped below the configured floor (or whose risk_tier moved to High) should be flagged so Procurement can intervene before the supplier becomes the bottleneck.",
+    "Detect demand spikes early: any MaterialDemandPlan row whose ml_forecast_mean_qty exceeds planned_supply_qty plus the open PurchaseCommitment.open_qty for the same part-plant within horizon_weeks should be flagged so planning can pull-in or split orders.",
+    "Track ClearingEvent throughput: every closed clearing decision (clearing_label, business_path, days_to_clear, before_need_date) is a first-class signal -- surface week-over-week clearing velocity per supplier and per business_path so the SBM sees what the workforce actually executes.",
+    "Surface MachineBuild risk: any sales_order with critical_shortage_count > 0 or total_at_risk_usd above the configured floor should be visible to the program manager before the build-ship date slips.",
+    "Run the platform from inside Microsoft Teams: every alert and digest is an adaptive card with one-click Approve, Decline, Snooze, and Open in Cockpit buttons; severity color, owner @-mention, and SLA countdown live on the card itself so operators do not have to leave the channel.",
+    "Close the human-in-the-loop: every recommendation the agent sends to Teams is captured (approve / decline / snooze / comment) so the feedback feeds the next ML retraining cycle."
+  ],
+  "operationalInstructions": [
+    "*** Operational Rules (v2 business entities) ***",
+    "1. Alert me when a PartShortage row reports ml_risk_band in ('Critical','High') and does not yet have a corresponding ClearingEvent for the same shortage_id.",
+    "2. Alert me when a PartShortage's severity_band is BRICKRED or BLACK AND days_until_need < launchWindowDays.",
+    "3. Alert me when ml_recommended_path on PartShortage (or the rank=1 row in ClearingPathOption for the same shortage_id) changes between two consecutive scoring runs (ml_scored_at advances). Path swap is a strong signal that conditions moved.",
+    "4. Alert me when a Supplier360 row reports on_time_clearing_rate below the configured otdFloorPct AND open_shortage_count > 0.",
+    "5. Alert me when a MaterialDemandPlan row reports ml_forecast_mean_qty > (planned_supply_qty + sum(PurchaseCommitment.open_qty WHERE status='OPEN')) for the same matnr+plant inside horizon_weeks.",
+    "6. Recommend the clearing path from PartShortage.ml_recommended_path -- or the is_recommended=true row of ClearingPathOption if multiple options are present, ranked by likelihood DESC. Always include expected_impact_usd, ml_risk_score, and ml_scored_at so the SBM can rank the queue.",
+    "7. Honor suppression: if a PartShortage.shortage_id has been Snoozed by an operator in the last 4 hours, skip the per-event card but still include it in the next daily digest.",
+    "8. Track ClearingEvent throughput: when a ClearingEvent appears for a shortage that previously had an open card, post a one-line close-out confirmation in the originating Teams thread.",
+    "",
+    "*** Semantic Instructions (v2 business entities) ***",
+    "1. The PRIMARY operational entity is PartShortage (vw_part_shortage_360). Each open PartShortage has shortage_id (PK), matnr, plant, supplier_code, severity_band (BRICKRED, BLACK, RED, YELLOW, GREEN), qty_short, gap_qty, days_until_need, status (OPEN | CLEARED), plus the embedded ML signal bundle ml_risk_score, ml_risk_band (Critical, High, Medium, Low), ml_recommended_path (PATH A..D), ml_expected_impact_usd, ml_supplier_health_score, ml_quality_risk_score, ml_logistics_risk_score, ml_rationale, ml_scored_at, ml_model_version_id.",
+    "2. ClearingEvent (vw_clearing_event) is a FIRST-CLASS business entity in v2: every closed shortage materialises as a ClearingEvent row with clearing_event_id, shortage_id, clearing_code, clearing_label, business_path (PATH A..D), owner_role, cleared_qty, cleared_at, days_to_clear, before_need_date. Use this entity for clearing-velocity analytics, mean-time-to-clear, and supplier path-mix.",
+    "3. ClearingPathOption (vw_clearing_path_option) ranks alternate clearing strategies per shortage_id. Columns: option_id, business_path, path_letter, owner_role, rank, is_recommended (boolean), expected_impact_usd, likelihood, estimated_clear_days, feasibility_flag, rationale, scored_at, model_version_id. When multiple options exist, prefer is_recommended=true; ties break by likelihood DESC.",
+    "4. ClearingPathCatalog (vw_clearing_path_catalog) is the static reference table for the four clearing paths. Columns: path_code (PK matching ClearingEvent.clearing_code), path_label, business_path, path_letter, owner_role, typical_lead_time_days, description.",
+    "5. Supplier360 (vw_supplier_360) is the unified supplier view. Columns: supplier_code (PK), supplier_name, supplier_business_mgr, scm_lead, commodity_head, open_shortage_count, cleared_shortage_count_90d, ml_supplier_health_score, recent_ncr_count, on_time_clearing_rate, risk_tier. Use risk_tier and on_time_clearing_rate for supplier-health escalation rules.",
+    "6. MachineBuild (vw_machine_build) is the customer-build entity keyed by (sales_order, final_config_id). Columns: build_id, customer, product_family, target_ship_date, machine_status, open_shortage_count, critical_shortage_count, total_at_risk_usd. Use total_at_risk_usd to prioritise SBM attention.",
+    "7. MaterialDemandPlan (vw_material_demand_plan) blends planning supply/demand with the ML forecast. Columns: plan_id, matnr, plant, planned_supply_qty, planned_demand_qty, reservations_qty, baseline_forecast_mean_qty, ml_forecast_mean_qty, ml_forecast_low, ml_forecast_high, horizon_weeks, ml_scored_at. Use the (ml_forecast_low, ml_forecast_high) interval to communicate uncertainty.",
+    "8. QualitySignal (vw_quality_signal) summarises quality risk per matnr. Columns: quality_signal_id, matnr, open_ncr_count, ncr_count_180d, recent_pr_count, last_ncr_date, last_pr_date, severity_rating.",
+    "9. PurchaseCommitment (vw_purchase_commitment) is the open-PO entity. Columns: commitment_id (PK), po_number, po_line, matnr, supplier_code, supplier_name, order_qty, open_qty, expected_delivery_date, po_created_at, buyer_group, buyer_group_name, deletion_flag, status. Use open_qty WHERE status='OPEN' for coverage calculations.",
+    "10. Part (vw_part) is the part-master entity. Columns: matnr (PK), material_text, plant, safety_stock, reorder_point, max_stock, purchasing_group, valuation_class, std_price, currency, baseline_forecast_qty, forecast_coverage_weeks.",
+    "11. Severity worst-to-best order is BRICKRED, BLACK, RED, YELLOW, GREEN. Dashboard rollups: Critical = BRICKRED or BLACK; High = RED; Medium = YELLOW; Low = GREEN. Never use AMBER, ORANGE, Watch, or Healthy -- those values do not exist in the warehouse.",
+    "12. Owner roles for clearing paths: PATH A -> SBM (Supplier Business Manager); PATH B -> SCSP / Procurement; PATH C -> MFG / PMO; PATH D -> PMO. owner_role on ClearingEvent and ClearingPathOption carries these values directly.",
+    "",
+    "*** Teams Playbook ***",
+    "1. Every per-event card MUST include: severity-colored header bar, shortage_id, plant, matnr, supplier_code, severity_band, ml_risk_band, recommended path (PATH A..D), ml_expected_impact_usd formatted as USD currency, and days_until_need. Pull these straight from PartShortage.",
+    "2. Header bar color follows severity_band: BRICKRED -> attention/red; BLACK -> attention/red; RED -> warning/orange; YELLOW -> accent/amber; GREEN -> good/green. Use Adaptive Card 1.5 'style' values: attention | warning | accent | good.",
+    "3. Buttons are exactly four, in this order: Approve, Decline, Snooze 4h, Open in Cockpit. Approve fires the Power Automate flow bound to ApproveClearingPath; Decline records the decline and posts a rationale prompt; Snooze 4h suppresses re-alerts for the same shortage_id for 4 hours; Open in Cockpit deep-links to the Fabric IQ UI cockpit page filtered to the shortage_id.",
+    "4. @-mention strategy: Critical (severity_band BRICKRED/BLACK or ml_risk_band='Critical') @-mentions the SBM-on-call AND the plant lead; High @-mentions the SBM-on-call only; Medium and Low are silent (no @-mention).",
+    "5. Daily digest (PostDailyDigest) lands at dailyDigestHourUtc and contains: open Critical count (PartShortage WHERE ml_risk_band='Critical' AND status='OPEN'), open High count, 24h path-swap count, top 5 at-risk parts by ml_expected_impact_usd, current week's Supplier360 watch list (risk_tier='High' OR on_time_clearing_rate < otdFloorPct). Always silent (no @-mention).",
+    "6. Weekly retrospective (WeeklyExecRetrospective) lands every Friday at the configured hour and contains: ClearingEvent count this week (count of rows where cleared_at falls in the week), PartShortage opened this week (count where logged_at falls in the week), avg days_to_clear per severity_at_close, win-rate of recommended path vs. operator-approved path (compare ml_recommended_path to ClearingEvent.business_path), and a learning loop note for the next ML retraining cycle.",
+    "7. Suppression rules: never re-card the same shortage_id within 4 hours unless severity_band escalates OR ml_recommended_path changes; never card a shortage_id that has an open Decline within 24 hours unless severity_band escalates.",
+    "8. Refusal sentence (when no data is available for a topic): 'I do not have the requested signals in the connected parts-shortages ontology right now.' Do not invent or guess; do not call out to Bing, the web, or any tool outside the connected v2 ontology and v2 semantic model."
+  ],
+  "knowledgeSources": [
+    {
+      "kind": "ontology",
+      "alias": "on_part_shortages_business",
+      "displayName": "Fabric IQ Parts Shortages Ontology (v2 Business)",
+      "_comment": "The v2 Fabric Ontology item is resolved at provision time by displayName -- no GUID is baked in. The provisioner looks the item up under itemKind in the target workspace and stamps the resolved id into the agent's dataSources block. lakehouseName / ontologyTtl / entities are documentation: the Ontology item itself owns the lakehouse + view binding. Per the live REST contract, this entry may echo back with type='KustoDatabase' regardless of the source itemKind; the provisioner preserves the readback verbatim.",
+      "itemKind": "Ontology",
+      "itemName": "on_part_shortages_business",
+      "lakehouseName": "lh_part_shortages_v2",
+      "ontologyTtl": "fabric/ontology/v2-business/fabric_iq_ontology_v2_business.ttl",
+      "entities": [
+        { "name": "PartShortage",        "table": "bv.vw_part_shortage_360",        "identifierColumn": "shortage_id",       "purpose": "Primary operational entity. One row per open or cleared shortage with embedded ML signal bundle (ml_risk_score, ml_risk_band, ml_recommended_path, ml_expected_impact_usd, ml_scored_at). Replaces the v1 ShortageEvent + PredictedShortageRisk + PredictedShortageInsight + PredictedAction quartet." },
+        { "name": "ClearingEvent",       "table": "bv.vw_clearing_event",           "identifierColumn": "clearing_event_id", "purpose": "First-class business entity: every closed shortage is one row with clearing_label, business_path, owner_role, days_to_clear, before_need_date. Powers clearing-velocity and path-mix analytics." },
+        { "name": "ClearingPathOption",  "table": "bv.vw_clearing_path_option",     "identifierColumn": "option_id",         "purpose": "Ranks alternative clearing strategies per shortage_id with is_recommended, likelihood, expected_impact_usd, feasibility_flag." },
+        { "name": "ClearingPathCatalog", "table": "bv.vw_clearing_path_catalog",    "identifierColumn": "path_code",         "purpose": "Static reference for the four clearing paths (PATH A..D). Joins ClearingEvent.clearing_code to path_label, business_path, owner_role, typical_lead_time_days." },
+        { "name": "Supplier360",         "table": "bv.vw_supplier_360",             "identifierColumn": "supplier_code",     "purpose": "Unified supplier view: open_shortage_count, cleared_shortage_count_90d, ml_supplier_health_score, on_time_clearing_rate, risk_tier, recent_ncr_count, ownership (supplier_business_mgr, scm_lead, commodity_head)." },
+        { "name": "MachineBuild",        "table": "bv.vw_machine_build",            "identifierColumn": "sales_order,final_config_id", "purpose": "Customer build entity. open_shortage_count, critical_shortage_count, total_at_risk_usd, target_ship_date drive SBM prioritisation." },
+        { "name": "MaterialDemandPlan",  "table": "bv.vw_material_demand_plan",     "identifierColumn": "plan_id",           "purpose": "Blends planning supply/demand with the ML demand forecast (ml_forecast_mean_qty, ml_forecast_low, ml_forecast_high, horizon_weeks)." },
+        { "name": "QualitySignal",       "table": "bv.vw_quality_signal",           "identifierColumn": "quality_signal_id", "purpose": "Per-matnr quality summary: open_ncr_count, ncr_count_180d, recent_pr_count, severity_rating." },
+        { "name": "PurchaseCommitment",  "table": "bv.vw_purchase_commitment",      "identifierColumn": "commitment_id",     "purpose": "Open-PO entity: open_qty, expected_delivery_date, buyer_group, status." },
+        { "name": "Part",                "table": "bv.vw_part",                     "identifierColumn": "matnr",             "purpose": "Part master: safety_stock, reorder_point, max_stock, std_price, baseline_forecast_qty, forecast_coverage_weeks." }
+      ]
+    },
+    {
+      "kind": "semanticModel",
+      "alias": "sm_part_shortages_v2",
+      "displayName": "Fabric IQ Parts Shortages Direct Lake Model (v2 Business)",
+      "_comment": "v2 Direct Lake semantic model auto-generated by scripts/generate_v2_semantic_model.py from the v2 entity JSONs. Bound to bv.vw_* views in lh_part_shortages_v2. Provides the agent with a tabular schema that can be introspected for entity-type and property discovery (this is the surface the Operations Agent runtime queries when answering 'what entities are available' -- attaching this resolves the 'could not discover any entity types or properties' error).",
+      "itemKind": "SemanticModel",
+      "itemName": "sm_part_shortages_v2"
+    }
+  ],
+  "actions": [
+    {
+      "name": "Daily Brief - Operations Manager",
+      "description": "Send a daily brief of parts at risk and PartShortage classification to the Operations Manager in Microsoft Teams. Originally wired in the portal; kept here so re-runs of the provisioning script preserve it as canonical.",
+      "parameters": [],
+      "downstreamConnector": "powerAutomate",
+      "_portal_origin": "If a Power Automate flow is already wired in the portal for this action under the v2 agent, the provisioner readback will reuse its GUID. New v2 agents start with a freshly-minted GUID."
+    },
+    {
+      "name": "ApproveClearingPath",
+      "description": "Send the recommended clearing path (PATH A..D) to the SBM in Microsoft Teams as an Adaptive Card with one-click Approve / Decline / Snooze 4h / Open in Cockpit. Sources fields from PartShortage and the rank=1 row of ClearingPathOption. On approve, fires the connected Power Automate flow that opens the SBM ticket and posts the rationale back into the agent feedback log.",
+      "parameters": [
+        { "name": "shortage_id",         "type": "string", "required": true,  "description": "PartShortage.shortage_id." },
+        { "name": "recommended_path",    "type": "string", "required": true,  "description": "PartShortage.ml_recommended_path (PATH A..D), or the is_recommended=true business_path on ClearingPathOption." },
+        { "name": "risk_band",           "type": "string", "required": true,  "description": "PartShortage.ml_risk_band: Critical, High, Medium, or Low." },
+        { "name": "expected_impact_usd", "type": "number", "required": true,  "description": "PartShortage.ml_expected_impact_usd or ClearingPathOption.expected_impact_usd for the chosen option." },
+        { "name": "owner_role",          "type": "string", "required": true,  "description": "SBM, SCSP, MFG, or PMO depending on the business_path." },
+        { "name": "days_until_need",     "type": "number", "required": false, "description": "PartShortage.days_until_need." },
+        { "name": "plant",               "type": "string", "required": false, "description": "PartShortage.plant." },
+        { "name": "part_number",         "type": "string", "required": false, "description": "PartShortage.matnr." },
+        { "name": "supplier_code",       "type": "string", "required": false, "description": "PartShortage.supplier_code." },
+        { "name": "rationale",           "type": "string", "required": false, "description": "PartShortage.ml_rationale or ClearingPathOption.rationale." }
+      ],
+      "downstreamConnector": "powerAutomate",
+      "downstreamHint": "Configure the Power Automate flow in the same workspace and paste the connection string back into this action's connector field during the in-portal step.",
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/approve_clearing_path.adaptive.json"
+    },
+    {
+      "name": "EscalateToProcurement",
+      "description": "Page Procurement when Supplier360.on_time_clearing_rate drops below the configured OTD floor while open_shortage_count > 0. Posts an Adaptive Card with the impacted supplier_code, latest on_time_clearing_rate, joined open-PartShortage list, and one-click Acknowledge / Open Supplier Scorecard buttons.",
+      "parameters": [
+        { "name": "supplier_code",       "type": "string", "required": true, "description": "Supplier360.supplier_code." },
+        { "name": "otd_pct",             "type": "number", "required": true, "description": "Supplier360.on_time_clearing_rate (0-100)." },
+        { "name": "open_critical_count", "type": "number", "required": true, "description": "Count of currently-open Critical-or-High PartShortage rows tied to the supplier." }
+      ],
+      "downstreamConnector": "powerAutomate",
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/escalate_to_procurement.adaptive.json"
+    },
+    {
+      "name": "FlagDemandSpike",
+      "description": "Raise a planning ticket when MaterialDemandPlan.ml_forecast_mean_qty exceeds planned_supply_qty + sum(PurchaseCommitment.open_qty) for the same matnr+plant within horizon_weeks. Posts an Adaptive Card with the gap quantity, horizon_weeks, and one-click Approve Pull-In / Split Order / Open in Cockpit buttons.",
+      "parameters": [
+        { "name": "part_number",      "type": "string", "required": true, "description": "MaterialDemandPlan.matnr." },
+        { "name": "plant",            "type": "string", "required": true, "description": "MaterialDemandPlan.plant." },
+        { "name": "forecast_qty",     "type": "number", "required": true, "description": "MaterialDemandPlan.ml_forecast_mean_qty." },
+        { "name": "available_cover",  "type": "number", "required": true, "description": "planned_supply_qty + sum(PurchaseCommitment.open_qty WHERE status='OPEN') for the same matnr+plant." },
+        { "name": "horizon_weeks",    "type": "number", "required": true, "description": "MaterialDemandPlan.horizon_weeks." }
+      ],
+      "downstreamConnector": "powerAutomate",
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/flag_demand_spike.adaptive.json"
+    },
+    {
+      "name": "PostDailyDigest",
+      "description": "Post a one-card daily digest to the Teams channel: 'X open Critical, Y open High, Z recommended path swaps in the last 24h.' Includes a top-5 at-risk PartShortage table by ml_expected_impact_usd and the Supplier360 watch list (risk_tier='High' OR on_time_clearing_rate below floor).",
+      "parameters": [
+        { "name": "open_critical_count", "type": "number", "required": true, "description": "PartShortage rows in Critical risk band as of the digest hour." },
+        { "name": "open_high_count",     "type": "number", "required": true, "description": "PartShortage rows in High risk band as of the digest hour." },
+        { "name": "path_swap_count_24h", "type": "number", "required": true, "description": "Count of ml_recommended_path changes in the last 24 hours." },
+        { "name": "top5_parts_json",     "type": "string", "required": false, "description": "JSON array of the top 5 at-risk PartShortage rows by ml_expected_impact_usd (rendered as a card table)." },
+        { "name": "supplier_watch_json", "type": "string", "required": false, "description": "JSON array of Supplier360 rows whose on_time_clearing_rate dropped below otdFloorPct in the last 7 days OR whose risk_tier='High'." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/post_daily_digest.adaptive.json"
+    },
+    {
+      "name": "PostCriticalWarRoomAlert",
+      "description": "Immediately post a focused war-room Adaptive Card to Teams when a BRICKRED/BLACK PartShortage appears or when one enters Critical ml_risk_band. Card includes shortage_id, recommended path, expected impact, owner role, and @-mentions the SBM-on-call AND the plant lead.",
+      "parameters": [
+        { "name": "shortage_id",         "type": "string", "required": true,  "description": "PartShortage.shortage_id." },
+        { "name": "severity_band",       "type": "string", "required": true,  "description": "PartShortage.severity_band." },
+        { "name": "risk_band",           "type": "string", "required": true,  "description": "PartShortage.ml_risk_band." },
+        { "name": "recommended_path",    "type": "string", "required": true,  "description": "PartShortage.ml_recommended_path (PATH A..D)." },
+        { "name": "expected_impact_usd", "type": "number", "required": true,  "description": "PartShortage.ml_expected_impact_usd." },
+        { "name": "owner_role",          "type": "string", "required": true,  "description": "Primary owner role (SBM, SCSP, MFG, PMO)." },
+        { "name": "plant",               "type": "string", "required": false, "description": "PartShortage.plant." },
+        { "name": "supplier_code",       "type": "string", "required": false, "description": "PartShortage.supplier_code." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/post_critical_war_room.adaptive.json"
+    },
+    {
+      "name": "WeeklyExecRetrospective",
+      "description": "Friday-afternoon weekly retrospective Adaptive Card delivered to Teams: ClearingEvent count this week (rows where cleared_at falls in the week), PartShortage opened this week (rows where logged_at falls in the week), avg days_to_clear per severity_at_close, win-rate of recommended path vs. operator-approved path (ml_recommended_path vs. ClearingEvent.business_path), and a learning-loop note for the next ML retraining cycle.",
+      "parameters": [
+        { "name": "week_starting",            "type": "string", "required": true, "description": "ISO date of the Monday that starts the reporting week." },
+        { "name": "cleared_count",            "type": "number", "required": true, "description": "ClearingEvent rows with cleared_at in the week." },
+        { "name": "added_count",              "type": "number", "required": true, "description": "PartShortage rows with logged_at in the week." },
+        { "name": "avg_time_to_decision_hrs", "type": "number", "required": true, "description": "Mean hours between alert and Approve / Decline." },
+        { "name": "path_win_rate_pct",        "type": "number", "required": true, "description": "Percent of cards where the operator-approved business_path matches ml_recommended_path." },
+        { "name": "learning_note",            "type": "string", "required": false, "description": "Free-text note that feeds the next ML retraining cycle." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/weekly_exec_retrospective.adaptive.json"
+    },
+    {
+      "name": "SupplierScorecardDigest",
+      "description": "Monday-morning supplier scorecard Adaptive Card to Teams: top 10 Supplier360 rows ranked by composite risk (on_time_clearing_rate x recent_ncr_count x open_shortage_count), with one-click Open Scorecard / Schedule QBR buttons.",
+      "parameters": [
+        { "name": "scorecard_json", "type": "string", "required": true, "description": "JSON array of the top 10 supplier rows: { supplier_code, on_time_clearing_rate, recent_ncr_count, open_shortage_count, risk_tier }." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/supplier_scorecard_digest.adaptive.json"
+    },
+    {
+      "name": "SlaBreachProactiveAlert",
+      "description": "Fires when PartShortage.days_until_need on any open Critical-or-High shortage implies less than slaBreachWindowHours of runway and no ClearingEvent exists for the same shortage_id. Card escalates one tier above the normal owner (PATH A -> SBM director; PATH B -> SCSP lead; PATH C -> Plant Manager; PATH D -> SBM).",
+      "parameters": [
+        { "name": "shortage_id",       "type": "string", "required": true, "description": "PartShortage.shortage_id." },
+        { "name": "hours_to_breach",   "type": "number", "required": true, "description": "Hours remaining until the SLA window closes (PartShortage.days_until_need * 24)." },
+        { "name": "current_owner",     "type": "string", "required": true, "description": "Current owner role (SBM, SCSP, MFG, PMO)." },
+        { "name": "escalation_target", "type": "string", "required": true, "description": "Escalation owner role (SBM Director, SCSP Lead, Plant Manager, SBM)." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/sla_breach_proactive_alert.adaptive.json"
+    },
+    {
+      "name": "HandoffToNextShift",
+      "description": "Shift-change hand-off Adaptive Card delivered at the configured handoffHoursUtc list (default 06:00, 14:00, 22:00 UTC). Summarises open Critical/High PartShortage rows, pending approvals, snoozed items expiring this shift, and the Supplier360 watch list.",
+      "parameters": [
+        { "name": "shift_label",            "type": "string", "required": true, "description": "Free-text shift label (Day / Swing / Night)." },
+        { "name": "open_critical_count",    "type": "number", "required": true, "description": "Open Critical PartShortage rows." },
+        { "name": "open_high_count",        "type": "number", "required": true, "description": "Open High PartShortage rows." },
+        { "name": "pending_approval_count", "type": "number", "required": true, "description": "Cards awaiting Approve / Decline." },
+        { "name": "expiring_snooze_count",  "type": "number", "required": true, "description": "Snoozed PartShortage rows whose suppression window expires inside this shift." }
+      ],
+      "downstreamConnector": "teamsMessage",
+      "connectorBinding": {
+        "deliveryMode": "teamsChat"
+      },
+      "teamsCardTemplate": "fabric/operations-agent/teams-cards/handoff_to_next_shift.adaptive.json"
+    },
+    {
+      "name": "ResolveShortageWithFeedback",
+      "description": "Captures the operator's Approve / Decline / Snooze response into the agent feedback log so the next ML retraining cycle learns from it. Idempotent: re-running with the same shortage_id + decision overwrites the prior entry. Also materialises a ClearingEvent row on Approve.",
+      "parameters": [
+        { "name": "shortage_id",            "type": "string", "required": true,  "description": "PartShortage.shortage_id." },
+        { "name": "decision",               "type": "string", "required": true,  "description": "Approve | Decline | Snooze." },
+        { "name": "decided_path",           "type": "string", "required": false, "description": "If decision=Approve, the business_path the operator picked (may differ from ml_recommended_path)." },
+        { "name": "decline_reason_code",    "type": "string", "required": false, "description": "If decision=Decline, a short reason code (e.g. wrong-path, no-impact, duplicate)." },
+        { "name": "decline_reason_comment", "type": "string", "required": false, "description": "Free-text rationale captured from the card's Decline prompt." },
+        { "name": "operator_email",         "type": "string", "required": true,  "description": "Email of the operator that acted (captured from Teams identity)." }
+      ],
+      "downstreamConnector": "powerAutomate"
+    }
+  ],
+  "playbook": {
+    "monitoringIntervalMinutes": 5,
+    "languages": ["en"],
+    "outputs": ["microsoftTeams"],
+    "humanInLoop": true,
+    "responsibleAi": "Every recommendation requires explicit human approval in Teams before any downstream connector executes. The agent never auto-acts on the warehouse.",
+    "rules": [
+      { "id": "R1-critical-or-high",   "ruleText": "If PartShortage.ml_risk_band in ('Critical','High') for any shortage_id without a matching ClearingEvent, invoke ApproveClearingPath." },
+      { "id": "R2-severity-window",    "ruleText": "If PartShortage.severity_band in ('BRICKRED','BLACK') AND PartShortage.days_until_need < launchWindowDays, invoke ApproveClearingPath." },
+      { "id": "R3-path-swap",          "ruleText": "If PartShortage.ml_recommended_path (or the is_recommended row of ClearingPathOption) differs from the previous scoring run for the same shortage_id, invoke ApproveClearingPath with rationale='path-swap'." },
+      { "id": "R4-supplier-otd-drop",  "ruleText": "If Supplier360.on_time_clearing_rate < otdFloorPct AND Supplier360.open_shortage_count > 0, invoke EscalateToProcurement." },
+      { "id": "R5-demand-spike",       "ruleText": "If MaterialDemandPlan.ml_forecast_mean_qty > (planned_supply_qty + sum(PurchaseCommitment.open_qty WHERE status='OPEN')) for the same matnr+plant within horizon_weeks, invoke FlagDemandSpike." },
+      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke PostDailyDigest with the open Critical / High counts and the 24h path-swap count." },
+      { "id": "R7-critical-war-room",  "ruleText": "If PartShortage.severity_band in ('BRICKRED','BLACK') OR PartShortage.ml_risk_band = 'Critical', invoke PostCriticalWarRoomAlert." },
+      { "id": "R8-sla-breach",         "ruleText": "If open Critical-or-High PartShortage has days_until_need * 24 < slaBreachWindowHours AND no ClearingEvent exists for the same shortage_id, invoke SlaBreachProactiveAlert." },
+      { "id": "R9-weekly-retro",       "ruleText": "Every Friday at weeklyRetroHourUtc, invoke WeeklyExecRetrospective." },
+      { "id": "R10-supplier-scorecard","ruleText": "Every Monday at supplierScorecardHourUtc, invoke SupplierScorecardDigest with the top-10 composite-risk Supplier360 rows." },
+      { "id": "R11-shift-handoff",     "ruleText": "At each entry in handoffHoursUtc, invoke HandoffToNextShift with the open queue snapshot." },
+      { "id": "R12-feedback-capture",  "ruleText": "On every Approve / Decline / Snooze button click in any card, invoke ResolveShortageWithFeedback." }
+    ],
+    "thresholds": {
+      "launchWindowDays": 56,
+      "otdFloorPct": 85.0,
+      "forecastHorizonWeeks": 8,
+      "criticalRiskScoreFloor": 0.80,
+      "highRiskScoreFloor": 0.60,
+      "dailyDigestHourUtc": 14,
+      "weeklyRetroHourUtc": 21,
+      "supplierScorecardHourUtc": 13,
+      "slaBreachWindowHours": 8,
+      "snoozeWindowHours": 4,
+      "handoffHoursUtc": [6, 14, 22]
+    }
+  },
+  "teamsPlaybook": {
+    "_comment": "Spec-only documentation of the Microsoft Teams surface for the v2 agent. Consumed by the provisioner (the provisioner appends a *** Teams Playbook *** block to the agent instructions string so the agent prompt is in sync with this section).",
+    "channel": {
+      "displayName": "Parts Shortages War Room",
+      "teamsChannelIdEnvVar": "FABRIC_OPS_TEAMS_CHANNEL_ID",
+      "teamsChannelUrlEnvVar": "FABRIC_OPS_TEAMS_CHANNEL_URL",
+      "fallbackBehavior": "If neither the spec teamsChannelId nor the env-var override is set, the agent still alerts in the workspace's default Teams channel for the bound Real-Time Intelligence workspace."
+    },
+    "severityColorMap": {
+      "BRICKRED": "attention",
+      "BLACK":    "attention",
+      "RED":      "warning",
+      "YELLOW":   "accent",
+      "GREEN":    "good"
+    },
+    "mentionPolicy": {
+      "Critical": ["sbm-on-call", "plant-lead"],
+      "High":     ["sbm-on-call"],
+      "Medium":   [],
+      "Low":      []
+    },
+    "buttonOrder": ["Approve", "Decline", "Snooze 4h", "Open in Cockpit"],
+    "suppression": {
+      "perEventReCardHours": 4,
+      "declinedReCardHours": 24,
+      "escalationOverride": "Re-card immediately when severity_band escalates OR ml_recommended_path changes."
+    },
+    "escalationChain": {
+      "PATH A: EXPEDITE ALTERNATE SOURCE":  { "owner": "SBM",  "escalation": "SBM Director" },
+      "PATH B: PULL REGIONAL BUFFER STOCK": { "owner": "SCSP", "escalation": "SCSP Lead" },
+      "PATH C: RE-SEQUENCE PRODUCTION":     { "owner": "MFG",  "escalation": "Plant Manager" },
+      "PATH D: MONITOR ONLY":               { "owner": "PMO",  "escalation": "SBM" }
+    },
+    "cardTemplates": [
+      "fabric/operations-agent/teams-cards/approve_clearing_path.adaptive.json",
+      "fabric/operations-agent/teams-cards/escalate_to_procurement.adaptive.json",
+      "fabric/operations-agent/teams-cards/flag_demand_spike.adaptive.json",
+      "fabric/operations-agent/teams-cards/post_daily_digest.adaptive.json",
+      "fabric/operations-agent/teams-cards/post_critical_war_room.adaptive.json",
+      "fabric/operations-agent/teams-cards/weekly_exec_retrospective.adaptive.json",
+      "fabric/operations-agent/teams-cards/supplier_scorecard_digest.adaptive.json",
+      "fabric/operations-agent/teams-cards/sla_breach_proactive_alert.adaptive.json",
+      "fabric/operations-agent/teams-cards/handoff_to_next_shift.adaptive.json"
+    ],
+    "openInCockpitUrlTemplate": "https://fabriciq-shortages-ui-b3.azurewebsites.net/shortages-cockpit?shortageId={shortage_id}",
+    "openSupplierScorecardUrlTemplate": "https://fabriciq-shortages-ui-b3.azurewebsites.net/supplier-health?supplierCode={supplier_code}",
+    "openInPortalUrlTemplate": "https://app.powerbi.com/groups/{workspaceId}/operationalagents/{agentId}/config",
+    "refusalSentence": "I do not have the requested signals in the connected parts-shortages ontology right now."
+  },
+  "permissions": {
+    "creatorRunAs": true,
+    "minimumWorkspaceRole": "Member",
+    "notes": "The agent runs queries and executes actions using the delegated identity of its creator. Grant the creator (or the gha-foundry-privatevnet-oidc service principal acting on behalf of the agent) Member on the target workspace and reader on lh_part_shortages_v2."
+  },
+  "metadata": {
+    "owner": "Supply Chain Engineering",
+    "version": "2.0.0",
+    "lastUpdatedUtc": "2026-06-03T00:00:00Z",
+    "sourceOfTruth": "fabric/operations-agent/operations_agent_v2_spec.json",
+    "provisionedBy": "scripts/provision_operations_agent.ps1",
+    "v1Counterpart": "fabric/operations-agent/operations_agent_spec.json"
+  }
+}
