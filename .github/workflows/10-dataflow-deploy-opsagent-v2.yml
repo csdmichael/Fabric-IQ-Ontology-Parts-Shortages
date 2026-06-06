@@ -230,7 +230,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "Deploying bv.vw_* views into lh_part_shortages_v2..."
-          python scripts/deploy_v2_views.py
+          # --drop forces clean recreation. Necessary because a prior Spark/Delta
+          # experiment may have materialised bv.vw_* as managed tables, in which
+          # case CREATE OR ALTER VIEW errors with "incompatible object type".
+          python scripts/deploy_v2_views.py --drop
 
       - name: Regenerate v2 Direct Lake semantic model (model.bim)
         shell: bash

@@ -132,19 +132,36 @@ def probe(conn: pyodbc.Connection) -> bool:
 
 
 def _strip_sqlcmd(sql: str) -> list[str]:
-    """Return one or more T-SQL batches from a sqlcmd-style script.
+    """Return one or more *executable* T-SQL batches from a sqlcmd-style script.
 
     pyodbc executes one batch per ``cursor.execute`` call, and ``CREATE VIEW``
     must be the first statement of its batch. So we split the source on lines
-    that contain only ``GO`` (the sqlcmd terminator), and strip the
+    that contain only ``GO`` (the sqlcmd terminator), strip the
     PostgreSQL-flavoured ``CREATE SCHEMA IF NOT EXISTS …`` line that the v2
-    view DDLs include for documentation but T-SQL can't parse.
+    view DDLs include for documentation but T-SQL can't parse, and drop
+    comment-only / whitespace-only batches so the caller only sees real DDL.
     """
     # Remove `CREATE SCHEMA IF NOT EXISTS bv;` (PG-flavoured, invalid T-SQL).
     sql = re.sub(r"CREATE\s+SCHEMA\s+IF\s+NOT\s+EXISTS\s+\w+\s*;\s*\n?", "", sql, flags=re.IGNORECASE)
     # Split on lines that are only `GO` (case-insensitive, optional whitespace).
     parts = re.split(r"(?im)^\s*GO\s*$", sql)
-    return [p.strip() for p in parts if p.strip()]
+    out: list[str] = []
+    for raw in parts:
+        if not raw or not raw.strip():
+            continue
+        # Drop lines that are entirely T-SQL line comments. If nothing
+        # executable remains, skip the batch — comment-only batches succeed
+        # silently in pyodbc but pollute the log with bogus "created" lines.
+        executable = []
+        for line in raw.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("--"):
+                continue
+            executable.append(line)
+        if not executable:
+            continue
+        out.append(raw.strip())
+    return out
 
 
 def ensure_schema(conn: pyodbc.Connection, name: str) -> None:
@@ -165,12 +182,30 @@ def drop_views(conn: pyodbc.Connection) -> None:
     for fname in VIEW_ORDER[::-1]:
         view_names = [fname.removesuffix(".sql"), *extra.get(fname, [])]
         for vn in view_names:
-            try:
-                cur.execute(f"DROP VIEW IF EXISTS bv.{vn}")
-                conn.commit()
-                print(f"  dropped bv.{vn}")
-            except pyodbc.Error as exc:
-                print(f"  (note) could not drop bv.{vn}: {exc}")
+            _drop_bv_object(cur, conn, vn)
+
+
+def _drop_bv_object(cur: pyodbc.Cursor, conn: pyodbc.Connection, name: str) -> None:
+    """Drop bv.<name> regardless of whether it currently exists as a VIEW or a TABLE.
+
+    A prior Spark/Delta experiment may have materialised ``bv.vw_*`` as a
+    managed table; in that case ``CREATE OR ALTER VIEW`` errors with
+    "Cannot perform alter on 'bv.<name>' because it is an incompatible object
+    type". We can't know the object type from a single DROP statement, so try
+    both forms and report whichever one succeeds.
+    """
+    dropped_any = False
+    for kind in ("VIEW", "TABLE"):
+        try:
+            cur.execute(f"DROP {kind} IF EXISTS bv.{name}")
+            conn.commit()
+            dropped_any = True
+            print(f"  dropped {kind.lower()} bv.{name} (if it existed)")
+        except pyodbc.Error as exc:
+            print(f"  (note) DROP {kind} bv.{name} raised: {exc}")
+    if not dropped_any:
+        # Both DROPs raised — surface a single clear message.
+        print(f"  (warn) could not drop bv.{name} as either view or table")
 
 
 def create_views(conn: pyodbc.Connection) -> None:
