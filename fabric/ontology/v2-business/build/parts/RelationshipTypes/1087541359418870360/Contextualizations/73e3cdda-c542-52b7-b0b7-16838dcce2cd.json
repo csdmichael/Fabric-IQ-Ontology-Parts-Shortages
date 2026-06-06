@@ -1,0 +1,22 @@
+{
+  "id": "73e3cdda-c542-52b7-b0b7-16838dcce2cd",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_material_demand_plan",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "3293156489087243393"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "3412255905463121053"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "clearedByClearingEvent",
+  "description": "A shortage that has been worked is linked to the ClearingEvent that closed it. Cardinality is OneToZeroOrOne — open shortages have no clearing event yet.",
+  "source": {
+    "entity": "PartShortage"
+  },
+  "target": {
+    "entity": "ClearingEvent"
+  },
+  "cardinality": "OneToZeroOrOne",
+  "contextualization": {
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "clearing_event_id",
+        "targetProperty": "clearing_event_id"
+      }
+    ]
+  }
+}

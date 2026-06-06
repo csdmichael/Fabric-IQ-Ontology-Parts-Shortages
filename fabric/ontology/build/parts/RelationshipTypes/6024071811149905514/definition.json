@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "6024071811149905514",
+  "name": "byClearedSupplier",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "1822574441962239664"
+  },
+  "target": {
+    "entityTypeId": "3440454814982789362"
+  },
+  "description": "A ClearingEvent tracks the supplier whose shortage was cleared, enabling per-supplier clearing throughput analytics."
+}

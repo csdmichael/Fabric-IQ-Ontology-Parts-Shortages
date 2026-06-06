@@ -1,0 +1,63 @@
+{
+  "id": "7d8f6315-8e54-5ca0-8c52-90ef02738184",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "plan_id",
+        "targetPropertyId": "7007426723484887418"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "3412255905463121053"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "1994395675862956697"
+      },
+      {
+        "sourceColumnName": "planned_supply_qty",
+        "targetPropertyId": "5801623686880783628"
+      },
+      {
+        "sourceColumnName": "planned_demand_qty",
+        "targetPropertyId": "628605582279845941"
+      },
+      {
+        "sourceColumnName": "reservations_qty",
+        "targetPropertyId": "2487731196296618572"
+      },
+      {
+        "sourceColumnName": "baseline_forecast_mean_qty",
+        "targetPropertyId": "2253148333912584619"
+      },
+      {
+        "sourceColumnName": "ml_forecast_mean_qty",
+        "targetPropertyId": "6247605836705369738"
+      },
+      {
+        "sourceColumnName": "ml_forecast_low",
+        "targetPropertyId": "7613039851026239358"
+      },
+      {
+        "sourceColumnName": "ml_forecast_high",
+        "targetPropertyId": "777340953192753517"
+      },
+      {
+        "sourceColumnName": "horizon_weeks",
+        "targetPropertyId": "2555548070288160420"
+      },
+      {
+        "sourceColumnName": "ml_scored_at",
+        "targetPropertyId": "7297675741553423555"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_material_demand_plan",
+      "sourceSchema": "bv"
+    }
+  }
+}

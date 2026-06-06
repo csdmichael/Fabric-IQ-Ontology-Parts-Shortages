@@ -1,0 +1,100 @@
+{
+  "id": "8998108273900040552",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Part",
+  "entityIdParts": [
+    "3293156489087243393"
+  ],
+  "displayNamePropertyId": "3293156489087243393",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "3293156489087243393",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "714552005101231321",
+      "name": "material_text",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2488384992265425747",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3958723343633093067",
+      "name": "safety_stock",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "9075985233568977308",
+      "name": "reorder_point",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "9209416742483003283",
+      "name": "max_stock",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6611463530938707229",
+      "name": "purchasing_group",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6096934209675730414",
+      "name": "valuation_class",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6080002248162579727",
+      "name": "std_price",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "5916334164072133690",
+      "name": "currency",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3403073498885613335",
+      "name": "baseline_forecast_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "4313639935025863926",
+      "name": "forecast_coverage_weeks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business view of a material as the operator sees it: identity, plant assignment, planning posture (safety stock / reorder point / max), valuation, and the live forecast baseline. Composed from three SAP tables (marc, mbew, zmmforecast) into one row per part-plant via bv.vw_part. This is NOT 1:1 to any single physical table."
+}

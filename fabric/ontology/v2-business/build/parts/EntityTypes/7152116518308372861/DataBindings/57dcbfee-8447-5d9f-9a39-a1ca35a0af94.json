@@ -1,0 +1,79 @@
+{
+  "id": "57dcbfee-8447-5d9f-9a39-a1ca35a0af94",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "option_id",
+        "targetPropertyId": "5163544030053318215"
+      },
+      {
+        "sourceColumnName": "shortage_id",
+        "targetPropertyId": "3085058646634324215"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "2007324548460149338"
+      },
+      {
+        "sourceColumnName": "plant",
+        "targetPropertyId": "4181253079057730462"
+      },
+      {
+        "sourceColumnName": "business_path",
+        "targetPropertyId": "697051367902272529"
+      },
+      {
+        "sourceColumnName": "path_letter",
+        "targetPropertyId": "4390390775690085696"
+      },
+      {
+        "sourceColumnName": "owner_role",
+        "targetPropertyId": "636890436492028401"
+      },
+      {
+        "sourceColumnName": "rank",
+        "targetPropertyId": "8563403870474408884"
+      },
+      {
+        "sourceColumnName": "is_recommended",
+        "targetPropertyId": "162895681092112346"
+      },
+      {
+        "sourceColumnName": "expected_impact_usd",
+        "targetPropertyId": "6722838217199413730"
+      },
+      {
+        "sourceColumnName": "likelihood",
+        "targetPropertyId": "6340420231825781871"
+      },
+      {
+        "sourceColumnName": "estimated_clear_days",
+        "targetPropertyId": "1084984376540826499"
+      },
+      {
+        "sourceColumnName": "feasibility_flag",
+        "targetPropertyId": "5824308308828479143"
+      },
+      {
+        "sourceColumnName": "rationale",
+        "targetPropertyId": "8777618664814382031"
+      },
+      {
+        "sourceColumnName": "scored_at",
+        "targetPropertyId": "6542162927747050596"
+      },
+      {
+        "sourceColumnName": "model_version_id",
+        "targetPropertyId": "8660175511045226239"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_clearing_path_option",
+      "sourceSchema": "bv"
+    }
+  }
+}

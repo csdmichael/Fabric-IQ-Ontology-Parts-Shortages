@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "155291463858339672",
+  "name": "impactsMachineBuild",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "171365757464853279"
+  },
+  "target": {
+    "entityTypeId": "4436351821386113481"
+  },
+  "description": "A shortage impacts a customer machine being built."
+}

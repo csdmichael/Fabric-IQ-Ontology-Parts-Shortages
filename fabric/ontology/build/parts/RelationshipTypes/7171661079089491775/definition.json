@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "7171661079089491775",
+  "name": "clearedPart",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "1822574441962239664"
+  },
+  "target": {
+    "entityTypeId": "8998108273900040552"
+  },
+  "description": "A ClearingEvent identifies the part that was cleared."
+}

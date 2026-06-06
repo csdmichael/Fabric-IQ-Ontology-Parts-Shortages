@@ -1,0 +1,55 @@
+{
+  "id": "1a446879-6463-5ee3-9b4f-3eac8cd7fc3f",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "build_id",
+        "targetPropertyId": "5532077650312755045"
+      },
+      {
+        "sourceColumnName": "sales_order",
+        "targetPropertyId": "4846305575891075213"
+      },
+      {
+        "sourceColumnName": "final_config_id",
+        "targetPropertyId": "6231196530308444662"
+      },
+      {
+        "sourceColumnName": "customer",
+        "targetPropertyId": "6204774274127062666"
+      },
+      {
+        "sourceColumnName": "product_family",
+        "targetPropertyId": "1988792973059848039"
+      },
+      {
+        "sourceColumnName": "target_ship_date",
+        "targetPropertyId": "3909684044124700275"
+      },
+      {
+        "sourceColumnName": "machine_status",
+        "targetPropertyId": "3668780313745804950"
+      },
+      {
+        "sourceColumnName": "open_shortage_count",
+        "targetPropertyId": "5406139892982944173"
+      },
+      {
+        "sourceColumnName": "critical_shortage_count",
+        "targetPropertyId": "721287836174565164"
+      },
+      {
+        "sourceColumnName": "total_at_risk_usd",
+        "targetPropertyId": "3204892385207339727"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_machine_build",
+      "sourceSchema": "bv"
+    }
+  }
+}

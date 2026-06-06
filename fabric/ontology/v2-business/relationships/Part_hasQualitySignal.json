@@ -1,0 +1,27 @@
+{
+  "name": "hasQualitySignal",
+  "description": "Each part rolls up its NCR / problem-report history into a single QualitySignal record.",
+  "source": {
+    "entity": "Part"
+  },
+  "target": {
+    "entity": "QualitySignal"
+  },
+  "cardinality": "OneToZeroOrOne",
+  "contextualization": {
+    "sourceTableName": "vw_quality_signal",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "quality_signal_id",
+        "targetProperty": "quality_signal_id"
+      }
+    ]
+  }
+}

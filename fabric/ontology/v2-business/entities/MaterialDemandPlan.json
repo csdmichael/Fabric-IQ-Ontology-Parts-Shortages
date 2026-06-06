@@ -1,0 +1,33 @@
+{
+  "name": "MaterialDemandPlan",
+  "description": "Business view of the supply-vs-demand picture for a part-plant. Collapses the v1 MrpHeader + MrpElement + Reservation + DemandForecast + PredictedDemandForecast chain into a single entity keyed by matnr+plant. Blends planned supply, planned demand, reservations, the customer baseline forecast (zmmforecast), and the ML forward forecast (ml.pred_demand_forecast) so operators can see actual vs predicted in one place. Backed by bv.vw_material_demand_plan.",
+  "displayNameProperty": "plan_id",
+  "idProperties": ["plan_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_material_demand_plan",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.mdkp",
+      "ecc.mdtb",
+      "ecc.resb",
+      "ecc.zmmforecast",
+      "ml.pred_demand_forecast"
+    ]
+  },
+  "properties": [
+    {"name": "plan_id", "valueType": "String", "sourceColumn": "plan_id", "description": "Synthetic identifier (matnr + '|' + plant)."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number."},
+    {"name": "plant", "valueType": "String", "sourceColumn": "plant", "description": "Plant code."},
+    {"name": "planned_supply_qty", "valueType": "Double", "sourceColumn": "planned_supply_qty", "description": "Sum of inbound MRP supply elements in the horizon."},
+    {"name": "planned_demand_qty", "valueType": "Double", "sourceColumn": "planned_demand_qty", "description": "Sum of outbound MRP demand elements in the horizon."},
+    {"name": "reservations_qty", "valueType": "Double", "sourceColumn": "reservations_qty", "description": "Sum of production-order reservations (resb)."},
+    {"name": "baseline_forecast_mean_qty", "valueType": "Double", "sourceColumn": "baseline_forecast_mean_qty", "description": "Mean weekly forecast quantity from zmmforecast."},
+    {"name": "ml_forecast_mean_qty", "valueType": "Double", "sourceColumn": "ml_forecast_mean_qty", "description": "Mean weekly forecast from ml.pred_demand_forecast over the same horizon."},
+    {"name": "ml_forecast_low", "valueType": "Double", "sourceColumn": "ml_forecast_low", "description": "Low end of the predicted forecast band."},
+    {"name": "ml_forecast_high", "valueType": "Double", "sourceColumn": "ml_forecast_high", "description": "High end of the predicted forecast band."},
+    {"name": "horizon_weeks", "valueType": "BigInt", "sourceColumn": "horizon_weeks", "description": "Number of forecast weeks blended into the row."},
+    {"name": "ml_scored_at", "valueType": "DateTime", "sourceColumn": "ml_scored_at", "description": "Latest scoring timestamp from ml.pred_demand_forecast."}
+  ]
+}

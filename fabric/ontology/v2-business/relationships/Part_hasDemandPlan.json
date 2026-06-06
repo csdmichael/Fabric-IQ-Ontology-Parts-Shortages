@@ -1,0 +1,27 @@
+{
+  "name": "hasDemandPlan",
+  "description": "Each part-plant has a MaterialDemandPlan that summarises planned supply, planned demand, the baseline forecast, and the ML forecast band.",
+  "source": {
+    "entity": "Part"
+  },
+  "target": {
+    "entity": "MaterialDemandPlan"
+  },
+  "cardinality": "OneToOne",
+  "contextualization": {
+    "sourceTableName": "vw_material_demand_plan",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "plan_id",
+        "targetProperty": "plan_id"
+      }
+    ]
+  }
+}

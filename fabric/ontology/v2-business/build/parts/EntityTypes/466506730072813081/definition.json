@@ -1,0 +1,100 @@
+{
+  "id": "466506730072813081",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "MaterialDemandPlan",
+  "entityIdParts": [
+    "7007426723484887418"
+  ],
+  "displayNamePropertyId": "7007426723484887418",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7007426723484887418",
+      "name": "plan_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3412255905463121053",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1994395675862956697",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5801623686880783628",
+      "name": "planned_supply_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "628605582279845941",
+      "name": "planned_demand_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "2487731196296618572",
+      "name": "reservations_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "2253148333912584619",
+      "name": "baseline_forecast_mean_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6247605836705369738",
+      "name": "ml_forecast_mean_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "7613039851026239358",
+      "name": "ml_forecast_low",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "777340953192753517",
+      "name": "ml_forecast_high",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "2555548070288160420",
+      "name": "horizon_weeks",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "7297675741553423555",
+      "name": "ml_scored_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business view of the supply-vs-demand picture for a part-plant. Collapses the v1 MrpHeader + MrpElement + Reservation + DemandForecast + PredictedDemandForecast chain into a single entity keyed by matnr+plant. Blends planned supply, planned demand, reservations, the customer baseline forecast (zmmforecast), and the ML forward forecast (ml.pred_demand_forecast) so operators can see actual vs predicted in one place. Backed by bv.vw_material_demand_plan."
+}

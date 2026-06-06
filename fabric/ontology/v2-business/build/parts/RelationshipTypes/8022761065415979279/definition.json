@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8022761065415979279",
+  "name": "clearedByClearingEvent",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "171365757464853279"
+  },
+  "target": {
+    "entityTypeId": "1822574441962239664"
+  },
+  "description": "A shortage that has been worked is linked to the ClearingEvent that closed it. Cardinality is OneToZeroOrOne \u2014 open shortages have no clearing event yet."
+}

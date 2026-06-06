@@ -1,0 +1,59 @@
+{
+  "id": "f582140e-794f-58ba-8c50-9777cca8ca2a",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "supplier_code",
+        "targetPropertyId": "2790949207432679968"
+      },
+      {
+        "sourceColumnName": "supplier_name",
+        "targetPropertyId": "5599574940500002630"
+      },
+      {
+        "sourceColumnName": "supplier_business_mgr",
+        "targetPropertyId": "2892589402371438052"
+      },
+      {
+        "sourceColumnName": "scm_lead",
+        "targetPropertyId": "6726615383886912199"
+      },
+      {
+        "sourceColumnName": "commodity_head",
+        "targetPropertyId": "2062693148452284207"
+      },
+      {
+        "sourceColumnName": "open_shortage_count",
+        "targetPropertyId": "5678958183663994314"
+      },
+      {
+        "sourceColumnName": "cleared_shortage_count_90d",
+        "targetPropertyId": "7048799010549826092"
+      },
+      {
+        "sourceColumnName": "ml_supplier_health_score",
+        "targetPropertyId": "9033442452936687720"
+      },
+      {
+        "sourceColumnName": "recent_ncr_count",
+        "targetPropertyId": "4397549900321304527"
+      },
+      {
+        "sourceColumnName": "on_time_clearing_rate",
+        "targetPropertyId": "960021164568753371"
+      },
+      {
+        "sourceColumnName": "risk_tier",
+        "targetPropertyId": "8682834282834116692"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_supplier_360",
+      "sourceSchema": "bv"
+    }
+  }
+}

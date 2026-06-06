@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+﻿import { Injectable, inject } from '@angular/core';
 import { saveAs } from 'file-saver';
 import { AppConfigService } from '../../services/app-config.service';
 import {
@@ -26,9 +26,11 @@ import {
 
 import {
   ONTOLOGY_CATALOG,
+  type OntologyCatalogMeta,
   type OntologyEntityMeta,
   type OntologyPropertyMeta
 } from './ontology-catalog.generated';
+import { ONTOLOGY_CATALOG_V2 } from './ontology-catalog-v2.generated';
 
 // ---------------------------------------------------------------------------
 // External JSON config (loaded once at first render)
@@ -116,8 +118,8 @@ const ALT_ROW_FILL = 'F4F7FB';
 const HAIRLINE = 'D0D7DE';
 
 // Default branding values used only when AppConfigService has not loaded yet
-// (e.g., when the service is invoked from a unit test). Real branding —
-// system name, technical owner footer, and the logo shown in every header —
+// (e.g., when the service is invoked from a unit test). Real branding â€”
+// system name, technical owner footer, and the logo shown in every header â€”
 // is read from `branding.*` in app-config.json at render time so customers
 // can re-skin the generated Word doc without touching code.
 const DEFAULT_SYSTEM_NAME = 'Part Shortages Intelligence System';
@@ -145,9 +147,16 @@ export class OntologyDocumentService {
   private cachedConfig: OntologyDocumentConfig | null = null;
 
   /**
-   * Load the ontology-document.json once and cache it. All visual data —
+   * Catalog used by all helper methods during a single document-generation
+   * pass. Set at the top of generateAndDownloadInternal so v1 (ONTOLOGY_CATALOG)
+   * and v2 (ONTOLOGY_CATALOG_V2) share the same helper code.
+   */
+  private activeCatalog: OntologyCatalogMeta = ONTOLOGY_CATALOG;
+
+  /**
+   * Load the ontology-document.json once and cache it. All visual data â€”
    * screenshots, palette colors, diagram dimensions, process nodes/edges,
-   * and derived-property labels — comes from this file so customers can
+   * and derived-property labels â€” comes from this file so customers can
    * re-skin the generated Word doc without touching code.
    */
   private async loadDocConfig(): Promise<OntologyDocumentConfig> {
@@ -160,7 +169,7 @@ export class OntologyDocumentService {
         throw new Error(`HTTP ${res.status}`);
       }
       const json = (await res.json()) as OntologyDocumentConfig;
-      // Minimal shape check — fall back if any required block is missing.
+      // Minimal shape check â€” fall back if any required block is missing.
       if (!json?.diagram?.palette || !Array.isArray(json?.diagram?.nodes)) {
         throw new Error('Invalid ontology-document.json shape');
       }
@@ -233,6 +242,24 @@ export class OntologyDocumentService {
   }
 
   async generateAndDownload(svg: SVGSVGElement | null): Promise<void> {
+    return this.generateAndDownloadInternal(svg, ONTOLOGY_CATALOG);
+  }
+
+  /**
+   * v2 export â€” uses the materialized business ontology (10 entities + 14
+   * relationships, with first-class ClearingEvent and ML signals inlined on
+   * PartShortage / Supplier360). Same Word template as v1 â€” only the entity /
+   * relationship tables and the ERD content differ.
+   */
+  async generateAndDownloadV2(svg: SVGSVGElement | null): Promise<void> {
+    return this.generateAndDownloadInternal(svg, ONTOLOGY_CATALOG_V2);
+  }
+
+  private async generateAndDownloadInternal(
+    svg: SVGSVGElement | null,
+    catalog: OntologyCatalogMeta
+  ): Promise<void> {
+    this.activeCatalog = catalog;
     const docConfig = await this.loadDocConfig();
     const erdImage = svg ? await this.svgToPngBytes(svg, 2) : null;
     const processDiagramImage = await this.svgStringToPngBytes(
@@ -289,8 +316,8 @@ export class OntologyDocumentService {
 
     const doc = new Document({
       creator: 'Fabric IQ Ontology Explorer',
-      title: `${ONTOLOGY_CATALOG.ontologyName} — Ontology Documentation`,
-      description: ONTOLOGY_CATALOG.description,
+      title: `${this.activeCatalog.ontologyName} â€” Ontology Documentation`,
+      description: this.activeCatalog.description,
       styles: {
         default: {
           document: {
@@ -331,7 +358,7 @@ export class OntologyDocumentService {
 
     const blob = await Packer.toBlob(doc);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    saveAs(blob, `fabric-iq-ontology-${ONTOLOGY_CATALOG.ontologyName}-${stamp}.docx`);
+    saveAs(blob, `fabric-iq-ontology-${this.activeCatalog.ontologyName}-${stamp}.docx`);
   }
 
   private buildTitlePage(): Paragraph[] {
@@ -366,17 +393,17 @@ export class OntologyDocumentService {
         spacing: { after: 480 },
         children: [
           new TextRun({
-            text: ONTOLOGY_CATALOG.ontologyName,
+            text: this.activeCatalog.ontologyName,
             italics: true,
             size: 32,
             color: '5A7A9A'
           })
         ]
       }),
-      this.titleMetaLine('Namespace', ONTOLOGY_CATALOG.namespace),
-      this.titleMetaLine('Lakehouse', ONTOLOGY_CATALOG.lakehouse),
-      this.titleMetaLine('Entities', String(ONTOLOGY_CATALOG.entities.length)),
-      this.titleMetaLine('Relationships', String(ONTOLOGY_CATALOG.relationships.length)),
+      this.titleMetaLine('Namespace', this.activeCatalog.namespace),
+      this.titleMetaLine('Lakehouse', this.activeCatalog.lakehouse),
+      this.titleMetaLine('Entities', String(this.activeCatalog.entities.length)),
+      this.titleMetaLine('Relationships', String(this.activeCatalog.relationships.length)),
       this.titleMetaLine('Generated', generatedAt),
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -466,7 +493,7 @@ export class OntologyDocumentService {
       new Paragraph({ heading: HeadingLevel.HEADING_1, text: '1. Overview' }),
       new Paragraph({
         spacing: { after: 160 },
-        children: [new TextRun({ text: ONTOLOGY_CATALOG.description })]
+        children: [new TextRun({ text: this.activeCatalog.description })]
       }),
       new Paragraph({
         spacing: { after: 160 },
@@ -515,7 +542,7 @@ export class OntologyDocumentService {
           spacing: { after: 240 },
           children: [
             new TextRun({
-              text: `Figure 2 — ${ONTOLOGY_CATALOG.ontologyName} entity relationship diagram.`,
+              text: `Figure 2 â€” ${this.activeCatalog.ontologyName} entity relationship diagram.`,
               italics: true,
               color: '5A7A9A'
             })
@@ -528,7 +555,7 @@ export class OntologyDocumentService {
           spacing: { after: 240 },
           children: [
             new TextRun({
-              text: '[Diagram unavailable — open the Ontology Explorer in the UI to view the live ERD.]',
+              text: '[Diagram unavailable â€” open the Ontology Explorer in the UI to view the live ERD.]',
               italics: true,
               color: '5A7A9A'
             })
@@ -545,7 +572,7 @@ export class OntologyDocumentService {
     docConfig: OntologyDocumentConfig
   ): Paragraph[] {
     const paragraphs: Paragraph[] = [
-      new Paragraph({ heading: HeadingLevel.HEADING_1, text: '4. Fabric IQ Ontology — Screenshots' }),
+      new Paragraph({ heading: HeadingLevel.HEADING_1, text: '4. Fabric IQ Ontology â€” Screenshots' }),
       new Paragraph({
         spacing: { after: 160 },
         children: [
@@ -600,7 +627,7 @@ export class OntologyDocumentService {
           spacing: { after: 240 },
           children: [
             new TextRun({
-              text: `Figure ${index + 3} — ${shot.caption}`,
+              text: `Figure ${index + 3} â€” ${shot.caption}`,
               italics: true,
               color: '5A7A9A'
             })
@@ -614,7 +641,7 @@ export class OntologyDocumentService {
 
   private buildBoundTablesSection(): Array<Paragraph | Table> {
     const headerRow = this.headerRow(['#', 'Entity', 'OneLake Table', 'Domain', 'Description']);
-    const dataRows = ONTOLOGY_CATALOG.entities.map((entity, idx) =>
+    const dataRows = this.activeCatalog.entities.map((entity, idx) =>
       this.dataRow(
         [
           String(idx + 1),
@@ -635,7 +662,7 @@ export class OntologyDocumentService {
           new TextRun({
             text:
               'Each ontology entity is bound to exactly one OneLake / Direct Lake table in the ' +
-              `${ONTOLOGY_CATALOG.lakehouse} lakehouse. The table below is the canonical entity-to-table mapping ` +
+              `${this.activeCatalog.lakehouse} lakehouse. The table below is the canonical entity-to-table mapping ` +
               'used by the API, the agent layer, and the UI.'
           })
         ]
@@ -650,7 +677,7 @@ export class OntologyDocumentService {
 
   private buildRelationshipsSection(): Array<Paragraph | Table> {
     const headerRow = this.headerRow(['Relationship', 'From', 'To', 'Source Table', 'Description']);
-    const dataRows = ONTOLOGY_CATALOG.relationships.map((rel, idx) =>
+    const dataRows = this.activeCatalog.relationships.map((rel, idx) =>
       this.dataRow([rel.name, rel.from, rel.to, rel.sourceTable, rel.description], idx)
     );
 
@@ -660,7 +687,7 @@ export class OntologyDocumentService {
         spacing: { after: 160 },
         children: [
           new TextRun({
-            text: `${ONTOLOGY_CATALOG.relationships.length} directed relationships connect the ontology graph. ` +
+            text: `${this.activeCatalog.relationships.length} directed relationships connect the ontology graph. ` +
               'Each relationship is implemented as a verifiable join in OneLake.'
           })
         ]
@@ -682,8 +709,8 @@ export class OntologyDocumentService {
       })
     ];
 
-    ONTOLOGY_CATALOG.relationships.forEach((rel) => {
-      const keysText = rel.keys.map((k) => `${rel.from}.${k.source} → ${rel.to}.${k.target}`).join('; ');
+    this.activeCatalog.relationships.forEach((rel) => {
+      const keysText = rel.keys.map((k) => `${rel.from}.${k.source} â†’ ${rel.to}.${k.target}`).join('; ');
       paragraphs.push(
         new Paragraph({
           numbering: { reference: 'ontology-bullets', level: 0 },
@@ -706,14 +733,14 @@ export class OntologyDocumentService {
         children: [
           new TextRun({
             text:
-              'Each entity below lists its full attribute catalog. ID columns are marked with “(ID)”. ' +
+              'Each entity below lists its full attribute catalog. ID columns are marked with â€œ(ID)â€. ' +
               'Types follow the ontology value-type vocabulary (String, DateTime, Double, BigInt, Boolean).'
           })
         ]
       })
     ];
 
-    ONTOLOGY_CATALOG.entities.forEach((entity, idx) => {
+    this.activeCatalog.entities.forEach((entity, idx) => {
       children.push(...this.buildEntityBlock(entity, idx));
     });
 
@@ -731,9 +758,9 @@ export class OntologyDocumentService {
         children: [
           new TextRun({ text: 'Entity name: ', bold: true }),
           new TextRun({ text: entity.name, color: '0078D4' }),
-          new TextRun({ text: '   •   Source table: ', bold: true }),
+          new TextRun({ text: '   â€¢   Source table: ', bold: true }),
           new TextRun({ text: entity.sourceTable, color: '0078D4' }),
-          new TextRun({ text: '   •   Domain: ', bold: true }),
+          new TextRun({ text: '   â€¢   Domain: ', bold: true }),
           new TextRun({ text: entity.domain, color: '0078D4' })
         ]
       }),
@@ -914,7 +941,7 @@ export class OntologyDocumentService {
           spacing: { after: 240 },
           children: [
             new TextRun({
-              text: `Figure 1 — ${ONTOLOGY_CATALOG.ontologyName} ontology process diagram (entities, relationships, and the reasoning surface).`,
+              text: `Figure 1 â€” ${this.activeCatalog.ontologyName} ontology process diagram (entities, relationships, and the reasoning surface).`,
               italics: true,
               color: '5A7A9A'
             })
@@ -957,7 +984,7 @@ export class OntologyDocumentService {
       customerName = '';
     }
     const diagramTitle = customerName
-      ? `${customerName} — ${docConfig.title.main}`
+      ? `${customerName} â€” ${docConfig.title.main}`
       : docConfig.title.main;
 
     const borderFor = (k: ProcKind): string =>
@@ -1033,7 +1060,7 @@ export class OntologyDocumentService {
     const panelH = 170;
     const derivedItems = diagram.derivedProperties.map(
       (d, i) =>
-        `<text x="${panelX + 26}" y="${panelY + 60 + i * 22}" font-family="Consolas, monospace" font-size="11" fill="${palette.ink}">• ${escape(d)}</text>`
+        `<text x="${panelX + 26}" y="${panelY + 60 + i * 22}" font-family="Consolas, monospace" font-size="11" fill="${palette.ink}">â€¢ ${escape(d)}</text>`
     ).join('');
     const derivedPanel = `
       <g>
@@ -1056,19 +1083,19 @@ export class OntologyDocumentService {
               font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="${palette.ink}">Legend</text>
 
         <line x1="${legX + 22}" y1="${legY + 55}" x2="${legX + 82}" y2="${legY + 55}" stroke="${palette.navy}" stroke-width="2" marker-end="url(#arrowNavy)" />
-        <text x="${legX + 96}" y="${legY + 59}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Solid arrow — required relationship</text>
+        <text x="${legX + 96}" y="${legY + 59}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Solid arrow â€” required relationship</text>
 
         <line x1="${legX + 22}" y1="${legY + 80}" x2="${legX + 82}" y2="${legY + 80}" stroke="${palette.coral}" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#arrowCoral)" />
-        <text x="${legX + 96}" y="${legY + 84}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Dashed coral — optional / polymorphic</text>
+        <text x="${legX + 96}" y="${legY + 84}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Dashed coral â€” optional / polymorphic</text>
 
         <rect x="${legX + 22}" y="${legY + 100}" width="28" height="16" fill="#ffffff" stroke="${palette.navy}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 113}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Navy border — master / dimension entity</text>
+        <text x="${legX + 62}" y="${legY + 113}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Navy border â€” master / dimension entity</text>
 
         <rect x="${legX + 22}" y="${legY + 124}" width="28" height="16" fill="#ffffff" stroke="${palette.teal}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 137}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Teal border — bridge / relationship-bearing entity</text>
+        <text x="${legX + 62}" y="${legY + 137}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Teal border â€” bridge / relationship-bearing entity</text>
 
         <rect x="${legX + 22}" y="${legY + 148}" width="28" height="16" fill="#ffffff" stroke="${palette.coral}" stroke-width="2" rx="3" ry="3" />
-        <text x="${legX + 62}" y="${legY + 161}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Coral border — operational / event entity</text>
+        <text x="${legX + 62}" y="${legY + 161}" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="${palette.ink}">Coral border â€” operational / event entity</text>
       </g>`;
 
     return `<?xml version="1.0" encoding="UTF-8"?>

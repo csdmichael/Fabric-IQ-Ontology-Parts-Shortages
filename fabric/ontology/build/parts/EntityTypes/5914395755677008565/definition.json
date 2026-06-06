@@ -1,0 +1,114 @@
+{
+  "id": "5914395755677008565",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "PurchaseCommitment",
+  "entityIdParts": [
+    "7426408685254086998"
+  ],
+  "displayNamePropertyId": "7426408685254086998",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7426408685254086998",
+      "name": "commitment_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "4918915050804714755",
+      "name": "po_number",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2176022139394502543",
+      "name": "po_line",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2116127268080099091",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8609424487261652458",
+      "name": "supplier_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7122930983546434594",
+      "name": "supplier_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2252388669504558002",
+      "name": "order_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "883314890021426681",
+      "name": "open_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "6295277525925821235",
+      "name": "expected_delivery_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "5130865518423546993",
+      "name": "po_created_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "7092267960358549960",
+      "name": "buyer_group",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "709080795203241831",
+      "name": "buyer_group_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1162108158551314751",
+      "name": "deletion_flag",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "117124835293656478",
+      "name": "status",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business view of an open purchase commitment to a supplier. Collapses the v1 PurchaseOrderHeader + PurchaseOrderLine pair into one row per PO line with the supplier name resolved inline. Backed by bv.vw_purchase_commitment."
+}

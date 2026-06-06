@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "7372406991299523466",
+  "name": "hasClearingOption",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "171365757464853279"
+  },
+  "target": {
+    "entityTypeId": "7152116518308372861"
+  },
+  "description": "Each open shortage has up to four ranked ClearingPathOption candidates surfaced by the ML scoring pipeline."
+}

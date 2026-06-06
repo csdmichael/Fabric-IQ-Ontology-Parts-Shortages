@@ -1,0 +1,71 @@
+{
+  "id": "6c089009-04d8-55a4-8dc7-1ecf3942e84b",
+  "dataBindingConfiguration": {
+    "dataBindingType": "NonTimeSeries",
+    "propertyBindings": [
+      {
+        "sourceColumnName": "commitment_id",
+        "targetPropertyId": "7426408685254086998"
+      },
+      {
+        "sourceColumnName": "po_number",
+        "targetPropertyId": "4918915050804714755"
+      },
+      {
+        "sourceColumnName": "po_line",
+        "targetPropertyId": "2176022139394502543"
+      },
+      {
+        "sourceColumnName": "matnr",
+        "targetPropertyId": "2116127268080099091"
+      },
+      {
+        "sourceColumnName": "supplier_code",
+        "targetPropertyId": "8609424487261652458"
+      },
+      {
+        "sourceColumnName": "supplier_name",
+        "targetPropertyId": "7122930983546434594"
+      },
+      {
+        "sourceColumnName": "order_qty",
+        "targetPropertyId": "2252388669504558002"
+      },
+      {
+        "sourceColumnName": "open_qty",
+        "targetPropertyId": "883314890021426681"
+      },
+      {
+        "sourceColumnName": "expected_delivery_date",
+        "targetPropertyId": "6295277525925821235"
+      },
+      {
+        "sourceColumnName": "po_created_at",
+        "targetPropertyId": "5130865518423546993"
+      },
+      {
+        "sourceColumnName": "buyer_group",
+        "targetPropertyId": "7092267960358549960"
+      },
+      {
+        "sourceColumnName": "buyer_group_name",
+        "targetPropertyId": "709080795203241831"
+      },
+      {
+        "sourceColumnName": "deletion_flag",
+        "targetPropertyId": "1162108158551314751"
+      },
+      {
+        "sourceColumnName": "status",
+        "targetPropertyId": "117124835293656478"
+      }
+    ],
+    "sourceTableProperties": {
+      "sourceType": "LakehouseTable",
+      "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+      "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+      "sourceTableName": "vw_purchase_commitment",
+      "sourceSchema": "bv"
+    }
+  }
+}

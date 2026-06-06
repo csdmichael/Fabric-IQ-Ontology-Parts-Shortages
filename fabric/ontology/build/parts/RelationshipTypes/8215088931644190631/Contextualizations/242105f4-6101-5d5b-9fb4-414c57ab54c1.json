@@ -1,0 +1,22 @@
+{
+  "id": "242105f4-6101-5d5b-9fb4-414c57ab54c1",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_purchase_commitment",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "commitment_id",
+      "targetPropertyId": "7426408685254086998"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "supplier_code",
+      "targetPropertyId": "2790949207432679968"
+    }
+  ]
+}

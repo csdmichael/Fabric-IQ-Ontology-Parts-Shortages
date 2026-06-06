@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1411879469916455222",
+  "name": "usedClearingPath",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "1822574441962239664"
+  },
+  "target": {
+    "entityTypeId": "1852357797432629275"
+  },
+  "description": "A ClearingEvent records the specific path (PATH A..D) that was used to close the shortage."
+}

@@ -1,0 +1,27 @@
+{
+  "name": "byClearedSupplier",
+  "description": "A ClearingEvent tracks the supplier whose shortage was cleared, enabling per-supplier clearing throughput analytics.",
+  "source": {
+    "entity": "ClearingEvent"
+  },
+  "target": {
+    "entity": "Supplier360"
+  },
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "clearing_event_id",
+        "targetProperty": "clearing_event_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "supplier_code",
+        "targetProperty": "supplier_code"
+      }
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "id": "3440454814982789362",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "Supplier360",
+  "entityIdParts": [
+    "2790949207432679968"
+  ],
+  "displayNamePropertyId": "2790949207432679968",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "2790949207432679968",
+      "name": "supplier_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5599574940500002630",
+      "name": "supplier_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2892589402371438052",
+      "name": "supplier_business_mgr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6726615383886912199",
+      "name": "scm_lead",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2062693148452284207",
+      "name": "commodity_head",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5678958183663994314",
+      "name": "open_shortage_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "7048799010549826092",
+      "name": "cleared_shortage_count_90d",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "9033442452936687720",
+      "name": "ml_supplier_health_score",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "4397549900321304527",
+      "name": "recent_ncr_count",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "960021164568753371",
+      "name": "on_time_clearing_rate",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "8682834282834116692",
+      "name": "risk_tier",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Business 360 view of a supplier: master ownership data (SBM / SCM lead / commodity head) joined to live shortage exposure and recent quality events. Composed from mdm.supplier, aggregations of ecc.zspm_shortages, and quality.rpt_nci_legacy via bv.vw_supplier_360. Replaces the v1 'Supplier' entity which exposed only the master fields."
+}

@@ -1,0 +1,33 @@
+{
+  "name": "PurchaseCommitment",
+  "description": "Business view of an open purchase commitment to a supplier. Collapses the v1 PurchaseOrderHeader + PurchaseOrderLine pair into one row per PO line with the supplier name resolved inline. Backed by bv.vw_purchase_commitment.",
+  "displayNameProperty": "commitment_id",
+  "idProperties": ["commitment_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_purchase_commitment",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.ekko",
+      "ecc.rpt_purchase_orders",
+      "mdm.supplier"
+    ]
+  },
+  "properties": [
+    {"name": "commitment_id", "valueType": "String", "sourceColumn": "commitment_id", "description": "Synthetic identifier (po_number + '|' + po_line)."},
+    {"name": "po_number", "valueType": "String", "sourceColumn": "po_number", "description": "Purchase order number (ekko.ebeln)."},
+    {"name": "po_line", "valueType": "String", "sourceColumn": "po_line", "description": "Purchase order line item."},
+    {"name": "matnr", "valueType": "String", "sourceColumn": "matnr", "description": "Material number on the PO line (resolved via rpt_purchase_orders)."},
+    {"name": "supplier_code", "valueType": "String", "sourceColumn": "supplier_code", "description": "Supplier code (ekko.lifnr)."},
+    {"name": "supplier_name", "valueType": "String", "sourceColumn": "supplier_name", "description": "Supplier display name."},
+    {"name": "order_qty", "valueType": "Double", "sourceColumn": "order_qty", "description": "Original order quantity."},
+    {"name": "open_qty", "valueType": "Double", "sourceColumn": "open_qty", "description": "Remaining open quantity (rpt_purchase_orders.open_qty)."},
+    {"name": "expected_delivery_date", "valueType": "DateTime", "sourceColumn": "expected_delivery_date", "description": "Expected delivery date."},
+    {"name": "po_created_at", "valueType": "DateTime", "sourceColumn": "po_created_at", "description": "Date the PO was finalised (rpt_purchase_orders.po_final_create_date)."},
+    {"name": "buyer_group", "valueType": "String", "sourceColumn": "buyer_group", "description": "Buyer / purchasing group code."},
+    {"name": "buyer_group_name", "valueType": "String", "sourceColumn": "buyer_group_name", "description": "Human-readable buyer group name."},
+    {"name": "deletion_flag", "valueType": "String", "sourceColumn": "deletion_flag", "description": "SAP deletion indicator (rpt_purchase_orders.loekz)."},
+    {"name": "status", "valueType": "String", "sourceColumn": "status", "description": "Business status: OPEN / PARTIAL / CLOSED / DELETED."}
+  ]
+}

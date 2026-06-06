@@ -1,0 +1,26 @@
+{
+  "name": "Supplier360",
+  "description": "Business 360 view of a supplier: master ownership data (SBM / SCM lead / commodity head) joined to live shortage exposure and recent quality events. Composed from mdm.supplier, aggregations of ecc.zspm_shortages, and quality.rpt_nci_legacy via bv.vw_supplier_360. Replaces the v1 'Supplier' entity which exposed only the master fields.",
+  "displayNameProperty": "supplier_code",
+  "idProperties": ["supplier_code"],
+  "dataBinding": {
+    "sourceTableName": "vw_supplier_360",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": ["mdm.supplier", "ecc.zspm_shortages", "quality.rpt_nci_legacy", "ml.pred_shortage_insights"]
+  },
+  "properties": [
+    {"name": "supplier_code", "valueType": "String", "sourceColumn": "supplier_code", "description": "Supplier code (SAP LIFNR)."},
+    {"name": "supplier_name", "valueType": "String", "sourceColumn": "supplier_name", "description": "Display name from the most recent shortage snapshot (zspm_shortages.name1)."},
+    {"name": "supplier_business_mgr", "valueType": "String", "sourceColumn": "supplier_business_mgr", "description": "Supplier Business Manager (SBM) owning this supplier."},
+    {"name": "scm_lead", "valueType": "String", "sourceColumn": "scm_lead", "description": "SCM lead."},
+    {"name": "commodity_head", "valueType": "String", "sourceColumn": "commodity_head", "description": "Commodity head."},
+    {"name": "open_shortage_count", "valueType": "BigInt", "sourceColumn": "open_shortage_count", "description": "Count of currently-open shortages attributed to this supplier (zspm_shortages.zdone_cd IS NULL OR empty)."},
+    {"name": "cleared_shortage_count_90d", "valueType": "BigInt", "sourceColumn": "cleared_shortage_count_90d", "description": "Count of shortages cleared by this supplier in the last 90 days (zspm_shortages.zmudt within window AND zdone_cd populated)."},
+    {"name": "ml_supplier_health_score", "valueType": "Double", "sourceColumn": "ml_supplier_health_score", "description": "Average of ml.pred_shortage_insights.supplier_health_score across the supplier's open shortages."},
+    {"name": "recent_ncr_count", "valueType": "BigInt", "sourceColumn": "recent_ncr_count", "description": "Count of NCRs against this supplier's parts in the last 180 days."},
+    {"name": "on_time_clearing_rate", "valueType": "Double", "sourceColumn": "on_time_clearing_rate", "description": "Share of shortages cleared on or before zneed_dt (0.0–1.0)."},
+    {"name": "risk_tier", "valueType": "String", "sourceColumn": "risk_tier", "description": "Derived business tier: TIER1_HEALTHY / TIER2_WATCH / TIER3_AT_RISK / TIER4_CRITICAL."}
+  ]
+}

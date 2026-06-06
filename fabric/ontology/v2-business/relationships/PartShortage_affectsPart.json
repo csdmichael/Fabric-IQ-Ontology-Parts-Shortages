@@ -1,0 +1,27 @@
+{
+  "name": "affectsPart",
+  "description": "A shortage affects a single part-plant.",
+  "source": {
+    "entity": "PartShortage"
+  },
+  "target": {
+    "entity": "Part"
+  },
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_part_shortage_360",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "shortage_id",
+        "targetProperty": "shortage_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "matnr",
+        "targetProperty": "matnr"
+      }
+    ]
+  }
+}

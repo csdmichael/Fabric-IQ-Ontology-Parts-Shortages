@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "8215088931644190631",
+  "name": "suppliedBy",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "5914395755677008565"
+  },
+  "target": {
+    "entityTypeId": "3440454814982789362"
+  },
+  "description": "A PurchaseCommitment is supplied by a single Supplier360 record."
+}

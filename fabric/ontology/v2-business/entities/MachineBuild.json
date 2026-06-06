@@ -1,0 +1,33 @@
+{
+  "name": "MachineBuild",
+  "description": "Business view of a customer machine being built. Collapses the v1 SalesOrderItem + MachineConfigHeader + MachineConfigItem + MachineConfigDetail + Product chain into a single operational entity keyed by final configuration ID, with rolled-up open-shortage exposure and dollar-at-risk. Backed by bv.vw_machine_build.",
+  "displayNameProperty": "build_id",
+  "idProperties": ["sales_order", "final_config_id"],
+  "dataBinding": {
+    "sourceTableName": "vw_machine_build",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": [
+      "ecc.vbap",
+      "ecc.zpp_lpr_mch_head",
+      "ecc.zpp_lpr_mch_item",
+      "ecc.zpp_lpr_mch_detl",
+      "ecc.zpp_lpr_product",
+      "ecc.zspm_shortages",
+      "ml.pred_shortage_insights"
+    ]
+  },
+  "properties": [
+    {"name": "build_id", "valueType": "String", "sourceColumn": "build_id", "description": "Synthetic identifier (sales_order + '|' + final_config_id)."},
+    {"name": "sales_order", "valueType": "String", "sourceColumn": "sales_order", "description": "Sales document number (vbap.vbeln)."},
+    {"name": "final_config_id", "valueType": "String", "sourceColumn": "final_config_id", "description": "Final configuration identifier."},
+    {"name": "customer", "valueType": "String", "sourceColumn": "customer", "description": "Customer name snapshot."},
+    {"name": "product_family", "valueType": "String", "sourceColumn": "product_family", "description": "Product family from zpp_lpr_product."},
+    {"name": "target_ship_date", "valueType": "DateTime", "sourceColumn": "target_ship_date", "description": "Target ship date from the configuration milestones."},
+    {"name": "machine_status", "valueType": "String", "sourceColumn": "machine_status", "description": "Latest configuration status (zpp_lpr_mch_detl)."},
+    {"name": "open_shortage_count", "valueType": "BigInt", "sourceColumn": "open_shortage_count", "description": "Count of currently-open shortages tied to this build (zspm_shortages.fcid)."},
+    {"name": "critical_shortage_count", "valueType": "BigInt", "sourceColumn": "critical_shortage_count", "description": "Count of open shortages in severity BRICKRED or BLACK."},
+    {"name": "total_at_risk_usd", "valueType": "Double", "sourceColumn": "total_at_risk_usd", "description": "Sum of ml.pred_shortage_insights.expected_impact_usd for open shortages on this build."}
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "1852357797432629275",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ClearingPathCatalog",
+  "entityIdParts": [
+    "6374242654829244788"
+  ],
+  "displayNamePropertyId": "6374242654829244788",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "6374242654829244788",
+      "name": "path_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "6765916730000539157",
+      "name": "path_label",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8646292430319374122",
+      "name": "business_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "592962345386950498",
+      "name": "path_letter",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3000339137147176787",
+      "name": "owner_role",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "17220019262377808",
+      "name": "typical_lead_time_days",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "8614958435926676644",
+      "name": "description",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "Reference entity describing the four business clearing paths and the raw disposition codes that map to each. Replaces the v1 SupplierActionCode entity (which exposed only ecc.zsupp_code_mstr columns). Adds business semantics: the PATH A..D label, the owner role (SBM / SCSP / MFG / PMO), a typical lead time, and a one-line description suitable for adaptive-card buttons in Microsoft Teams. Backed by bv.vw_clearing_path_catalog which left-joins zsupp_code_mstr to a static path-classification table."
+}

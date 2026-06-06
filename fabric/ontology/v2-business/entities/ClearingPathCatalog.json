@@ -1,0 +1,22 @@
+{
+  "name": "ClearingPathCatalog",
+  "description": "Reference entity describing the four business clearing paths and the raw disposition codes that map to each. Replaces the v1 SupplierActionCode entity (which exposed only ecc.zsupp_code_mstr columns). Adds business semantics: the PATH A..D label, the owner role (SBM / SCSP / MFG / PMO), a typical lead time, and a one-line description suitable for adaptive-card buttons in Microsoft Teams. Backed by bv.vw_clearing_path_catalog which left-joins zsupp_code_mstr to a static path-classification table.",
+  "displayNameProperty": "path_code",
+  "idProperties": ["path_code"],
+  "dataBinding": {
+    "sourceTableName": "vw_clearing_path_catalog",
+    "sourceSchema": "bv",
+    "dataBindingType": "NonTimeSeries",
+    "sourceKind": "VirtualView",
+    "composedFrom": ["ecc.zsupp_code_mstr"]
+  },
+  "properties": [
+    {"name": "path_code", "valueType": "String", "sourceColumn": "path_code", "description": "Raw disposition code (zsupp_code_mstr.zcode)."},
+    {"name": "path_label", "valueType": "String", "sourceColumn": "path_label", "description": "Raw description (zsupp_code_mstr.zdesc)."},
+    {"name": "business_path", "valueType": "String", "sourceColumn": "business_path", "description": "Business path classification: PATH A: EXPEDITE ALTERNATE SOURCE / PATH B: PULL REGIONAL BUFFER STOCK / PATH C: RE-SEQUENCE PRODUCTION / PATH D: MONITOR ONLY."},
+    {"name": "path_letter", "valueType": "String", "sourceColumn": "path_letter", "description": "Single-letter form (A / B / C / D)."},
+    {"name": "owner_role", "valueType": "String", "sourceColumn": "owner_role", "description": "Role that owns the path: SBM / SCSP / MFG / PMO."},
+    {"name": "typical_lead_time_days", "valueType": "BigInt", "sourceColumn": "typical_lead_time_days", "description": "Typical calendar days to execute this path."},
+    {"name": "description", "valueType": "String", "sourceColumn": "description", "description": "Operator-facing one-line description for adaptive-card buttons."}
+  ]
+}

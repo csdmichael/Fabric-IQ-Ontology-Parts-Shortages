@@ -1,0 +1,27 @@
+{
+  "name": "usedClearingPath",
+  "description": "A ClearingEvent records the specific path (PATH A..D) that was used to close the shortage.",
+  "source": {
+    "entity": "ClearingEvent"
+  },
+  "target": {
+    "entity": "ClearingPathCatalog"
+  },
+  "cardinality": "ManyToOne",
+  "contextualization": {
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv",
+    "sourceKeyBindings": [
+      {
+        "sourceColumn": "clearing_event_id",
+        "targetProperty": "clearing_event_id"
+      }
+    ],
+    "targetKeyBindings": [
+      {
+        "sourceColumn": "clearing_code",
+        "targetProperty": "path_code"
+      }
+    ]
+  }
+}

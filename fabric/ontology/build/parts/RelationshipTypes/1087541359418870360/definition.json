@@ -1,0 +1,13 @@
+{
+  "namespace": "usertypes",
+  "id": "1087541359418870360",
+  "name": "hasDemandPlan",
+  "namespaceType": "Custom",
+  "source": {
+    "entityTypeId": "8998108273900040552"
+  },
+  "target": {
+    "entityTypeId": "466506730072813081"
+  },
+  "description": "Each part-plant has a MaterialDemandPlan that summarises planned supply, planned demand, the baseline forecast, and the ML forecast band."
+}

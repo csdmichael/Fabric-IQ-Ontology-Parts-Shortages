@@ -1,0 +1,135 @@
+{
+  "id": "1822574441962239664",
+  "namespace": "usertypes",
+  "baseEntityTypeId": null,
+  "name": "ClearingEvent",
+  "entityIdParts": [
+    "7607962679117170312"
+  ],
+  "displayNamePropertyId": "7607962679117170312",
+  "namespaceType": "Custom",
+  "visibility": "Visible",
+  "properties": [
+    {
+      "id": "7607962679117170312",
+      "name": "clearing_event_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5855759375422282221",
+      "name": "shortage_id",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2515733487062792891",
+      "name": "matnr",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1108257188145406093",
+      "name": "plant",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2657050824794732360",
+      "name": "supplier_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "5746361959897351858",
+      "name": "supplier_name",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "3463675723817378444",
+      "name": "clearing_code",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "865432405999412385",
+      "name": "clearing_label",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "7289970748829495679",
+      "name": "business_path",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "8433082675267742501",
+      "name": "owner_role",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "2639270192944316711",
+      "name": "severity_at_close",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    },
+    {
+      "id": "1639720787233894096",
+      "name": "cleared_qty",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Double"
+    },
+    {
+      "id": "8713893971373687207",
+      "name": "shortage_logged_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "2639479823373041187",
+      "name": "cleared_at",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "DateTime"
+    },
+    {
+      "id": "8099543067643166673",
+      "name": "days_to_clear",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "BigInt"
+    },
+    {
+      "id": "2464708316953339253",
+      "name": "before_need_date",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "Boolean"
+    },
+    {
+      "id": "4677938851119112415",
+      "name": "recorded_by_role",
+      "redefines": null,
+      "baseTypeNamespaceType": null,
+      "valueType": "String"
+    }
+  ],
+  "timeseriesProperties": [],
+  "description": "FIRST-CLASS BUSINESS ENTITY (new in v2). Represents the act of clearing a shortage \u2014 when an operator records a disposition code (zspm_shortages.zdone_cd), that becomes a ClearingEvent in the ontology. Composed from ecc.zspm_shortages (closed rows) joined to ecc.zsupp_code_mstr for the human label and bv.vw_clearing_path_catalog for the business path classification. Exposes a timeline (cleared_at, days_to_clear), the supplier and material that were affected, the severity at the time of close, and the role that recorded the action. Enables clearing-event analytics the v1 ontology could not express: clearing throughput per supplier, mean-time-to-clear by severity band, path-mix drift over time, and feedback loops into ML retraining."
+}

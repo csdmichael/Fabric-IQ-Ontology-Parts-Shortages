@@ -1,0 +1,22 @@
+{
+  "id": "684fe6e1-bc18-5ac3-965f-b7f668014f11",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_clearing_event",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "2515733487062792891"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "3293156489087243393"
+    }
+  ]
+}

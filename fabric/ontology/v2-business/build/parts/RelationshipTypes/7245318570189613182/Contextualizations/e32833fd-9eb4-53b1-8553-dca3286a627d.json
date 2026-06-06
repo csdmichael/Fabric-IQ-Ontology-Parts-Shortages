@@ -1,0 +1,26 @@
+{
+  "id": "e32833fd-9eb4-53b1-8553-dca3286a627d",
+  "dataBindingTable": {
+    "sourceType": "LakehouseTable",
+    "workspaceId": "2b2c447d-86e1-4982-a5b6-09d2e0f3482d",
+    "itemId": "d487748c-006e-4945-a2ac-9ddb26c999f1",
+    "sourceTableName": "vw_machine_build_part",
+    "sourceSchema": "bv"
+  },
+  "sourceKeyRefBindings": [
+    {
+      "sourceColumnName": "sales_order",
+      "targetPropertyId": "4846305575891075213"
+    },
+    {
+      "sourceColumnName": "final_config_id",
+      "targetPropertyId": "6231196530308444662"
+    }
+  ],
+  "targetKeyRefBindings": [
+    {
+      "sourceColumnName": "matnr",
+      "targetPropertyId": "3293156489087243393"
+    }
+  ]
+}
