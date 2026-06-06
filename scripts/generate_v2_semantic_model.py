@@ -240,15 +240,24 @@ def _build_relationships(entities: list[dict[str, Any]]) -> list[dict[str, Any]]
     entity_props: dict[str, dict[str, str]] = {}
     # entity_name -> set(source_column) (the actual column names on the view)
     entity_view_cols: dict[str, set[str]] = {}
+    # entity_name -> {column_name -> TMSL dataType} (used to decide whether a
+    # relationship is a date/datetime join — Direct Lake rejects the model when
+    # `joinOnDateBehavior=datePartOnly` is set on a string/int key column).
+    entity_col_types: dict[str, dict[str, str]] = {}
     for ent in entities:
         prop_map: dict[str, str] = {}
         view_cols: set[str] = set()
+        col_types: dict[str, str] = {}
         for prop in ent.get("properties", []):
             prop_map[prop["name"]] = prop.get("sourceColumn", prop["name"])
             view_cols.add(prop.get("sourceColumn", prop["name"]))
             view_cols.add(prop["name"])  # also allow property-name lookup
+            dtype, _, _ = _map_valuetype(prop.get("valueType"))
+            col_types[prop["name"]] = dtype
+            col_types[prop.get("sourceColumn", prop["name"])] = dtype
         entity_props[ent["name"]] = prop_map
         entity_view_cols[ent["name"]] = view_cols
+        entity_col_types[ent["name"]] = col_types
 
     relationships: list[dict[str, Any]] = []
     skipped: list[str] = []
@@ -302,7 +311,7 @@ def _build_relationships(entities: list[dict[str, Any]]) -> list[dict[str, Any]]
         cardinality = (rel.get("cardinality") or "").lower()
         # If we flipped, the original semantic one-to-one stays one-to-one.
         is_one_to_one = cardinality in ("onetoone", "onetozeroorone")
-        relationships.append({
+        rel_obj: dict[str, Any] = {
             "name": _lineage_tag(src_entity, "rel", name),
             "fromTable": from_table,
             "fromColumn": from_column,
@@ -310,8 +319,15 @@ def _build_relationships(entities: list[dict[str, Any]]) -> list[dict[str, Any]]
             "toColumn": to_column,
             "fromCardinality": "one" if is_one_to_one else "many",
             "toCardinality": "one",
-            "joinOnDateBehavior": "datePartOnly",
-        })
+        }
+        # Only set joinOnDateBehavior when BOTH join columns are dateTime —
+        # Direct Lake rejects the model otherwise ("datetime-to-date
+        # relationship ... must have its query mode set to Import").
+        from_dtype = entity_col_types.get(from_table, {}).get(from_column)
+        to_dtype = entity_col_types.get(to_table, {}).get(to_column)
+        if from_dtype == "dateTime" and to_dtype == "dateTime":
+            rel_obj["joinOnDateBehavior"] = "datePartOnly"
+        relationships.append(rel_obj)
 
     if skipped:
         print("Skipped relationships (TMSL constraints):", file=sys.stderr)

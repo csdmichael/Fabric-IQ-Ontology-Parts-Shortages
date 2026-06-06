@@ -1600,8 +1600,7 @@
         "toTable": "Supplier360",
         "toColumn": "supplier_code",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "b01fa95c-1546-5040-afdf-d4a3778b7361",
@@ -1610,8 +1609,7 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "22d576c3-29e1-5abc-9b79-7f7ee24b5a61",
@@ -1620,8 +1618,7 @@
         "toTable": "ClearingPathCatalog",
         "toColumn": "path_code",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "d3908d8e-605a-51d9-8b26-b7501a1058d6",
@@ -1630,8 +1627,7 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "one",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "943c3d2c-96a4-5e64-846f-4de717f3f531",
@@ -1640,8 +1636,7 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "one",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "6e996f5c-e5b3-55f4-8776-fe6d0dcbf5b7",
@@ -1650,8 +1645,7 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "0ca7bbf7-24e0-5332-ab0a-5ed5b7a3d00e",
@@ -1660,8 +1654,7 @@
         "toTable": "PartShortage",
         "toColumn": "shortage_id",
         "fromCardinality": "one",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "e0383fba-d5b3-5cf6-abdc-0235313592d7",
@@ -1670,8 +1663,7 @@
         "toTable": "PartShortage",
         "toColumn": "shortage_id",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "8c9c5870-b270-5b40-ba24-5266644e127f",
@@ -1680,8 +1672,7 @@
         "toTable": "Supplier360",
         "toColumn": "supplier_code",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "3922fdcb-5b47-5696-b9eb-5b1bb8abbfe2",
@@ -1690,8 +1681,7 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       },
       {
         "name": "ae96e434-1a34-5764-a9e5-7c43689eacc4",
@@ -1700,8 +1690,7 @@
         "toTable": "Supplier360",
         "toColumn": "supplier_code",
         "fromCardinality": "many",
-        "toCardinality": "one",
-        "joinOnDateBehavior": "datePartOnly"
+        "toCardinality": "one"
       }
     ],
     "expressions": [
