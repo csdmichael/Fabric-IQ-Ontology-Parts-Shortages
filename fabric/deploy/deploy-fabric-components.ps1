@@ -958,6 +958,200 @@ function Publish-OneLakeFile {
     Write-Host "Uploaded OneLake file: $RelativeDestinationPath" -ForegroundColor Green
 }
 
+function Invoke-FabricApi {
+    param(
+        [string]$Method,
+        [string]$Url,
+        [string]$Token,
+        $Body
+    )
+    $headers = @{ Authorization = "Bearer $Token"; "Content-Type" = "application/json" }
+    if ($null -ne $Body) {
+        $json = $Body | ConvertTo-Json -Depth 10 -Compress
+        return Invoke-RestMethod -Method $Method -Uri $Url -Headers $headers -Body $json
+    }
+    return Invoke-RestMethod -Method $Method -Uri $Url -Headers $headers
+}
+
+function Move-FabricItemToFolderWithRetry {
+    param(
+        [string]$WorkspaceId,
+        [string]$ItemId,
+        [string]$TargetFolderId,
+        [string]$Token,
+        [int]$MaxAttempts = 5
+    )
+    $url = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId/items/$ItemId/move"
+    $headers = @{ Authorization = "Bearer $Token"; "Content-Type" = "application/json" }
+    $body = (@{ targetFolderId = $TargetFolderId } | ConvertTo-Json -Compress)
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        try {
+            Invoke-RestMethod -Method POST -Uri $url -Headers $headers -Body $body | Out-Null
+            return $true
+        } catch {
+            $code = 0
+            if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode.value__ }
+            # 400 == child item (e.g. ontology auto-gen GraphModel/Lakehouse/SQLEndpoint).
+            # These follow their parent automatically; do not retry.
+            if ($code -eq 400) { return $false }
+            if ($code -eq 429) {
+                $retryAfter = $null
+                if ($_.Exception.Response.Headers["Retry-After"]) {
+                    $retryAfter = [int]$_.Exception.Response.Headers["Retry-After"]
+                }
+                $wait = if ($retryAfter) { $retryAfter } else { 5 * $attempt }
+                Write-Host ("    [429] rate-limited; waiting {0}s (attempt {1}/{2})" -f $wait, $attempt, $MaxAttempts) -ForegroundColor Yellow
+                Start-Sleep -Seconds $wait
+                continue
+            }
+            throw
+        }
+    }
+    throw "Move failed after $MaxAttempts attempts (rate-limited)."
+}
+
+function Ensure-FabricWorkspaceFolderLayout {
+    # Idempotent: creates the 6 organizing folders (if missing) and moves known
+    # items into them. Folder layout:
+    #   ML Notebooks : 01-06 design + prediction notebooks
+    #   Ontology v1  : on_part_shortages          (graph + lakehouse + SQLEndpoint follow as children)
+    #   Ontology v2  : on_part_shortages_business (graph + lakehouse + SQLEndpoint follow as children)
+    #                  + 07_materialize_business_views notebook
+    #   Reporting    : 2 Dashboards + 2 Reports + semantic model
+    #   Agents       : DataAgent + OperationsAgent + Reflexes
+    #   old          : retired lakehouse + experiments
+    #
+    # Notes:
+    #  * Ontology auto-gen GraphModel/Lakehouse/SQLEndpoint are CHILD items and
+    #    are not independently movable (400 BadRequest). They follow the
+    #    parent Ontology automatically. Move-FabricItemToFolderWithRetry
+    #    treats 400 as a non-error skip.
+    #  * Fabric move endpoint rate-limits at ~5-6 ops per burst. Pace ~1.5s
+    #    between calls and retry 429 honoring Retry-After.
+    #  * Workspace root (no folder) intentionally keeps the live data plane:
+    #    lh_part_shortages_v2 + its SQLEndpoint + wh_part_shortages.
+    param(
+        [string]$WorkspaceId,
+        [string]$Token,
+        [bool]$DryRun
+    )
+
+    Write-Host "Ensuring Fabric workspace folder layout..." -ForegroundColor Cyan
+    $base = "https://api.fabric.microsoft.com/v1/workspaces/$WorkspaceId"
+
+    try {
+        $items = (Invoke-FabricApi -Method "GET" -Url "$base/items" -Token $Token).value
+    } catch {
+        Write-Warning "Could not list workspace items; skipping folder layout. $($_.Exception.Message)"
+        return
+    }
+
+    $folders = @()
+    try {
+        $folders = (Invoke-FabricApi -Method "GET" -Url "$base/folders" -Token $Token).value
+    } catch {
+        Write-Warning "Could not list workspace folders (preview API may be unavailable); skipping folder layout. $($_.Exception.Message)"
+        return
+    }
+
+    function _GetFolderId([string]$name) {
+        return ($folders | Where-Object { $_.displayName -eq $name } | Select-Object -First 1).id
+    }
+
+    function _EnsureFolder([string]$name) {
+        $fid = _GetFolderId $name
+        if ($fid) {
+            Write-Host ("  [exists]  folder '{0}' id={1}" -f $name, $fid)
+            return $fid
+        }
+        if ($DryRun) {
+            Write-Host ("  [WhatIf]  create folder '{0}'" -f $name) -ForegroundColor Yellow
+            return $null
+        }
+        try {
+            $r = Invoke-FabricApi -Method "POST" -Url "$base/folders" -Token $Token -Body @{ displayName = $name }
+            Write-Host ("  [created] folder '{0}' id={1}" -f $name, $r.id) -ForegroundColor Cyan
+            $script:_DeployFolderCache = @($folders) + @($r)
+            $folders += $r
+            return $r.id
+        } catch {
+            Write-Warning "Could not create folder '$name'. $($_.Exception.Message)"
+            return $null
+        }
+    }
+
+    $mlId       = _EnsureFolder "ML Notebooks"
+    $ontV1Id    = _EnsureFolder "Ontology v1"
+    $ontV2Id    = _EnsureFolder "Ontology v2"
+    $reportsId  = _EnsureFolder "Reporting"
+    $agentsId   = _EnsureFolder "Agents"
+    $oldId      = _EnsureFolder "old"
+
+    function _Find([string]$type, [string]$displayName) {
+        return $items | Where-Object { $_.type -eq $type -and $_.displayName -eq $displayName } | Select-Object -First 1
+    }
+
+    $plan = @()
+
+    # ML Notebooks: 01-06 design + prediction
+    foreach ($nb in $items | Where-Object { $_.type -eq "Notebook" -and $_.displayName -match '^0[1-6]_ml_(design|prediction)_' }) {
+        $plan += [pscustomobject]@{ FolderName = "ML Notebooks"; FolderId = $mlId; Item = $nb }
+    }
+
+    # Ontology v1 (children follow automatically)
+    $plan += [pscustomobject]@{ FolderName = "Ontology v1"; FolderId = $ontV1Id;   Item = (_Find "Ontology"       "on_part_shortages") }
+
+    # Ontology v2 (children follow automatically) + the v2 materialization notebook
+    $plan += [pscustomobject]@{ FolderName = "Ontology v2"; FolderId = $ontV2Id;   Item = (_Find "Ontology"       "on_part_shortages_business") }
+    $plan += [pscustomobject]@{ FolderName = "Ontology v2"; FolderId = $ontV2Id;   Item = (_Find "Notebook"       "07_materialize_business_views") }
+
+    # Reporting
+    $plan += [pscustomobject]@{ FolderName = "Reporting";   FolderId = $reportsId; Item = (_Find "Dashboard"      "Shortages Executive Dashboard") }
+    $plan += [pscustomobject]@{ FolderName = "Reporting";   FolderId = $reportsId; Item = (_Find "Dashboard"      "SPM Feedback and Resolution Dashboard") }
+    $plan += [pscustomobject]@{ FolderName = "Reporting";   FolderId = $reportsId; Item = (_Find "Report"         "shortages-executive-report") }
+    $plan += [pscustomobject]@{ FolderName = "Reporting";   FolderId = $reportsId; Item = (_Find "Report"         "spm-feedback-and-resolution-report") }
+    $plan += [pscustomobject]@{ FolderName = "Reporting";   FolderId = $reportsId; Item = (_Find "SemanticModel"  "sm_part_shortages") }
+
+    # Agents
+    $plan += [pscustomobject]@{ FolderName = "Agents";      FolderId = $agentsId;  Item = (_Find "DataAgent"       "agent_part_shortages") }
+    $plan += [pscustomobject]@{ FolderName = "Agents";      FolderId = $agentsId;  Item = (_Find "OperationsAgent" "opsAgent_part_shortages") }
+    $plan += [pscustomobject]@{ FolderName = "Agents";      FolderId = $agentsId;  Item = (_Find "Reflex"          "ApproveClearingPath") }
+    $plan += [pscustomobject]@{ FolderName = "Agents";      FolderId = $agentsId;  Item = (_Find "Reflex"          "DailyBrief") }
+
+    # Retired
+    $plan += [pscustomobject]@{ FolderName = "old";         FolderId = $oldId;     Item = (_Find "Lakehouse"       "lh_part_shortages_old") }
+    $plan += [pscustomobject]@{ FolderName = "old";         FolderId = $oldId;     Item = (_Find "MLExperiment"    "ml_design_pipeline") }
+    $plan += [pscustomobject]@{ FolderName = "old";         FolderId = $oldId;     Item = (_Find "MLExperiment"    "ml_design_smoke") }
+
+    foreach ($p in $plan) {
+        $it = $p.Item
+        if (-not $it) { continue }
+        if (-not $p.FolderId) {
+            Write-Host ("  [skip]    {0,-15} {1,-50} -> {2} (folder not created)" -f $it.type, $it.displayName, $p.FolderName) -ForegroundColor Yellow
+            continue
+        }
+        if ($it.folderId -eq $p.FolderId) {
+            Write-Host ("  [already] {0,-15} {1,-50} -> {2}" -f $it.type, $it.displayName, $p.FolderName)
+            continue
+        }
+        if ($DryRun) {
+            Write-Host ("  [WhatIf]  {0,-15} {1,-50} -> {2}" -f $it.type, $it.displayName, $p.FolderName) -ForegroundColor Yellow
+            continue
+        }
+        try {
+            $ok = Move-FabricItemToFolderWithRetry -WorkspaceId $WorkspaceId -ItemId $it.id -TargetFolderId $p.FolderId -Token $Token
+            if ($ok) {
+                Write-Host ("  [moved]   {0,-15} {1,-50} -> {2}" -f $it.type, $it.displayName, $p.FolderName) -ForegroundColor Cyan
+            } else {
+                Write-Host ("  [skip]    {0,-15} {1,-50} (child item; follows parent)" -f $it.type, $it.displayName)
+            }
+        } catch {
+            Write-Warning ("Could not move '{0}' -> {1}: {2}" -f $it.displayName, $p.FolderName, $_.Exception.Message)
+        }
+        Start-Sleep -Milliseconds 1500   # pace to avoid Fabric move rate limit (~5-6 ops per burst)
+    }
+}
+
 function Get-FilesRecursively {
     param([Parameter(Mandatory = $true)][string]$Path)
 
@@ -1235,6 +1429,11 @@ if (-not $dryRun) {
 }
 
 Write-Host "[CUSTOMER-SAFE] Mock data generation is disabled in this workflow. Customer CSV ingestion is owned by workflow 08 (populate-demo-lakehouse-tables.ps1)." -ForegroundColor Green
+
+# Organize newly-created and existing items into the canonical workspace
+# folder layout (ML Notebooks / Ontology v1 / Ontology v2 / Reporting /
+# Agents / old). Safe to re-run; already-placed items are skipped.
+Ensure-FabricWorkspaceFolderLayout -WorkspaceId $target.workspaceId -Token $token -DryRun $dryRun
 
 Write-Host "Publishing deployment artifacts to OneLake..." -ForegroundColor Cyan
 $storageToken = ""

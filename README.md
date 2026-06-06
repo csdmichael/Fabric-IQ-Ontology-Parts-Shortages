@@ -217,7 +217,7 @@ flowchart LR
 ```
 
 ### 5. Fabric Ontology Concept Model
-The `on_part_shortages` ontology binds 20 entities to the 20 customer-provided OneLake tables and exposes 21 verifiable joins between them. The diagram below is a condensed view; see [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md) and [docs/architecture/erd-diagram.md](docs/architecture/erd-diagram.md) for the full graph and property catalog.
+The `on_part_shortages` ontology (v1) binds 20 entities to the 20 customer-provided OneLake tables and exposes 21 verifiable joins between them. A second ontology, `on_part_shortages_business` (v2), lives **alongside** v1 in the same workspace and binds 10 business-view entities to composite `bv.vw_*` views over the same physical lakehouse — v1 is intentionally preserved unchanged so the side-by-side comparison demonstrates that the Fabric IQ ontology layer is **dynamic and adaptable**. The diagram below is a condensed view of v1; see [docs/architecture/fabric-ontology.md](docs/architecture/fabric-ontology.md), [docs/architecture/erd-diagram.md](docs/architecture/erd-diagram.md), and [fabric/ontology/v2-business/README.md](fabric/ontology/v2-business/README.md) for the full v1 graph, property catalog, and the v1→v2 entity map.
 
 ```mermaid
 flowchart LR
@@ -617,6 +617,46 @@ Ontology deployment behavior:
 - A native Fabric **Ontology item** (preview) named `on_part_shortages` is deployed into the workspace via `scripts/deploy_fabric_ontology.py` (invoked by `fabric/deploy/deploy-fabric-components.ps1`).
 - The script is idempotent: it looks up the ontology by display name and either creates it or overwrites its definition (`updateDefinition?updateMetadata=True`), so re-runs converge to the source-of-truth tree under `fabric/ontology/entities/`.
 - The TTL artifact is also published as a OneLake file under `Files/deployment/ontology/` for downstream SPARQL/RDF tooling.
+
+### v2 — `on_part_shortages_business` (business-view ontology)
+
+A second ontology, **`on_part_shortages_business`** (v2), is published as a sibling to v1 in the same Fabric workspace. It was authored in response to seven customer enhancement asks from the 2026-06-04 demo (LAM Research technical IT). v1 is intentionally not modified — the v1/v2 side-by-side **is** the demonstration that the Fabric IQ ontology layer is dynamic and adaptable.
+
+Key differences:
+
+| Aspect                     | v1 — `on_part_shortages`                        | v2 — `on_part_shortages_business`                              |
+|----------------------------|-------------------------------------------------|------------------------------------------------------------------|
+| Entity count               | 20                                              | 10                                                               |
+| Binding kind               | 1:1 to raw OneLake tables (`ecc`, `mdm`, …)     | Composite / virtual views (`bv.vw_*`) over the same lakehouse    |
+| Clearing events            | Column on `ShortageEvent`                       | First-class `ClearingEvent` entity (timeline, days-to-clear)     |
+| Top recommendation         | Only top action exposed                         | `ClearingPathOption` ranks all four candidate paths per shortage |
+| Machine config chain       | 5 entities (head → item → detail → product)     | Collapsed into one `MachineBuild` business view                  |
+| Lakehouse                  | `lh_part_shortages_v2` (raw schemas)            | `lh_part_shortages_v2` + `bv` view schema                        |
+| Materialization notebook   | n/a                                             | `07_materialize_business_views` (Ontology v2 folder)             |
+
+Full design + entity catalog: [fabric/ontology/v2-business/README.md](fabric/ontology/v2-business/README.md). View definitions: [fabric/ontology/v2-business/views/](fabric/ontology/v2-business/views).
+
+### Fabric workspace folder layout
+
+The Fabric workspace is organized into six folders so the (now 31-item) inventory is browseable. The deployment script [fabric/deploy/deploy-fabric-components.ps1](fabric/deploy/deploy-fabric-components.ps1) ensures these folders exist on every run and places newly-created items into the right folder (idempotent; honors Fabric's move-endpoint rate limit + skips the auto-generated Ontology child items that follow the parent automatically).
+
+| Folder         | Contents                                                                                                            |
+|----------------|---------------------------------------------------------------------------------------------------------------------|
+| *(root)*       | `lh_part_shortages_v2` (Lakehouse + SQLEndpoint), `wh_part_shortages` (Warehouse) — the live data plane             |
+| `ML Notebooks` | `01_ml_design_risk_classifier` … `06_ml_prediction_demand_forecast` — model training + scoring notebooks            |
+| `Ontology v1`  | `on_part_shortages` (+ auto-gen GraphModel + Lakehouse + SQLEndpoint as child items)                                |
+| `Ontology v2`  | `on_part_shortages_business` (+ children) and the `07_materialize_business_views` notebook that builds `bv.vw_*`    |
+| `Reporting`    | 2 Dashboards (`Shortages Executive`, `SPM Feedback and Resolution`), 2 Reports, `sm_part_shortages` semantic model  |
+| `Agents`       | `agent_part_shortages` (DataAgent), `opsAgent_part_shortages` (OperationsAgent), `ApproveClearingPath`, `DailyBrief` Reflexes |
+| `old`          | `lh_part_shortages_old` (retired Lakehouse + SQLEndpoint), `ml_design_pipeline` + `ml_design_smoke` MLExperiments    |
+
+One-time folder reorganization of a pre-existing workspace was performed by two helper scripts and is captured for reuse:
+- [scripts/_organize_fabric_workspace.ps1](scripts/_organize_fabric_workspace.ps1) — Phase 1: create `ML Notebooks` + `old`, move the 6 design/prediction notebooks, archive the retired lakehouse, delete orphan GraphModels/Lakehouses from earlier ontology deploys.
+- [scripts/_organize_fabric_workspace_phase2.ps1](scripts/_organize_fabric_workspace_phase2.ps1) — Phase 2: create `Ontology v1`, `Ontology v2`, `Reporting`, `Agents`; move all remaining items with 429-aware retry pacing.
+
+Fabric Folders API gotchas (captured in both helpers and in the deploy script):
+- An Ontology item auto-generates three child items (`*_graph_<hash>` GraphModel, `*_lh_<hash>` Lakehouse, and a matching SQLEndpoint). They are **not** independently movable — `POST /items/{id}/move` returns 400 — but they follow the parent Ontology automatically.
+- The move endpoint rate-limits aggressively (~5–6 ops per burst, then 429). Pace each call ~1.5s apart and retry honoring `Retry-After`.
 
 Fabric Ontology item contents:
 - Ontology runtime context uses the active customer-contract table set (20 OneLake tables), with `ecc.zspm_shortages` as the primary event context and supplier/planning/quality enrichment from `mdm.supplier`, `scm.rpt_purchase_orders`, `ecc.marc`, `ecc.mdtb`, and `quality.rpt_nci_legacy`.
@@ -1438,7 +1478,7 @@ All scripts read [deployments/config/azure.config.json](deployments/config/azure
 | 00 | [00-contract-validate.yml](.github/workflows/00-contract-validate.yml) | PR gate: validate PBIX/dashboard contracts | CUSTOMER-SAFE |
 | 01 | [01-dataflow-validate.yml](.github/workflows/01-dataflow-validate.yml) | Lint, type-check, contract checks across `api/`, `src/`, `fabric/`, `scripts/` | CUSTOMER-SAFE |
 | 02 | [02-dataflow-model-train.yml](.github/workflows/02-dataflow-model-train.yml) | Train forecasting, risk-classification, action-recommender; write 11 ML output tables to Lakehouse Delta `ml.*` schema | controlled retrain |
-| 03 | [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) | Deploy Fabric items (Lakehouse, Notebooks, Semantic Model, Reports, Dashboards, ontology) | CUSTOMER-SAFE |
+| 03 | [03-dataflow-deploy-fabric.yml](.github/workflows/03-dataflow-deploy-fabric.yml) | Deploy Fabric items (Lakehouse, Notebooks, Semantic Model, Reports, Dashboards, both ontologies) and organize the workspace into the canonical 6-folder layout (ML Notebooks / Ontology v1 / Ontology v2 / Reporting / Agents / old) | CUSTOMER-SAFE |
 | 04 | [04-dataflow-deploy-api.yml](.github/workflows/04-dataflow-deploy-api.yml) | Build + deploy FastAPI to `fabriciq-shortages-api-b3` via AAD-only `az webapp deploy` | CUSTOMER-SAFE |
 | 05 | [05-dataflow-deploy-ui.yml](.github/workflows/05-dataflow-deploy-ui.yml) | Build Angular SPA + Express host; deploy to `fabriciq-shortages-ui-b3` | CUSTOMER-SAFE |
 | 06 | [06-dataflow-smoke-test.yml](.github/workflows/06-dataflow-smoke-test.yml) | Post-deploy smoke checks against deployed URLs | CUSTOMER-SAFE |
@@ -1569,11 +1609,18 @@ fabric/
   deploy/
   notebooks/
   ontology/
+    entities/          # v1 source-of-truth (on_part_shortages)
+    v2-business/       # v2 business-view ontology (on_part_shortages_business)
+      README.md        # v2 design rationale + v1→v2 entity map
+      entities/        # v2 entity definitions (bound to bv.vw_* views)
+      views/           # bv.vw_* view DDL
   semantic-model/
   output/
   sql/
 .github/workflows/
 scripts/
+  _organize_fabric_workspace.ps1          # Phase 1 folder reorg (ML Notebooks + old)
+  _organize_fabric_workspace_phase2.ps1   # Phase 2 folder reorg (Ontology v1/v2 + Reporting + Agents)
 src/
 ```
 

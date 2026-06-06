@@ -1530,3 +1530,115 @@ ACCEPTANCE CRITERIA:
   11-action table, and Teams Playbook block from PROMPT 35 +
   PROMPT 37 -- no changes required there.
 - Source project Prompts.txt carries this PROMPT 38 entry.
+
+PROMPT 39 -- 2026-06-05 -- v2 business ontology + 6-folder Fabric workspace organization
+================================================================
+
+USER REQUEST:
+"remove any unused fabric objects such as graph models. Create folders in
+Fabric Workspace to organize content. One folder for ML Notebooks. One
+folder for old lakehouse called old and move any old items to it"
+
+(follow-up) "create additional folders and move relevant items to them
+to organize workspace"
+
+(follow-up) "update readme and prompts and deploy fabric to reflect
+changes in new ontology and folders in fabric"
+
+WHAT WE BUILT:
+1) Side-by-side v2 business ontology (already deployed on this branch)
+   - `on_part_shortages_business` ontology lives alongside the
+     unchanged v1 `on_part_shortages` in the same Fabric workspace.
+   - 10 business entities bound to composite `bv.vw_*` views over
+     `lh_part_shortages_v2`. v1 stays bound to 24 raw OneLake tables.
+   - New entities `ClearingEvent` (timeline + days-to-clear) and
+     `ClearingPathOption` (ranks all four candidate clearing paths
+     per shortage) address the seven customer enhancement asks
+     from the 2026-06-04 demo with LAM Research.
+   - Materialization notebook `07_materialize_business_views`
+     rebuilds the `bv.vw_*` view schema.
+   - Full design + v1->v2 entity map:
+     fabric/ontology/v2-business/README.md.
+   - Intent: the very fact that v2 can be authored on a side branch
+     while v1 keeps serving the existing dashboards IS the demo
+     that the Fabric IQ ontology layer is dynamic and adaptable.
+
+2) Workspace cleanup (Phase 1)
+   scripts/_organize_fabric_workspace.ps1
+   - Created folders "ML Notebooks" and "old".
+   - Moved the 6 design + prediction notebooks (01-06) into
+     "ML Notebooks".
+   - Moved the retired `lh_part_shortages_old` Lakehouse (its
+     SQLEndpoint follows automatically) into "old".
+   - Deleted 8 orphan items from earlier ontology deploys
+     (4 GraphModels + 4 Lakehouses whose hash suffixes no longer
+     match the live v1/v2 ontology ids).
+   - Net: workspace dropped from 43 items to 31.
+
+3) Workspace organization (Phase 2)
+   scripts/_organize_fabric_workspace_phase2.ps1
+   - Created folders "Ontology v1", "Ontology v2", "Reporting",
+     "Agents".
+   - Moved 14 remaining items into the right folders:
+     * Ontology v1: on_part_shortages
+     * Ontology v2: on_part_shortages_business + the
+       07_materialize_business_views notebook
+     * Reporting:   2 Dashboards + 2 Reports + sm_part_shortages
+     * Agents:      agent_part_shortages (DataAgent)
+                  + opsAgent_part_shortages (OperationsAgent)
+                  + ApproveClearingPath + DailyBrief Reflexes
+     * old:         ml_design_pipeline + ml_design_smoke
+                    MLExperiments
+   - Root intentionally keeps the live data plane:
+     lh_part_shortages_v2 + SQLEndpoint + wh_part_shortages.
+
+4) deploy-fabric-components.ps1 now self-organizes
+   fabric/deploy/deploy-fabric-components.ps1
+   - New `Ensure-FabricWorkspaceFolderLayout` function runs at the
+     end of every deploy. Creates the 6 folders if missing and
+     places newly-created items into the right folder. Idempotent:
+     already-placed items are skipped.
+   - New `Move-FabricItemToFolderWithRetry` helper honors 429 with
+     `Retry-After` and treats 400 (child items) as a non-error skip.
+   - Workflow 03 row in README updated to call out the folder
+     organization step.
+
+5) README updates
+   - Section "5. Fabric Ontology Concept Model": added v2 sibling
+     paragraph + link to fabric/ontology/v2-business/README.md.
+   - Section "Semantic Model and Ontology": added two new
+     subsections - "v2 -- on_part_shortages_business" (with a
+     v1-vs-v2 comparison table) and "Fabric workspace folder
+     layout" (with the 6-folder table + Folders API gotchas).
+   - Section "Repository Structure": added fabric/ontology/v2-
+     business/ tree and the two _organize_fabric_workspace*.ps1
+     helpers.
+
+6) Lessons learned with the Fabric Folders + Move APIs (preview)
+   Captured in both helpers, in the deploy script, and in the
+   workspace memory note for future re-use:
+   - `POST /v1/workspaces/{ws}/folders` body `{displayName,
+     parentFolderId?}` -> 201 (idempotent if you look up first).
+   - `POST /v1/workspaces/{ws}/items/{id}/move` body
+     `{targetFolderId}` -> 200.
+   - The auto-generated `*_graph_<hash>` GraphModel,
+     `*_lh_<hash>` Lakehouse, and matching SQLEndpoint are CHILD
+     items of the parent Ontology. POST /move returns 400 on them;
+     they follow the parent automatically. Treat 400 as a skip,
+     not an error.
+   - The move endpoint rate-limits aggressively (~5-6 ops per
+     burst, then 429). Pace calls ~1.5s apart and retry honoring
+     `Retry-After`.
+
+ACCEPTANCE CRITERIA:
+- Fabric workspace shows exactly 6 folders + the 3 root items.
+- Re-running deploy-fabric-components.ps1 against the live
+  workspace logs "[already] ..." for every item (no spurious
+  moves) and creates no duplicate folders.
+- README's "Fabric Ontology Concept Model" section calls out the
+  two coexisting ontologies and links to the v2 README.
+- README's "Semantic Model and Ontology" section includes the
+  v1-vs-v2 comparison table and the 6-folder layout table.
+- Repository Structure block shows fabric/ontology/v2-business/
+  and both _organize_fabric_workspace*.ps1 helpers.
+- This Prompts.txt entry exists as PROMPT 39.
