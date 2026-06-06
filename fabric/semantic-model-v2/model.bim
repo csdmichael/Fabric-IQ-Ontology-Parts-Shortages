@@ -1600,7 +1600,8 @@
         "toTable": "Supplier360",
         "toColumn": "supplier_code",
         "fromCardinality": "many",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "isActive": false
       },
       {
         "name": "b01fa95c-1546-5040-afdf-d4a3778b7361",
@@ -1609,7 +1610,8 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "many",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "isActive": false
       },
       {
         "name": "22d576c3-29e1-5abc-9b79-7f7ee24b5a61",
@@ -1693,7 +1695,8 @@
         "toTable": "Supplier360",
         "toColumn": "supplier_code",
         "fromCardinality": "many",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "isActive": false
       }
     ],
     "expressions": [

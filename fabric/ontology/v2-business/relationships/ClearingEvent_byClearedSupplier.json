@@ -8,6 +8,10 @@
     "entity": "Supplier360"
   },
   "cardinality": "ManyToOne",
+  "semanticModel": {
+    "active": false,
+    "note": "Shortcut edge — semantic-model filters flow ClearingEvent -> PartShortage -> Supplier360 to avoid ambiguous paths."
+  },
   "contextualization": {
     "sourceTableName": "vw_clearing_event",
     "sourceSchema": "bv",

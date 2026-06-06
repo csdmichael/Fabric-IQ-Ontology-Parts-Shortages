@@ -8,6 +8,10 @@
     "entity": "Part"
   },
   "cardinality": "ManyToOne",
+  "semanticModel": {
+    "active": false,
+    "note": "Shortcut edge — semantic-model filters flow ClearingEvent -> PartShortage -> Part to avoid ambiguous paths."
+  },
   "contextualization": {
     "sourceTableName": "vw_clearing_event",
     "sourceSchema": "bv",

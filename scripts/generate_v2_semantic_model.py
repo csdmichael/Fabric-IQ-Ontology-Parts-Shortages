@@ -332,13 +332,91 @@ def _build_relationships(entities: list[dict[str, Any]]) -> list[dict[str, Any]]
         to_dtype = entity_col_types.get(to_table, {}).get(to_column)
         if from_dtype == "dateTime" and to_dtype == "dateTime":
             rel_obj["joinOnDateBehavior"] = "datePartOnly"
+        # Honor ontology-level opt-out of semantic-model auto-filtering. Set
+        # ``"semanticModel": {"active": false}`` on a relationship JSON to mark
+        # the corresponding TMSL relationship inactive — required when two
+        # parallel relationship paths would create ambiguity (the canonical
+        # case: a fact has a direct edge to a dim AND an indirect edge through
+        # another fact). Tabular rejects models with ambiguous active paths.
+        sm_meta = rel.get("semanticModel") or {}
+        if sm_meta.get("active") is False:
+            rel_obj["isActive"] = False
         relationships.append(rel_obj)
 
     if skipped:
         print("Skipped relationships (TMSL constraints):", file=sys.stderr)
         for s in skipped:
             print(f"  - {s}", file=sys.stderr)
+
+    _resolve_ambiguous_paths(relationships)
     return relationships
+
+
+def _resolve_ambiguous_paths(relationships: list[dict[str, Any]]) -> None:
+    """Mark cycle-causing relationships as ``isActive=False``.
+
+    Tabular / Direct Lake rejects models where two tables are connected by
+    more than one active relationship path (error: 'There are ambiguous paths
+    between X and Y'). This pass walks the currently-active edges as an
+    undirected graph using union-find. Edges processed in a priority order are
+    accepted unless they would close a cycle; those that would close a cycle
+    are auto-demoted to ``isActive=False`` and logged to stderr.
+
+    Priority (lower = processed first = more likely to remain active):
+      0 = 1:1 relationships (often define entity identity and must stay active
+          for bidirectional cross filtering to work end-to-end)
+      1 = everything else (many-to-one)
+
+    Edges already marked ``isActive=False`` (typically by an explicit
+    ``"semanticModel": {"active": false}`` annotation on the source ontology
+    relationship JSON) are skipped — they remain inactive regardless of cycle
+    status. This lets domain authors lock in WHICH shortcut to demote when the
+    auto-pick would otherwise demote the wrong edge.
+    """
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: str, b: str) -> bool:
+        ra, rb = find(a), find(b)
+        if ra == rb:
+            return False
+        parent[ra] = rb
+        return True
+
+    def _priority(r: dict[str, Any]) -> int:
+        if r.get("fromCardinality") == "one" and r.get("toCardinality") == "one":
+            return 0
+        return 1
+
+    candidates = [
+        (idx, r) for idx, r in enumerate(relationships) if r.get("isActive", True)
+    ]
+    candidates.sort(key=lambda t: (_priority(t[1]), t[0]))
+
+    demoted: list[dict[str, Any]] = []
+    for _, r in candidates:
+        if not union(r["fromTable"], r["toTable"]):
+            r["isActive"] = False
+            demoted.append(r)
+
+    if demoted:
+        print(
+            "Auto-demoted relationships to break ambiguous paths "
+            "(isActive=False; activate per-measure with USERELATIONSHIP if needed):",
+            file=sys.stderr,
+        )
+        for r in demoted:
+            print(
+                f"  - {r['fromTable']}.{r['fromColumn']} -> "
+                f"{r['toTable']}.{r['toColumn']}",
+                file=sys.stderr,
+            )
 
 
 def _build_model(model_name: str, sql_server: str, lakehouse_name: str) -> dict[str, Any]:
