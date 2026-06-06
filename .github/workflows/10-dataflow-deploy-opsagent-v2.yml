@@ -1,7 +1,13 @@
 name: 10 - Dataflow Deploy Ops Agent v2
 
 # Scope: end-to-end deploy of the v2 stack for OpsAgent_part_shortages_v2:
-#   1. Materialise the bv.vw_* business views in lh_part_shortages_v2.
+#   1. Verify the bv.vw_* business Delta tables already exist in
+#      lh_part_shortages_v2. (They are materialised by the Fabric Spark
+#      notebook fabric/notebooks/07_materialize_business_views.fabric.py;
+#      the Lakehouse SQL endpoint is read-only against Delta tables so CI
+#      cannot create them. Fabric ontology data bindings REQUIRE OneLake
+#      Delta tables - T-SQL views in the SQL endpoint are invisible to
+#      OneLake. See the notebook header for the architectural rationale.)
 #   2. (Re)generate the v2 Direct Lake semantic model (model.bim) from the
 #      v2 entity + relationship JSONs.
 #   3. Deploy / update the v2 Fabric Ontology item (on_part_shortages_business).
@@ -29,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       skip_views:
-        description: "Skip Lakehouse SQL view materialisation (use when ecc.*/ml.* tables aren't populated yet)."
+        description: "Skip the bv.vw_* Delta table presence check (use if you know the lakehouse is mid-rebuild)."
         required: false
         type: boolean
         default: false
@@ -46,7 +52,7 @@ on:
       - fabric/semantic-model-v2/**
       - fabric/operations-agent/operations_agent_v2_spec.json
       - fabric/operations-agent/teams-cards/**
-      - scripts/deploy_v2_views.py
+      - scripts/verify_v2_business_tables.py
       - scripts/generate_v2_semantic_model.py
       - scripts/publish_v2_semantic_model.py
       - scripts/deploy_fabric_ontology.py
@@ -220,20 +226,23 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          # pyodbc is required by deploy_v2_views.py; install explicitly even when
-          # requirements.txt already lists it, so the workflow is robust.
+          # pyodbc is required by verify_v2_business_tables.py; install
+          # explicitly even when requirements.txt already lists it.
           pip install pyodbc azure-identity
 
-      - name: Materialise v2 business views (bv.vw_*)
+      - name: Verify v2 business Delta tables (bv.vw_*) present
         if: ${{ inputs.skip_views != true }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "Deploying bv.vw_* views into lh_part_shortages_v2..."
-          # --drop forces clean recreation. Necessary because a prior Spark/Delta
-          # experiment may have materialised bv.vw_* as managed tables, in which
-          # case CREATE OR ALTER VIEW errors with "incompatible object type".
-          python scripts/deploy_v2_views.py --drop
+          echo "Verifying bv.vw_* Delta tables exist in lh_part_shortages_v2..."
+          # We do NOT create the bv.vw_* tables here. They are materialised by
+          # the Fabric Spark notebook fabric/notebooks/07_materialize_business_views.fabric.py
+          # (run that notebook in the Fabric portal to rebuild). The Lakehouse
+          # SQL endpoint is read-only against Delta tables, so CI can only
+          # verify their presence. Fabric ontology data bindings require
+          # OneLake Delta tables - SQL endpoint views are invisible to OneLake.
+          python scripts/verify_v2_business_tables.py
 
       - name: Regenerate v2 Direct Lake semantic model (model.bim)
         shell: bash
