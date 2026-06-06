@@ -320,6 +320,11 @@ def _build_relationships(entities: list[dict[str, Any]]) -> list[dict[str, Any]]
             "fromCardinality": "one" if is_one_to_one else "many",
             "toCardinality": "one",
         }
+        # Tabular requires CrossFilterDirection=BothDirections on one-to-one
+        # relationships (otherwise: 'CrossFilterDirection for One-to-One
+        # relationships should always be set to BothDirections').
+        if is_one_to_one:
+            rel_obj["crossFilteringBehavior"] = "bothDirections"
         # Only set joinOnDateBehavior when BOTH join columns are dateTime —
         # Direct Lake rejects the model otherwise ("datetime-to-date
         # relationship ... must have its query mode set to Import").

@@ -1627,7 +1627,8 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "one",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "crossFilteringBehavior": "bothDirections"
       },
       {
         "name": "943c3d2c-96a4-5e64-846f-4de717f3f531",
@@ -1636,7 +1637,8 @@
         "toTable": "Part",
         "toColumn": "matnr",
         "fromCardinality": "one",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "crossFilteringBehavior": "bothDirections"
       },
       {
         "name": "6e996f5c-e5b3-55f4-8776-fe6d0dcbf5b7",
@@ -1654,7 +1656,8 @@
         "toTable": "PartShortage",
         "toColumn": "shortage_id",
         "fromCardinality": "one",
-        "toCardinality": "one"
+        "toCardinality": "one",
+        "crossFilteringBehavior": "bothDirections"
       },
       {
         "name": "e0383fba-d5b3-5cf6-abdc-0235313592d7",
