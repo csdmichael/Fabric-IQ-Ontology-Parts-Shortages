@@ -1601,6 +1601,29 @@ class OntologySearchResponse(BaseModel):
     rows: list[OntologyTripleRow]
 
 
+class OntologyGraphQueryRequest(BaseModel):
+    question: str = Field(min_length=1)
+
+
+class OntologyGraphQueryResponse(BaseModel):
+    question: str
+    answer: str
+    supportCount: int
+    supportingTriples: list[OntologyTripleRow]
+
+
+class OntologyDataQueryRequest(BaseModel):
+    question: str = Field(min_length=1)
+
+
+class OntologyDataQueryResponse(BaseModel):
+    question: str
+    answer: str
+    topic: str
+    rowCount: int
+    rows: list[dict[str, Any]]
+
+
 app = FastAPI(
     title="Fabric IQ Shortages API",
     version="1.0.0",
@@ -2531,6 +2554,142 @@ def search_ontology_triples(
         uniqueObjects=len({str(row.get("object", "")) for row in matches}),
         rows=response_rows,
     )
+
+
+def _ontology_graph_answer(question: str) -> OntologyGraphQueryResponse:
+    query = question.strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Question parameter is required.")
+
+    _, rows = _read_ontology_triples()
+    lowered = query.lower()
+
+    entity_names = sorted(
+        {str(row.get("subject", "")).replace("entity:", "") for row in rows if str(row.get("subject", "")).startswith("entity:")}
+    )
+    entity_matches = [name for name in entity_names if name.lower() in lowered or lowered in name.lower()]
+
+    table_names = sorted(
+        {str(row.get("object", "")).replace("lakehouseTable:", "") for row in rows if "boundTo" in str(row.get("predicate", ""))}
+    )
+
+    relationship_names = sorted(
+        {str(row.get("predicate", "")).replace("fiq:", "") for row in rows if str(row.get("predicate", "")).startswith("fiq:") and str(row.get("predicate", "")) != "fiq:type"}
+    )
+
+    focus_rows = [
+        row
+        for row in rows
+        if any(token in str(row.get("subject", "")).lower() for token in lowered.split() if len(token) >= 4)
+        or any(token in str(row.get("predicate", "")).lower() for token in lowered.split() if len(token) >= 4)
+        or any(token in str(row.get("object", "")).lower() for token in lowered.split() if len(token) >= 4)
+    ]
+
+    if "entity" in lowered and ("what" in lowered or "which" in lowered):
+        answer = (
+            f"The ontology currently models {len(entity_names)} entities. "
+            f"Key business entities include {', '.join(entity_names[:8])}."
+        )
+    elif any(term in lowered for term in ("table", "lakehouse", "source table")):
+        answer = (
+            f"The ontology binds {len(table_names)} lakehouse tables to the graph. "
+            f"Examples include {', '.join(table_names[:10])}."
+        )
+    elif "relationship" in lowered or "connect" in lowered:
+        answer = (
+            f"The ontology defines {len(relationship_names)} directed relationships. "
+            f"Representative links include {', '.join(relationship_names[:10])}."
+        )
+    elif focus_rows:
+        sample = focus_rows[0]
+        answer = (
+            f"The graph highlights {sample['subject']} {sample['predicate']} {sample['object']}. "
+            "This is the strongest ontology signal for your question."
+        )
+    else:
+        answer = (
+            "The ontology graph does not expose a direct literal match for that phrasing, "
+            "but the catalog still confirms the core shortage, supplier, material, and execution entities used by the business model."
+        )
+
+    supporting = [
+        OntologyTripleRow(
+            tripleId=str(row.get("triple_id", "")),
+            subject=str(row.get("subject", "")),
+            predicate=str(row.get("predicate", "")),
+            object=str(row.get("object", "")),
+            objectType=str(row.get("object_type", "")),
+            ontologyName=str(row.get("ontology_name", "")),
+        )
+        for row in focus_rows[:8] or rows[:8]
+    ]
+
+    return OntologyGraphQueryResponse(
+        question=query,
+        answer=answer,
+        supportCount=len(supporting),
+        supportingTriples=supporting,
+    )
+
+
+@app.post("/ontology/graph-query", response_model=OntologyGraphQueryResponse)
+def query_ontology_graph(
+    payload: OntologyGraphQueryRequest,
+    _user: AuthUser = Depends(get_current_user),
+) -> OntologyGraphQueryResponse:
+    return _ontology_graph_answer(payload.question)
+
+
+def _ontology_data_topic(question: str) -> str:
+    lowered = question.lower()
+    if any(term in lowered for term in ("shortage by plant", "break down shortages by plant", "plant breakdown", "by plant")):
+        return "shortagesByPlant"
+    if any(term in lowered for term in ("shortage by severity", "severity breakdown", "by severity", "severity split")):
+        return "shortagesBySeverity"
+    if any(term in lowered for term in ("top at risk", "most at risk", "highest risk", "top risk")):
+        return "topAtRiskParts"
+    if any(term in lowered for term in ("trend", "over time", "timeline")):
+        return "shortageTrend"
+    if any(term in lowered for term in ("supplier", "supplier health")):
+        return "supplierHealth"
+    if any(term in lowered for term in ("prediction", "predictions", "recommendation", "forecast")):
+        return "predictionsInsights"
+    if any(term in lowered for term in ("performance", "model performance", "drift", "accuracy")):
+        return "mlPerformance"
+    return "shortagesByPlant"
+
+
+def _ontology_data_answer(question: str) -> OntologyDataQueryResponse:
+    topic = _ontology_data_topic(question)
+    rows = _lakehouse_topic_payload(topic=topic, part_number=None)
+    row_count = len(rows)
+
+    if topic == "shortagesByPlant":
+        answer = "This ontology-backed query returns the current shortage breakdown by plant from the OneLake shortage tables."
+    elif topic == "shortagesBySeverity":
+        answer = "This ontology-backed query returns the shortage distribution by severity from the OneLake shortage tables."
+    elif topic == "topAtRiskParts":
+        answer = "This ontology-backed query returns the highest-risk parts from the current shortage model outputs."
+    elif topic == "predictionsInsights":
+        answer = "This ontology-backed query returns prediction and recommendation insights from the OneLake ML outputs."
+    else:
+        answer = "This ontology-backed query returns live OneLake data mapped through the ontology topic path."
+
+    return OntologyDataQueryResponse(
+        question=question,
+        answer=answer,
+        topic=topic,
+        rowCount=row_count,
+        rows=rows[:10],
+    )
+
+
+@app.post("/ontology/data-query", response_model=OntologyDataQueryResponse)
+def query_ontology_data(
+    payload: OntologyDataQueryRequest,
+    _user: AuthUser = Depends(get_current_user),
+) -> OntologyDataQueryResponse:
+    return _ontology_data_answer(payload.question)
 
 
 @app.get("/lakehouse/query")

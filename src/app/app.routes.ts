@@ -33,6 +33,8 @@ type PageKey =
   | 'packaging'
   | 'fabric-data-agent'
   | 'recommendation-copilot'
+  | 'ontology-graph-queries'
+  | 'ontology-data-queries'
   | 'admin-users'
   | 'admin-login-audit';
 
@@ -91,6 +93,10 @@ const pageLoaders: Record<PageKey, NonNullable<Route['loadComponent']>> = {
     import('./pages/fabric-data-agent/fabric-data-agent.page').then((module) => module.FabricDataAgentPage),
   'recommendation-copilot': () =>
     import('./pages/recommendation-copilot/recommendation-copilot.page').then((module) => module.RecommendationCopilotPage),
+  'ontology-graph-queries': () =>
+    import('./pages/ontology-graph-queries/ontology-graph-queries.page').then((module) => module.OntologyGraphQueriesPage),
+  'ontology-data-queries': () =>
+    import('./pages/ontology-data-queries/ontology-data-queries.page').then((module) => module.OntologyDataQueriesPage),
   'admin-users': () =>
     import('./pages/admin-users/admin-users.page').then((module) => module.AdminUsersPage),
   'admin-login-audit': () =>
@@ -148,6 +154,8 @@ export const routes: Routes = [
   createRoute('ai-agents', 'ai-agents', 'business'),
   createRoute('fabric-data-agent', 'fabric-data-agent', 'business'),
   createRoute('recommendation-copilot', 'recommendation-copilot', 'business'),
+  createRoute('ontology-graph-queries', 'ontology-graph-queries', 'business'),
+  createRoute('ontology-data-queries', 'ontology-data-queries', 'business'),
   createRoute('prompts', 'prompts', 'docs'),
   createRoute('docs/home', 'home', 'docs'),
   createRoute('docs/data-sources/ontology-explorer', 'ontology-explorer', 'docs'),

@@ -1,0 +1,83 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Business & Operations</p>
+          <h1>Ontology Graph Queries</h1>
+          <p>
+            Use this page to ask the ontology graph for business-facing answers without touching the existing OneLake query pages.
+            Each sample prompt calls the new graph endpoint and returns a short answer backed by ontology triples.
+          </p>
+          <div class="meta-chips">
+            <ion-chip color="primary">Graph endpoint</ion-chip>
+            <ion-chip color="secondary">20 sample prompts</ion-chip>
+            <ion-chip color="tertiary">Ontology-backed answers</ion-chip>
+          </div>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" size-md="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Business prompt library</ion-card-title>
+            <ion-card-subtitle>Click any sample question to query the ontology graph.</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="query-list">
+              @for (query of sampleQueries; track query) {
+                <ion-button
+                  expand="block"
+                  fill="clear"
+                  class="query-button"
+                  (click)="runSample(query)"
+                >
+                  <ion-icon slot="start" name="sparkles-outline"></ion-icon>
+                  <span>{{ query }}</span>
+                  <ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+                </ion-button>
+              }
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" size-md="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Graph answer</ion-card-title>
+            <ion-card-subtitle>{{ selectedQuestion }}</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            @if (isRunning) {
+              <div class="state-box">
+                <ion-spinner name="dots"></ion-spinner>
+                <p>Running the ontology graph query…</p>
+              </div>
+            } @else if (errorMessage) {
+              <div class="state-box error-box">
+                <ion-icon name="bulb-outline"></ion-icon>
+                <p>{{ errorMessage }}</p>
+              </div>
+            } @else if (answer) {
+              <div class="answer-box">
+                <p class="answer-copy">{{ answer }}</p>
+                <div class="meta-chips">
+                  <ion-chip color="success">Supporting triples: {{ supportCount }}</ion-chip>
+                  <ion-chip color="medium">Graph query path</ion-chip>
+                </div>
+              </div>
+            } @else {
+              <div class="state-box">
+                <ion-icon name="bulb-outline"></ion-icon>
+                <p>Select a sample prompt to see the ontology-backed answer.</p>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

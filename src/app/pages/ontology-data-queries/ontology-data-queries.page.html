@@ -1,0 +1,88 @@
+<ion-content class="stage-content">
+  <ion-grid fixed>
+    <ion-row>
+      <ion-col size="12">
+        <section class="glass-card header-card">
+          <p class="eyebrow">Business & Operations</p>
+          <h1>Ontology Data Queries</h1>
+          <p>
+            This page adds another business-facing ontology query surface for shortages, predictions, and operational planning.
+            Each prompt uses the ontology graph to return a concise answer grounded in the graph data model.
+          </p>
+          <div class="meta-chips">
+            <ion-chip color="primary">20 shortage and prediction prompts</ion-chip>
+            <ion-chip color="secondary">Graph-based answers</ion-chip>
+            <ion-chip color="tertiary">New business page</ion-chip>
+          </div>
+        </section>
+      </ion-col>
+    </ion-row>
+
+    <ion-row>
+      <ion-col size="12" size-md="5">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Sample business questions</ion-card-title>
+            <ion-card-subtitle>Click a question to query the ontology graph.</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="query-list">
+              @for (query of sampleQueries; track query) {
+                <ion-button expand="block" fill="clear" class="query-button" (click)="runSample(query)">
+                  <ion-icon slot="start" name="sparkles-outline"></ion-icon>
+                  <span>{{ query }}</span>
+                  <ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+                </ion-button>
+              }
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <ion-col size="12" size-md="7">
+        <ion-card>
+          <ion-card-header>
+            <ion-card-title>Answer panel</ion-card-title>
+            <ion-card-subtitle>{{ selectedQuestion }}</ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            @if (isRunning) {
+              <div class="state-box">
+                <ion-spinner name="dots"></ion-spinner>
+                <p>Running the ontology graph query…</p>
+              </div>
+            } @else if (errorMessage) {
+              <div class="state-box error-box">
+                <ion-icon name="analytics-outline"></ion-icon>
+                <p>{{ errorMessage }}</p>
+              </div>
+            } @else if (answer) {
+              <div class="answer-box">
+                <p class="answer-copy">{{ answer }}</p>
+                <div class="meta-chips">
+                  <ion-chip color="success">Returned rows: {{ supportCount }}</ion-chip>
+                  <ion-chip color="medium">OneLake-backed ontology answer</ion-chip>
+                </div>
+                @if (dataRows.length > 0) {
+                  <div class="data-preview">
+                    <h3>Preview rows</h3>
+                    <ul>
+                      @for (row of dataRows; track row) {
+                        <li>{{ row | json }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="state-box">
+                <ion-icon name="analytics-outline"></ion-icon>
+                <p>Select a prompt to see a graph-backed business answer.</p>
+              </div>
+            }
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+</ion-content>

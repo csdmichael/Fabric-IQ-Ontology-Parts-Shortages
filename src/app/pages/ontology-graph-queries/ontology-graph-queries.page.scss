@@ -1,0 +1,48 @@
+.header-card {
+  margin-bottom: 1rem;
+}
+
+.query-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.query-button {
+  --background: rgba(255, 255, 255, 0.08);
+  --background-hover: rgba(255, 255, 255, 0.14);
+  --border-radius: 14px;
+  --color: #eff6ff;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 52px;
+}
+
+.query-button span {
+  white-space: normal;
+  text-align: left;
+}
+
+.state-box,
+.answer-box {
+  border-radius: 18px;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.state-box {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.error-box {
+  border-color: rgba(255, 102, 102, 0.35);
+}
+
+.answer-copy {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #eff6ff;
+}
