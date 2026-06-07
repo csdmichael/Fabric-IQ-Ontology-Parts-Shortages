@@ -1,48 +1,124 @@
+// Ontology Graph Queries — light theme to match the rest of the app.
+// Keeps content clear of the top toolbar and gives the sample-prompt
+// buttons readable dark text on the glass card background.
+
+.stage-content {
+  --background: transparent;
+  --padding-top: 1.25rem;
+}
+
 .header-card {
+  margin-top: 1rem;
   margin-bottom: 1rem;
+
+  .eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: #0d5a5d;
+    font-weight: 700;
+  }
+
+  h1 {
+    margin: 0.3rem 0;
+    font-size: clamp(1.3rem, 2.1vw, 1.9rem);
+    color: #1b2f2b;
+  }
+
+  p {
+    margin: 0;
+    color: #2f4f49;
+  }
+
+  .meta-chips {
+    margin-top: 0.6rem;
+  }
+}
+
+ion-card {
+  --background: rgba(255, 255, 255, 0.94);
+  --color: #1b2f2b;
+}
+
+ion-card-title {
+  color: #0d5a5d;
+}
+
+ion-card-subtitle {
+  color: #4f6864;
 }
 
 .query-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.45rem;
 }
 
 .query-button {
-  --background: rgba(255, 255, 255, 0.08);
-  --background-hover: rgba(255, 255, 255, 0.14);
+  --background: rgba(14, 120, 121, 0.08);
+  --background-hover: rgba(14, 120, 121, 0.16);
+  --background-activated: rgba(14, 120, 121, 0.22);
+  --background-focused: rgba(14, 120, 121, 0.18);
   --border-radius: 14px;
-  --color: #eff6ff;
+  --color: #0d5a5d;
+  --color-hover: #084143;
+  --color-activated: #084143;
+  --ripple-color: rgba(14, 120, 121, 0.25);
   text-align: left;
   justify-content: flex-start;
-  min-height: 52px;
+  min-height: 56px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.query-button::part(native) {
+  padding-inline-start: 0.85rem;
+  padding-inline-end: 0.85rem;
 }
 
 .query-button span {
   white-space: normal;
   text-align: left;
+  line-height: 1.35;
+  color: #1b2f2b;
+}
+
+.query-button ion-icon {
+  color: #0e7879;
 }
 
 .state-box,
 .answer-box {
   border-radius: 18px;
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(14, 120, 121, 0.06);
+  border: 1px solid rgba(14, 120, 121, 0.18);
+  color: #1b2f2b;
 }
 
 .state-box {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  color: #2f4f49;
+}
+
+.state-box ion-icon {
+  font-size: 1.4rem;
+  color: #0e7879;
 }
 
 .error-box {
-  border-color: rgba(255, 102, 102, 0.35);
+  border-color: rgba(183, 93, 42, 0.45);
+  background: rgba(183, 93, 42, 0.08);
+  color: #6b2e10;
 }
 
 .answer-copy {
   font-size: 1rem;
   line-height: 1.6;
-  color: #eff6ff;
+  color: #1b2f2b;
 }
