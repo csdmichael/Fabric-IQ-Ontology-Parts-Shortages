@@ -341,7 +341,7 @@ function Print-ManualPortalSteps {
   Write-Host "tried item-type variant. This is expected today: the OperationalAgent item type"
   Write-Host "is preview-only and not yet fully exposed via the public Items API."
   Write-Host ""
-  Write-Host "Open the portal config and paste the four blocks below into the matching sections:"
+  Write-Host "Open the portal config and paste the five blocks below into the matching sections:"
   Write-Host ""
   Write-Host "  $portalUrl" -ForegroundColor Yellow
   Write-Host ""
@@ -397,7 +397,7 @@ function Print-ManualPortalSteps {
     }
   }
   Write-Host ""
-  Write-Host "Click Start in the portal once the four sections are saved." -ForegroundColor Cyan
+  Write-Host "Click Start in the portal once the five sections are saved." -ForegroundColor Cyan
 }
 
 # --------------------------------------------------------------------------------------
@@ -840,10 +840,21 @@ function Build-Configuration {
   if ($null -ne $messageDestination) {
     $cfg['messageDestination'] = $messageDestination
   }
+
+  $playbookValue = @{}
+  if ($spec.PSObject.Properties.Name -contains 'playbook' -and $null -ne $spec.playbook) {
+    $playbookValue = $spec.playbook
+  }
+
+  $shouldRunValue = $false
+  if ($spec.PSObject.Properties.Name -contains 'shouldRun' -and $null -ne $spec.shouldRun) {
+    $shouldRunValue = [bool]$spec.shouldRun
+  }
+
   return [ordered]@{
     configuration = $cfg
-    playbook      = @{}
-    shouldRun     = $false
+    playbook      = $playbookValue
+    shouldRun     = $shouldRunValue
   }
 }
 

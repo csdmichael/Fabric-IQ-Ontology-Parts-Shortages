@@ -98,6 +98,13 @@
       "_portal_origin": "If a Power Automate flow is already wired in the portal for this action under the v2 agent, the provisioner readback will reuse its GUID. New v2 agents start with a freshly-minted GUID."
     },
     {
+      "name": "Daily Brief Email - Operations Manager",
+      "description": "Send the daily brief digest by email to the Operations Manager, including open Critical/High shortages, recommended path shifts, and the supplier watch list for the current business day.",
+      "parameters": [],
+      "downstreamConnector": "powerAutomate",
+      "_portal_origin": "This action is explicitly added for the daily-email brief path in the v2 agent playbook."
+    },
+    {
       "name": "ApproveClearingPath",
       "description": "Send the recommended clearing path (PATH A..D) to the SBM in Microsoft Teams as an Adaptive Card with one-click Approve / Decline / Snooze 4h / Open in Cockpit. Sources fields from PartShortage and the rank=1 row of ClearingPathOption. On approve, fires the connected Power Automate flow that opens the SBM ticket and posts the rationale back into the agent feedback log.",
       "parameters": [
@@ -261,7 +268,7 @@
       { "id": "R3-path-swap",          "ruleText": "If PartShortage.ml_recommended_path (or the is_recommended row of ClearingPathOption) differs from the previous scoring run for the same shortage_id, invoke ApproveClearingPath with rationale='path-swap'." },
       { "id": "R4-supplier-otd-drop",  "ruleText": "If Supplier360.on_time_clearing_rate < otdFloorPct AND Supplier360.open_shortage_count > 0, invoke EscalateToProcurement." },
       { "id": "R5-demand-spike",       "ruleText": "If MaterialDemandPlan.ml_forecast_mean_qty > (planned_supply_qty + sum(PurchaseCommitment.open_qty WHERE status='OPEN')) for the same matnr+plant within horizon_weeks, invoke FlagDemandSpike." },
-      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke PostDailyDigest with the open Critical / High counts and the 24h path-swap count." },
+      { "id": "R6-daily-digest",       "ruleText": "Once per business day at the configured hour, invoke Daily Brief Email - Operations Manager and PostDailyDigest with the open Critical / High counts and the 24h path-swap count." },
       { "id": "R7-critical-war-room",  "ruleText": "If PartShortage.severity_band in ('BRICKRED','BLACK') OR PartShortage.ml_risk_band = 'Critical', invoke PostCriticalWarRoomAlert." },
       { "id": "R8-sla-breach",         "ruleText": "If open Critical-or-High PartShortage has days_until_need * 24 < slaBreachWindowHours AND no ClearingEvent exists for the same shortage_id, invoke SlaBreachProactiveAlert." },
       { "id": "R9-weekly-retro",       "ruleText": "Every Friday at weeklyRetroHourUtc, invoke WeeklyExecRetrospective." },

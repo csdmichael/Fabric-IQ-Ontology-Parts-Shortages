@@ -46,6 +46,7 @@ the provisioner's `getDefinition` readback — see the constraint section below.
 | Fabric Ontology item `on_part_shortages_business`                   | `fabric/ontology/v2-business/`                      | Declares 10 business entities (PartShortage, ClearingEvent, ClearingPathOption, Supplier360, MachineBuild, ...) bound to the `bv.vw_*` views. |
 | Fabric SemanticModel item `sm_part_shortages_v2` (Direct Lake)      | `fabric/semantic-model-v2/model.bim`                | Tabular schema (TMSL 1604) bound to `bv.vw_*` — this is the surface the Operations Agent introspects for entity / property discovery.        |
 | Operations Agent spec                                               | `fabric/operations-agent/operations_agent_v2_spec.json` | Goals, instructions, actions, playbook, Teams card templates written in v2 business vocabulary (PartShortage, ml_risk_band, etc.).            |
+| Human-readable playbook                                            | `fabric/operations-agent/PLAYBOOK_v2.md`               | Canonical business rules, daily-brief email action, and threshold summary for the v2 Operations Agent.                                      |
 
 Generators that produce the deployable artifacts:
 
