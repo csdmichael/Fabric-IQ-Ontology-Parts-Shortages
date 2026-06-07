@@ -63,6 +63,7 @@ jobs:
         with:
           name: fabric-iq-ui-dist
           path: dist/fabric-iq-ontology-parts-shortages/browser/
+          retention-days: 1
 
       - name: Archive UI deploy package
         run: |

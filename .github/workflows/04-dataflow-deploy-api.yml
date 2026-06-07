@@ -235,6 +235,7 @@ jobs:
         with:
           name: fabric-iq-api-dist
           path: api-dist/api-package.zip
+          retention-days: 1
 
       - name: Resolve API deployment readiness
         if: ${{ steps.api-check.outputs.exists == 'true' }}

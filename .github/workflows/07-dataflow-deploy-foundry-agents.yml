@@ -222,3 +222,4 @@ jobs:
         with:
           name: fabric-iq-foundry-deployment
           path: out/foundry-agent-deployment.json
+          retention-days: 1
