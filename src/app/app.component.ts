@@ -176,10 +176,15 @@ export class AppComponent {
         { label: 'Top At-Risk Parts', path: '/shortages-top-at-risk', icon: 'warning-outline' },
         { label: 'Shortages by Severity', path: '/shortages-by-severity', icon: 'layers-outline' },
         { label: 'AI Action Queue', path: '/shortages-action-queue', icon: 'flash-outline' },
-        { label: 'Ontology Graph Queries', path: '/ontology-graph-queries', icon: 'cube-outline' },
-        { label: 'Ontology Data Queries', path: '/ontology-data-queries', icon: 'analytics-outline' },
         { label: 'Shortages by Plant', path: '/shortages-by-plant', icon: 'business-outline' },
         { label: 'Supplier Health', path: '/shortages-supplier-health', icon: 'people-outline' }
+      ]
+    },
+    {
+      title: 'Ontology Graph Queries',
+      items: [
+        { label: 'Ontology Graph Queries', path: '/ontology-graph-queries', icon: 'cube-outline' },
+        { label: 'Ontology Data Queries', path: '/ontology-data-queries', icon: 'analytics-outline' }
       ]
     },
     {

@@ -100,7 +100,13 @@ def _load_internal_domains() -> set[str]:
     silently downgrades the policy.
     """
     try:
-        from api import auth as _auth  # deferred to avoid import cycles
+        # Deferred to avoid import cycles. Try the flat top-level layout
+        # used on App Service first (wwwroot is on sys.path), then the
+        # `api.` package layout used during local dev / pytest.
+        try:
+            import auth as _auth  # type: ignore[no-redef]
+        except ImportError:
+            from api import auth as _auth  # type: ignore[no-redef]
         cfg = _auth.load_auth_config()
         domains = cfg.get("internalDomains") or []
         cleaned = {str(d).strip().lower() for d in domains if str(d).strip()}
