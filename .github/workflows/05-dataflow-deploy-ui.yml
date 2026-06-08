@@ -58,12 +58,13 @@ jobs:
       - name: Build UI
         run: npm run build
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: fabric-iq-ui-dist
-          path: dist/fabric-iq-ontology-parts-shortages/browser/
-          retention-days: 1
+      # NOTE: do NOT add actions/upload-artifact here unless a later job actually
+      # calls download-artifact. A dead upload step previously bricked this
+      # workflow with "Failed to CreateArtifact: Artifact storage quota has been
+      # hit" — the 60+ MB browser/ bundle filled the GHA quota and every push
+      # failed at the upload step even though the build + deploy were healthy.
+      # See same fix in workflow 04 (commit f42682c) and repo memory file
+      # fabric-deploy-notes.md for the full pattern.
 
       - name: Archive UI deploy package
         run: |
