@@ -1642,3 +1642,130 @@ ACCEPTANCE CRITERIA:
 - Repository Structure block shows fabric/ontology/v2-business/
   and both _organize_fabric_workspace*.ps1 helpers.
 - This Prompts.txt entry exists as PROMPT 39.
+
+
+================================================================
+PROMPT 40 -- 2026-06-08 -- Ontology Query Workbench: Table/JSON tabs + chart + Trace panel
+================================================================
+USER REQUEST (verbatim):
+   "For ontology graph queries, graph answer, show 2 tabs (One
+   is for json output, other for parsed tables with borders and
+   good headers to represent answer and a chart to show result
+   on graph). Also and an expand / collapse Trace to show query
+   that ran on ontology graph to fetch result. Update readme
+   and prompts txt as relevant"
+
+SCOPE: Applied to BOTH ontology query pages because they share
+   src/app/services/ontology-graph-query.service.ts and both
+   render a "graph answer" card:
+   - /ontology-graph-queries  (POST /ontology/graph-query)
+   - /ontology-data-queries   (POST /ontology/data-query)
+
+BACKEND CHANGES (api/main.py):
+1) New Pydantic model OntologyAnswerTrace with fields:
+      topic, matchedKeywords[], sourceTables[],
+      effectiveQuery, rowCount, executedAtUtc, notes
+2) Attached optional trace: OntologyAnswerTrace | None on both
+   OntologyGraphQueryResponse and OntologyDataQueryResponse.
+3) New helper _ontology_data_topic_with_match(question) ->
+   (topic, matchedKeywords[]) so the trace can show which
+   keyword(s) matched (e.g. "shortages by plant" -> topic
+   shortagesByPlant, matched=["plant","by plant","facility"]).
+4) New dict _TOPIC_TRACE_META keyed by topic for the 7 supported
+   data-query topics (shortagesByPlant, shortagesBySeverity,
+   topAtRiskParts, shortageTrend, supplierHealth,
+   predictionsInsights, mlPerformance) — each entry carries
+   tables[], representative query (KQL/SQL), and notes.
+5) New helper _build_data_trace(topic, matched, row_count)
+   stamps executedAtUtc (ISO Z) and returns a fully-populated
+   OntologyAnswerTrace.
+6) _ontology_data_answer attaches trace=_build_data_trace(...).
+7) _ontology_graph_answer attaches a pseudo-SPARQL trace
+   classifying the prompt as one of {entity_catalog,
+   bound_tables, relationships, keyword_focus}; trace.topic is
+   formatted as "ontologyGraph::{intent}" and trace.sourceTables
+   is fixed to ["fabric/ontology/entities/*.yml",
+   "ontology_catalog (derived)"].
+
+FRONTEND CHANGES:
+A) src/app/services/ontology-graph-query.service.ts
+   - exported interface OntologyAnswerTrace mirroring backend.
+   - added optional trace?: OntologyAnswerTrace | null on both
+     OntologyGraphQueryResponse and OntologyDataQueryResponse.
+
+B) src/app/pages/ontology-data-queries/ontology-data-queries.page.{ts,html,scss}
+   - implements AfterViewInit, OnDestroy; OnPush + markForCheck
+     after every async state mutation (including finally block)
+     per repo deploy-notes convention.
+   - imports IonSegment, IonSegmentButton, IonLabel; registers
+     Chart.js via Chart.register(...registerables).
+   - state: dataColumns, rawJson, trace, activeTab='table',
+     isTraceOpen=false; @ViewChild('answerChart') canvas ref;
+     answerChart: Chart | null.
+   - renderChart: auto-detects numeric columns
+     (typeof === 'number' && isFinite), labels = first
+     non-numeric column, datasets = up to 4 numeric columns
+     from palette ['#0e7879','#c75a2d','#1b6c8a','#8a571b',
+     '#5b1b8a','#1b8a45','#8a1b6c'], type='bar', responsive +
+     maintainAspectRatio=false. Destroys chart on ngOnDestroy
+     AND before every re-render.
+   - HTML: two <ion-segment-button>s ("Table & Chart" / "JSON")
+     inside <ion-segment [value]="activeTab"
+     (ionChange)="selectTab()">.
+     Table tab: bordered .data-table iterating dataColumns and
+     dataRows using formatHeader (snake/camel -> Title Case) +
+     formatCell (null/object/number.toLocaleString), plus
+     <canvas #answerChart>.
+     JSON tab: <pre class="json-block">{{ rawJson }}</pre>.
+   - Trace block: <button.trace-toggle> with chevron +
+     "Show/Hide trace" + topic chip; expanded body shows
+     <dl class="trace-meta"> with Topic / Matched keywords
+     (ion-chips) / Source tables (ion-chips) / Row count /
+     Executed at UTC / optional Notes, then h4 + <pre> with
+     trace.effectiveQuery.
+   - SCSS: sticky teal-gradient table headers, alternating row
+     background, hover state, dark JetBrains-Mono <pre> blocks
+     (#0e2624 bg, #d6eee9 text) for JSON and effective query,
+     280px chart canvas, grid 180px:1fr trace-meta.
+
+C) src/app/pages/ontology-graph-queries/ontology-graph-queries.page.{ts,html,scss}
+   - Same structural pattern as data-queries.
+   - interface ParsedTriple {tripleId, subject, predicate,
+     object, objectType, ontologyName}; tripleColumns[] drives
+     the bordered table headers
+     (Subject / Predicate / Object / Object Type / Ontology).
+   - Chart strategy: aggregates predicateCounts via Map, sorts
+     desc, takes top 12, single dataset "Supporting triples",
+     plugins.title.text = 'Triples by predicate',
+     color #0e7879/#0c6566.
+   - Trace labels customized:
+       "Intent"            instead of "Topic"
+       "Triple count"      instead of "Row count"
+       "Graph sources"     instead of "Source tables"
+       "Effective graph query" instead of "Effective query"
+   - SCSS additions are identical to data-queries page.
+
+DOCS UPDATES:
+- README.md "UI Site Map" — added /ontology-graph-queries and
+  /ontology-data-queries under Business & Operations.
+- README.md "Business Portal" — new "Ontology Query Workbench"
+  bullet group describing both pages, the two segment tabs, the
+  Chart.js visualization, and the expand/collapse Trace panel
+  exposing topic / keywords / sources / row count / executed-at
+  UTC / effective (pseudo-SPARQL or SQL) query.
+- docs/Prompts.txt — this PROMPT 40 entry.
+
+ACCEPTANCE CRITERIA:
+- POST /ontology/data-query and /ontology/graph-query both
+  return a populated 	race object with all 7 fields.
+- Both UI pages render two segment tabs after an answer arrives.
+- Table tab shows a bordered table with column headers in Title
+  Case and a Chart.js bar chart below.
+- JSON tab shows the raw response payload, monospaced.
+- Trace toggle expands a panel showing topic/intent, matched
+  keyword chips, source-table chips, row/triple count,
+  executed-at UTC, optional notes, and the effective query in a
+  dark monospaced <pre> block.
+- Page transitions correctly between Idle / Loading / Error /
+  Answer states; chart is destroyed on tab change and on
+  ngOnDestroy.

@@ -68,6 +68,114 @@
                   <ion-chip color="success">Supporting triples: {{ supportCount }}</ion-chip>
                   <ion-chip color="medium">Graph query path</ion-chip>
                 </div>
+
+                <ion-segment
+                  class="answer-tabs"
+                  [value]="activeTab"
+                  (ionChange)="selectTab($event)"
+                >
+                  <ion-segment-button value="table">
+                    <ion-icon name="grid-outline"></ion-icon>
+                    <ion-label>Table &amp; Chart</ion-label>
+                  </ion-segment-button>
+                  <ion-segment-button value="json">
+                    <ion-icon name="code-slash-outline"></ion-icon>
+                    <ion-label>JSON</ion-label>
+                  </ion-segment-button>
+                </ion-segment>
+
+                @if (activeTab === 'table') {
+                  <div class="tab-panel">
+                    @if (supportingTriples.length > 0) {
+                      <div class="table-wrapper">
+                        <table class="data-table">
+                          <thead>
+                            <tr>
+                              @for (col of tripleColumns; track col.key) {
+                                <th>{{ col.label }}</th>
+                              }
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (triple of supportingTriples; track triple.tripleId) {
+                              <tr>
+                                @for (col of tripleColumns; track col.key) {
+                                  <td>{{ triple[col.key] }}</td>
+                                }
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div class="chart-wrapper">
+                        <h3>
+                          <ion-icon name="pulse-outline"></ion-icon>
+                          Triples by predicate
+                        </h3>
+                        <div class="chart-canvas">
+                          <canvas #answerChart></canvas>
+                        </div>
+                      </div>
+                    } @else {
+                      <p class="empty-note">No supporting triples were returned for this prompt.</p>
+                    }
+                  </div>
+                } @else {
+                  <div class="tab-panel">
+                    <pre class="json-block">{{ rawJson }}</pre>
+                  </div>
+                }
+
+                @if (trace) {
+                  <div class="trace-block" [class.open]="isTraceOpen">
+                    <button
+                      type="button"
+                      class="trace-toggle"
+                      (click)="toggleTrace()"
+                      [attr.aria-expanded]="isTraceOpen"
+                    >
+                      <ion-icon [name]="isTraceOpen ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
+                      <span>{{ isTraceOpen ? 'Hide trace' : 'Show trace' }}</span>
+                      <ion-chip color="medium" class="trace-topic-chip">{{ trace.topic }}</ion-chip>
+                    </button>
+
+                    @if (isTraceOpen) {
+                      <div class="trace-body">
+                        <dl class="trace-meta">
+                          <dt>Intent</dt>
+                          <dd>{{ trace.topic }}</dd>
+                          <dt>Matched keywords</dt>
+                          <dd>
+                            @if (trace.matchedKeywords.length > 0) {
+                              @for (kw of trace.matchedKeywords; track kw) {
+                                <ion-chip color="primary" outline>{{ kw }}</ion-chip>
+                              }
+                            } @else {
+                              <span class="muted">(default match — no keyword filter)</span>
+                            }
+                          </dd>
+                          <dt>Graph sources</dt>
+                          <dd>
+                            @for (tbl of trace.sourceTables; track tbl) {
+                              <ion-chip color="tertiary" outline>{{ tbl }}</ion-chip>
+                            }
+                          </dd>
+                          <dt>Triple count</dt>
+                          <dd>{{ trace.rowCount }}</dd>
+                          <dt>Executed at (UTC)</dt>
+                          <dd>{{ trace.executedAtUtc }}</dd>
+                          @if (trace.notes) {
+                            <dt>Notes</dt>
+                            <dd>{{ trace.notes }}</dd>
+                          }
+                        </dl>
+                        <h4>Effective graph query</h4>
+                        <pre class="trace-query">{{ trace.effectiveQuery }}</pre>
+                      </div>
+                    }
+                  </div>
+                }
               </div>
             } @else {
               <div class="state-box">

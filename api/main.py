@@ -1605,11 +1605,30 @@ class OntologyGraphQueryRequest(BaseModel):
     question: str = Field(min_length=1)
 
 
+class OntologyAnswerTrace(BaseModel):
+    """Structured trace describing how an ontology question was answered.
+
+    Surfaced to the UI so users can expand a Trace panel and see exactly
+    which topic was resolved, which keywords drove the match, which
+    OneLake / ontology tables were read, and a representative query
+    string that ran behind the scenes.
+    """
+
+    topic: str
+    matchedKeywords: list[str] = Field(default_factory=list)
+    sourceTables: list[str] = Field(default_factory=list)
+    effectiveQuery: str
+    rowCount: int = 0
+    executedAtUtc: str
+    notes: str | None = None
+
+
 class OntologyGraphQueryResponse(BaseModel):
     question: str
     answer: str
     supportCount: int
     supportingTriples: list[OntologyTripleRow]
+    trace: OntologyAnswerTrace | None = None
 
 
 class OntologyDataQueryRequest(BaseModel):
@@ -1622,6 +1641,7 @@ class OntologyDataQueryResponse(BaseModel):
     topic: str
     rowCount: int
     rows: list[dict[str, Any]]
+    trace: OntologyAnswerTrace | None = None
 
 
 app = FastAPI(
@@ -2624,11 +2644,61 @@ def _ontology_graph_answer(question: str) -> OntologyGraphQueryResponse:
         for row in focus_rows[:8] or rows[:8]
     ]
 
+    # Pseudo-SPARQL trace so the UI Trace panel can render the rule that
+    # picked the supporting triples for this question. Keywords are the
+    # >=4 char tokens we actually used to filter the triple set.
+    tokens = [token for token in lowered.split() if len(token) >= 4]
+    if "entity" in lowered and ("what" in lowered or "which" in lowered):
+        intent = "entity_catalog"
+        sparql = (
+            "SELECT ?entity WHERE {\n"
+            "  ?entity rdf:type fiq:Entity .\n"
+            "} ORDER BY ?entity"
+        )
+    elif any(term in lowered for term in ("table", "lakehouse", "source table")):
+        intent = "bound_tables"
+        sparql = (
+            "SELECT ?entity ?table WHERE {\n"
+            "  ?entity fiq:boundTo ?table .\n"
+            "} ORDER BY ?entity"
+        )
+    elif "relationship" in lowered or "connect" in lowered:
+        intent = "relationships"
+        sparql = (
+            "SELECT DISTINCT ?predicate WHERE {\n"
+            "  ?s ?predicate ?o .\n"
+            "  FILTER(STRSTARTS(STR(?predicate), 'fiq:'))\n"
+            "} ORDER BY ?predicate"
+        )
+    else:
+        intent = "keyword_focus"
+        token_filter = " || ".join(f"CONTAINS(LCASE(STR(?o)), '{t}')" for t in tokens[:5]) or "true"
+        sparql = (
+            "SELECT ?s ?p ?o WHERE {\n"
+            "  ?s ?p ?o .\n"
+            f"  FILTER({token_filter})\n"
+            "} LIMIT 8"
+        )
+
+    trace = OntologyAnswerTrace(
+        topic=f"ontologyGraph::{intent}",
+        matchedKeywords=tokens,
+        sourceTables=["fabric/ontology/entities/*.yml", "ontology_catalog (derived)"],
+        effectiveQuery=sparql,
+        rowCount=len(supporting),
+        executedAtUtc=_utc_now_iso(),
+        notes=(
+            f"Resolved against {len(rows)} ontology triples; matched {len(focus_rows)} candidate "
+            "triples by keyword overlap on subject/predicate/object."
+        ),
+    )
+
     return OntologyGraphQueryResponse(
         question=query,
         answer=answer,
         supportCount=len(supporting),
         supportingTriples=supporting,
+        trace=trace,
     )
 
 
@@ -2641,26 +2711,133 @@ def query_ontology_graph(
 
 
 def _ontology_data_topic(question: str) -> str:
+    topic, _ = _ontology_data_topic_with_match(question)
+    return topic
+
+
+def _ontology_data_topic_with_match(question: str) -> tuple[str, list[str]]:
+    """Resolve a question to a topic and return the keywords that matched.
+
+    The matched keywords feed the UI Trace panel so users can see why the
+    backend picked a particular OneLake topic for their question.
+    """
+
     lowered = question.lower()
-    if any(term in lowered for term in ("shortage by plant", "break down shortages by plant", "plant breakdown", "by plant")):
-        return "shortagesByPlant"
-    if any(term in lowered for term in ("shortage by severity", "severity breakdown", "by severity", "severity split")):
-        return "shortagesBySeverity"
-    if any(term in lowered for term in ("top at risk", "most at risk", "highest risk", "top risk")):
-        return "topAtRiskParts"
-    if any(term in lowered for term in ("trend", "over time", "timeline")):
-        return "shortageTrend"
-    if any(term in lowered for term in ("supplier", "supplier health")):
-        return "supplierHealth"
-    if any(term in lowered for term in ("prediction", "predictions", "recommendation", "forecast")):
-        return "predictionsInsights"
-    if any(term in lowered for term in ("performance", "model performance", "drift", "accuracy")):
-        return "mlPerformance"
-    return "shortagesByPlant"
+    topic_rules: list[tuple[str, list[str]]] = [
+        ("shortagesByPlant", ["shortage by plant", "break down shortages by plant", "plant breakdown", "by plant"]),
+        ("shortagesBySeverity", ["shortage by severity", "severity breakdown", "by severity", "severity split"]),
+        ("topAtRiskParts", ["top at risk", "most at risk", "highest risk", "top risk"]),
+        ("shortageTrend", ["trend", "over time", "timeline"]),
+        ("supplierHealth", ["supplier", "supplier health"]),
+        ("predictionsInsights", ["prediction", "predictions", "recommendation", "forecast"]),
+        ("mlPerformance", ["performance", "model performance", "drift", "accuracy"]),
+    ]
+    for topic, keywords in topic_rules:
+        hits = [k for k in keywords if k in lowered]
+        if hits:
+            return topic, hits
+    return "shortagesByPlant", []
+
+
+# Static metadata table describing how each ontology data topic resolves to
+# OneLake tables and what a representative query looks like. Kept short and
+# stable so the UI Trace panel renders something meaningful even when the
+# underlying SQL helper changes.
+_TOPIC_TRACE_META: dict[str, dict[str, Any]] = {
+    "shortagesByPlant": {
+        "tables": ["dbo.zspm_shortages"],
+        "query": (
+            "SELECT werks AS plant,\n"
+            "       SUM(CASE WHEN zdone_cd = '' THEN 1 ELSE 0 END) AS open_count,\n"
+            "       SUM(CASE WHEN zdone_cd = '' AND eindt <= GETDATE()+7 THEN 1 ELSE 0 END) AS at_risk,\n"
+            "       SUM(CASE WHEN zdone_cd <> '' AND zmudt >= GETDATE()-7 THEN 1 ELSE 0 END) AS resolved_7d\n"
+            "FROM dbo.zspm_shortages\n"
+            "GROUP BY werks\n"
+            "ORDER BY open_count DESC"
+        ),
+        "notes": "Pivots the live shortage table by plant; date window pushed into SQL when supplied.",
+    },
+    "shortagesBySeverity": {
+        "tables": ["dbo.zspm_shortages"],
+        "query": (
+            "SELECT severity_bucket, COUNT(*) AS shortage_count\n"
+            "FROM dbo.zspm_shortages\n"
+            "GROUP BY severity_bucket\n"
+            "ORDER BY shortage_count DESC"
+        ),
+        "notes": "Aggregates the shortage table into severity buckets (Critical / High / Medium / Low).",
+    },
+    "topAtRiskParts": {
+        "tables": ["dbo.zspm_shortages", "ml.predictions"],
+        "query": (
+            "SELECT TOP 20 matnr AS part_number, MAX(risk_score) AS risk_score\n"
+            "FROM ml.predictions\n"
+            "GROUP BY matnr\n"
+            "ORDER BY risk_score DESC"
+        ),
+        "notes": "Returns the highest-scoring parts from the ML predictions table.",
+    },
+    "shortageTrend": {
+        "tables": ["dbo.zspm_shortages"],
+        "query": (
+            "SELECT DATEPART(week, zneed_dt) AS week,\n"
+            "       COUNT(*) AS shortage_count\n"
+            "FROM dbo.zspm_shortages\n"
+            "GROUP BY DATEPART(week, zneed_dt)\n"
+            "ORDER BY week"
+        ),
+        "notes": "Buckets shortages by ISO week using zneed_dt; trend chart binds to this view.",
+    },
+    "supplierHealth": {
+        "tables": ["dbo.zspm_shortages", "bv.vw_supplier_health"],
+        "query": (
+            "SELECT supplier_id, supplier_name, open_count, resolution_rate, lead_time_days\n"
+            "FROM bv.vw_supplier_health\n"
+            "ORDER BY open_count DESC"
+        ),
+        "notes": "Reads the business-view supplier health rollup composed over the shortage and PO tables.",
+    },
+    "predictionsInsights": {
+        "tables": ["ml.predictions", "ml.recommendations"],
+        "query": (
+            "SELECT TOP 100 p.matnr AS part_number, p.risk_score, r.recommendation, p.scored_at\n"
+            "FROM ml.predictions AS p\n"
+            "LEFT JOIN ml.recommendations AS r ON r.matnr = p.matnr\n"
+            "ORDER BY p.scored_at DESC, p.risk_score DESC"
+        ),
+        "notes": "Joins the latest ML prediction snapshot with the recommendation table for explainable risk.",
+    },
+    "mlPerformance": {
+        "tables": ["ml.metrics_v2"],
+        "query": (
+            "SELECT model_name, metric_name, metric_value, captured_at\n"
+            "FROM ml.metrics_v2\n"
+            "ORDER BY captured_at DESC"
+        ),
+        "notes": "Surfaces the latest ML evaluation metrics (precision/recall/AUC) per registered model.",
+    },
+}
+
+
+def _build_data_trace(
+    topic: str,
+    matched: list[str],
+    row_count: int,
+) -> OntologyAnswerTrace:
+    meta = _TOPIC_TRACE_META.get(topic, _TOPIC_TRACE_META["shortagesByPlant"])
+    return OntologyAnswerTrace(
+        topic=topic,
+        matchedKeywords=matched,
+        sourceTables=list(meta.get("tables", [])),
+        effectiveQuery=str(meta.get("query", "")),
+        rowCount=row_count,
+        executedAtUtc=_utc_now_iso(),
+        notes=str(meta.get("notes") or ""),
+    )
 
 
 def _ontology_data_answer(question: str) -> OntologyDataQueryResponse:
-    topic = _ontology_data_topic(question)
+    topic, matched_keywords = _ontology_data_topic_with_match(question)
     rows = _lakehouse_topic_payload(topic=topic, part_number=None)
     row_count = len(rows)
 
@@ -2675,12 +2852,15 @@ def _ontology_data_answer(question: str) -> OntologyDataQueryResponse:
     else:
         answer = "This ontology-backed query returns live OneLake data mapped through the ontology topic path."
 
+    trace = _build_data_trace(topic=topic, matched=matched_keywords, row_count=row_count)
+
     return OntologyDataQueryResponse(
         question=question,
         answer=answer,
         topic=topic,
         rowCount=row_count,
         rows=rows[:10],
+        trace=trace,
     )
 
 

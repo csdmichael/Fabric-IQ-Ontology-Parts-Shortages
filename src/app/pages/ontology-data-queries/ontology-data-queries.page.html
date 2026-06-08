@@ -63,14 +63,112 @@
                   <ion-chip color="success">Returned rows: {{ supportCount }}</ion-chip>
                   <ion-chip color="medium">OneLake-backed ontology answer</ion-chip>
                 </div>
-                @if (dataRows.length > 0) {
-                  <div class="data-preview">
-                    <h3>Preview rows</h3>
-                    <ul>
-                      @for (row of dataRows; track row) {
-                        <li>{{ row | json }}</li>
-                      }
-                    </ul>
+
+                <ion-segment
+                  class="answer-tabs"
+                  [value]="activeTab"
+                  (ionChange)="selectTab($event)"
+                >
+                  <ion-segment-button value="table">
+                    <ion-icon name="grid-outline"></ion-icon>
+                    <ion-label>Table &amp; Chart</ion-label>
+                  </ion-segment-button>
+                  <ion-segment-button value="json">
+                    <ion-icon name="code-slash-outline"></ion-icon>
+                    <ion-label>JSON</ion-label>
+                  </ion-segment-button>
+                </ion-segment>
+
+                @if (activeTab === 'table') {
+                  <div class="tab-panel">
+                    @if (dataRows.length > 0) {
+                      <div class="table-wrapper">
+                        <table class="data-table">
+                          <thead>
+                            <tr>
+                              @for (col of dataColumns; track col) {
+                                <th>{{ formatHeader(col) }}</th>
+                              }
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (row of dataRows; track row) {
+                              <tr>
+                                @for (col of dataColumns; track col) {
+                                  <td>{{ formatCell(row[col]) }}</td>
+                                }
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div class="chart-wrapper">
+                        <h3>
+                          <ion-icon name="pulse-outline"></ion-icon>
+                          Result chart
+                        </h3>
+                        <div class="chart-canvas">
+                          <canvas #answerChart></canvas>
+                        </div>
+                      </div>
+                    } @else {
+                      <p class="empty-note">The ontology answer returned no rows for this prompt.</p>
+                    }
+                  </div>
+                } @else {
+                  <div class="tab-panel">
+                    <pre class="json-block">{{ rawJson }}</pre>
+                  </div>
+                }
+
+                @if (trace) {
+                  <div class="trace-block" [class.open]="isTraceOpen">
+                    <button
+                      type="button"
+                      class="trace-toggle"
+                      (click)="toggleTrace()"
+                      [attr.aria-expanded]="isTraceOpen"
+                    >
+                      <ion-icon [name]="isTraceOpen ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
+                      <span>{{ isTraceOpen ? 'Hide trace' : 'Show trace' }}</span>
+                      <ion-chip color="medium" class="trace-topic-chip">{{ trace.topic }}</ion-chip>
+                    </button>
+
+                    @if (isTraceOpen) {
+                      <div class="trace-body">
+                        <dl class="trace-meta">
+                          <dt>Topic</dt>
+                          <dd>{{ trace.topic }}</dd>
+                          <dt>Matched keywords</dt>
+                          <dd>
+                            @if (trace.matchedKeywords.length > 0) {
+                              @for (kw of trace.matchedKeywords; track kw) {
+                                <ion-chip color="primary" outline>{{ kw }}</ion-chip>
+                              }
+                            } @else {
+                              <span class="muted">(default match — no keyword filter)</span>
+                            }
+                          </dd>
+                          <dt>Source tables</dt>
+                          <dd>
+                            @for (tbl of trace.sourceTables; track tbl) {
+                              <ion-chip color="tertiary" outline>{{ tbl }}</ion-chip>
+                            }
+                          </dd>
+                          <dt>Row count</dt>
+                          <dd>{{ trace.rowCount }}</dd>
+                          <dt>Executed at (UTC)</dt>
+                          <dd>{{ trace.executedAtUtc }}</dd>
+                          @if (trace.notes) {
+                            <dt>Notes</dt>
+                            <dd>{{ trace.notes }}</dd>
+                          }
+                        </dl>
+                        <h4>Effective query</h4>
+                        <pre class="trace-query">{{ trace.effectiveQuery }}</pre>
+                      </div>
+                    }
                   </div>
                 }
               </div>

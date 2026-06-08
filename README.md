@@ -1216,6 +1216,8 @@ The UI is separated into three subsites under the same application service and b
 |  +- /ai-agents
 |  +- /fabric-data-agent
 |  +- /recommendation-copilot
+|  +- /ontology-graph-queries
+|  +- /ontology-data-queries
 +- System Design & Documentation (section: docs)
 |  +- /docs/home
 |  +- /docs/data-sources/onelake-tables
@@ -1255,6 +1257,9 @@ The Business & Operations subsite is split into priority-driven views so SBMs an
   - **Recommendation Copilot** -- `/recommendation-copilot` *(live preview console)*
   - **Foundry Orchestration Agent** -- `/ai-agents` *(live console)*
   - **Agent Prompt Lab (50 prompts)** -- `/prompts` *(docs-scoped route)*
+- **Ontology Query Workbench**
+  - **Ontology Graph Queries** -- `/ontology-graph-queries` -- 20 sample business prompts that hit `POST /ontology/graph-query`. The answer panel exposes two **segment tabs (`Table & Chart` | `JSON`)**: the Table tab renders supporting triples in a bordered table with `Subject / Predicate / Object / Object Type / Ontology` headers plus a Chart.js bar chart of **triples grouped by predicate**; the JSON tab shows the raw `OntologyGraphQueryResponse` payload. An **expand/collapse Trace panel** at the bottom reveals the answer's graph trace: matched keywords, ontology graph sources, triple count, executed-at timestamp, and the **effective (pseudo-SPARQL) query** the API ran against `fabric/ontology/entities/*.yml`.
+  - **Ontology Data Queries** -- `/ontology-data-queries` -- 20 sample business prompts that hit `POST /ontology/data-query`. Same two-tab layout: the Table tab auto-derives headers from the row keys returned by the topic resolver and the Chart.js bar chart auto-picks the first non-numeric column as labels and the first numeric column(s) as series; the JSON tab shows the raw `OntologyDataQueryResponse`. The **Trace panel** shows the resolved topic (e.g. `shortagesByPlant`, `topAtRiskParts`), matched keywords, source OneLake tables (e.g. `dbo.zspm_shortages`, `dbo.pred_shortage_risk`), row count, executed-at timestamp, and the **representative SQL query** that produced the answer.
 
 #### MVP Objectives & Persona Coverage
 

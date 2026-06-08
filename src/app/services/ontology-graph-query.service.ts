@@ -8,6 +8,16 @@ export interface OntologyGraphQueryRequest {
   readonly question: string;
 }
 
+export interface OntologyAnswerTrace {
+  readonly topic: string;
+  readonly matchedKeywords: ReadonlyArray<string>;
+  readonly sourceTables: ReadonlyArray<string>;
+  readonly effectiveQuery: string;
+  readonly rowCount: number;
+  readonly executedAtUtc: string;
+  readonly notes?: string | null;
+}
+
 export interface OntologyGraphQueryResponse {
   readonly question: string;
   readonly answer: string;
@@ -20,6 +30,7 @@ export interface OntologyGraphQueryResponse {
     readonly objectType: string;
     readonly ontologyName: string;
   }>;
+  readonly trace?: OntologyAnswerTrace | null;
 }
 
 export interface OntologyDataQueryResponse {
@@ -28,6 +39,7 @@ export interface OntologyDataQueryResponse {
   readonly topic: string;
   readonly rowCount: number;
   readonly rows: ReadonlyArray<Record<string, unknown>>;
+  readonly trace?: OntologyAnswerTrace | null;
 }
 
 @Injectable({ providedIn: 'root' })
