@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import {
   IonButton,
   IonCard,
@@ -45,6 +45,7 @@ import { OntologyGraphQueryService } from '../../services/ontology-graph-query.s
 })
 export class OntologyGraphQueriesPage {
   private readonly ontologyGraphQueryService = inject(OntologyGraphQueryService);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   protected readonly sampleQueries = [
     'What entities are defined in the ontology?',
@@ -85,6 +86,7 @@ export class OntologyGraphQueriesPage {
     this.errorMessage = null;
     this.answer = '';
     this.supportCount = 0;
+    this.changeDetectorRef.markForCheck();
 
     try {
       const response = await this.ontologyGraphQueryService.ask(question);
@@ -94,6 +96,7 @@ export class OntologyGraphQueriesPage {
       this.errorMessage = error instanceof Error ? error.message : 'The ontology graph endpoint is unavailable.';
     } finally {
       this.isRunning = false;
+      this.changeDetectorRef.markForCheck();
     }
   }
 }
