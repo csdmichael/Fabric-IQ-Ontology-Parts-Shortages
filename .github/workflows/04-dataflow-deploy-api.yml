@@ -27,6 +27,7 @@ on:
       - fabric/reports/**
       - fabric/dashboards/**
       - fabric/config/onelake-table-descriptions.json
+      - fabric/ontology/entities/**
       - api/config/auth.config.json
 
 permissions:
@@ -161,6 +162,17 @@ jobs:
             mkdir -p api-stage/config api-stage/api/config
             cp api/config/*.json api-stage/config/
             cp api/config/*.json api-stage/api/config/
+          fi
+
+          # Always ship the ontology spec tree (~60 KB of JSON). main.py's
+          # _resolve_ontology_spec_dir() walks ROOT/fabric/ontology/entities, and the
+          # /ontology/graph-query endpoint raises HTTP 503 ("Ontology spec was not
+          # found and no fallback rows are served.") when the directory is missing.
+          # This is independent of INCLUDE_DATA — the spec is curated source-of-truth
+          # metadata, not a runtime data payload.
+          if [ -d fabric/ontology/entities ]; then
+            mkdir -p api-stage/fabric/ontology
+            cp -R fabric/ontology/entities api-stage/fabric/ontology/entities
           fi
 
           if [ "${INCLUDE_DATA:-no}" = "yes" ]; then
