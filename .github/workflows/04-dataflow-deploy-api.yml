@@ -229,13 +229,13 @@ jobs:
           echo "Package size:"
           du -h api-dist/api-package.zip
 
-      - name: Upload API artifact
-        if: ${{ steps.api-check.outputs.exists == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: fabric-iq-api-dist
-          path: api-dist/api-package.zip
-          retention-days: 1
+      # NOTE: deliberately NO `actions/upload-artifact` step here.
+      # The deploy step below consumes api-dist/api-package.zip directly from the
+      # local workspace, so uploading is dead weight. Previously this step failed
+      # the whole deploy when GH Actions artifact storage quota was exhausted
+      # (##[error]Failed to CreateArtifact: Artifact storage quota has been hit).
+      # If the package is ever needed for offline inspection, re-introduce as
+      # `continue-on-error: true` so quota issues never break the deploy.
 
       - name: Resolve API deployment readiness
         if: ${{ steps.api-check.outputs.exists == 'true' }}
