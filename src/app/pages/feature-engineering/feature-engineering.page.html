@@ -23,6 +23,32 @@
       </ion-row>
     }
 
+    @if (taskSummaries.length > 0) {
+      <ion-row>
+        <ion-col size="12">
+          <ion-card class="task-versions-card">
+            <ion-card-header>
+              <ion-card-title>Active Model Versions (OneLake&nbsp;<code>ml.ml_model_registry</code>)</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <div class="task-version-grid">
+                @for (summary of taskSummaries; track trackByTask($index, summary)) {
+                  <div class="task-version-tile">
+                    <span class="task-swatch" [style.background]="summary.color"></span>
+                    <div class="task-info">
+                      <p class="task-label">{{ summary.label }}</p>
+                      <p class="task-version"><code>{{ summary.modelVersionId || '—' }}</code></p>
+                      <p class="task-meta">{{ summary.featureCount }} retained features</p>
+                    </div>
+                  </div>
+                }
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    }
+
     <ion-row>
       <ion-col size="12" sizeXl="7">
         <ion-card>
@@ -108,11 +134,11 @@
                   <thead>
                     <tr>
                       <th>Feature</th>
+                      <th>Task</th>
                       <th>Type</th>
                       <th>Source</th>
                       <th>Transformation</th>
                       <th>Importance</th>
-                      <th>Used by model</th>
                       <th>Status</th>
                     </tr>
                   </thead>
@@ -120,11 +146,15 @@
                     @for (feature of selectedFeatures; track trackByFeatureName($index, feature)) {
                       <tr [class.dropped]="!feature.retained">
                         <td><code>{{ feature.name }}</code></td>
+                        <td>
+                          <span class="task-pill" [style.background]="taskColor(feature.task ?? feature.model)">
+                            {{ taskLabel(feature.task ?? feature.model) }}
+                          </span>
+                        </td>
                         <td>{{ feature.dataType }}</td>
                         <td class="source">{{ feature.source }}</td>
                         <td class="transform"><code>{{ feature.transformation }}</code></td>
                         <td class="numeric">{{ feature.importance | number: '1.3-3' }}</td>
-                        <td>{{ feature.model }}</td>
                         <td>
                           <ion-badge [color]="feature.retained ? 'success' : 'medium'">
                             {{ feature.retained ? 'Retained' : 'Dropped' }}

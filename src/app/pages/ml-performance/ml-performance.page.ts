@@ -404,20 +404,52 @@ export class MlPerformancePage implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    // Only chart metrics with a real source value. ml.ml_efficiency does not
+    // currently carry trainingTimeSec / modelSizeMb so those would always be
+    // zero and confuse the chart — keep them as KPI tiles instead.
+    const labels: string[] = [];
+    const data: number[] = [];
+    const colors: string[] = [];
+
+    if (efficiency.inferenceLatencyMsP50 > 0) {
+      labels.push('Latency p50 (ms)');
+      data.push(efficiency.inferenceLatencyMsP50);
+      colors.push('#0e7879');
+    }
+    if (efficiency.inferenceLatencyMsP95 > 0) {
+      labels.push('Latency p95 (ms)');
+      data.push(efficiency.inferenceLatencyMsP95);
+      colors.push('#13989a');
+    }
+    if (efficiency.throughputPredPerSec > 0) {
+      labels.push('Throughput (pred/sec)');
+      data.push(efficiency.throughputPredPerSec);
+      colors.push('#5e6e9b');
+    }
+    if (efficiency.trainingTimeSec > 0) {
+      labels.push('Training time (s)');
+      data.push(efficiency.trainingTimeSec);
+      colors.push('#b75d2a');
+    }
+    if (efficiency.modelSizeMb > 0) {
+      labels.push('Model size (MB)');
+      data.push(efficiency.modelSizeMb);
+      colors.push('#a05c8c');
+    }
+
+    if (!data.length) {
+      return;
+    }
+
     const chart = new Chart(canvas, {
       type: 'bar',
       data: {
-        labels: ['Latency p50 (ms)', 'Latency p95 (ms)', 'Training time (s)', 'Model size (MB)'],
+        labels,
         datasets: [
           {
             label: efficiency.title,
-            data: [
-              efficiency.inferenceLatencyMsP50,
-              efficiency.inferenceLatencyMsP95,
-              efficiency.trainingTimeSec,
-              efficiency.modelSizeMb
-            ],
-            backgroundColor: ['#0e7879', '#13989a', '#b75d2a', '#5e6e9b'],
+            data,
+            backgroundColor: colors,
             borderRadius: 4
           }
         ]

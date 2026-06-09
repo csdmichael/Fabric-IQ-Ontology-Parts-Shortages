@@ -37,12 +37,17 @@ export interface MlProblemSummary {
 export interface FeatureImportance {
   readonly feature: string;
   readonly score: number;
+  readonly task?: string;
+  readonly modelVersionId?: string;
+  readonly rank?: number;
 }
 
 export interface CoefficientPoint {
   readonly xFeature: string;
   readonly yFeature: string;
   readonly coefficient: number;
+  readonly task?: string;
+  readonly modelVersionId?: string;
 }
 
 export interface SelectedFeature {
@@ -53,6 +58,9 @@ export interface SelectedFeature {
   readonly importance: number;
   readonly retained: boolean;
   readonly model: string;
+  readonly task?: string;
+  readonly modelVersionId?: string;
+  readonly reason?: string;
 }
 
 export interface TrainingMetric {
@@ -60,6 +68,9 @@ export interface TrainingMetric {
   readonly metric: string;
   readonly value: number;
   readonly target?: number;
+  readonly task?: string;
+  readonly modelVersionId?: string;
+  readonly split?: string;
 }
 
 export interface MetricScore {
@@ -104,6 +115,9 @@ export interface MlProblemPerformance {
   readonly problem: 'forecasting' | 'risk_classification' | 'recommender' | string;
   readonly title: string;
   readonly taskType: 'regression' | 'classification' | 'ranking' | string;
+  readonly task?: string;
+  readonly modelVersionId?: string;
+  readonly sampleSize?: number;
   readonly primaryMetric: MetricScore;
   readonly secondaryMetrics: ReadonlyArray<MetricScore>;
   readonly actualVsPredicted?: ReadonlyArray<ScatterPoint>;
@@ -125,6 +139,8 @@ export interface MlProblemEfficiency {
   readonly lastTrainedUtc: string;
   readonly samplesTrain: number;
   readonly samplesValidation: number;
+  readonly task?: string;
+  readonly modelVersionId?: string;
 }
 
 export interface AgentStage {

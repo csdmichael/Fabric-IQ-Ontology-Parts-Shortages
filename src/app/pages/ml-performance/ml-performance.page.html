@@ -48,6 +48,12 @@
                   <ion-card-title>
                     {{ view.performance.title }}
                     <ion-badge color="medium" class="task-badge">{{ view.performance.taskType }}</ion-badge>
+                    @if (view.performance.modelVersionId) {
+                      <ion-badge color="tertiary" class="task-badge"><code>{{ view.performance.modelVersionId }}</code></ion-badge>
+                    }
+                    @if (view.performance.sampleSize && view.performance.sampleSize > 0) {
+                      <ion-badge color="light" class="task-badge">n = {{ formatNumber(view.performance.sampleSize) }}</ion-badge>
+                    }
                   </ion-card-title>
                 </ion-card-header>
                 <ion-card-content>
@@ -164,14 +170,18 @@
                         <p class="kpi-label">Throughput</p>
                         <p class="kpi-value">{{ formatNumber(view.efficiency.throughputPredPerSec) }} <span class="kpi-unit">pred/sec</span></p>
                       </div>
-                      <div class="kpi-tile">
-                        <p class="kpi-label">Training time</p>
-                        <p class="kpi-value">{{ view.efficiency.trainingTimeSec | number: '1.0-1' }} <span class="kpi-unit">sec</span></p>
-                      </div>
-                      <div class="kpi-tile">
-                        <p class="kpi-label">Model size</p>
-                        <p class="kpi-value">{{ view.efficiency.modelSizeMb | number: '1.1-1' }} <span class="kpi-unit">MB</span></p>
-                      </div>
+                      @if (view.efficiency.trainingTimeSec > 0) {
+                        <div class="kpi-tile">
+                          <p class="kpi-label">Training time</p>
+                          <p class="kpi-value">{{ view.efficiency.trainingTimeSec | number: '1.0-1' }} <span class="kpi-unit">sec</span></p>
+                        </div>
+                      }
+                      @if (view.efficiency.modelSizeMb > 0) {
+                        <div class="kpi-tile">
+                          <p class="kpi-label">Model size</p>
+                          <p class="kpi-value">{{ view.efficiency.modelSizeMb | number: '1.1-1' }} <span class="kpi-unit">MB</span></p>
+                        </div>
+                      }
                       <div class="kpi-tile">
                         <p class="kpi-label">Samples (train / val)</p>
                         <p class="kpi-value">{{ formatNumber(view.efficiency.samplesTrain) }} / {{ formatNumber(view.efficiency.samplesValidation) }}</p>
@@ -180,6 +190,12 @@
                         <p class="kpi-label">Last trained</p>
                         <p class="kpi-value small">{{ formatTrainedAt(view.efficiency.lastTrainedUtc) }}</p>
                       </div>
+                      @if (view.efficiency.modelVersionId) {
+                        <div class="kpi-tile wide">
+                          <p class="kpi-label">Active model version</p>
+                          <p class="kpi-value small"><code>{{ view.efficiency.modelVersionId }}</code></p>
+                        </div>
+                      }
                     </div>
                     <div class="chart-wrap efficiency-chart">
                       <canvas #efficiencyCanvas></canvas>

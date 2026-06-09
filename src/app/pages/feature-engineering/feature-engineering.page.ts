@@ -15,6 +15,28 @@ interface HeatmapCell {
   readonly textColor: string;
 }
 
+interface TaskSummary {
+  readonly task: string;
+  readonly label: string;
+  readonly color: string;
+  readonly modelVersionId: string;
+  readonly featureCount: number;
+}
+
+const TASK_LABELS: Record<string, string> = {
+  demand_forecast: 'Demand Forecast',
+  risk_classifier: 'Shortage Risk',
+  action_recommender: 'Action Recommender'
+};
+
+const TASK_COLORS: Record<string, string> = {
+  demand_forecast: '#0e7879',
+  risk_classifier: '#b75d2a',
+  action_recommender: '#5e6e9b'
+};
+
+const DEFAULT_TASK_COLOR = '#7b8a99';
+
 @Component({
   selector: 'app-feature-engineering-page',
   standalone: true,
@@ -52,6 +74,7 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
   protected heatmapFeatures: ReadonlyArray<string> = [];
   protected heatmapColumns: ReadonlyArray<string> = [];
   protected heatmapRows: ReadonlyArray<ReadonlyArray<HeatmapCell | null>> = [];
+  protected taskSummaries: ReadonlyArray<TaskSummary> = [];
 
   async ngOnInit(): Promise<void> {
     try {
@@ -68,6 +91,7 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
       this.heatmapFeatures = this.collectAxis(coefficients, 'x');
       this.heatmapColumns = this.collectAxis(coefficients, 'y');
       this.heatmapRows = this.buildHeatmapRows(this.heatmapFeatures, this.heatmapColumns, coefficients);
+      this.taskSummaries = this.buildTaskSummaries(importance, selected);
     } finally {
       this.isLoading = false;
       this.changeDetectorRef.markForCheck();
@@ -92,7 +116,25 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
   }
 
   protected trackByFeatureName(_index: number, feature: SelectedFeature): string {
-    return feature.name;
+    return `${feature.task ?? feature.model ?? ''}|${feature.name}`;
+  }
+
+  protected taskLabel(task: string | undefined): string {
+    if (!task) {
+      return '';
+    }
+    return TASK_LABELS[task] ?? task;
+  }
+
+  protected taskColor(task: string | undefined): string {
+    if (!task) {
+      return DEFAULT_TASK_COLOR;
+    }
+    return TASK_COLORS[task] ?? DEFAULT_TASK_COLOR;
+  }
+
+  protected trackByTask(_index: number, summary: TaskSummary): string {
+    return summary.task;
   }
 
   private renderImportanceChart(): void {
@@ -100,8 +142,11 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
       return;
     }
 
-    const labels: string[] = [...this.featureImportance.map((item) => item.feature)];
+    const labels: string[] = this.featureImportance.map((item) =>
+      item.task ? `${this.taskLabel(item.task)} · ${item.feature}` : item.feature
+    );
     const values: number[] = [...this.featureImportance.map((item) => item.score)];
+    const colors: string[] = this.featureImportance.map((item) => this.taskColor(item.task));
 
     this.importanceChart?.destroy();
     this.importanceChart = new Chart(this.importanceChartCanvas.nativeElement, {
@@ -112,7 +157,7 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
           {
             label: 'Feature Importance',
             data: values,
-            backgroundColor: '#0e7879',
+            backgroundColor: colors,
             borderRadius: 4
           }
         ]
@@ -125,7 +170,16 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
           legend: { display: false },
           tooltip: {
             callbacks: {
-              label: (ctx) => ` importance: ${(ctx.parsed.x ?? 0).toFixed(3)}`
+              label: (ctx) => ` importance: ${(ctx.parsed.x ?? 0).toFixed(3)}`,
+              afterLabel: (ctx) => {
+                const item = this.featureImportance[ctx.dataIndex];
+                if (!item) return '';
+                const parts: string[] = [];
+                if (item.task) parts.push(`task: ${this.taskLabel(item.task)}`);
+                if (item.rank !== undefined && item.rank > 0) parts.push(`rank: ${item.rank}`);
+                if (item.modelVersionId) parts.push(`version: ${item.modelVersionId}`);
+                return parts.join('\n');
+              }
             }
           }
         },
@@ -137,6 +191,39 @@ export class FeatureEngineeringPage implements OnInit, AfterViewInit, OnDestroy 
         }
       }
     });
+  }
+
+  private buildTaskSummaries(
+    importance: ReadonlyArray<FeatureImportance>,
+    selected: ReadonlyArray<SelectedFeature>
+  ): ReadonlyArray<TaskSummary> {
+    const versions = new Map<string, string>();
+    const counts = new Map<string, number>();
+    for (const f of importance) {
+      const task = f.task ?? '';
+      if (!task) continue;
+      if (f.modelVersionId && !versions.has(task)) {
+        versions.set(task, f.modelVersionId);
+      }
+    }
+    for (const sf of selected) {
+      const task = sf.task ?? sf.model ?? '';
+      if (!task) continue;
+      counts.set(task, (counts.get(task) ?? 0) + (sf.retained ? 1 : 0));
+      if (sf.modelVersionId && !versions.has(task)) {
+        versions.set(task, sf.modelVersionId);
+      }
+    }
+    const allTasks = new Set<string>([...versions.keys(), ...counts.keys()]);
+    return Array.from(allTasks)
+      .sort()
+      .map((task) => ({
+        task,
+        label: this.taskLabel(task),
+        color: this.taskColor(task),
+        modelVersionId: versions.get(task) ?? '',
+        featureCount: counts.get(task) ?? 0
+      }));
   }
 
   private collectAxis(

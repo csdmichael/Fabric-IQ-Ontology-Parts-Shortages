@@ -1773,7 +1773,7 @@ def _lakehouse_topic_payload(
         # lakehouse is unavailable rather than render stale hardcoded data.
         "mlPerformance":            lambda: onelake_queries.get_ml_performance_v2(),
         "mlProblems":               lambda: onelake_queries.get_ml_problems(),
-        "featureImportance":        lambda: onelake_queries.get_feature_importance(top_n=25),
+        "featureImportance":        lambda: onelake_queries.get_feature_importance(top_n=50),
         "coefficientMatrix":        lambda: onelake_queries.get_coefficient_matrix(limit=200),
         "selectedFeatures":         lambda: onelake_queries.get_selected_features(),
         "trainingMetrics":          lambda: onelake_queries.get_training_metrics(),
@@ -2768,14 +2768,13 @@ _TOPIC_TRACE_META: dict[str, dict[str, Any]] = {
         "notes": "Aggregates the shortage table into severity buckets (Critical / High / Medium / Low).",
     },
     "topAtRiskParts": {
-        "tables": ["dbo.zspm_shortages", "ml.predictions"],
+        "tables": ["ecc.zspm_shortages", "ml.pred_shortage_risk"],
         "query": (
-            "SELECT TOP 20 matnr AS part_number, MAX(risk_score) AS risk_score\n"
-            "FROM ml.predictions\n"
-            "GROUP BY matnr\n"
-            "ORDER BY risk_score DESC"
+            "SELECT TOP 20 r.shortage_id, r.risk_score, r.risk_band\n"
+            "FROM [ml].[pred_shortage_risk] AS r\n"
+            "ORDER BY r.risk_score DESC"
         ),
-        "notes": "Returns the highest-scoring parts from the ML predictions table.",
+        "notes": "Returns the highest-scoring shortages from the latest ML pred_shortage_risk snapshot.",
     },
     "shortageTrend": {
         "tables": ["dbo.zspm_shortages"],
@@ -2798,23 +2797,26 @@ _TOPIC_TRACE_META: dict[str, dict[str, Any]] = {
         "notes": "Reads the business-view supplier health rollup composed over the shortage and PO tables.",
     },
     "predictionsInsights": {
-        "tables": ["ml.predictions", "ml.recommendations"],
+        "tables": ["ml.pred_shortage_insights", "ml.pred_demand_forecast", "ecc.zspm_shortages"],
         "query": (
-            "SELECT TOP 100 p.matnr AS part_number, p.risk_score, r.recommendation, p.scored_at\n"
-            "FROM ml.predictions AS p\n"
-            "LEFT JOIN ml.recommendations AS r ON r.matnr = p.matnr\n"
-            "ORDER BY p.scored_at DESC, p.risk_score DESC"
+            "SELECT TOP 100 i.part_number, i.risk_score, i.recommendation,\n"
+            "       i.forecast_qty, i.impact_days\n"
+            "FROM [ml].[pred_shortage_insights] AS i\n"
+            "ORDER BY i.risk_score DESC"
         ),
-        "notes": "Joins the latest ML prediction snapshot with the recommendation table for explainable risk.",
+        "notes": "Reads the consolidated ML insights table joining risk + recommendation + forecast for the cockpit.",
     },
     "mlPerformance": {
-        "tables": ["ml.metrics_v2"],
+        "tables": ["ml.ml_performance", "ml.ml_model_registry"],
         "query": (
-            "SELECT model_name, metric_name, metric_value, captured_at\n"
-            "FROM ml.metrics_v2\n"
-            "ORDER BY captured_at DESC"
+            "SELECT task, metric_name, value, model_version_id\n"
+            "FROM [ml].[ml_performance]\n"
+            "WHERE model_version_id IN (\n"
+            "  SELECT MAX(model_version_id) FROM [ml].[ml_model_registry]\n"
+            "  WHERE status = 'active' GROUP BY task\n"
+            ")"
         ),
-        "notes": "Surfaces the latest ML evaluation metrics (precision/recall/AUC) per registered model.",
+        "notes": "Surfaces the latest ML evaluation metrics per active task (forecast / risk / recommender).",
     },
 }
 

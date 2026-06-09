@@ -116,6 +116,29 @@ def _active_model_version_id(task: str | None = None) -> str | None:
     return str(candidates[0].get("model_version_id") or "") or None
 
 
+def _active_model_version_ids() -> set[str]:
+    """Set of latest active ``model_version_id`` values, one per task.
+
+    The shortages solution trains three models in parallel
+    (``demand_forecast``, ``risk_classifier``, ``action_recommender``) and
+    each task gets its own ``model_version_id`` per training run. Returning
+    the latest active version per task keeps ``ml.*`` reads scoped to the
+    current production snapshot without hiding two of the three tasks.
+    """
+    rows = _ml_rows("ml_model_registry")
+    latest_by_task: dict[str, str] = {}
+    for r in rows:
+        if str(r.get("status") or "").lower() != "active":
+            continue
+        task = str(r.get("task") or "")
+        ver = str(r.get("model_version_id") or "")
+        if not task or not ver:
+            continue
+        if ver > latest_by_task.get(task, ""):
+            latest_by_task[task] = ver
+    return set(latest_by_task.values())
+
+
 def _ml_version_timestamp_iso(version_id: str) -> str | None:
     if not version_id or "-" not in version_id:
         return None
@@ -364,10 +387,10 @@ def get_model_registry(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def get_feature_importance(top_n: int = 25) -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if not version_id:
+    versions = _active_model_version_ids()
+    if not versions:
         return []
-    rows = [r for r in _ml_rows("ml_feature_importance") if str(r.get("model_version_id") or "") == version_id]
+    rows = [r for r in _ml_rows("ml_feature_importance") if str(r.get("model_version_id") or "") in versions]
     rows.sort(key=lambda r: -_to_float(r.get("importance_score", 0)))
     return [
         {
@@ -387,10 +410,10 @@ def get_feature_importance(top_n: int = 25) -> list[dict[str, Any]]:
 
 
 def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if not version_id:
+    versions = _active_model_version_ids()
+    if not versions:
         return []
-    rows = [r for r in _ml_rows("ml_coefficient_matrix") if str(r.get("model_version_id") or "") == version_id]
+    rows = [r for r in _ml_rows("ml_coefficient_matrix") if str(r.get("model_version_id") or "") in versions]
     rows.sort(key=lambda r: -abs(_to_float(r.get("coefficient_value", 0))))
     return [
         {
@@ -410,10 +433,10 @@ def get_coefficient_matrix(limit: int = 200) -> list[dict[str, Any]]:
 
 
 def get_selected_features() -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if not version_id:
+    versions = _active_model_version_ids()
+    if not versions:
         return []
-    selected = [r for r in _ml_rows("ml_selected_features") if str(r.get("model_version_id") or "") == version_id]
+    selected = [r for r in _ml_rows("ml_selected_features") if str(r.get("model_version_id") or "") in versions]
     if not selected:
         return []
     cfe_by_key = {
@@ -423,7 +446,7 @@ def get_selected_features() -> list[dict[str, Any]]:
     fi_by_key = {
         (str(r.get("task") or ""), str(r.get("feature_name") or "")): r
         for r in _ml_rows("ml_feature_importance")
-        if str(r.get("model_version_id") or "") == version_id
+        if str(r.get("model_version_id") or "") in versions
     }
 
     def _infer_type(fill_default: Any, feature: str) -> str:
@@ -463,14 +486,15 @@ def get_selected_features() -> list[dict[str, Any]]:
 
 
 def get_training_metrics() -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if not version_id:
+    versions = _active_model_version_ids()
+    if not versions:
         return []
-    rows = [r for r in _ml_rows("ml_training_metrics") if str(r.get("model_version_id") or "") == version_id]
+    rows = [r for r in _ml_rows("ml_training_metrics") if str(r.get("model_version_id") or "") in versions]
     if not rows:
         return []
     rows.sort(key=lambda r: (str(r.get("task") or ""), str(r.get("metric_name") or "")))
-    bucket: dict[tuple[str, str], list[tuple[float, float, str]]] = {}
+    # Bucket key keeps the per-task version so the UI can still distinguish rows.
+    bucket: dict[tuple[str, str], list[tuple[float, float, str, str]]] = {}
     for r in rows:
         metric = str(r.get("metric_name") or "")
         if metric.lower() in ("train_rows", "test_rows"):
@@ -479,14 +503,15 @@ def get_training_metrics() -> list[dict[str, Any]]:
         observed = _to_float(r.get("observed_value", 0))
         target = _to_float(r.get("target_value", 0))
         split = str(r.get("split") or "")
-        bucket.setdefault((task, metric), []).append((observed, target, split))
+        ver = str(r.get("model_version_id") or "")
+        bucket.setdefault((task, metric), []).append((observed, target, split, ver))
     out: list[dict[str, Any]] = []
     for (task, metric), entries in bucket.items():
         values = [e[0] for e in entries]
         targets = [e[1] for e in entries if e[1] > 0]
         target_value = (sum(targets) / len(targets)) if targets else _METRIC_TARGETS.get(metric.lower())
         item: dict[str, Any] = {
-            "modelVersionId": version_id,
+            "modelVersionId": entries[0][3],
             "task": task,
             "model": _task_display(task),
             "metric": metric,
@@ -683,15 +708,17 @@ def _chart_data_for_task(task: str) -> dict[str, Any]:
 
 
 def get_ml_performance_v2() -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if version_id:
-        rows = [r for r in _ml_rows("ml_performance") if str(r.get("model_version_id") or "") == version_id]
+    versions = _active_model_version_ids()
+    if versions:
+        rows = [r for r in _ml_rows("ml_performance") if str(r.get("model_version_id") or "") in versions]
         if rows:
             by_task: dict[str, dict[str, float]] = {}
+            ver_by_task: dict[str, str] = {}
             for r in rows:
                 t = str(r.get("task") or "")
                 m = str(r.get("metric_name") or "").lower()
                 by_task.setdefault(t, {})[m] = _to_float(r.get("value", 0))
+                ver_by_task[t] = str(r.get("model_version_id") or "")
             out: list[dict[str, Any]] = []
             for task, metrics in by_task.items():
                 profile = _TASK_PROFILE.get(task)
@@ -714,6 +741,7 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
                     "title": profile["title"],
                     "task": task,
                     "taskType": profile["taskType"],
+                    "modelVersionId": ver_by_task.get(task, ""),
                     "primaryMetric": {
                         "name": primary_name.upper(),
                         "value": round(primary_value, 6),
@@ -742,25 +770,25 @@ def get_ml_performance_v2() -> list[dict[str, Any]]:
 
 
 def get_ml_efficiency() -> list[dict[str, Any]]:
-    version_id = _active_model_version_id()
-    if not version_id:
+    versions = _active_model_version_ids()
+    if not versions:
         return []
-    eff_rows = [r for r in _ml_rows("ml_efficiency") if str(r.get("model_version_id") or "") == version_id]
+    eff_rows = [r for r in _ml_rows("ml_efficiency") if str(r.get("model_version_id") or "") in versions]
     perf_rows = [
         r for r in _ml_rows("ml_performance")
-        if str(r.get("model_version_id") or "") == version_id
+        if str(r.get("model_version_id") or "") in versions
         and str(r.get("metric_name") or "") in ("train_rows", "test_rows")
     ]
     samples: dict[str, dict[str, float]] = {}
     for r in perf_rows:
         samples.setdefault(str(r.get("task") or ""), {})[str(r.get("metric_name") or "")] = _to_float(r.get("value", 0))
-    last_trained = _ml_version_timestamp_iso(version_id)
     eff_rows.sort(key=lambda r: str(r.get("task") or ""))
     out: list[dict[str, Any]] = []
     for r in eff_rows:
         task = str(r.get("task") or "")
         profile = _TASK_PROFILE.get(task, {"problem": task, "title": _task_display(task)})
         s = samples.get(task, {})
+        version_id = str(r.get("model_version_id") or "")
         out.append({
             "problem": profile["problem"],
             "title": profile["title"],
@@ -771,7 +799,7 @@ def get_ml_efficiency() -> list[dict[str, Any]]:
             "throughputPredPerSec": round(_to_float(r.get("throughput_rps", 0)), 2),
             "trainingTimeSec": 0,
             "modelSizeMb": 0,
-            "lastTrainedUtc": last_trained,
+            "lastTrainedUtc": _ml_version_timestamp_iso(version_id),
             "samplesTrain": int(s.get("train_rows", 0)),
             "samplesValidation": int(s.get("test_rows", 0)),
             "evaluationDate": _utc_iso(r.get("evaluation_date")) if r.get("evaluation_date") else None,
