@@ -329,7 +329,15 @@
   > *:first-child { margin-top: 0; }
   > *:last-child { margin-bottom: 0; }
 
-  p { margin: 0 0 8px; }
+  // pre-wrap preserves multi-space alignment when the agent emits text
+  // rows that don't get promoted to a GFM table (so columns no longer
+  // collapse together). tabular-nums keeps digit widths even so numbers
+  // line up in any prose paragraph that does slip through.
+  p {
+    margin: 0 0 8px;
+    white-space: pre-wrap;
+    font-variant-numeric: tabular-nums;
+  }
   ul, ol { padding-left: 20px; margin: 6px 0 8px; }
   li { margin: 2px 0; }
   h1, h2, h3, h4 { margin: 12px 0 6px; font-weight: 600; line-height: 1.25; }
@@ -347,14 +355,26 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
+  // Fenced code blocks double as the fallback rendering for tabular text
+  // the normaliser couldn't promote to a GFM table. Light, bordered look
+  // so column-aligned data is clearly delimited and easy to scan.
   pre {
-    background: #0f1f1d;
-    color: #e6f1ef;
-    padding: 10px 12px;
+    background: #f8fafc;
+    color: #0f172a;
+    padding: 10px 14px;
     border-radius: 8px;
+    border: 1px solid #94a3b8;
     overflow-x: auto;
     margin: 8px 0;
-    code { background: transparent; color: inherit; padding: 0; }
+    font-size: 12.5px;
+    line-height: 1.45;
+    code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-variant-numeric: tabular-nums;
+      white-space: pre;
+    }
   }
 
   table {
@@ -362,25 +382,32 @@
     width: 100%;
     max-width: 100%;
     overflow-x: auto;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin: 10px 0;
     font-size: 13px;
-    border: 1px solid #94a3b8;
+    border: 1.5px solid #475569;
     border-radius: 4px;
+    background: #fff;
+    font-variant-numeric: tabular-nums;
 
     th, td {
-      border: 1px solid #cbd5e1;
-      padding: 4px 8px;
+      border-right: 1px solid #94a3b8;
+      border-bottom: 1px solid #94a3b8;
+      padding: 10px 16px;
       text-align: left;
       vertical-align: top;
       white-space: nowrap;
     }
 
+    th:last-child, td:last-child { border-right: none; }
+    tbody tr:last-child td { border-bottom: none; }
+
     thead th {
       background: #e2e8f0;
       font-weight: 600;
       color: #0e3a3b;
-      border-bottom: 2px solid #94a3b8;
+      border-bottom: 2px solid #475569;
     }
 
     tbody tr:nth-child(even) td {

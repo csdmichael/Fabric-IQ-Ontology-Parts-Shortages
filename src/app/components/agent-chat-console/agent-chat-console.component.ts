@@ -211,6 +211,12 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
    * Some agent responses contain fixed-width text tables (space-separated
    * columns) instead of GFM markdown tables. Convert these blocks to markdown
    * so they render as <table> with borders/padding in the chat UI.
+   *
+   * When the block looks tabular but can't be confidently split into columns
+   * (single-space separators, ragged alignment), fall back to wrapping it in
+   * a fenced code block so whitespace is preserved verbatim — the
+   * `.acc-markdown pre` styling then renders a clearly-bordered, monospaced
+   * box around the data instead of a wall of collapsed-whitespace prose.
    */
   private normalizePlainTextTables(text: string): string {
     if (!text.trim()) {
@@ -223,7 +229,12 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
     let i = 0;
     while (i < lines.length) {
       const current = lines[i] ?? '';
-      if (!this.isFixedWidthTableLine(current) || !this.isFixedWidthTableLine(lines[i + 1] ?? '')) {
+      const isTabularStart =
+        this.isFixedWidthTableLine(current) || this.isIdentifierTableLine(current);
+      const next = lines[i + 1] ?? '';
+      const isTabularNext =
+        this.isFixedWidthTableLine(next) || this.isIdentifierTableLine(next);
+      if (!isTabularStart || !isTabularNext) {
         out.push(current);
         i += 1;
         continue;
@@ -236,7 +247,10 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
         if (!candidate.trim()) {
           break;
         }
-        if (!this.isFixedWidthTableLine(candidate)) {
+        if (
+          !this.isFixedWidthTableLine(candidate) &&
+          !this.isIdentifierTableLine(candidate)
+        ) {
           break;
         }
         block.push(candidate);
@@ -247,7 +261,12 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
       if (markdown) {
         out.push(markdown);
       } else {
+        // Preserve original column alignment by wrapping in a code fence —
+        // ```text content``` renders as a styled monospace <pre> box where
+        // whitespace is honoured exactly, so columns don't collide.
+        out.push('```text');
         out.push(...block);
+        out.push('```');
       }
 
       i = j;
@@ -271,6 +290,33 @@ export class AgentChatConsoleComponent implements OnChanges, OnDestroy {
     }
     const cols = this.splitFixedWidthColumns(trimmed);
     return cols.length >= 3;
+  }
+
+  /**
+   * Detect lines that look like a data-table row but use single-space
+   * separators (which `splitFixedWidthColumns` can't safely split on).
+   * Examples: `M0100930 MYJB S100369 0.1375 PATH D: MONITOR ONLY`.
+   * Requires an uppercase identifier-style token at the start AND 4+ raw
+   * whitespace-separated tokens so prose sentences are not mistaken for
+   * tables. Lines already containing `|` or markdown list markers are
+   * excluded.
+   */
+  private isIdentifierTableLine(line: string): boolean {
+    const trimmed = (line ?? '').trim();
+    if (!trimmed) {
+      return false;
+    }
+    if (trimmed.includes('|') || /^[-*]\s/.test(trimmed) || /^\d+\.\s/.test(trimmed)) {
+      return false;
+    }
+    if (trimmed.startsWith('#') || trimmed.startsWith('>') || trimmed.startsWith('`')) {
+      return false;
+    }
+    if (!/^[A-Z][A-Z0-9._/-]{2,}\b/.test(trimmed)) {
+      return false;
+    }
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    return tokens.length >= 4;
   }
 
   private splitFixedWidthColumns(line: string): string[] {
