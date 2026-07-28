@@ -93,6 +93,10 @@
     "modelDeployment": "gpt-4.1",
     "fabricDataAgentConnectionId": ""
   },
+  "observability": {
+    "logAnalyticsWorkspace": "log-fabriciq-shortages",
+    "applicationInsights": "appi-fabriciq-shortages"
+  },
   "managedIdentity": {
     "appServicePrincipalId": "<filled-by-01_provision_infra.ps1>"
   }

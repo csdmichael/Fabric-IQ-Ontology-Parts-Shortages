@@ -1,0 +1,182 @@
+// =====================================================================
+// Foundry Agent — Usage by User (Log Analytics / App Insights KQL)
+// =====================================================================
+//
+// Source: api/telemetry.py emits one AppTraces row per POST /agents/chat call
+// with Message == "agent_usage". Every call dimension lives in the dynamic
+// `Properties` column (workspace-based Application Insights) — including
+// promptTokens / completionTokens / totalTokens harvested from the Foundry
+// `usage` block. A matching AppDependencies span (Name == "agent.chat")
+// carries the same user id + DurationMs for latency analysis.
+//
+// Key dimension: Properties.userId = the caller's Entra object id (oid). It is
+// stable per user across sessions and is the join key for "usage by user".
+// Properties.userEmail / userName are included for friendly display.
+//
+// Power BI:
+//   1. Get Data -> Azure Data Explorer (Kusto) / Azure Monitor Logs.
+//   2. Point it at this Log Analytics workspace.
+//   3. Paste one of the queries below (start with "Power BI flat feed").
+//   4. Load and build visuals sliced by userId / userEmail / tool / day.
+//
+// NOTE — Classic (non-workspace) Application Insights uses table `traces` and
+// column `customDimensions` instead of `AppTraces` / `Properties`. Swap those
+// two names if your component is classic.
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// 1. Power BI flat feed — one row per agent call (import this into Power BI)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(90d)
+| project
+    TimeGenerated,
+    userId         = tostring(Properties.userId),
+    userEmail      = tostring(Properties.userEmail),
+    userName       = tostring(Properties.userName),
+    tenantId       = tostring(Properties.tenantId),
+    isInternal     = tobool(Properties.isInternal),
+    tool           = tostring(Properties.tool),
+    agentName      = tostring(Properties.agentName),
+    responseSource = tostring(Properties.responseSource),
+    sessionId      = tostring(Properties.sessionId),
+    traceId        = tostring(Properties.traceId),
+    latencyMs      = todouble(Properties.latencyMs),
+    promptChars    = toint(Properties.promptChars),
+    responseChars  = toint(Properties.responseChars),
+    promptTokens   = toint(Properties.promptTokens),
+    completionTokens = toint(Properties.completionTokens),
+    totalTokens    = toint(Properties.totalTokens),
+    accuracyScore  = todouble(Properties.accuracyScore),
+    attempts       = toint(Properties.attempts),
+    retried        = tobool(Properties.retried)
+| order by TimeGenerated desc
+
+
+// ---------------------------------------------------------------------
+// 2. Usage summary by user (calls, sessions, latency, accuracy)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend
+    userId    = tostring(Properties.userId),
+    userEmail = tostring(Properties.userEmail),
+    tool      = tostring(Properties.tool),
+    source    = tostring(Properties.responseSource),
+    latencyMs = todouble(Properties.latencyMs),
+    accuracy  = todouble(Properties.accuracyScore)
+| summarize
+    Calls          = count(),
+    Sessions       = dcount(tostring(Properties.sessionId)),
+    Tools          = dcount(tool),
+    TotalTokens    = sum(toint(Properties.totalTokens)),
+    AvgLatencyMs   = round(avg(latencyMs), 0),
+    P95LatencyMs   = round(percentile(latencyMs, 95), 0),
+    AvgAccuracy    = round(avg(accuracy), 3),
+    AgentAnswered  = countif(source == "agent"),
+    Fallbacks      = countif(source == "fallback"),
+    Errors         = countif(source == "error"),
+    LastUsed       = max(TimeGenerated)
+    by userId, userEmail
+| order by Calls desc
+
+
+// ---------------------------------------------------------------------
+// 3. Daily usage trend by user (feeds a Power BI line chart)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend userId = tostring(Properties.userId), userEmail = tostring(Properties.userEmail)
+| summarize Calls = count() by Day = bin(TimeGenerated, 1d), userId, userEmail
+| order by Day asc, Calls desc
+
+
+// ---------------------------------------------------------------------
+// 4. Usage by user x agent/tool (which agent each user leans on)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend
+    userId    = tostring(Properties.userId),
+    userEmail = tostring(Properties.userEmail),
+    tool      = tostring(Properties.tool),
+    agentName = tostring(Properties.agentName)
+| summarize Calls = count(), AvgAccuracy = round(avg(todouble(Properties.accuracyScore)), 3)
+    by userId, userEmail, tool, agentName
+| order by userId asc, Calls desc
+
+
+// ---------------------------------------------------------------------
+// 4b. TOKENS by user x agent  (how many tokens each user spent per agent)
+//     This is the primary "agent usage by user (tokens)" report for Power BI.
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend
+    userId           = tostring(Properties.userId),
+    userEmail        = tostring(Properties.userEmail),
+    tool             = tostring(Properties.tool),
+    agentName        = tostring(Properties.agentName),
+    promptTokens     = toint(Properties.promptTokens),
+    completionTokens = toint(Properties.completionTokens),
+    totalTokens      = toint(Properties.totalTokens)
+| summarize
+    Calls            = count(),
+    PromptTokens     = sum(promptTokens),
+    CompletionTokens = sum(completionTokens),
+    TotalTokens      = sum(totalTokens),
+    AvgTokensPerCall = round(avg(totalTokens), 0)
+    by userId, userEmail, tool, agentName
+| order by TotalTokens desc
+
+
+// ---------------------------------------------------------------------
+// 4c. Daily token consumption by user (Power BI stacked column over time)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend userId = tostring(Properties.userId), userEmail = tostring(Properties.userEmail)
+| summarize TotalTokens = sum(toint(Properties.totalTokens))
+    by Day = bin(TimeGenerated, 1d), userId, userEmail
+| order by Day asc, TotalTokens desc
+
+
+// ---------------------------------------------------------------------
+// 5. Per-user response health (agent vs fallback vs error rate)
+// ---------------------------------------------------------------------
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend userId = tostring(Properties.userId), source = tostring(Properties.responseSource)
+| summarize
+    Total     = count(),
+    Agent     = countif(source == "agent"),
+    Fallback  = countif(source == "fallback"),
+    Error     = countif(source == "error")
+    by userId
+| extend ErrorRatePct = round(100.0 * Error / Total, 1),
+         FallbackRatePct = round(100.0 * Fallback / Total, 1)
+| order by Total desc
+
+
+// ---------------------------------------------------------------------
+// 6. Latency by user from the dependency span (AppDependencies)
+// ---------------------------------------------------------------------
+AppDependencies
+| where Name == "agent.chat"
+| where TimeGenerated > ago(30d)
+| extend userId = tostring(Properties.["enduser.id"]), tool = tostring(Properties.["agent.tool"])
+| summarize
+    Calls        = count(),
+    AvgLatencyMs = round(avg(DurationMs), 0),
+    P95LatencyMs = round(percentile(DurationMs, 95), 0),
+    MaxLatencyMs = round(max(DurationMs), 0)
+    by userId, tool
+| order by Calls desc

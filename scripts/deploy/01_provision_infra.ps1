@@ -217,6 +217,51 @@ function Set-WebAppResource {
 Set-WebAppResource -Name $cfg.apps.api.name -Runtime $cfg.apps.api.runtime
 Set-WebAppResource -Name $cfg.apps.ui.name  -Runtime $cfg.apps.ui.runtime
 
+# ----------------------------------------------------------------------------
+# 4b. Observability: Log Analytics workspace + Application Insights
+#     Backs agent tracing + per-user usage telemetry (api/telemetry.py). The
+#     API emits one AppTraces row + one AppDependencies span per /agents/chat
+#     call, tagged with the caller's user id, so usage can be reported by user
+#     in KQL / Power BI (deployments/kql/agent-usage-by-user.kql).
+# ----------------------------------------------------------------------------
+Write-Section '4b. Observability (Log Analytics + App Insights)'
+
+$appInsightsConnStr = ''
+if ($cfg.observability -and $cfg.observability.logAnalyticsWorkspace -and $cfg.observability.applicationInsights) {
+    $lawName = $cfg.observability.logAnalyticsWorkspace
+    $aiName  = $cfg.observability.applicationInsights
+
+    # The app-insights commands live in an az CLI extension; install on demand.
+    if (-not (Test-Exists extension show --name application-insights)) {
+        Invoke-Az extension add --name application-insights
+    }
+
+    # Log Analytics workspace (backs the workspace-based App Insights component).
+    if (-not (Test-Exists monitor log-analytics workspace show --resource-group $rg --workspace-name $lawName)) {
+        Invoke-Az monitor log-analytics workspace create --resource-group $rg --workspace-name $lawName --location $loc
+    } else {
+        Write-Host "Log Analytics workspace '$lawName' exists." -ForegroundColor DarkGray
+    }
+
+    $lawId = ''
+    $lawJson = Get-AzJson monitor log-analytics workspace show --resource-group $rg --workspace-name $lawName
+    if ($lawJson -and $lawJson.id) { $lawId = $lawJson.id }
+
+    # Workspace-based Application Insights component.
+    if (-not (Test-Exists monitor app-insights component show --app $aiName --resource-group $rg)) {
+        $aiArgs = @('monitor','app-insights','component','create','--app',$aiName,'--location',$loc,'--resource-group',$rg,'--application-type','web')
+        if ($lawId) { $aiArgs += @('--workspace', $lawId) }
+        Invoke-Az @aiArgs
+    } else {
+        Write-Host "Application Insights '$aiName' exists." -ForegroundColor DarkGray
+    }
+
+    $aiJson = Get-AzJson monitor app-insights component show --app $aiName --resource-group $rg
+    if ($aiJson -and $aiJson.connectionString) { $appInsightsConnStr = $aiJson.connectionString }
+} else {
+    Write-Host "No 'observability' block in config; skipping App Insights provisioning." -ForegroundColor DarkGray
+}
+
 # Apply baseline app settings the API needs even before bootstrap_entra.
 $cosmosEndpoint = "https://$($cfg.cosmos.accountName).documents.azure.com:443/"
 $apiSettings = @(
@@ -229,6 +274,10 @@ $apiSettings = @(
     "AUTH_COSMOS_ENDPOINT=$cosmosEndpoint",
     "AUTH_COSMOS_DATABASE=$($cfg.cosmos.databaseName)"
 )
+if ($appInsightsConnStr) {
+    # Enables api/telemetry.py to export agent traces + usage logs to Log Analytics.
+    $apiSettings += "APPLICATIONINSIGHTS_CONNECTION_STRING=$appInsightsConnStr"
+}
 Invoke-Az webapp config appsettings set --resource-group $rg --name $cfg.apps.api.name --settings @apiSettings
 
 $uiSettings = @(

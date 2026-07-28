@@ -852,6 +852,74 @@ The API deploy workflow ([.github/workflows/04-dataflow-deploy-api.yml](.github/
 | `FOUNDRY_MODEL_DEPLOYMENT` | GitHub Actions variable (optional) | `gpt-4.1-shortages` |
 | `FABRIC_DATAAGENT_CONNECTION_ID` | GitHub Actions secret (required for provisioning) | _(unset)_ -- full Foundry connection resource ID `/subscriptions/.../accounts/{account}/projects/{project}/connections/{name}`. Read by [scripts/provision_foundry_agents.ps1](scripts/provision_foundry_agents.ps1) to attach the `fabric_dataagent_preview` tool to every agent. |
 | `FOUNDRY_AGENT_RUN_ENABLED` | App Setting (optional) | `true` -- when `false`, `/agents/chat` skips the persistent-agent threads/runs path and always uses the chat-completion fallback. |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | App Setting (optional) | _(unset)_ -- provisioned by [scripts/deploy/01_provision_infra.ps1](scripts/deploy/01_provision_infra.ps1) (Log Analytics workspace + Application Insights). When set, [api/telemetry.py](api/telemetry.py) traces every `/agents/chat` call and emits per-user usage telemetry to Log Analytics. Report on it with [deployments/kql/agent-usage-by-user.kql](deployments/kql/agent-usage-by-user.kql) in KQL / Power BI. No-op when unset. |
+
+Agent usage telemetry -- each `/agents/chat` call passes the caller's identity to the Foundry agent (the Responses-API `user` field + `metadata`) and records an `agent_usage` row (Log Analytics `AppTraces`) plus an `agent.chat` dependency span (`AppDependencies`), both tagged with the user's Entra object id (`userId`). Build the "agent usage by user" Power BI report from [deployments/kql/agent-usage-by-user.kql](deployments/kql/agent-usage-by-user.kql).
+
+### Agent Usage Logging & Analytics (Log Analytics + Power BI)
+
+The API logs one telemetry record per agent turn to Azure Monitor / Log Analytics so agent usage can be reported per user (including token consumption) in KQL and Power BI.
+
+#### What gets logged (code map)
+
+| Concern | Where | Notes |
+|---|---|---|
+| Telemetry init + emit | [api/telemetry.py](api/telemetry.py) | `init_telemetry()` calls `configure_azure_monitor(connection_string, logger_name="fabriciq.agent.usage")` once. `record_agent_usage(...)` writes the log record + span. Both are **no-ops** unless `APPLICATIONINSIGHTS_CONNECTION_STRING` is set, and never raise. |
+| Per-call recording | [api/main.py](api/main.py) `execute_prompt` | Builds `_build_agent_user_context(user, session_id)`, measures latency, harvests token usage, and calls `telemetry.record_agent_usage(...)`. |
+| User -> agent | [api/main.py](api/main.py) `_apply_user_to_agent_body` / `_invoke_foundry_chat` | Sets the Foundry `user` field + `metadata` (Responses API) and the `user` field (chat completions). |
+| Token capture | [api/main.py](api/main.py) `_extract_token_usage` | Normalizes the Foundry `usage` block (`input/output/total_tokens` or `prompt/completion/total_tokens`) to `promptTokens` / `completionTokens` / `totalTokens`. |
+
+Each call produces:
+- an **`AppTraces`** row where `Message == "agent_usage"` and every dimension is in the dynamic `Properties` column: `userId` (Entra `oid`), `userEmail`, `userName`, `tenantId`, `isInternal`, `tool`, `agentName`, `responseSource`, `latencyMs`, `promptTokens`, `completionTokens`, `totalTokens`, `promptChars`, `responseChars`, `accuracyScore`, `attempts`, `retried`, `sessionId`, `traceId`; and
+- an **`AppDependencies`** span where `Name == "agent.chat"` carrying `DurationMs` and the same user id (`enduser.id`) + token attributes.
+
+> Classic (non-workspace) Application Insights uses table `traces` with column `customDimensions` instead of `AppTraces` / `Properties`. Swap those two names in the queries below.
+
+#### Steps to enable and connect Power BI
+
+1. **Provision + wire the connection string.** Run [scripts/deploy/01_provision_infra.ps1](scripts/deploy/01_provision_infra.ps1) (section 4b creates the Log Analytics workspace + workspace-based Application Insights and sets `APPLICATIONINSIGHTS_CONNECTION_STRING` on the API), or set the App Setting manually. The API deploy workflow also pushes it from the `APPLICATIONINSIGHTS_CONNECTION_STRING` repo secret.
+2. **Generate traffic + verify.** Call `/agents/chat`, then in the Azure portal open the Log Analytics workspace -> **Logs** and run `AppTraces | where Message == "agent_usage" | take 20` (data appears within a few minutes).
+3. **Author the query.** Paste a query from [deployments/kql/agent-usage-by-user.kql](deployments/kql/agent-usage-by-user.kql) into the **Logs** editor and **Run** to confirm results.
+4. **Export to Power BI.** In the Log Analytics **Logs** toolbar choose **Export > Power BI (as an M query)** (opens in Power BI Desktop) or **Power BI (new Dataset)** (creates a dataset in the Power BI service). Include a `datetime` column (e.g. `TimeGenerated` or `bin(TimeGenerated, 1d)`) if you want incremental refresh.
+5. **Build visuals** sliced by `userId` / `userEmail` / `agentName` / `tool`, using `TotalTokens` as the value.
+
+#### Example KQL -- agent usage by user (tokens by agent and user)
+
+```kusto
+// Tokens consumed by each user, per agent, over the last 30 days.
+AppTraces
+| where Message == "agent_usage"
+| where TimeGenerated > ago(30d)
+| extend
+    userId           = tostring(Properties.userId),
+    userEmail        = tostring(Properties.userEmail),
+    tool             = tostring(Properties.tool),
+    agentName        = tostring(Properties.agentName),
+    promptTokens     = toint(Properties.promptTokens),
+    completionTokens = toint(Properties.completionTokens),
+    totalTokens      = toint(Properties.totalTokens)
+| summarize
+    Calls            = count(),
+    PromptTokens     = sum(promptTokens),
+    CompletionTokens = sum(completionTokens),
+    TotalTokens      = sum(totalTokens),
+    AvgTokensPerCall = round(avg(totalTokens), 0)
+    by userId, userEmail, tool, agentName
+| order by TotalTokens desc
+```
+
+See [deployments/kql/agent-usage-by-user.kql](deployments/kql/agent-usage-by-user.kql) for the full set (flat Power BI feed, daily token trend, per-user response health, latency by user).
+
+#### References
+
+- Enable OpenTelemetry (Python) in Application Insights: <https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable?tabs=python>
+- Add/modify custom telemetry (dimensions): <https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-add-modify?tabs=python>
+- Create a workspace-based Application Insights resource: <https://learn.microsoft.com/azure/azure-monitor/app/create-workspace-resource>
+- Connect Log Analytics to Power BI (export query): <https://learn.microsoft.com/azure/azure-monitor/logs/log-powerbi>
+- Create a Power BI dataset directly from Log Analytics: <https://learn.microsoft.com/power-bi/connect-data/create-dataset-log-analytics>
+- Kusto Query Language (KQL) reference: <https://learn.microsoft.com/azure/data-explorer/kusto/query/>
+- Azure Monitor OpenTelemetry Distro for Python (GitHub): <https://github.com/Azure/azure-sdk-for-python/tree/main/sdk/monitor/azure-monitor-opentelemetry>
+- OpenTelemetry Python (GitHub): <https://github.com/open-telemetry/opentelemetry-python>
 
 RBAC requirement -- the API web app's managed identity must hold **Cognitive Services OpenAI User** on the Foundry resource. Without it, `/agents/chat` responds with a fallback message and `source: "fallback"` in the response payload.
 

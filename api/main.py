@@ -28,6 +28,7 @@ import onelake_queries
 import cosmos_tables
 import agent_chat_store
 import brief_cache_store
+import telemetry
 
 # ROOT resolution:
 #   - Local dev: this file is at <repo>/api/main.py, so the repo root is parents[1].
@@ -268,6 +269,82 @@ def _read_http_error_body(exc: HTTPError) -> str:
         return ""
 
 
+def _build_agent_user_context(user: AuthUser, session_id: str) -> dict[str, Any]:
+    """Compact identity bundle passed to the agent + emitted in telemetry.
+
+    ``userId`` is the Entra object id (``oid``, on ``AuthUser.sub``) so it is
+    stable per user across sessions and is the join key for the
+    agent-usage-by-user KQL / Power BI report.
+    """
+    return {
+        "userId": (user.sub or "").strip(),
+        "email": (user.email or "").strip(),
+        "name": (user.name or "").strip(),
+        "tenantId": (user.tenantId or "").strip(),
+        "isInternal": bool(user.isInternal),
+        "sessionId": (session_id or "").strip(),
+    }
+
+
+def _apply_user_to_agent_body(body: dict[str, Any], user_context: dict[str, Any]) -> None:
+    """Attach the caller identity to a Responses-API request body in place.
+
+    Sets the top-level ``user`` field (stable end-user id for abuse monitoring)
+    and a small ``metadata`` map that flows into the Foundry run trace. Values
+    are capped to satisfy the Responses-API metadata limits.
+    """
+    user_id = str(user_context.get("userId") or user_context.get("email") or "").strip()
+    if user_id:
+        body["user"] = user_id[:256]
+
+    metadata: dict[str, str] = {}
+    for key, source_key in (
+        ("userId", "userId"),
+        ("userEmail", "email"),
+        ("tenantId", "tenantId"),
+        ("sessionId", "sessionId"),
+    ):
+        value = str(user_context.get(source_key) or "").strip()
+        if value:
+            metadata[key] = value[:512]
+    metadata["isInternal"] = "true" if user_context.get("isInternal") else "false"
+    if metadata:
+        body["metadata"] = metadata
+
+
+def _extract_token_usage(payload: dict[str, Any] | None) -> dict[str, int]:
+    """Normalize token counts from a Foundry usage block. Never raises.
+
+    Handles both API shapes:
+    - Responses API:  ``{"input_tokens", "output_tokens", "total_tokens"}``
+    - Chat completions: ``{"prompt_tokens", "completion_tokens", "total_tokens"}``
+
+    Returns ``{"promptTokens", "completionTokens", "totalTokens"}`` (0 when the
+    provider did not report usage).
+    """
+    usage = (payload or {}).get("usage") if isinstance(payload, dict) else None
+    if not isinstance(usage, dict):
+        return {"promptTokens": 0, "completionTokens": 0, "totalTokens": 0}
+
+    def _as_int(*keys: str) -> int:
+        for key in keys:
+            val = usage.get(key)
+            if isinstance(val, (int, float)):
+                return int(val)
+        return 0
+
+    prompt_tokens = _as_int("prompt_tokens", "input_tokens")
+    completion_tokens = _as_int("completion_tokens", "output_tokens")
+    total_tokens = _as_int("total_tokens")
+    if not total_tokens:
+        total_tokens = prompt_tokens + completion_tokens
+    return {
+        "promptTokens": prompt_tokens,
+        "completionTokens": completion_tokens,
+        "totalTokens": total_tokens,
+    }
+
+
 def _invoke_foundry_chat(
     *,
     project_endpoint: str,
@@ -276,6 +353,7 @@ def _invoke_foundry_chat(
     auth_mode: str,
     inference_endpoint: str | None = None,
     system_prompt: str | None = None,
+    user_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     endpoint = _normalize_project_endpoint(project_endpoint)
 
@@ -289,6 +367,14 @@ def _invoke_foundry_chat(
         "messages": messages,
         "temperature": 0.2,
     }
+    # Attach the caller's stable id so the chat-completion fallback is also
+    # attributable per-user (OpenAI/Foundry `user` field for abuse monitoring).
+    if user_context:
+        _chat_user_id = str(
+            user_context.get("userId") or user_context.get("email") or ""
+        ).strip()
+        if _chat_user_id:
+            request_body["user"] = _chat_user_id[:256]
 
     paths_to_try = [
         "/chat/completions?api-version=2024-10-21",
@@ -777,6 +863,8 @@ def _invoke_foundry_agent_run(
     prompt: str,
     auth_mode: str,
     timeout_seconds: float = 90.0,
+    user_context: dict[str, Any] | None = None,
+    usage_out: dict[str, int] | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Run a persistent Foundry PromptAgent via the OpenAI-compat Responses API.
 
@@ -832,6 +920,12 @@ def _invoke_foundry_agent_run(
         "store": False,
         "agent_reference": {"name": agent_name, "type": "agent_reference"},
     }
+    # Pass the calling user's identity to the agent so Foundry associates the
+    # run with a stable end-user id (abuse monitoring) and the trace carries
+    # the user in metadata. Keys/values are capped per Responses-API limits
+    # (<=16 metadata keys, <=512 chars each; `user` <=256 chars).
+    if user_context:
+        _apply_user_to_agent_body(body, user_context)
     payload_bytes = json.dumps(body).encode("utf-8")
 
     last_err: Exception | None = None
@@ -971,6 +1065,10 @@ def _invoke_foundry_agent_run(
             tool_label = item.get("name") or "tool"
             sql_text = _arg_value(item.get("input"), "query", "sql", "queryText")
             pending_calls[call_id] = {"tool": tool_label, "sql": sql_text}
+
+    # Capture token usage (input/output/total) for the caller's telemetry.
+    if usage_out is not None:
+        usage_out.update(_extract_token_usage(response_obj))
 
     if message_text:
         return message_text, citations
@@ -1673,6 +1771,11 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)
+
+# Configure Azure Monitor / Log Analytics tracing + usage telemetry. No-op when
+# APPLICATIONINSIGHTS_CONNECTION_STRING is unset (local dev) or the distro is
+# not installed. Enables the agent-usage-by-user KQL in deployments/kql/.
+telemetry.init_telemetry()
 
 # Idempotent seed of the initial admin directory entries. Safe to run on every
 # startup: existing records are not overwritten. Errors are swallowed so the
@@ -2912,6 +3015,14 @@ def execute_prompt(
     session_id = payload.sessionId or str(uuid4())
     trace_id = str(uuid4())
 
+    # Identity bundle passed to the agent (Foundry `user` + metadata) and
+    # emitted to Log Analytics so usage can be sliced by user id in Power BI.
+    user_ctx = _build_agent_user_context(user, session_id)
+    _agent_started_at = time.monotonic()
+    # Token usage (input/output/total) captured from whichever Foundry path
+    # produced the final answer; forwarded to Log Analytics for per-user cost.
+    token_usage: dict[str, int] = {}
+
     project_endpoint = payload.projectEndpoint or os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")
     inference_endpoint = os.getenv("FOUNDRY_INFERENCE_ENDPOINT", "")
     model_deployment = payload.modelDeployment or os.getenv("FOUNDRY_MODEL_DEPLOYMENT", "")
@@ -2944,6 +3055,8 @@ def execute_prompt(
                     project_endpoint=project_endpoint,
                     prompt=payload.prompt,
                     auth_mode=auth_mode,
+                    user_context=user_ctx,
+                    usage_out=token_usage,
                 )
                 attempts = 1
                 response_source = "agent"
@@ -2958,11 +3071,14 @@ def execute_prompt(
                     if not _looks_like_no_data_refusal(response_text, citations):
                         break
                     try:
+                        retry_usage: dict[str, int] = {}
                         retry_text, retry_citations = _invoke_foundry_agent_run(
                             agent_name=agent_name,
                             project_endpoint=project_endpoint,
                             prompt=payload.prompt,
                             auth_mode=auth_mode,
+                            user_context=user_ctx,
+                            usage_out=retry_usage,
                         )
                         attempts += 1
                         retried = True
@@ -2980,6 +3096,8 @@ def execute_prompt(
                         if retry_better:
                             response_text = retry_text
                             citations = retry_citations
+                            if retry_usage:
+                                token_usage = retry_usage
                             break
                     except Exception:  # noqa: BLE001 -- retry is best-effort
                         # Keep the previous response — the chat-completion
@@ -3000,8 +3118,10 @@ def execute_prompt(
                     auth_mode=auth_mode,
                     inference_endpoint=inference_endpoint,
                     system_prompt=system_prompt,
+                    user_context=user_ctx,
                 )
                 response_text = _extract_chat_response(runtime_payload)
+                token_usage = _extract_token_usage(runtime_payload)
                 # If the agent path failed but chat-completion succeeded, mark
                 # the response as a fallback so operators can see degraded mode
                 # in the agent_chat_log without losing the answer.
@@ -3024,6 +3144,30 @@ def execute_prompt(
         response=response_text,
         response_source=response_source,
     )
+
+    # Emit agent usage to Azure Monitor / Log Analytics (no-op when telemetry is
+    # not configured) so KQL / Power BI can report usage by user id.
+    try:
+        telemetry.record_agent_usage(
+            user_ctx=user_ctx,
+            tool=tool,
+            agent_name=_resolve_agent_name(tool),
+            response_source=response_source,
+            session_id=session_id,
+            trace_id=trace_id,
+            latency_ms=(time.monotonic() - _agent_started_at) * 1000.0,
+            prompt_chars=len(payload.prompt or ""),
+            response_chars=len(response_text or ""),
+            prompt_tokens=int(token_usage.get("promptTokens", 0)),
+            completion_tokens=int(token_usage.get("completionTokens", 0)),
+            total_tokens=int(token_usage.get("totalTokens", 0)),
+            accuracy_score=float(accuracy.get("score") or 0.0),
+            attempts=attempts,
+            retried=retried,
+            error=None if response_source != "error" else response_text,
+        )
+    except Exception:  # pragma: no cover - telemetry must never break the API
+        pass
 
     # Persist every chat turn (prompt + response + user + accuracy score) so
     # the Admin Operations -> Cosmos DB Tables -> agent_chat_log browser and

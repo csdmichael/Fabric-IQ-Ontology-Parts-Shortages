@@ -393,6 +393,23 @@ jobs:
               "FOUNDRY_MODEL_DEPLOYMENT=${FOUNDRY_MODEL_DEPLOYMENT_VAL}" \
               "FOUNDRY_INFERENCE_ENDPOINT=${FOUNDRY_INFERENCE_ENDPOINT_VAL}" >/dev/null
 
+          # --- Observability app setting ------------------------------------------------
+          # Wires api/telemetry.py to Azure Monitor / Log Analytics so every agent
+          # call is traced with the caller's user id and usage can be reported by
+          # user in KQL / Power BI. The connection string is provisioned by
+          # scripts/deploy/01_provision_infra.ps1 (App Insights component) and
+          # mirrored into the repo secret APPLICATIONINSIGHTS_CONNECTION_STRING.
+          APPINSIGHTS_CONN_VAL="${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}"
+          if [ -n "$APPINSIGHTS_CONN_VAL" ]; then
+            echo "Applying Application Insights connection string to $APP_NAME."
+            az webapp config appsettings set \
+              --name "$APP_NAME" \
+              --resource-group "$RG_NAME" \
+              --settings "APPLICATIONINSIGHTS_CONNECTION_STRING=${APPINSIGHTS_CONN_VAL}" >/dev/null
+          else
+            echo "APPLICATIONINSIGHTS_CONNECTION_STRING secret not set; agent usage telemetry export is disabled (API still runs)."
+          fi
+
           # ---------------------------------------------------------------------
           # Fast deploy via raw Kudu /api/zipdeploy?isAsync=true&clean=true.
           #

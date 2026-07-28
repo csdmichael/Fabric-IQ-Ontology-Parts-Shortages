@@ -16,3 +16,10 @@ pyodbc==5.2.0
 # runtime can import without Oryx.
 deltalake==1.6.0
 pyarrow==17.0.0
+# Agent tracing + usage telemetry to Azure Monitor / Log Analytics
+# (api/telemetry.py). Emits one AppTraces row + one AppDependencies span per
+# /agents/chat call, tagged with the caller's user id, so usage can be sliced
+# by user in KQL / Power BI (deployments/kql/agent-usage-by-user.kql). No-op at
+# runtime unless APPLICATIONINSIGHTS_CONNECTION_STRING is set. Pure-Python
+# wheels; vendor into .python_packages/lib/site-packages like the rest.
+azure-monitor-opentelemetry==1.6.4
