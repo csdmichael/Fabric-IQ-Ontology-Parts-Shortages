@@ -1,0 +1,58 @@
+import { addIcons } from 'ionicons';
+import {
+  analyticsOutline,
+  arrowForwardOutline,
+  barChartOutline,
+  bulbOutline,
+  chatbubblesOutline,
+  cloudOutline,
+  cubeOutline,
+  documentTextOutline,
+  downloadOutline,
+  expandOutline,
+  gitNetworkOutline,
+  layersOutline,
+  listOutline,
+  logoGithub,
+  mailOutline,
+  openOutline,
+  peopleOutline,
+  playCircleOutline,
+  pulseOutline,
+  refreshOutline,
+  rocketOutline,
+  serverOutline,
+  shieldCheckmarkOutline,
+  sparklesOutline,
+  trendingUpOutline
+} from 'ionicons/icons';
+
+export function registerShowcaseIcons(): void {
+  addIcons({
+    analyticsOutline,
+    arrowForwardOutline,
+    barChartOutline,
+    bulbOutline,
+    chatbubblesOutline,
+    cloudOutline,
+    cubeOutline,
+    documentTextOutline,
+    downloadOutline,
+    expandOutline,
+    gitNetworkOutline,
+    layersOutline,
+    listOutline,
+    logoGithub,
+    mailOutline,
+    openOutline,
+    peopleOutline,
+    playCircleOutline,
+    pulseOutline,
+    refreshOutline,
+    rocketOutline,
+    serverOutline,
+    shieldCheckmarkOutline,
+    sparklesOutline,
+    trendingUpOutline
+  });
+}

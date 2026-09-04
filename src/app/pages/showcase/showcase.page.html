@@ -1,0 +1,437 @@
+<ion-content class="showcase-content" [fullscreen]="true">
+  <header class="showcase-header">
+    <a class="showcase-brand" routerLink="/showcase" aria-label="Fabric IQ Parts Shortages showcase">
+      <img src="assets/images/microsoft-logo.svg" alt="Microsoft" />
+      <span><strong>Fabric IQ</strong><small>Parts Shortages Intelligence</small></span>
+    </a>
+    <nav aria-label="Showcase navigation">
+      <a href="#demo-resources">Demo resources</a>
+      <a [href]="docsUrl" target="_blank" rel="noopener noreferrer">Documentation</a>
+      <a class="header-action" routerLink="/shortages-cockpit">
+        <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+        Open cockpit
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="showcase-hero" aria-labelledby="showcase-title">
+      <div class="hero-content">
+        <p class="hero-eyebrow"><span></span> Microsoft Fabric + Fabric IQ Ontology + Azure AI Foundry</p>
+        <h1 id="showcase-title">Fabric IQ <strong>Parts Shortages Intelligence</strong></h1>
+        <p class="hero-summary">
+          Predict, prioritize, and act on parts shortages through a governed ontology, distributed machine learning,
+          grounded AI assistants, and closed-loop operations.
+        </p>
+      </div>
+    </section>
+
+    <section class="resource-shell" id="demo-resources" aria-label="Demo resources">
+      <div class="showcase-tabs" role="tablist" aria-label="Demo resources">
+        @for (tab of tabs; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            [id]="'tab-' + tab.id"
+            [attr.aria-controls]="'panel-' + tab.id"
+            [attr.aria-selected]="activeTab() === tab.id"
+            [class.is-active]="activeTab() === tab.id"
+            (click)="setTab(tab.id)"
+          >
+            <ion-icon [name]="tab.icon" aria-hidden="true"></ion-icon>
+            <span>{{ tab.label }}</span>
+          </button>
+        }
+      </div>
+
+      <section class="tab-panel" id="panel-videos" role="tabpanel" aria-labelledby="tab-videos" [hidden]="activeTab() !== 'videos'">
+        <div class="video-layout">
+          <div class="video-stage">
+            <div class="video-frame" #videoFrame>
+              @if (videoPlaybackFailed()) {
+                <div class="video-fallback">
+                  <img [src]="selectedVideo().poster" [alt]="selectedVideo().title" />
+                  <div>
+                    <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+                    <strong>Playback is unavailable in this browser.</strong>
+                    <a [href]="selectedVideo().src" target="_blank" rel="noopener noreferrer">
+                      Open video in OneDrive
+                      <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                    </a>
+                  </div>
+                </div>
+              } @else if (videoStarted()) {
+                <video
+                  controls
+                  autoplay
+                  playsinline
+                  preload="metadata"
+                  [src]="selectedVideo().mediaPath"
+                  [poster]="selectedVideo().poster"
+                  [attr.aria-label]="'Video ' + selectedVideo().sequence + ': ' + selectedVideo().title"
+                  (error)="handleVideoPlaybackError()"
+                ></video>
+              } @else {
+                <button
+                  class="video-poster"
+                  type="button"
+                  [attr.aria-label]="'Play video ' + selectedVideo().sequence + ': ' + selectedVideo().title"
+                  (click)="playSelectedVideo()"
+                >
+                  <img [src]="selectedVideo().poster" [alt]="selectedVideo().title" />
+                  <span><ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon> Play walkthrough</span>
+                </button>
+              }
+              <div class="video-frame__topline">
+                <span>Video {{ selectedVideo().sequence }}</span>
+                <div>
+                  <a [href]="selectedVideo().src" target="_blank" rel="noopener noreferrer" title="Open video in a new tab" aria-label="Open video in a new tab">
+                    <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                  </a>
+                  <button type="button" title="Enter full screen" aria-label="Enter full screen" (click)="enterFullscreen()">
+                    <ion-icon name="expand-outline" aria-hidden="true"></ion-icon>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <dl class="video-stats" aria-label="Solution at a glance">
+              <div><dt>~90K</dt><dd>Shortages at week 8</dd></div>
+              <div><dt>3</dt><dd>Predictive models</dd></div>
+              <div><dt>11</dt><dd>Connected actions</dd></div>
+            </dl>
+
+            <div class="video-details">
+              <div>
+                <p class="video-kicker">Now playing | {{ selectedVideo().category }}</p>
+                <h3>{{ selectedVideo().title }}</h3>
+                <p>{{ selectedVideo().description }}</p>
+              </div>
+              <a class="video-open" [href]="selectedVideo().src" target="_blank" rel="noopener noreferrer">
+                Open in OneDrive
+                <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+              </a>
+            </div>
+          </div>
+
+          <div class="video-rail">
+            <aside class="value-gadget" aria-labelledby="value-gadget-title">
+              <div class="value-gadget__heading">
+                <span>Illustrative customer model</span>
+                <ion-icon name="analytics-outline" aria-hidden="true"></ion-icon>
+              </div>
+              <div class="value-gadget__primary" aria-live="polite">
+                <span id="value-gadget-title">Estimated annual savings</span>
+                <strong>{{ selectedValueScenario().annualSavings }}</strong>
+                <small>
+                  {{ selectedValueScenario().label }}
+                  @if (selectedValueScenario().isDefault) { <b>MVP goal</b> }
+                </small>
+              </div>
+              <dl class="value-gadget__metrics">
+                <div><dt>{{ selectedValueScenario().shortageReduction }}</dt><dd>Week-1 reduction</dd></div>
+                <div><dt>{{ selectedValueScenario().residualShortages }}</dt><dd>Residual shortages</dd></div>
+              </dl>
+              <div class="value-gadget__range">
+                <span>Modeled sensitivity range</span><strong>$4.0M-$30.4M</strong>
+                <div aria-hidden="true"><span [style.width.%]="selectedValueScenario().relativeSavings"></span></div>
+              </div>
+              <div class="value-gadget__modes" role="group" aria-label="Select a shortage-reduction scenario">
+                @for (scenario of valueScenarios; track scenario.id) {
+                  <button
+                    type="button"
+                    [class.is-active]="selectedValueScenarioId() === scenario.id"
+                    [attr.aria-pressed]="selectedValueScenarioId() === scenario.id"
+                    [attr.aria-label]="'Show ' + scenario.label + ' estimate'"
+                    (click)="setValueScenario(scenario.id)"
+                  >{{ scenario.selectorLabel }}</button>
+                }
+              </div>
+              <button class="value-gadget__details" type="button" (click)="setTab('value')">
+                Assumptions and full value case
+                <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </aside>
+
+            <aside class="playlist" aria-label="Video playlist">
+              <div class="playlist__header">
+                <div><span>Solution series</span><strong>{{ videos.length }} videos</strong></div>
+                <ion-icon name="list-outline" aria-hidden="true"></ion-icon>
+              </div>
+              <ol>
+                @for (video of videos; track video.sequence; let index = $index) {
+                  <li>
+                    <button
+                      type="button"
+                      [class.is-playing]="selectedVideoIndex() === index"
+                      [attr.aria-current]="selectedVideoIndex() === index ? 'true' : null"
+                      (click)="selectVideo(index)"
+                    >
+                      <span class="playlist__number">{{ video.sequence }}</span>
+                      <span class="playlist__copy"><strong>{{ video.title }}</strong><small>{{ video.category }}</small></span>
+                      <ion-icon name="play-circle-outline" aria-hidden="true"></ion-icon>
+                    </button>
+                  </li>
+                }
+              </ol>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel value-panel" id="panel-value" role="tabpanel" aria-labelledby="tab-value" [hidden]="activeTab() !== 'value'">
+        <div class="panel-heading">
+          <p class="section-eyebrow">Cost and benefit model</p>
+          <h2>$20.3M at the 50% MVP goal, with a $4.0M-$30.4M sensitivity range</h2>
+          <p>Estimated annual savings across labor automation, avoided expedite premium, and earlier revenue timing. Select a scenario to inspect the modeled levers.</p>
+        </div>
+
+        <section class="value-spotlight" aria-label="Selected business value scenario">
+          <div class="value-spotlight__range">
+            <span>Potential annual savings</span>
+            <strong>$4.0M-$30.4M</strong>
+            <p>Across modeled week-1 shortage reductions from 10% through 75%.</p>
+          </div>
+          <div class="value-spotlight__scenario">
+            <div class="value-spotlight__scenario-heading">
+              <span>{{ selectedValueScenario().label }}</span>
+              @if (selectedValueScenario().isDefault) { <small>Stated MVP goal</small> }
+            </div>
+            <strong>{{ selectedValueScenario().annualSavings }}</strong>
+            <span>estimated annual savings</span>
+            <dl>
+              <div><dt>{{ selectedValueScenario().shortageReduction }}</dt><dd>Week-1 reduction</dd></div>
+              <div><dt>{{ selectedValueScenario().laborSavings }}</dt><dd>Labor automation</dd></div>
+              <div><dt>{{ selectedValueScenario().expediteSavings }}</dt><dd>Expedite avoided</dd></div>
+            </dl>
+            <div class="value-spotlight__modes" role="group" aria-label="Select detailed value scenario">
+              @for (scenario of valueScenarios; track scenario.id) {
+                <button
+                  type="button"
+                  [class.is-active]="selectedValueScenarioId() === scenario.id"
+                  [attr.aria-pressed]="selectedValueScenarioId() === scenario.id"
+                  (click)="setValueScenario(scenario.id)"
+                >{{ scenario.selectorLabel }}</button>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="value-comparison" aria-labelledby="value-comparison-title">
+          <div class="value-section-heading">
+            <div>
+              <p class="section-eyebrow">Sensitivity by outcome</p>
+              <h3 id="value-comparison-title">Three adoption scenarios</h3>
+            </div>
+            <p>All values are illustrative model outputs and should be replaced with customer-validated operating data.</p>
+          </div>
+          <div class="value-mode-grid">
+            @for (scenario of valueScenarios; track scenario.id) {
+              <article class="value-mode-card" [class.value-mode-card--default]="scenario.isDefault">
+                <header>
+                  <span>{{ scenario.label }}</span>
+                  @if (scenario.isDefault) { <small>Base case</small> }
+                </header>
+                <strong class="value-mode-card__annual">{{ scenario.annualSavings }}</strong>
+                <p>estimated annual savings</p>
+                <div class="value-mode-card__bar" aria-hidden="true"><span [style.width.%]="scenario.relativeSavings"></span></div>
+                <p class="value-mode-card__description">{{ scenario.description }}</p>
+                <dl>
+                  <div><dt>{{ scenario.shortageReduction }}</dt><dd>shortage reduction</dd></div>
+                  <div><dt>{{ scenario.laborSavings }}</dt><dd>labor savings</dd></div>
+                  <div><dt>{{ scenario.expediteSavings }}</dt><dd>expedite savings</dd></div>
+                  <div><dt>{{ scenario.revenueTiming }}</dt><dd>revenue timing</dd></div>
+                </dl>
+              </article>
+            }
+          </div>
+          <p class="value-benchmark"><strong>Model boundary:</strong> savings represent avoided effort and premium plus revenue timing, not a customer commitment or guaranteed headcount reduction.</p>
+        </section>
+
+        <section class="value-assumptions" aria-labelledby="value-assumptions-title">
+          <div class="value-section-heading">
+            <div>
+              <p class="section-eyebrow">Replace with customer actuals</p>
+              <h3 id="value-assumptions-title">Six assumptions drive the estimate</h3>
+            </div>
+            <p>The companion business-value model exposes every assumption so the estimate can be refreshed after one or two production cycles.</p>
+          </div>
+          <div class="value-assumption-grid">
+            @for (assumption of valueAssumptions; track assumption.label; let index = $index) {
+              <article>
+                <span>{{ (index + 1).toString().padStart(2, '0') }}</span>
+                <p>{{ assumption.label }}</p>
+                <strong>{{ assumption.value }}</strong>
+                <small>{{ assumption.detail }}</small>
+              </article>
+            }
+          </div>
+        </section>
+
+        <section class="value-method" aria-labelledby="value-method-title">
+          <div>
+            <p class="section-eyebrow">50% MVP calculation</p>
+            <h3 id="value-method-title">Three independent value levers</h3>
+            <p class="value-equation"><strong>$11.6M labor</strong><span>+</span><strong>$7.1M expedite</strong><span>+</span><strong>$1.6M revenue timing</strong><span>=</span><strong>$20.3M / year</strong></p>
+          </div>
+          <div class="value-method__note">
+            <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+            <p><strong>Illustrative planning model, not a quotation.</strong> Validate volume, touch rates, loaded labor, expedite exposure, and launch timing with customer data before making an investment decision.</p>
+          </div>
+        </section>
+
+        <div class="value-sources" aria-label="Business case source material">
+          <span>Source material</span>
+          <a [href]="businessValueUrl" target="_blank" rel="noopener noreferrer">Open value model <ion-icon name="open-outline" aria-hidden="true"></ion-icon></a>
+          <a [href]="overviewPdfUrl" target="_blank" rel="noopener noreferrer">Open solution overview <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon></a>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-features" role="tabpanel" aria-labelledby="tab-features" [hidden]="activeTab() !== 'features'">
+        <div class="panel-heading">
+          <p class="section-eyebrow">From signal to action</p>
+          <h2>One operating system for shortage intelligence</h2>
+          <p>Data, semantics, machine learning, grounded agents, planner decisions, and operational actions remain connected.</p>
+        </div>
+        <div class="feature-grid">
+          @for (feature of features; track feature.title; let index = $index) {
+            <article class="feature-item">
+              <div class="feature-item__icon"><ion-icon [name]="feature.icon" aria-hidden="true"></ion-icon></div>
+              <span class="feature-item__number">{{ (index + 1).toString().padStart(2, '0') }}</span>
+              <h3>{{ feature.title }}</h3>
+              <p>{{ feature.description }}</p>
+              @if (feature.connectors; as connectors) {
+                <ul class="connector-strip" aria-label="Connected operating systems">
+                  @for (connector of connectors; track connector.label) {
+                    <li [attr.aria-label]="connector.label" [title]="connector.label">
+                      <span class="connector-strip__mark"><ion-icon [name]="connector.icon" aria-hidden="true"></ion-icon></span>
+                    </li>
+                  }
+                </ul>
+              }
+            </article>
+          }
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-architecture" role="tabpanel" aria-labelledby="tab-architecture" [hidden]="activeTab() !== 'architecture'">
+        <div class="panel-heading">
+          <p class="section-eyebrow">Reference design</p>
+          <h2>Architecture, ontology, and operating views</h2>
+          <p>Each view describes a different layer of the same governed shortage-intelligence loop.</p>
+        </div>
+
+        @for (diagram of architectureDiagrams.slice(0, 3); track diagram.src; let index = $index) {
+          <article class="diagram-row" [class.diagram-row--reverse]="index % 2 === 1">
+            <a class="diagram-row__image" [href]="diagram.src" target="_blank" rel="noopener noreferrer">
+              @if (activeTab() === 'architecture') {
+                <img [src]="diagram.src" [alt]="diagram.alt" loading="eager" decoding="async" />
+              }
+              <span><ion-icon name="expand-outline" aria-hidden="true"></ion-icon> Open full size</span>
+            </a>
+            <div class="diagram-row__copy">
+              <span>{{ (index + 1).toString().padStart(2, '0') }}</span>
+              <h3>{{ diagram.title }}</h3>
+              <p>{{ diagram.description }}</p>
+            </div>
+          </article>
+        }
+
+        <section class="gate-comparison" aria-labelledby="intelligence-stack-title">
+          <div class="gate-comparison__heading">
+            <div>
+              <p class="section-eyebrow">Intelligence stack</p>
+              <h3 id="intelligence-stack-title">Grounding, output, and operational use</h3>
+            </div>
+            <p>Every layer has a distinct responsibility, from business meaning to prediction, explanation, and action.</p>
+          </div>
+          <div class="gate-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Capability</th>
+                  <th scope="col">Grounding</th>
+                  <th scope="col">Output</th>
+                  <th scope="col">Operational use</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of intelligenceRows; track row.capability) {
+                  <tr>
+                    <th scope="row">{{ row.capability }}</th>
+                    <td data-label="Grounding">{{ row.grounding }}</td>
+                    <td data-label="Output">{{ row.output }}</td>
+                    <td data-label="Operational use"><span class="gate-state gate-state--auto">{{ row.operationalUse }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        @for (diagram of architectureDiagrams.slice(3); track diagram.src; let index = $index) {
+          <article class="diagram-row" [class.diagram-row--reverse]="index % 2 === 0">
+            <a class="diagram-row__image" [href]="diagram.src" target="_blank" rel="noopener noreferrer">
+              @if (activeTab() === 'architecture') {
+                <img [src]="diagram.src" [alt]="diagram.alt" loading="eager" decoding="async" />
+              }
+              <span><ion-icon name="expand-outline" aria-hidden="true"></ion-icon> Open full size</span>
+            </a>
+            <div class="diagram-row__copy">
+              <span>{{ (index + 4).toString().padStart(2, '0') }}</span>
+              <h3>{{ diagram.title }}</h3>
+              <p>{{ diagram.description }}</p>
+            </div>
+          </article>
+        }
+      </section>
+
+      <section class="tab-panel" id="panel-try-it" role="tabpanel" aria-labelledby="tab-try-it" [hidden]="activeTab() !== 'try-it'">
+        <div class="panel-heading">
+          <p class="section-eyebrow">Try it</p>
+          <h2>Continue into the working solution</h2>
+          <p>Open the deployed cockpit, review the solution deck, browse the reference implementation, or request access.</p>
+        </div>
+        <div class="try-grid">
+          <article class="try-item try-item--live">
+            <ion-icon name="rocket-outline" aria-hidden="true"></ion-icon>
+            <p>Live application</p>
+            <h3>Fabric IQ Parts Shortages cockpit</h3>
+            <span>{{ liveUiUrl }}</span>
+            <a [href]="liveUiUrl" target="_blank" rel="noopener noreferrer">Open cockpit <ion-icon name="open-outline" aria-hidden="true"></ion-icon></a>
+          </article>
+          <article class="try-item try-item--guide">
+            <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+            <p>Solution overview</p>
+            <h3>Architecture, ontology, models, agents, and business value</h3>
+            <span>Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf</span>
+            <div class="try-item__actions" aria-label="Solution overview actions">
+              <a [href]="overviewPdfUrl" target="_blank" rel="noopener noreferrer">Open PDF <ion-icon name="open-outline" aria-hidden="true"></ion-icon></a>
+              <a [href]="overviewPdfUrl" download="Fabric-IQ-Ontology-Part-Shortages-AI-Intelligence.pdf">Download PDF <ion-icon name="download-outline" aria-hidden="true"></ion-icon></a>
+            </div>
+          </article>
+          <article class="try-item">
+            <ion-icon name="logo-github" aria-hidden="true"></ion-icon>
+            <p>Reference implementation</p>
+            <h3>Source, deployment assets, notebooks, and documentation</h3>
+            <span>{{ docsUrl }}</span>
+            <a [href]="docsUrl" target="_blank" rel="noopener noreferrer">Open repository <ion-icon name="open-outline" aria-hidden="true"></ion-icon></a>
+          </article>
+          <article class="try-item try-item--access">
+            <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+            <p>Workspace access</p>
+            <h3>Request access to the working environment</h3>
+            <span>Include your organization and intended use case.</span>
+            <a [href]="accessRequestUrl">Draft access email <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="showcase-footer">
+    <span>Fabric IQ Parts Shortages Intelligence</span>
+    <span aria-hidden="true">|</span>
+    <span>Microsoft Fabric + Azure AI Foundry</span>
+  </footer>
+</ion-content>

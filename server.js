@@ -231,6 +231,115 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 
+const SHOWCASE_VIDEO_SHARES = Object.freeze({
+  'business-problem': 'https://1drv.ms/v/c/4673b287399127d4/IQCfxQCkWM6sRIao0V0GmvgcAZo30myNJH4qXYodI0OjS9U?e=YVzQHC',
+  'solution-architecture': 'https://1drv.ms/v/c/4673b287399127d4/IQA4wuZ1X8G4T5TVD6xOMXh3AXnXwaDwD0zKlSOM6zXS3lY?e=uIOJry',
+  'fabric-iq-ontology': 'https://1drv.ms/v/c/4673b287399127d4/IQDdRsI2DMAAR7c93slkDaq3ATl-gir-r_6HTpdtNzdMHtY?e=u1tZsM',
+  'ml-algorithms': 'https://1drv.ms/v/c/4673b287399127d4/IQAqnV510hZFSIfadk20E9nUAcarb-BvMMudFbONGwM5_FM?e=DdzESB',
+  'business-operations': 'https://1drv.ms/v/c/4673b287399127d4/IQC9c-Sd95JwQ5aGxGO59RNuAXNRLlVvdjEi8k2PGcSv5GY?e=5C9hds',
+  'ai-assistants': 'https://1drv.ms/v/c/4673b287399127d4/IQBvYxrYreY8QrXqWod_Il1TARzApnoJakz_fat9K4zvSm4?e=O1d4Gj',
+  'admin-operations': 'https://1drv.ms/v/c/4673b287399127d4/IQBZ6S17GP8HQ5vW3PWkLwFXAQuwbKL1GoCAPt6NtoCIk3g?e=iDK3NZ',
+  'system-documentation': 'https://1drv.ms/v/c/4673b287399127d4/IQD11R0OHtP0Rqt378p3wPFzATjISyvAAFFNcJzePjdhjhw?e=K6G1qC',
+  'fabric-agents': 'https://1drv.ms/v/c/4673b287399127d4/IQBXC3jSVzxYT4mpnFYTWHDMART05_6OONsDzGR_1Og0giw?e=hPYqv5'
+});
+const SHOWCASE_MEDIA_TOKEN_URL = 'https://api-badgerp.svc.ms/v1.0/token';
+const SHOWCASE_MEDIA_API_ROOT = 'https://my.microsoftpersonalcontent.com/_api/v2.0';
+const SHOWCASE_MEDIA_APP_ID = '073204aa-c1e0-4e66-a200-e5815a0aa93d';
+const SHOWCASE_MEDIA_REQUEST_HEADERS = Object.freeze({
+  Origin: 'https://onedrive.live.com',
+  Referer: 'https://onedrive.live.com/'
+});
+const showcaseMediaCache = new Map();
+let showcaseMediaBrokerToken = null;
+
+async function readShowcaseMediaJson(url, options, operation) {
+  const response = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) {
+    throw new Error(`${operation} returned HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+async function getShowcaseMediaAuthorization() {
+  const now = Date.now();
+  if (showcaseMediaBrokerToken && showcaseMediaBrokerToken.expiresAt - 60000 > now) {
+    return showcaseMediaBrokerToken.authorization;
+  }
+
+  const broker = await readShowcaseMediaJson(
+    SHOWCASE_MEDIA_TOKEN_URL,
+    {
+      method: 'POST',
+      headers: {
+        ...SHOWCASE_MEDIA_REQUEST_HEADERS,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ appId: SHOWCASE_MEDIA_APP_ID })
+    },
+    'OneDrive token request'
+  );
+  if (!broker.token) {
+    throw new Error('OneDrive token response did not contain a token');
+  }
+
+  const authorization = `${broker.authScheme || 'Badger'} ${broker.token}`;
+  const reportedExpiry = Date.parse(broker.expiryTimeUtc);
+  showcaseMediaBrokerToken = {
+    authorization,
+    expiresAt: Number.isFinite(reportedExpiry) ? reportedExpiry : now + 5 * 60 * 1000
+  };
+  return authorization;
+}
+
+async function resolveShowcaseMediaUrl(shareUrl) {
+  const authorization = await getShowcaseMediaAuthorization();
+  const shareToken = Buffer.from(shareUrl, 'utf8').toString('base64url');
+  const item = await readShowcaseMediaJson(
+    `${SHOWCASE_MEDIA_API_ROOT}/shares/u!${shareToken}/driveitem?%24select=id%2CparentReference`,
+    {
+      method: 'POST',
+      headers: {
+        ...SHOWCASE_MEDIA_REQUEST_HEADERS,
+        Authorization: authorization,
+        Prefer: 'autoredeem',
+        'Content-Type': 'text/plain;charset=UTF-8'
+      },
+      body: ''
+    },
+    'OneDrive share redemption'
+  );
+  const driveId = item.parentReference && item.parentReference.driveId;
+  if (!item.id || !driveId) {
+    throw new Error('OneDrive share response did not contain an item and drive');
+  }
+
+  const contentResponse = await fetch(
+    `https://my.microsoftpersonalcontent.com/_api/v2.1/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(item.id)}/content`,
+    {
+      headers: {
+        ...SHOWCASE_MEDIA_REQUEST_HEADERS,
+        Authorization: authorization,
+        Prefer: 'autoredeem'
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+  const location = contentResponse.headers.get('location');
+  if (!location || ![301, 302, 303, 307, 308].includes(contentResponse.status)) {
+    throw new Error(`OneDrive content request returned HTTP ${contentResponse.status} without a redirect`);
+  }
+
+  const target = new URL(location);
+  if (target.protocol !== 'https:' || target.hostname !== 'my.microsoftpersonalcontent.com') {
+    throw new Error('OneDrive content request returned an unexpected redirect host');
+  }
+  return target.toString();
+}
+
 // Resolve the proxy target and validate it. We have repeatedly hit cases where
 // CI accidentally sets API_PRIVATE_FQDN to the literal string "-" (used as a
 // placeholder when the GitHub secret is unset) or to a bare hostname without a
@@ -312,6 +421,31 @@ app.use(['/login', '/login/*'], (_req, res, next) => {
 // Health probe used by App Service for warmup/liveness.
 app.get('/healthz', (_req, res) => {
   res.json({ status: 'ok', apiConfigured: Boolean(API_TARGET) });
+});
+
+app.get('/showcase-media/:videoId', async (req, res) => {
+  const shareUrl = SHOWCASE_VIDEO_SHARES[req.params.videoId];
+  if (!shareUrl) {
+    res.status(404).json({ error: 'showcase_video_not_found' });
+    return;
+  }
+
+  try {
+    const cached = showcaseMediaCache.get(req.params.videoId);
+    let mediaUrl = cached && cached.expiresAt > Date.now() ? cached.url : '';
+    if (!mediaUrl) {
+      mediaUrl = await resolveShowcaseMediaUrl(shareUrl);
+      showcaseMediaCache.set(req.params.videoId, {
+        url: mediaUrl,
+        expiresAt: Date.now() + 5 * 60 * 1000
+      });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, mediaUrl);
+  } catch (err) {
+    console.error(`[fabriciq-ui] showcase media resolution failed for ${req.params.videoId}:`, err.message);
+    res.status(502).json({ error: 'showcase_video_unavailable' });
+  }
 });
 
 // Proxy /api/* to the backend. Strip the /api prefix so the backend sees the

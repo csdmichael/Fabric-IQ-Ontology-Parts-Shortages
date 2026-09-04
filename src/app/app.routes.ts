@@ -126,6 +126,11 @@ export const routes: Routes = [
       import('./pages/access-denied/access-denied.page').then((m) => m.AccessDeniedPageComponent)
   },
   {
+    path: 'showcase',
+    loadComponent: () =>
+      import('./pages/showcase/showcase.page').then((module) => module.ShowcasePage)
+  },
+  {
     path: '',
     redirectTo: 'shortages-cockpit',
     pathMatch: 'full'

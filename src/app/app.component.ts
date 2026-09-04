@@ -154,7 +154,7 @@ export class AppComponent {
   }
 
   private readonly _currentUrl = signal(this.router.url);
-  protected readonly showAppChrome = computed(() => !this.isAuthRoute(this._currentUrl()));
+  protected readonly showAppChrome = computed(() => !this.isShelllessRoute(this._currentUrl()));
   protected readonly showFloatingChat = computed(
     () => this.showAppChrome() && this.getSiteMode(this._currentUrl()) === 'business'
   );
@@ -400,7 +400,7 @@ export class AppComponent {
   }
 
   private enforceSectionAccess(url: string): void {
-    if (!this.authEnabled || !this.authService.isAuthenticated()) {
+    if (this.isShowcaseRoute(url) || !this.authEnabled || !this.authService.isAuthenticated()) {
       return;
     }
     const sections = this.userSections();
@@ -432,5 +432,13 @@ export class AppComponent {
 
   private isAuthRoute(url: string): boolean {
     return url.startsWith('/login') || url.startsWith('/auth/callback');
+  }
+
+  private isShowcaseRoute(url: string): boolean {
+    return url.split(/[?#]/, 1)[0] === '/showcase';
+  }
+
+  private isShelllessRoute(url: string): boolean {
+    return this.isAuthRoute(url) || this.isShowcaseRoute(url);
   }
 }
