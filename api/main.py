@@ -244,6 +244,57 @@ def _normalize_project_endpoint(endpoint: str) -> str:
     return candidate
 
 
+def _allowed_foundry_endpoint_hosts() -> set[str]:
+    """Hostnames a Foundry project/inference endpoint is allowed to resolve to.
+
+    Only server-side configuration (trusted) contributes to this set: the
+    endpoints this deployment was actually configured with via environment
+    variables, plus an optional operator-controlled comma-separated override.
+    A client-supplied ``projectEndpoint`` must never be able to add new hosts
+    to this set, otherwise it could redirect outbound Foundry calls -- and
+    the Managed Identity access token or API key attached to them -- to an
+    attacker-controlled server (SSRF / credential exfiltration).
+    """
+    hosts: set[str] = set()
+    for env_var in ("FOUNDRY_PROJECT_ENDPOINT", "FOUNDRY_INFERENCE_ENDPOINT"):
+        value = os.getenv(env_var, "").strip()
+        if not value:
+            continue
+        host = urlsplit(value).netloc.lower()
+        if host:
+            hosts.add(host)
+    extra = os.getenv("FOUNDRY_ALLOWED_ENDPOINT_HOSTS", "")
+    for item in extra.split(","):
+        host = item.strip().lower()
+        if host:
+            hosts.add(host)
+    return hosts
+
+
+def _validate_client_project_endpoint(endpoint: str) -> str:
+    """Normalize a client-supplied ``projectEndpoint`` and allow-list its host.
+
+    Rejects any endpoint whose host is not one of this deployment's
+    configured Foundry endpoints (``_allowed_foundry_endpoint_hosts``). This
+    is the SSRF fix for ``POST /agents/chat``: previously any authenticated
+    caller could set ``projectEndpoint`` to an arbitrary attacker-controlled
+    host and the server would attach a live Managed Identity access token (or
+    the shared API key) to a request sent there.
+    """
+    try:
+        candidate = _normalize_project_endpoint(endpoint)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    host = urlsplit(candidate).netloc.lower()
+    allowed_hosts = _allowed_foundry_endpoint_hosts()
+    if not allowed_hosts or host not in allowed_hosts:
+        raise HTTPException(
+            status_code=400,
+            detail="projectEndpoint is not an allowed Foundry endpoint for this deployment.",
+        )
+    return candidate
+
+
 def _audiences_for_base(base: str) -> list[str]:
     """Return the access-token audiences to try for a given Foundry base URL.
 
@@ -3023,7 +3074,13 @@ def execute_prompt(
     # produced the final answer; forwarded to Log Analytics for per-user cost.
     token_usage: dict[str, int] = {}
 
-    project_endpoint = payload.projectEndpoint or os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")
+    # SSRF guard: a client-supplied projectEndpoint must resolve to one of
+    # this deployment's configured Foundry hosts before it's trusted with a
+    # Managed Identity token or API key (see _validate_client_project_endpoint).
+    if payload.projectEndpoint:
+        project_endpoint = _validate_client_project_endpoint(payload.projectEndpoint)
+    else:
+        project_endpoint = os.getenv("FOUNDRY_PROJECT_ENDPOINT", "")
     inference_endpoint = os.getenv("FOUNDRY_INFERENCE_ENDPOINT", "")
     model_deployment = payload.modelDeployment or os.getenv("FOUNDRY_MODEL_DEPLOYMENT", "")
     auth_mode = payload.authMode or "managed-identity"
