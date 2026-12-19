@@ -1614,9 +1614,9 @@ The directory of authorized users lives in Cosmos DB (container `users` in datab
 | `admin` | Business + Documentation + IT/Admin | Full access except user management |
 | `business_user` | Business only | Shortages Cockpit, Power BI Reports, AI agent chat |
 | `it_user` | Documentation + IT/Admin | Operational + design pages only |
-| `read_only` | Business + Documentation + IT/Admin | Guest/demo role. Read-only access, no user management, no ML operations execution |
+| `read_only` | Business + Documentation + IT/Admin (no Cosmos DB browser) | Guest/demo role. Read-only access, no user management, no Cosmos DB table browser, no admin-gated API routes, no ML operations execution |
 
-Role enforcement runs at three layers: API `_require_app_owner` dependency on `/users` routes, [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) on every Angular route, and navigation chrome filtering in [src/app/app.component.ts](src/app/app.component.ts).
+Role enforcement runs at three layers: API `require_admin` / `require_app_owner` dependencies (which always reject the shared guest identity), [src/app/guards/role.guard.ts](src/app/guards/role.guard.ts) on every Angular route, and navigation chrome filtering in [src/app/app.component.ts](src/app/app.component.ts).
 
 ### Demo reliability improvements
 - Agent prompt catalogs in [src/assets/data/fabric-agent-prompts.json](src/assets/data/fabric-agent-prompts.json) and [src/assets/data/agent-chat-suggestions.json](src/assets/data/agent-chat-suggestions.json) now instruct every markdown-table prompt to broaden filters when exact matches are empty and still return a populated table.

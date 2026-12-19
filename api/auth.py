@@ -1202,7 +1202,12 @@ def guest_login(request: Request) -> AuthResponse:
     email = str(record.get("email") or _guest_account_email()).strip().lower()
     role = str(record.get("role") or "read_only").strip().lower().replace("-", "_")
     if role != "read_only":
-        logger.warning("Guest directory role is %s (expected read_only); proceeding.", role)
+        # Fail closed: a mis-provisioned guest row must never mint a privileged public token.
+        logger.error("Guest directory role is %s (expected read_only); refusing guest login.", role)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Guest account is misconfigured.",
+        )
 
     user = AuthUser(
         sub=f"guest:{email}",
